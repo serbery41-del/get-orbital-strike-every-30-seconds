@@ -215,6 +215,8 @@ public final class NullArenaMod implements ModInitializer {
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("spawn").then(CommandManager.argument("name", StringArgumentType.word())
                         .executes(c -> VexBotProbe.spawn(c.getSource(), StringArgumentType.getString(c, "name")))))
+                    .then(CommandManager.literal("claim").then(CommandManager.argument("name", StringArgumentType.word())
+                        .executes(c -> VexBotProbe.claim(c.getSource(), StringArgumentType.getString(c, "name")))))
                     .then(CommandManager.literal("despawn").then(CommandManager.argument("name", StringArgumentType.word())
                         .executes(c -> VexBotProbe.despawn(c.getSource(), StringArgumentType.getString(c, "name")))))));
         }

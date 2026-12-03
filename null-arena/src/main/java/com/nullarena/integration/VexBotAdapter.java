@@ -41,10 +41,10 @@ public final class VexBotAdapter {
         return method;
     }
 
-    public static boolean spawnBot(MinecraftServer server, String name, Vec3d pos, float yaw, String kit) {
+    public static boolean spawnBot(MinecraftServer server, String name, Vec3d pos, float yaw, String dimension) {
         if (spawnBot == null) throw new IllegalStateException("VexBot API has not been initialized.");
         try {
-            return (Boolean) spawnBot.invoke(null, server, name, pos, yaw, kit);
+            return (Boolean) spawnBot.invoke(null, server, name, pos, yaw, dimension);
         } catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
             throw new IllegalStateException("VexBot spawn failed.", error);
         }

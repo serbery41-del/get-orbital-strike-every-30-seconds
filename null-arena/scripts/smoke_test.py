@@ -156,7 +156,10 @@ def main():
             client_expect('VANILLA_CLIENT_READY', 60)
             # Verify public spawn/identity/despawn methods against the real pinned VexBot.
             command('gamemode spectator NullTester', 'Set NullTester')
-            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawned verified VexBot NUTestBot')
+            command('fill -10 99 -10 10 99 10 minecraft:obsidian', 'Successfully filled')
+            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawn accepted NUTestBot')
+            expect("[VexBot] 'NUTestBot' spawned at", 30)
+            command('nullguardprobe claim NUTestBot', 'Probe verified VexBot NUTestBot')
             command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
             command('nullguardprobe despawn NullTester', 'Probe refused to remove an unverified bot')
             command('nullguardprobe despawn NUTestBot', 'Probe removed verified VexBot NUTestBot')

@@ -11,22 +11,30 @@ import net.minecraft.text.Text;
 /** Integration test helpers, registered only with -Dnullarena.testmode=true. */
 final class VexBotProbe {
     private static final Map<String, UUID> spawned = new HashMap<>();
+    private static final java.util.Set<String> pending = new java.util.HashSet<>();
 
     static int spawn(ServerCommandSource source, String name) {
         var server = source.getServer();
-        if (!name.matches("[A-Za-z0-9_]{1,16}") || spawned.containsKey(name)
+        if (!name.matches("[A-Za-z0-9_]{1,16}") || spawned.containsKey(name) || pending.contains(name)
             || server.getPlayerManager().getPlayer(name) != null || VexBotAdapter.isBot(server, name)) {
             source.sendError(Text.literal("Probe refused existing or invalid name.")); return 0;
         }
-        if (!VexBotAdapter.spawnBot(server, name, source.getPosition(), source.getRotation().y, "")) {
+        if (!VexBotAdapter.spawnBot(server, name, source.getPosition(), source.getRotation().y, "minecraft:overworld")) {
             source.sendError(Text.literal("Probe spawn rejected by VexBot.")); return 0;
         }
-        ServerPlayerEntity bot = VexBotAdapter.resolveBot(server, name);
-        if (bot == null || !VexBotAdapter.isBot(server, name)) {
-            source.sendError(Text.literal("Spawn accepted but bot identity was not immediately available.")); return 0;
+        pending.add(name);
+        source.sendFeedback(() -> Text.literal("Probe spawn accepted " + name), false);
+        return 1;
+    }
+
+    static int claim(ServerCommandSource source, String name) {
+        ServerPlayerEntity bot = VexBotAdapter.resolveBot(source.getServer(), name);
+        if (!pending.contains(name) || bot == null || !VexBotAdapter.isBot(source.getServer(), name)) {
+            source.sendError(Text.literal("Probe bot is not ready.")); return 0;
         }
+        pending.remove(name);
         spawned.put(name, bot.getUuid());
-        source.sendFeedback(() -> Text.literal("Probe spawned verified VexBot " + name), false);
+        source.sendFeedback(() -> Text.literal("Probe verified VexBot " + name), false);
         return 1;
     }
 
@@ -44,5 +52,5 @@ final class VexBotProbe {
         return 1;
     }
 
-    static void stop() { spawned.clear(); }
+    static void stop() { spawned.clear(); pending.clear(); }
 }
