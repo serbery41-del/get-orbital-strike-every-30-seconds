@@ -181,6 +181,11 @@ def main():
             command('null botcheck NUTestBot', 'VexBot identity NUTestBot: false')
             command('gamemode survival NullTester', 'Set NullTester')
             command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+            # The random world can generate terrain at y=100; clear the test arena
+            # so the client and VexBots do not suffocate or fail spawn checks.
+            print('TEST COMMAND: clear test arena', flush=True)
+            server.stdin.write('fill -20 100 -20 20 103 20 minecraft:air\n'); server.stdin.flush()
+            expect_match(r'Successfully filled|No blocks were filled')
             while not client_lines.empty():
                 client_lines.get_nowait()
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
