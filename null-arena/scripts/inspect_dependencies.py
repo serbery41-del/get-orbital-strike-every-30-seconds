@@ -4,6 +4,9 @@ import io
 import json
 import urllib.request
 import zipfile
+import tempfile
+import pathlib
+import subprocess
 
 API = 'https://api.modrinth.com/v2/project/{}/version'
 PROJECTS = ('vexbot', 'orbital-plus', 'unstable-generation')
@@ -23,8 +26,16 @@ for project in PROJECTS:
         raise SystemExit('No release for Fabric 1.21.11: ' + project)
     latest = compatible[0]
     asset = next((f for f in latest['files'] if f.get('primary')), latest['files'][0])
-    with zipfile.ZipFile(io.BytesIO(get(asset['url']))) as jar:
+    jar_bytes = get(asset['url'])
+    with zipfile.ZipFile(io.BytesIO(jar_bytes)) as jar:
         metadata = json.loads(jar.read('fabric.mod.json'))
+    if project == 'vexbot':
+        with tempfile.TemporaryDirectory() as temp:
+            jar_path = pathlib.Path(temp) / 'vexbot.jar'
+            jar_path.write_bytes(jar_bytes)
+            result = subprocess.run(['javap', '-public', '-classpath', str(jar_path), 'vexbot.api.VexBotApi'],
+                                    check=True, text=True, capture_output=True)
+            print('::notice title=VexBot public API::' + result.stdout.strip().replace('%', '%25').replace('\n', '%0A'))
     print('::notice title=Verified dependency metadata::' + json.dumps({
         'project': project, 'version_number': latest['version_number'], 'id': metadata['id'],
         'mod_version': metadata['version'], 'depends': metadata.get('depends', {}),
