@@ -235,6 +235,9 @@ def main():
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
             helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
+            # Combat and totem knockback may have moved the observer away from the strike.
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
             command('execute as NullTester run null anvil rod', 'Aim at a block')
             # Allow client tracking and player look state to settle before firing.
             time.sleep(4)
