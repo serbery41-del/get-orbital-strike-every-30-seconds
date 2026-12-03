@@ -127,6 +127,8 @@ def main():
                 process.stdin.write('kill @e[type=minecraft:tnt]\nkill @e[type=minecraft:wither_skull]\nsay TEST_CLEAR\n')
                 process.stdin.flush()
                 expect('TEST_CLEAR', 30)
+                # Allow packets from the prior barrage to drain before the next warning.
+                time.sleep(1)
                 while not bot_lines.empty():
                     bot_lines.get_nowait()
                 if mode == 'wither' and difficulty == 'easy':
@@ -135,8 +137,11 @@ def main():
                     command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
                 command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
+                command('orbitalcannon interval 5', 'lock-on interval set to 5 seconds.')
                 command('orbitalcannon toggle', 'Orbital cannon enabled.')
                 bot_expect('TEST_WARNING', 30)
+                # Keep the locked strike but prevent another lock while packets arrive.
+                command('orbitalcannon interval 300', 'lock-on interval set to 300 seconds.')
                 if mode == 'stab' and difficulty == 'easy':
                     command('orbitalcannon difficulty hard', 'difficulty set to hard')
                 if mode == 'wither' and difficulty == 'easy':
