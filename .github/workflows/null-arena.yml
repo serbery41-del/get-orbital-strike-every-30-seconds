@@ -1,0 +1,27 @@
+name: Build Null Arena development project
+on:
+  push:
+    paths: ['null-arena/**', '.github/workflows/null-arena.yml']
+  pull_request:
+    paths: ['null-arena/**', '.github/workflows/null-arena.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - name: Build standalone development project
+        working-directory: null-arena
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build 2>&1 | tee /tmp/null-arena-build.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/null-arena-build.log").read_text()[-12000:]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "null_arena",
+  "version": "${version}",
+  "name": "Null Arena (development)",
+  "description": "Work-in-progress standalone Null Arena mod; not release-ready.",
+  "environment": "*",
+  "entrypoints": { "main": ["com.nullarena.NullArenaMod"] },
+  "mixins": ["null_arena.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "fabric-api": ">=0.141.4+1.21.11",
+    "minecraft": "=1.21.11",
+    "java": ">=21"
+  }
+}
