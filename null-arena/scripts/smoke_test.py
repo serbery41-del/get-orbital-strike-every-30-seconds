@@ -218,6 +218,11 @@ def main():
             expect('threw healing for NullTester', 30)
             # Allow the newly joined client to finish vanilla spawn protection.
             time.sleep(4)
+            command('data get entity NullTester active_effects', 'minecraft:resistance')
+            print('TEST COMMAND: data get entity NullTester Health', flush=True)
+            server.stdin.write('data get entity NullTester Health\n'); server.stdin.flush()
+            health = float(expect_match(r'NullTester has the following entity data: ([0-9.]+)f').group(1))
+            if health <= 3: raise RuntimeError('Healing splash did not heal the holder: ' + str(health))
             # Damage by the owner orders their squad to retaliate/assist.
             command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
             # A lethal hit pops only the first owner's marked totem.
