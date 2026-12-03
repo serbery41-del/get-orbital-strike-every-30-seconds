@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Start a real disposable Fabric server and exercise every command via its console."""
 import pathlib
+import math
 import queue
 import shutil
 import socket
@@ -13,7 +14,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALLER = 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'
 API = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.4+1.21.11/fabric-api-0.141.4+1.21.11.jar'
-MOD = ROOT / 'build/libs/orbital-tnt-cannon-survival-1.1.0.jar'
+MOD = ROOT / 'build/libs/orbital-tnt-cannon-survival-1.2.0.jar'
 
 
 def download(url, target):
@@ -81,7 +82,7 @@ def main():
                         raise RuntimeError('Test client exited before: ' + text)
                     continue
                 if text in line:
-                    return
+                    return line
             raise TimeoutError('Test client did not receive: ' + text)
 
         try:
@@ -91,6 +92,8 @@ def main():
             command('orbitalcannon interval 5', 'lock-on interval set to 5 seconds.')
             command('orbitalcannon interval 4', 'Integer must not be less than 5')
             command('orbitalcannon mode nuke', 'mode set to nuke.')
+            command('orbitalcannon mode stab', 'mode set to stab.')
+            command('orbitalcannon mode wither', 'mode set to wither.')
             command('orbitalcannon mode stab', 'mode set to stab.')
             for difficulty in ('easy', 'medium', 'hard'):
                 command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
@@ -118,28 +121,77 @@ def main():
             command('orbitalcannon toggle', 'Orbital cannon paused.')
             for mode, difficulty, count in [
                     ('stab', 'easy', 36), ('stab', 'medium', 90), ('stab', 'hard', 360),
-                    ('nuke', 'easy', 48), ('nuke', 'medium', 120), ('nuke', 'hard', 480)]:
+                    ('nuke', 'easy', 48), ('nuke', 'medium', 120), ('nuke', 'hard', 480),
+                    ('wither', 'easy', 48), ('wither', 'medium', 120), ('wither', 'hard', 240)]:
+                # Isolate each strike so earlier payloads cannot be re-tracked as new ones.
+                process.stdin.write('kill @e[type=minecraft:tnt]\nkill @e[type=minecraft:wither_skull]\nsay TEST_CLEAR\n')
+                process.stdin.flush()
+                expect('TEST_CLEAR', 30)
+                # Allow packets from the prior barrage to drain before the next warning.
+                time.sleep(1)
+                while not bot_lines.empty():
+                    bot_lines.get_nowait()
+                if mode == 'wither' and difficulty == 'easy':
+                    # A durable target directly under the locked position verifies actual impact.
+                    command('fill -12 99 -12 12 99 12 minecraft:obsidian', 'Successfully filled')
+                command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
+                process.stdin.write('gamemode survival OrbitalTest\n')
+                process.stdin.flush()
+                command('execute if entity @a[name=OrbitalTest,gamemode=survival] run say TEST_SURVIVAL', 'TEST_SURVIVAL')
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
                 command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
+                command('orbitalcannon interval 5', 'lock-on interval set to 5 seconds.')
                 command('orbitalcannon toggle', 'Orbital cannon enabled.')
-                bot_expect('TEST_WARNING', 20)
-                # A difficulty change during the warning applies only to the next lock-on.
+                bot_expect('TEST_WARNING', 30)
+                # Keep the observer stationary and safe; lock-on must survive the mode change.
+                process.stdin.write('gamemode spectator OrbitalTest\n')
+                process.stdin.flush()
+                command('execute if entity @a[name=OrbitalTest,gamemode=spectator] run say TEST_SPECTATOR', 'TEST_SPECTATOR')
+                # Keep the locked strike but prevent another lock while packets arrive.
+                command('orbitalcannon interval 300', 'lock-on interval set to 300 seconds.')
                 if mode == 'stab' and difficulty == 'easy':
                     command('orbitalcannon difficulty hard', 'difficulty set to hard')
-                for _ in range(count):
-                    bot_expect('TEST_TNT', 20)
+                if mode == 'wither' and difficulty == 'easy':
+                    # The strike must stay on the locked position, not follow the player.
+                    command('tp OrbitalTest 10.5 100 10.5', 'Teleported OrbitalTest')
+                positions = []
+                charged = 0
+                deadline = time.monotonic() + 60
+                while len(positions) < count or (mode == 'wither' and charged < count):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f'{difficulty} {mode}: got {len(positions)} spawns and {charged} charged metadata')
+                    try:
+                        line = bot_lines.get(timeout=1)
+                    except queue.Empty:
+                        if bot.poll() is not None:
+                            raise RuntimeError('Test client exited during payload')
+                        continue
+                    marker = 'TEST_SKULL' if mode == 'wither' else 'TEST_TNT'
+                    if line.startswith(marker + ' '):
+                        positions.append(tuple(map(float, line.split()[1:4])))
+                    elif mode == 'wither' and line.startswith('TEST_CHARGED '):
+                        charged += 1
                 command('orbitalcannon toggle', 'Orbital cannon paused.')
-                # All entities in a payload spawn on the same tick. Check for extra
-                # packets as well, so an accidentally larger payload cannot pass.
+                # Check three-dimensional spacing at spawn, not only the total count.
+                min_spacing = 1.95
+                for i, first in enumerate(positions):
+                    for second in positions[i + 1:]:
+                        if math.dist(first, second) < min_spacing:
+                            raise AssertionError(f'{difficulty} {mode}: payloads too close: {first}, {second}')
                 deadline = time.monotonic() + 0.5
                 while time.monotonic() < deadline:
                     try:
                         extra = bot_lines.get(timeout=max(0.01, deadline - time.monotonic()))
                     except queue.Empty:
                         break
-                    if 'TEST_TNT' in extra:
-                        raise AssertionError(f'{difficulty} {mode}: more than {count} TNT')
-                print(f'Verified {difficulty} {mode} warning and {count} TNT spawn packets.', flush=True)
+                    if extra.startswith(marker + ' '):
+                        raise AssertionError(f'{difficulty} {mode}: more than {count} payloads')
+                if mode == 'wither' and difficulty == 'easy':
+                    # Let the skulls collide and check the blue explosion can break obsidian.
+                    time.sleep(8)
+                    command('execute if block 0 99 0 minecraft:air run say TEST_OBSIDIAN_DESTROYED', 'TEST_OBSIDIAN_DESTROYED')
+                print(f'Verified {difficulty} {mode}: {count} spaced payloads' +
+                      (' with charged metadata' if mode == 'wither' else ''), flush=True)
             bot.stdin.write('exit\n')
             bot.stdin.flush()
             bot.wait(timeout=10)
