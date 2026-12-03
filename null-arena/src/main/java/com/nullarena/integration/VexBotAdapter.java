@@ -15,6 +15,7 @@ public final class VexBotAdapter {
     private static Method despawnBot;
     private static Method resolveBot;
     private static Method follow;
+    private static Method clearAttack;
     private static Method hunt;
 
     private VexBotAdapter() { }
@@ -27,9 +28,11 @@ public final class VexBotAdapter {
             Method spawn = require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
             Method despawn = require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
             Method attack = require(api, "hunt", boolean.class, String.class, String.class);
-            Method followMethod = require(Class.forName("vexbot.bot.BotManager"), "setFollowTarget", void.class, String.class, String.class);
+            Class<?> manager = Class.forName("vexbot.bot.BotManager");
+            Method followMethod = require(manager, "setFollowTarget", void.class, String.class, String.class);
+            Method clearAttackMethod = require(manager, "clearAttackTarget", void.class, String.class);
             require(api, "listBots", List.class);
-            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; hunt = attack; follow = followMethod;
+            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; hunt = attack; follow = followMethod; clearAttack = clearAttackMethod;
         } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Null Arena requires the compatible VexBot 3.2.0 public API; "
                 + "check the installed Fabric jar and version.", error);
@@ -45,7 +48,7 @@ public final class VexBotAdapter {
     }
 
     public static void follow(String name, String target) {
-        try { follow.invoke(null, name, target); }
+        try { clearAttack.invoke(null, name); follow.invoke(null, name, target); }
         catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
             throw new IllegalStateException("VexBot follow failed.", error);
         }

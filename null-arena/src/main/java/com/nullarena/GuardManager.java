@@ -109,16 +109,19 @@ public final class GuardManager {
         if (attacker instanceof ServerPlayerEntity player && owned(player) == null && victim instanceof ServerPlayerEntity target) {
             target(squads.get(player.getUuid()), target);
         }
-        if (victim instanceof ServerPlayerEntity player && attacker instanceof ServerPlayerEntity target && owned(target) == null) {
+        if (victim instanceof ServerPlayerEntity player && attacker instanceof ServerPlayerEntity target) {
             target(squads.get(player.getUuid()), target);
         }
     }
     private static void target(Squad squad, ServerPlayerEntity target) {
-        if (squad == null || squad.retiring || squad.owner.equals(target.getUuid()) || owned(target) != null || target.isSpectator()) return;
+        Guard targetGuard = owned(target);
+        if (squad == null || squad.retiring || squad.owner.equals(target.getUuid())
+            || (targetGuard != null && targetGuard.squad == squad) || target.isSpectator()) return;
         squad.target = target.getUuid(); squad.targetUntil = now + 20 * 15;
         LOG.info("Guard squad for {} targeting {}", squad.owner, target.getGameProfile().name());
         for (Guard guard : new ArrayList<>(squad.members.values())) {
-            if (guard.uuid != null) VexBotAdapter.hunt(guard.name, target.getGameProfile().name());
+            if (verified(target.getEntityWorld().getServer(), guard) != null)
+                VexBotAdapter.hunt(guard.name, target.getGameProfile().name());
         }
     }
 
