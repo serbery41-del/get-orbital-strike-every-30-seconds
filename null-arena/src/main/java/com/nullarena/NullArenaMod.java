@@ -9,6 +9,7 @@ import java.io.IOException;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.nullarena.mixin.FallingBlockEntityInvoker;
+import com.nullarena.integration.VexBotAdapter;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -63,6 +64,15 @@ public final class NullArenaMod implements ModInitializer {
         rod.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
         rod.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Anvil Cannon Rod"));
         return rod;
+    }
+
+    private static ItemStack makeNullTotem() {
+        ItemStack totem = new ItemStack(Items.TOTEM_OF_UNDYING);
+        NbtCompound marker = new NbtCompound();
+        marker.putBoolean("null_arena_totem", true);
+        totem.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
+        totem.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Totem of Null"));
+        return totem;
     }
 
     private static boolean isAnvilRod(ItemStack stack) {
@@ -155,6 +165,31 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                     }))
+                .then(CommandManager.literal("totem")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .executes(context -> {
+                        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+                        if (!player.getInventory().insertStack(makeNullTotem())) {
+                            context.getSource().sendError(Text.literal("Inventory is full."));
+                            return 0;
+                        }
+                        context.getSource().sendFeedback(() -> Text.literal(
+                            "Gave Totem of Null. Guard spawning and pop effects are not implemented yet."), false);
+                        return 1;
+                    }))
+                .then(CommandManager.literal("botcheck")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.argument("name", StringArgumentType.word()).executes(context -> {
+                        String name = StringArgumentType.getString(context, "name");
+                        try {
+                            boolean bot = VexBotAdapter.isBot(context.getSource().getServer(), name);
+                            context.getSource().sendFeedback(() -> Text.literal("VexBot identity " + name + ": " + bot), false);
+                            return 1;
+                        } catch (IllegalStateException error) {
+                            context.getSource().sendError(Text.literal(error.getMessage()));
+                            return 0;
+                        }
+                    })))
                 .then(CommandManager.literal("anvil")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> StructureBuilder.start(context.getSource(), false))
@@ -192,6 +227,7 @@ public final class NullArenaMod implements ModInitializer {
             }
         });
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            VexBotAdapter.verifyApi();
             try {
                 config.loadOrCreate();
             } catch (IOException error) {

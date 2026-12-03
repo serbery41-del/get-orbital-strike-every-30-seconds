@@ -105,6 +105,7 @@ def main():
         try:
             expect('Done (', 180)
             command('null status', 'Null guards: desired 20/150')
+            command('null botcheck NobodyPresent', 'VexBot identity NobodyPresent: false')
             command('null count 500', 'applied 150')
             command('null count 999999999999999999999999999999', 'applied 150')
             command('null count -5', 'applied 1')
@@ -146,6 +147,9 @@ def main():
             expect('Anvil strike spawned 45/45 falling blocks', 40)
             client_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
             client_expect('VANILLA_ANVIL_FALLING', 30)
+            command('null botcheck NullTester', 'VexBot identity NullTester: false')
+            command('execute as NullTester run null totem', 'Gave Totem of Null')
+            command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching items')
             bot.stdin.write('exit\n'); bot.stdin.flush()
             bot.wait(timeout=10)
             command('stop', 'Stopping the server')

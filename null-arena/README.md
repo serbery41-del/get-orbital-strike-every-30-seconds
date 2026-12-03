@@ -14,6 +14,10 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 - `/null landmark spawn` builds a compact blue 21×21 Overworld-capital-inspired castle 25 blocks ahead, with a north-facing gate, towers, courtyard and keep. This is an original interpretation, not an exact copy. It is not yet registered as a capturable landmark.
 - Both commands require operator level 2; console sources use their execution position and build south. The entire build volume must be clear air, inside the border and height limits, loaded and free of entities. Blocks are placed at up to 100 per tick. If something obstructs or unloads during construction, placement stops; already placed blocks remain. A server shutdown can also leave a partial structure. These prototypes do not force-load chunks or overwrite existing blocks. Build on a flat, cleared area and back up your world.
 
+### Totem and VexBot identity groundwork
+
+`/null totem` gives a named, marked vanilla Totem of Undying. It does **not** summon guardians or implement special pop effects yet. `/null botcheck <name>` checks VexBot's public bot identity API, without changing or killing the named player. Essential VexBot API method signatures are checked at server startup.
+
 ### Guard settings (guardian spawning is not implemented yet)
 
 `/null count <integer>` sets the desired guard count with a strict 1–150 clamp, `/null guards enabled <true|false>` toggles the feature, `/null status` displays the settings and `/null reload` reloads them. Changes are restricted to operators, saved to `config/null_arena.json` before applying, and malformed reloads leave live settings unchanged. The configuration is only groundwork; it does not spawn guards.
