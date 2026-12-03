@@ -149,7 +149,7 @@ def main():
             client_expect('VANILLA_ANVIL_FALLING', 30)
             command('null botcheck NullTester', 'VexBot identity NullTester: false')
             command('execute as NullTester run null totem', 'Gave Totem of Null')
-            command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching items')
+            command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
             bot.stdin.write('exit\n'); bot.stdin.flush()
             bot.wait(timeout=10)
             command('stop', 'Stopping the server')
