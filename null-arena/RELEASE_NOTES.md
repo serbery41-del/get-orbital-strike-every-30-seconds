@@ -17,9 +17,11 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 ### Available features
 
 - `/null anvil` constructs a decorative cannon; `/null anvil rod` gives a marked rod that fires falling anvils where aimed.
-- `/null totem` gives a marked vanilla totem with Curse of Vanishing.
-- `/null count`, `/null guards enabled`, `/null reload`, and `/null status` configure or report guard settings.
+- `/null totem` gives a marked vanilla totem with Curse of Vanishing. Hold it to summon a VexBot squad: default 20, maximum 150 per holder and 300 globally.
+- Guards follow, retaliate against player/VexBot attackers and assist when the holder hits one. Injured holders get attempted splash healing and Turtle Master support. Potions can miss or affect others.
+- Popping the marked totem removes that holder's squad, not other owners' squads. Removing it, disconnecting or disabling guards also retires the squad. `/null count`, `/null guards enabled`, `/null reload`, and `/null status` configure/report guard settings.
+- A real-server test exercised two owners, guard spawn/removal, potion effects, and a marked-totem pop. This remains experimental: cross-dimension follow, mob targeting, large squads and crash recovery are not fully tested. If a server crashes during asynchronous spawning or loses bot ownership tags, an orphan may require administrator attention.
 
 ### Not implemented
 
-NULL guard spawning, combat and potion support, totem-pop effects, the orbital pearl, landmark capture, and VexBot landmark AI. The cannon structure is not linked to its rod. The guard settings do not spawn guards yet.
+The orbital pearl, landmark capture, VexBot landmark AI and Orbital+ special totem integration. Guards currently target players and VexBots, not mobs. The cannon structure is not linked to its rod.
