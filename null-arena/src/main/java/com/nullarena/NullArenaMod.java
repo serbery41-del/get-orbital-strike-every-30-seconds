@@ -248,6 +248,7 @@ public final class NullArenaMod implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             VexBotAdapter.verifyApi();
+            GuardManager.start(server);
             try {
                 config.loadOrCreate();
             } catch (IOException error) {
