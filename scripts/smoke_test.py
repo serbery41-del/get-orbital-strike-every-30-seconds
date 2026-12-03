@@ -123,6 +123,12 @@ def main():
                     ('stab', 'easy', 36), ('stab', 'medium', 90), ('stab', 'hard', 360),
                     ('nuke', 'easy', 48), ('nuke', 'medium', 120), ('nuke', 'hard', 480),
                     ('wither', 'easy', 48), ('wither', 'medium', 120), ('wither', 'hard', 240)]:
+                # Isolate each strike so earlier payloads cannot be re-tracked as new ones.
+                process.stdin.write('kill @e[type=minecraft:tnt]\nkill @e[type=minecraft:wither_skull]\nsay TEST_CLEAR\n')
+                process.stdin.flush()
+                expect('TEST_CLEAR', 30)
+                while not bot_lines.empty():
+                    bot_lines.get_nowait()
                 if mode == 'wither' and difficulty == 'easy':
                     # A durable target directly under the locked position verifies actual impact.
                     command('fill -12 99 -12 12 99 12 minecraft:obsidian', 'Successfully filled')
