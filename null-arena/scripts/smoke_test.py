@@ -35,7 +35,7 @@ def main():
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
-        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\npause-when-empty-seconds=-1\n')
+        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\npvp=true\npause-when-empty-seconds=-1\n')
         (path / 'mods').mkdir()
         download(API, path / 'mods/fabric-api.jar')
         shutil.copy2(MOD, path / 'mods')
@@ -216,6 +216,8 @@ def main():
             command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
             expect('threw turtle master for NullTester', 30)
             expect('threw healing for NullTester', 30)
+            # Allow the newly joined client to finish vanilla spawn protection.
+            time.sleep(4)
             # Damage by the owner orders their squad to retaliate/assist.
             command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
             # A lethal hit pops only the first owner's marked totem.
