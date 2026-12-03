@@ -116,6 +116,12 @@ def main():
             bot_expect('TEST_CLIENT_READY')
             expect('OrbitalTest joined the game')
             command('effect give OrbitalTest minecraft:resistance 9999 255 true', 'Applied effect')
+            # The test arena may be far from the world's randomly chosen spawn.
+            # Keep its chunks loaded while we build and exercise projectiles.
+            process.stdin.write('forceload add -32 -32 32 32\n')
+            process.stdin.flush()
+            command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
+            time.sleep(4)
             # A non-operator must not be able to resume the paused cannon.
             bot.stdin.write('permission-test\n')
             bot.stdin.flush()
