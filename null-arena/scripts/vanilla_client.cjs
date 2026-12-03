@@ -5,6 +5,7 @@ const fallingId = require('../../scripts/node_modules/minecraft-data')('1.21.11'
 const client = mc.createClient({host: '127.0.0.1', port: Number(process.argv[2]), username: 'NullTester', version: '1.21.11', auth: 'offline'});
 let falling = new Set();
 let movementReported = false;
+let watchingStrike = false;
 client.on('ping', packet => client.write('pong', {id: packet.id}));
 client.on('login', () => console.log('VANILLA_CLIENT_READY'));
 client.on('position', packet => {
@@ -12,7 +13,7 @@ client.on('position', packet => {
   console.log('VANILLA_TELEPORT_CONFIRMED', packet.x, packet.y, packet.z);
 });
 client.on('spawn_entity', packet => {
-  if (packet.type === fallingId) {
+  if (watchingStrike && packet.type === fallingId && Math.abs(packet.x) < 15 && Math.abs(packet.z) < 15 && packet.y >= 120) {
     falling.add(packet.entityId);
     if (falling.size === 1) console.log('VANILLA_FALLING_BLOCK_VISIBLE');
   }
@@ -29,6 +30,9 @@ client.on('disconnect', packet => console.log('VANILLA_DISCONNECT', JSON.stringi
 client.on('error', error => { console.error(error); process.exitCode = 1; });
 client.on('end', () => process.exit());
 readline.createInterface({input: process.stdin}).on('line', line => {
-  if (line === 'use') client.write('use_item', {hand: 0, sequence: 1, rotation: {x: 0, y: 90}});
+  if (line === 'use') {
+    falling.clear(); movementReported = false; watchingStrike = true;
+    client.write('use_item', {hand: 0, sequence: 1, rotation: {x: 0, y: 90}});
+  }
   if (line === 'exit') client.end();
 });
