@@ -32,7 +32,7 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/smoke_test.py 2>&1 | tee /tmp/orbital-test.log || {
-            python3 -c 'import pathlib; text=pathlib.Path("/tmp/orbital-test.log").read_text()[-12000:]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/orbital-test.log").read_text()[-2500:]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }
       - uses: actions/upload-artifact@v4
