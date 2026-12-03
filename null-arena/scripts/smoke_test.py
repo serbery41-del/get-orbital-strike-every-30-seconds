@@ -150,6 +150,13 @@ def main():
             command('null botcheck NullTester', 'VexBot identity NullTester: false')
             command('execute as NullTester run null totem', 'Gave Totem of Null')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
+            # Exercise the identity adapter against a real VexBot, not just an ordinary player.
+            command('gamemode spectator NullTester', 'Set NullTester')
+            server.stdin.write('execute as NullTester at NullTester run vexbot spawn NUTestBot\nsay TEST_VEX_REQUESTED\n')
+            server.stdin.flush()
+            expect('TEST_VEX_REQUESTED')
+            time.sleep(5)
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
             bot.stdin.write('exit\n'); bot.stdin.flush()
             bot.wait(timeout=10)
             command('stop', 'Stopping the server')
