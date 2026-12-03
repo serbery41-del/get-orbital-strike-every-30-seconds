@@ -17,7 +17,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALLER = 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'
 API = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.4+1.21.11/fabric-api-0.141.4+1.21.11.jar'
-MOD = ROOT / 'build/libs/null-arena-0.3.0-dev.jar'
+VERSION = re.search(r'^mod_version=(.+)$', (ROOT / 'gradle.properties').read_text(), re.M).group(1)
+MOD = ROOT / f'build/libs/null-arena-{VERSION}.jar'
 
 
 def download(url, target):
@@ -226,6 +227,8 @@ def main():
             two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            command('execute if entity ' + one + '[team=null] if entity ' + two + '[team=null] run say TEST_NULL_TEAM', 'TEST_NULL_TEAM')
+            command('damage ' + one + ' 1 minecraft:player_attack by ' + two, "Couldn't hurt")
             # Owner damage requests both real splash potions, not direct effects.
             command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
             expect('threw turtle master for NullTester', 30)
@@ -249,8 +252,12 @@ def main():
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             replacement = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
             assert replacement != one
+            command('kill ' + replacement, 'Guard ' + replacement + ' died; it will not be replaced')
+            expect('Removed dead guard ' + replacement, 30)
+            time.sleep(5)
+            command('null botcheck ' + replacement, 'VexBot identity ' + replacement + ': false')
+            command('null status', 'active/pending 1 (global maximum 300)')
             command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
-            expect('Guard ' + replacement + ' removed for ', 30)
             command('null guards enabled false', 'Null guards disabled')
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')

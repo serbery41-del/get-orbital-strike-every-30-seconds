@@ -58,6 +58,7 @@ final class GuardJournal {
             }
             if (VexBotAdapter.despawnBot(server, name)) {
                 LOG.info("Removed recovered guard {}", name);
+                GuardManager.removeFromTeam(server, name, uuid);
                 forget(name);
             }
         }

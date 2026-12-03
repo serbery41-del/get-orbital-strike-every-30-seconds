@@ -41,6 +41,7 @@ public final class GuardManager {
         final UUID owner;
         final Map<String, Guard> members = new LinkedHashMap<>();
         boolean retiring;
+        int losses; // Deaths/disconnects are not replaced during this squad activation.
         UUID target;
         long targetUntil, nextHeal, nextTurtle;
         Squad(UUID owner) { this.owner = owner; }
@@ -50,6 +51,7 @@ public final class GuardManager {
         final Squad squad;
         final long requestedAt;
         UUID uuid; // Assigned only after VexBot has actually logged in.
+        boolean dead;
         Guard(String name, Squad squad) { this.name = name; this.squad = squad; this.requestedAt = now; }
     }
 
@@ -72,7 +74,18 @@ public final class GuardManager {
         ServerPlayerEntity player = VexBotAdapter.resolveBot(server, guard.name);
         return player != null && guard.uuid.equals(player.getUuid()) && VexBotAdapter.isBot(server, guard.name) ? player : null;
     }
-    private static void forget(Guard guard) {
+    static void removeFromTeam(MinecraftServer server, String name, UUID uuid) {
+        // Do not change a real replacement player's team if a name has been reused.
+        ServerPlayerEntity current = server.getPlayerManager().getPlayer(name);
+        var scoreboard = server.getScoreboard();
+        var team = scoreboard.getTeam("null");
+        if (team != null && scoreboard.getScoreHolderTeam(name) == team
+            && (current == null || uuid != null && uuid.equals(current.getUuid()))) {
+            scoreboard.removeScoreHolderFromTeam(name, team);
+        }
+    }
+    private static void forget(MinecraftServer server, Guard guard) {
+        removeFromTeam(server, guard.name, guard.uuid);
         guards.remove(guard.name); guard.squad.members.remove(guard.name);
         if (journal != null) journal.forget(guard.name);
     }
@@ -93,6 +106,7 @@ public final class GuardManager {
     public static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         Entity attacker = source.getAttacker();
         Guard guard = owned(attacker);
+        if (guard != null && owned(victim) != null) return false;
         if (guard == null && attacker instanceof ServerPlayerEntity player) {
             Guard pending = guards.get(player.getGameProfile().name());
             if (pending != null && pending.uuid == null
@@ -101,6 +115,14 @@ public final class GuardManager {
         if (guard == null) return true;
         // VexBot can auto-target; a guard may damage only its squad's explicitly chosen target.
         return victim.getUuid().equals(guard.squad.target) && now < guard.squad.targetUntil;
+    }
+    public static void afterDeath(LivingEntity victim, DamageSource source) {
+        Guard guard = owned(victim);
+        if (guard != null && !guard.dead) {
+            guard.dead = true;
+            if (!guard.squad.retiring) guard.squad.losses++;
+            LOG.info("Guard {} died; it will not be replaced during this squad activation", guard.name);
+        }
     }
     public static void afterDamage(LivingEntity victim, DamageSource source, float base, float damage, boolean blocked) {
         if (blocked || damage <= 0) return;
@@ -115,7 +137,7 @@ public final class GuardManager {
     private static void target(Squad squad, ServerPlayerEntity target) {
         Guard targetGuard = owned(target);
         if (squad == null || squad.retiring || squad.owner.equals(target.getUuid())
-            || (targetGuard != null && targetGuard.squad == squad) || target.isSpectator()) return;
+            || targetGuard != null || target.isSpectator()) return;
         squad.target = target.getUuid(); squad.targetUntil = now + 20 * 15;
         LOG.info("Guard squad for {} targeting {}", squad.owner, target.getGameProfile().name());
         for (Guard guard : new ArrayList<>(squad.members.values())) {
@@ -139,8 +161,19 @@ public final class GuardManager {
                 } else if ((now - guard.requestedAt) % PENDING_TIMEOUT == 0) {
                     LOG.warn("VexBot has not finished spawning guard {}; keeping it reserved for safe cleanup", guard.name);
                 }
+            } else if (guard.dead) {
+                ServerPlayerEntity bot = verified(server, guard);
+                if (bot != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                    LOG.info("Removed dead guard {}", guard.name);
+                    forget(server, guard);
+                } else if (bot == null && !VexBotAdapter.isBot(server, guard.name)) {
+                    LOG.info("Removed dead guard {}", guard.name);
+                    forget(server, guard);
+                }
             } else if (verified(server, guard) == null) {
-                forget(guard); // Dead/disconnected or name reused: never touch the replacement.
+                // A lost bot is also not silently replaced during this activation.
+                if (!guard.squad.retiring) guard.squad.losses++;
+                forget(server, guard);
             }
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
@@ -159,7 +192,7 @@ public final class GuardManager {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
                     if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
                         removalBudget--;
-                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
+                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(server, guard);
                     }
                 }
                 if (squad.members.isEmpty()) squads.remove(squad.owner);
@@ -174,11 +207,11 @@ public final class GuardManager {
                     if (squad.members.size() <= config.count()) break;
                     if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
                         removalBudget--;
-                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
+                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(server, guard);
                     }
                 }
             }
-            while (budget > 0 && guards.size() < GLOBAL_LIMIT && squad.members.size() < config.count()) {
+            while (budget > 0 && guards.size() < GLOBAL_LIMIT && squad.members.size() + squad.losses < config.count()) {
                 if (!spawn(server, owner, squad)) break;
                 budget--;
             }
@@ -188,6 +221,11 @@ public final class GuardManager {
     private static void initialize(MinecraftServer server, Guard guard, ServerPlayerEntity bot) {
         // Equipment is supplied only after the VexBot identity and UUID are verified.
         NullEquipment.equip(bot);
+        var scoreboard = server.getScoreboard();
+        var team = scoreboard.getTeam("null");
+        if (team == null) team = scoreboard.addTeam("null");
+        team.setFriendlyFireAllowed(false);
+        scoreboard.addScoreHolderToTeam(guard.name, team);
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
         if (owner != null) {
             VexBotAdapter.follow(guard.name, owner.getGameProfile().name());
@@ -210,7 +248,7 @@ public final class GuardManager {
             if (!journal.reserve(name)) return false;
             squad.members.put(name, guard); guards.put(name, guard);
             if (!VexBotAdapter.spawnBot(server, name, Vec3d.ofBottomCenter(pos), owner.getYaw(), world.getRegistryKey().getValue().toString())) {
-                forget(guard); return false;
+                forget(server, guard); return false;
             }
             LOG.info("Guard {} requested for {}", name, owner.getGameProfile().name());
             return true;
@@ -245,7 +283,7 @@ public final class GuardManager {
     public static int count() { return guards.size(); }
     public static void stop(MinecraftServer server) {
         for (Guard guard : new ArrayList<>(guards.values())) {
-            if (verified(server, guard) != null) VexBotAdapter.despawnBot(server, guard.name);
+            if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) forget(server, guard);
         }
         guards.clear(); squads.clear(); now = 0; journal = null;
     }
