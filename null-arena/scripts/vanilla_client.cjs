@@ -7,6 +7,10 @@ let falling = new Set();
 let movementReported = false;
 client.on('ping', packet => client.write('pong', {id: packet.id}));
 client.on('login', () => console.log('VANILLA_CLIENT_READY'));
+client.on('position', packet => {
+  client.write('teleport_confirm', {teleportId: packet.teleportId});
+  console.log('VANILLA_TELEPORT_CONFIRMED');
+});
 client.on('spawn_entity', packet => {
   if (packet.type === fallingId) {
     falling.add(packet.entityId);

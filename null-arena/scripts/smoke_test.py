@@ -139,7 +139,10 @@ def main():
             threading.Thread(target=collect_client, daemon=True).start()
             client_expect('VANILLA_CLIENT_READY', 60)
             command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+            while not client_lines.empty():
+                client_lines.get_nowait()
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED')
             command('execute as NullTester run null anvil rod', 'Aim at a block')
             # Allow client tracking and player look state to settle before firing.
             time.sleep(4)
