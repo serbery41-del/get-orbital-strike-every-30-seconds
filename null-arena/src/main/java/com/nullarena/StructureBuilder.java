@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -15,6 +14,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 
 /** A small, bounded, non-destructive construction queue for the two prototypes. */
@@ -24,12 +24,12 @@ final class StructureBuilder {
     private record Placement(BlockPos pos, BlockState state) { }
     private static final class Build {
         final ServerWorld world;
-        final UUID owner;
+        final ServerCommandSource source;
         final String name;
         final List<Placement> blocks;
         int next;
-        Build(ServerWorld world, UUID owner, String name, List<Placement> blocks) {
-            this.world = world; this.owner = owner; this.name = name; this.blocks = blocks;
+        Build(ServerWorld world, ServerCommandSource source, String name, List<Placement> blocks) {
+            this.world = world; this.source = source; this.name = name; this.blocks = blocks;
         }
     }
 
@@ -38,13 +38,15 @@ final class StructureBuilder {
             source.sendError(Text.literal("Another Null Arena structure is already being built."));
             return 0;
         }
-        ServerPlayerEntity player = source.getPlayerOrThrow();
-        ServerWorld world = player.getEntityWorld();
+        ServerWorld world = source.getWorld();
+        ServerPlayerEntity player = source.getPlayer();
         if (capital && !world.getRegistryKey().equals(World.OVERWORLD)) {
             source.sendError(Text.literal("The blue Overworld capital can only be built in the Overworld."));
             return 0;
         }
-        BlockPos center = player.getBlockPos().offset(player.getHorizontalFacing(), capital ? 25 : 17);
+        BlockPos origin = BlockPos.ofFloored(source.getPosition());
+        Direction facing = player == null ? Direction.SOUTH : player.getHorizontalFacing();
+        BlockPos center = origin.offset(facing, capital ? 25 : 17);
         int radius = capital ? 10 : 5;
         int height = capital ? 14 : 20;
         // Require a completely empty volume: do not silently overwrite blocks, fluids or builds.
@@ -68,7 +70,7 @@ final class StructureBuilder {
         List<Placement> placements = new ArrayList<>(plan.size());
         plan.forEach((pos, state) -> placements.add(new Placement(pos, state)));
         String name = capital ? "Blue NULL Capital" : "Anvil Cannon Machine";
-        active = new Build(world, player.getUuid(), name, placements);
+        active = new Build(world, source, name, placements);
         source.sendFeedback(() -> Text.literal("Building " + name + " at " + center.toShortString() + " (" + placements.size() + " blocks)."), false);
         return 1;
     }
@@ -82,7 +84,7 @@ final class StructureBuilder {
             if (!build.world.isChunkLoaded(p.pos()) || !build.world.getBlockState(p.pos()).isAir()
                 || !build.world.getOtherEntities(null, new Box(p.pos())).isEmpty()
                 || !build.world.setBlockState(p.pos(), p.state(), Block.NOTIFY_ALL)) {
-                tell(server, build.owner, build.name + " stopped at " + p.pos().toShortString()
+                tell(build.source, build.name + " stopped at " + p.pos().toShortString()
                     + "; the area changed or unloaded. Already placed blocks remain.");
                 active = null;
                 return;
@@ -90,15 +92,14 @@ final class StructureBuilder {
             build.next++;
         }
         if (build.next == build.blocks.size()) {
-            tell(server, build.owner, build.name + " construction complete.");
+            tell(build.source, build.name + " construction complete.");
             active = null;
         }
     }
 
     static void stop() { active = null; }
-    private static void tell(MinecraftServer server, UUID owner, String message) {
-        ServerPlayerEntity player = server.getPlayerManager().getPlayer(owner);
-        if (player != null) player.sendMessage(Text.literal(message), false);
+    private static void tell(ServerCommandSource source, String message) {
+        source.sendFeedback(() -> Text.literal(message), false);
     }
     private static void put(Map<BlockPos, BlockState> plan, BlockPos center, int x, int y, int z, Block block) {
         plan.put(center.add(x, y, z), block.getDefaultState());
