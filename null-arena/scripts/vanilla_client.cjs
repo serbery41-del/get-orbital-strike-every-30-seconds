@@ -2,7 +2,7 @@
 const mc = require('../../scripts/node_modules/minecraft-protocol');
 const readline = require('node:readline');
 const fallingId = require('../../scripts/node_modules/minecraft-data')('1.21.11').entitiesByName.falling_block.id;
-const client = mc.createClient({host: '127.0.0.1', port: Number(process.argv[2]), username: 'NullTester', version: '1.21.11', auth: 'offline'});
+const client = mc.createClient({host: '127.0.0.1', port: Number(process.argv[2]), username: process.argv[3] || 'NullTester', version: '1.21.11', auth: 'offline'});
 let falling = new Set();
 let movementReported = false;
 let watchingStrike = false;

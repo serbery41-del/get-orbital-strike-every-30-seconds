@@ -2,8 +2,6 @@ package com.nullarena;
 
 import com.nullarena.integration.VexBotAdapter;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +33,7 @@ public final class GuardManager {
     private static final long PENDING_TIMEOUT = 20 * 60;
     private static final Map<UUID, Squad> squads = new LinkedHashMap<>();
     private static final Map<String, Guard> guards = new LinkedHashMap<>();
+    private static final java.util.Set<UUID> disarmed = new java.util.HashSet<>();
     private static long now;
 
     private GuardManager() { }
@@ -79,10 +78,11 @@ public final class GuardManager {
 
     /** Called from the death-protection mixin only after the marked stack was consumed. */
     public static void popped(ServerPlayerEntity owner) {
+        disarmed.add(owner.getUuid());
         Squad squad = squads.get(owner.getUuid());
         if (squad != null) { retire(squad); LOG.info("Totem popped for {}; retiring their guards", owner.getGameProfile().name()); }
     }
-    public static boolean allowDamage(LivingEntity victim, DamageSource source) {
+    public static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         Entity attacker = source.getAttacker();
         Guard guard = owned(attacker);
         if (guard == null) return true;
@@ -116,9 +116,8 @@ public final class GuardManager {
                 if (joined != null && VexBotAdapter.isBot(server, guard.name)) {
                     guard.uuid = joined.getUuid();
                     if (!guard.squad.retiring) initialize(server, guard, joined);
-                } else if (now - guard.requestedAt > PENDING_TIMEOUT) {
-                    LOG.warn("VexBot did not finish spawning guard {}; leaving unverified names untouched", guard.name);
-                    forget(guard);
+                } else if ((now - guard.requestedAt) % PENDING_TIMEOUT == 0) {
+                    LOG.warn("VexBot has not finished spawning guard {}; keeping it reserved for safe cleanup", guard.name);
                 }
             } else if (verified(server, guard) == null) {
                 forget(guard); // Dead/disconnected or name reused: never touch the replacement.
@@ -126,7 +125,9 @@ public final class GuardManager {
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
             if (VexBotAdapter.isBot(server, player.getGameProfile().name())) continue;
-            boolean active = config.enabled() && !player.isSpectator() && player.isAlive() && holding(player);
+            if (!holding(player)) disarmed.remove(player.getUuid());
+            boolean active = config.enabled() && !player.isSpectator() && player.isAlive() && holding(player)
+                && !disarmed.contains(player.getUuid());
             Squad existing = squads.get(player.getUuid());
             if (existing == null && active) squads.put(player.getUuid(), new Squad(player.getUuid()));
             else if (existing != null && !active) retire(existing);
@@ -134,10 +135,13 @@ public final class GuardManager {
         int budget = SPAWNS_PER_TICK;
         for (Squad squad : new ArrayList<>(squads.values())) {
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
-            if (owner == null || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !holding(owner)) retire(squad);
+            if (owner == null || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !holding(owner)
+                || disarmed.contains(squad.owner)) retire(squad);
             if (squad.retiring) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
-                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) forget(guard);
+                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
+                    }
                 }
                 if (squad.members.isEmpty()) squads.remove(squad.owner);
                 continue;
@@ -149,7 +153,9 @@ public final class GuardManager {
             if (squad.members.size() > config.count()) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
                     if (squad.members.size() <= config.count()) break;
-                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) forget(guard);
+                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
+                    }
                 }
             }
             while (budget > 0 && guards.size() < GLOBAL_LIMIT && squad.members.size() < config.count()) {
@@ -167,7 +173,10 @@ public final class GuardManager {
         bot.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
         bot.equipStack(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
-        if (owner != null) VexBotAdapter.follow(guard.name, owner.getGameProfile().name());
+        if (owner != null) {
+            VexBotAdapter.follow(guard.name, owner.getGameProfile().name());
+            LOG.info("Guard {} ready for {}", guard.name, owner.getGameProfile().name());
+        }
     }
     private static boolean spawn(MinecraftServer server, ServerPlayerEntity owner, Squad squad) {
         ServerWorld world = owner.getEntityWorld();
@@ -219,6 +228,6 @@ public final class GuardManager {
         for (Guard guard : new ArrayList<>(guards.values())) {
             if (verified(server, guard) != null) VexBotAdapter.despawnBot(server, guard.name);
         }
-        guards.clear(); squads.clear(); now = 0;
+        guards.clear(); squads.clear(); disarmed.clear(); now = 0;
     }
 }
