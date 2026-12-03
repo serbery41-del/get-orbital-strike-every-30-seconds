@@ -156,6 +156,9 @@ def main():
                     command('orbitalcannon difficulty hard', 'difficulty set to hard')
                 # Move the player away after lock-on; the strike must not follow.
                 command('tp OrbitalTest 10.5 100 10.5', 'Teleported OrbitalTest')
+                expect(f'Orbital {mode} {difficulty} payload: spawned {count}/{count} entities', 60)
+                if mode == 'wither':
+                    command('execute if entity @e[type=minecraft:wither_skull] run say TEST_SERVER_SKULL_ALIVE', 'TEST_SERVER_SKULL_ALIVE')
                 positions = []
                 charged = 0
                 falling = False
@@ -179,7 +182,6 @@ def main():
                         charged += 1
                     elif line.startswith('TEST_TNT_FALLING'):
                         falling = True
-                expect(f'Orbital {mode} {difficulty} payload: spawned {count}/{count} entities', 60)
                 if mode == 'stab' and difficulty == 'easy' and not falling:
                     bot_expect('TEST_TNT_FALLING', 30)
                 command('orbitalcannon toggle', 'Orbital cannon paused.')

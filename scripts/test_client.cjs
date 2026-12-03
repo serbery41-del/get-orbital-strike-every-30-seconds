@@ -11,6 +11,7 @@ const skullId = entities.wither_skull.id;
 const skullIds = new Set();
 const tntIds = new Set();
 const chargedIds = new Set();
+const otherTypes = new Set();
 let reportedFalling = false;
 // Vanilla clients answer Fabric's configuration ping; minecraft-protocol does not.
 client.on('ping', packet => client.write('pong', {id: packet.id}));
@@ -25,6 +26,10 @@ client.on('system_chat', packet => {
   if (packet.isActionBar && JSON.stringify(packet.content).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
 });
 client.on('spawn_entity', packet => {
+  if (packet.type !== tntId && !otherTypes.has(packet.type)) {
+    otherTypes.add(packet.type);
+    console.log('TEST_ENTITY_TYPE', packet.type, 'expected_skull', skullId);
+  }
   if (packet.type === tntId && !tntIds.has(packet.entityId)) {
     tntIds.add(packet.entityId);
     console.log('TEST_TNT', packet.x, packet.y, packet.z);
