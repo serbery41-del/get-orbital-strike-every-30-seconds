@@ -106,7 +106,7 @@ public final class OrbitalCannonMod implements ModInitializer {
     private void lockOn(MinecraftServer server) {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (player.isCreative() || player.isSpectator()) continue;
-            ServerWorld world = player.getServerWorld();
+            ServerWorld world = player.getEntityWorld();
             double x = player.getX(), y = player.getY(), z = player.getZ();
             pending.add(new Strike(world, x, y, z, mode, tick + WARNING_TICKS));
             warningUntil.put(player.getUuid(), tick + WARNING_TICKS);
