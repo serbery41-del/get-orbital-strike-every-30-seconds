@@ -84,6 +84,8 @@ def main():
                     continue
                 if text in line:
                     return
+                if "Probe spawn rejected by VexBot" in line:
+                    raise RuntimeError("VexBot probe spawn rejected; see server exception above")
             raise TimeoutError('Server did not output ' + text)
         def command(cmd, expected):
             print('TEST COMMAND:', cmd, flush=True)
@@ -102,6 +104,8 @@ def main():
                     continue
                 if text in line:
                     return
+                if "Probe spawn rejected by VexBot" in line:
+                    raise RuntimeError("VexBot probe spawn rejected; see server exception above")
             raise TimeoutError('Vanilla client did not receive ' + text)
         try:
             expect('Done (', 180)
