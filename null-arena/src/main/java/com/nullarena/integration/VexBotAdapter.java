@@ -14,6 +14,8 @@ public final class VexBotAdapter {
     private static Method spawnBot;
     private static Method despawnBot;
     private static Method resolveBot;
+    private static Method follow;
+    private static Method hunt;
 
     private VexBotAdapter() { }
 
@@ -24,9 +26,10 @@ public final class VexBotAdapter {
             Method resolve = require(api, "resolveBot", ServerPlayerEntity.class, MinecraftServer.class, String.class);
             Method spawn = require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
             Method despawn = require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
-            require(api, "hunt", boolean.class, String.class, String.class);
+            Method attack = require(api, "hunt", boolean.class, String.class, String.class);
+            Method followMethod = require(Class.forName("vexbot.bot.BotManager"), "setFollowTarget", void.class, String.class, String.class);
             require(api, "listBots", List.class);
-            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn;
+            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; hunt = attack; follow = followMethod;
         } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Null Arena requires the compatible VexBot 3.2.0 public API; "
                 + "check the installed Fabric jar and version.", error);
@@ -39,6 +42,20 @@ public final class VexBotAdapter {
         if (!Modifier.isStatic(method.getModifiers()) || method.getReturnType() != result)
             throw new NoSuchMethodException("Unexpected signature for " + name);
         return method;
+    }
+
+    public static void follow(String name, String target) {
+        try { follow.invoke(null, name, target); }
+        catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot follow failed.", error);
+        }
+    }
+
+    public static boolean hunt(String name, String target) {
+        try { return (Boolean) hunt.invoke(null, name, target); }
+        catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot hunt failed.", error);
+        }
     }
 
     public static boolean spawnBot(MinecraftServer server, String name, Vec3d pos, float yaw, String dimension) {

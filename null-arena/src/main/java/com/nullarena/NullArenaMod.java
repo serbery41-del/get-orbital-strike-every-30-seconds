@@ -12,6 +12,7 @@ import com.nullarena.mixin.FallingBlockEntityInvoker;
 import com.nullarena.integration.VexBotAdapter;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -121,7 +122,7 @@ public final class NullArenaMod implements ModInitializer {
                 .then(CommandManager.literal("status").executes(context -> {
                     context.getSource().sendFeedback(() -> Text.literal("Null guards: desired " + config.count()
                         + "/150, " + (config.enabled() ? "enabled" : "disabled")
-                        + "; guardian spawning is not implemented yet."), false);
+                        + "; active/pending " + GuardManager.count() + " (global maximum 300)."), false);
                     return 1;
                 }))
                 .then(CommandManager.literal("count")
@@ -176,7 +177,7 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                         context.getSource().sendFeedback(() -> Text.literal(
-                            "Gave Totem of Null. Guard spawning and pop effects are not implemented yet."), false);
+                            "Gave Totem of Null. Hold it to summon guards."), false);
                         return 1;
                     }))
                 .then(CommandManager.literal("botcheck")
@@ -229,7 +230,11 @@ public final class NullArenaMod implements ModInitializer {
             }
             return true;
         });
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(GuardManager::allowDamage);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(GuardManager::afterDamage);
+        ServerLifecycleEvents.SERVER_STOPPING.register(GuardManager::stop);
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            GuardManager.tick(server, config);
             ticks++;
             StructureBuilder.tick(server);
             CapitalBuilder.tick();
