@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise prototype structures on a real disposable Fabric 1.21.11 server."""
 import pathlib
+import json
 import queue
 import shutil
 import socket
@@ -76,6 +77,20 @@ def main():
             raise TimeoutError('Vanilla client did not receive ' + text)
         try:
             expect('Done (', 180)
+            command('null status', 'Null guards: desired 20/150')
+            command('null count 500', 'applied 150')
+            command('null count 999999999999999999999999999999', 'applied 150')
+            command('null count -5', 'applied 1')
+            command('null count nope', 'Count not saved')
+            command('null guards enabled false', 'Null guards disabled')
+            persisted = json.loads((path / 'config/null_arena.json').read_text())
+            assert persisted['guardCount'] == 1 and persisted['guardsEnabled'] is False, persisted
+            (path / 'config/null_arena.json').write_text('{"schemaVersion":1,"guardCount":9999,"guardsEnabled":true}')
+            command('null reload', 'guard count 150')
+            (path / 'config/null_arena.json').write_text('{"schemaVersion":1,"guardCount":1.5,"guardsEnabled":true}')
+            command('null reload', 'Reload failed; settings unchanged')
+            command('null status', 'Null guards: desired 150/150')
+            command('null count 20', 'applied 20')
             command('forceload add -32 -32 144 64', 'Marked')
             # Test above the terrain so that the entire structure volume is air.
             command('execute in minecraft:overworld positioned 0 200 0 run null anvil', 'Building Anvil Cannon Machine')

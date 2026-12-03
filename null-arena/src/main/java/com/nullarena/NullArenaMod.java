@@ -5,6 +5,9 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.io.IOException;
+import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.nullarena.mixin.FallingBlockEntityInvoker;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -40,6 +43,7 @@ public final class NullArenaMod implements ModInitializer {
     private static final Deque<Strike> strikes = new ArrayDeque<>();
     private static final Map<UUID, Long> cooldowns = new HashMap<>();
     private static long ticks;
+    private static final NullConfig config = new NullConfig();
 
     private static final class Strike {
         final ServerWorld world;
@@ -101,8 +105,58 @@ public final class NullArenaMod implements ModInitializer {
             return ActionResult.SUCCESS;
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
-            CommandManager.literal("null").requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+            CommandManager.literal("null")
+                .then(CommandManager.literal("status").executes(context -> {
+                    context.getSource().sendFeedback(() -> Text.literal("Null guards: desired " + config.count()
+                        + "/150, " + (config.enabled() ? "enabled" : "disabled")
+                        + "; guardian spawning is not implemented yet."), false);
+                    return 1;
+                }))
+                .then(CommandManager.literal("count")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.argument("number", StringArgumentType.word()).executes(context -> {
+                        String requested = StringArgumentType.getString(context, "number");
+                        try {
+                            int applied = NullConfig.clampCount(requested);
+                            config.update(applied, config.enabled());
+                            context.getSource().sendFeedback(() -> Text.literal("Null guard count requested " + requested
+                                + "; applied " + applied + " (maximum 150)."), false);
+                            return 1;
+                        } catch (IllegalArgumentException | IOException error) {
+                            context.getSource().sendError(Text.literal("Count not saved: " + error.getMessage()));
+                            return 0;
+                        }
+                    })))
+                .then(CommandManager.literal("guards")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("enabled").then(CommandManager.argument("value", BoolArgumentType.bool())
+                        .executes(context -> {
+                            boolean enabled = BoolArgumentType.getBool(context, "value");
+                            try {
+                                config.update(config.count(), enabled);
+                                context.getSource().sendFeedback(() -> Text.literal("Null guards "
+                                    + (enabled ? "enabled" : "disabled") + "."), false);
+                                return 1;
+                            } catch (IOException error) {
+                                context.getSource().sendError(Text.literal("Setting not saved: " + error.getMessage()));
+                                return 0;
+                            }
+                        }))))
+                .then(CommandManager.literal("reload")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .executes(context -> {
+                        try {
+                            config.reload();
+                            context.getSource().sendFeedback(() -> Text.literal("Null Arena configuration reloaded; guard count "
+                                + config.count() + "."), false);
+                            return 1;
+                        } catch (IOException error) {
+                            context.getSource().sendError(Text.literal("Reload failed; settings unchanged: " + error.getMessage()));
+                            return 0;
+                        }
+                    }))
                 .then(CommandManager.literal("anvil")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> StructureBuilder.start(context.getSource(), false))
                     .then(CommandManager.literal("rod").executes(context -> {
                     ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
@@ -113,7 +167,9 @@ public final class NullArenaMod implements ModInitializer {
                     context.getSource().sendFeedback(() -> Text.literal("Aim at a block and right-click the Anvil Cannon Rod."), false);
                     return 1;
                 })))
-                .then(CommandManager.literal("landmark").then(CommandManager.literal("spawn")
+                .then(CommandManager.literal("landmark")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("spawn")
                     .executes(context -> StructureBuilder.start(context.getSource(), true))))));
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             if (message.getContent() instanceof TranslatableTextContent translated) {
@@ -133,6 +189,13 @@ public final class NullArenaMod implements ModInitializer {
                 spawnNext(strike);
                 if (strike.index < 45) strikes.addLast(strike);
                 else LOGGER.info("Anvil strike spawned {}/45 falling blocks", strike.spawned);
+            }
+        });
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> {
+            try {
+                config.loadOrCreate();
+            } catch (IOException error) {
+                LOGGER.error("Cannot load Null Arena settings; keeping defaults: {}", error.getMessage());
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); ticks = 0; });
