@@ -15,6 +15,9 @@ client.on('login', () => console.log('TEST_CLIENT_READY'));
 client.on('action_bar', packet => {
   if (JSON.stringify(packet.text).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
 });
+client.on('system_chat', packet => {
+  if (packet.isActionBar && JSON.stringify(packet.content).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
+});
 client.on('spawn_entity', packet => {
   if (packet.type === tntId) console.log('TEST_TNT');
 });
