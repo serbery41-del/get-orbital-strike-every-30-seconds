@@ -137,6 +137,7 @@ def main():
             if os.environ.get('NULL_FULL_CAPITAL_TEST', '').lower() == 'true':
                 command('execute in minecraft:overworld positioned 0 64 400 run null landmark spawn', 'DESTRUCTIVE: building Blue NULL Capital')
                 expect('Blue NULL Capital construction complete;', 1200)
+                command('forceload add -26 583 -26 583', 'Marked')
                 command('execute if block -26 260 583 minecraft:prismarine_bricks run say TEST_CAPITAL_SPIRE', 'TEST_CAPITAL_SPIRE')
                 command('execute if block -26 160 583 minecraft:dark_prismarine run say TEST_CAPITAL_BODY', 'TEST_CAPITAL_BODY')
 
