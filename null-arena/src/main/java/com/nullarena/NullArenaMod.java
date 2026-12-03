@@ -95,7 +95,9 @@ public final class NullArenaMod implements ModInitializer {
         anvilRod = Registry.register(Registries.ITEM, key, new AnvilRod(new Item.Settings().registryKey(key).maxCount(1)));
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
             CommandManager.literal("null").requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
-                .then(CommandManager.literal("anvil").then(CommandManager.literal("rod").executes(context -> {
+                .then(CommandManager.literal("anvil")
+                    .executes(context -> StructureBuilder.start(context.getSource(), false))
+                    .then(CommandManager.literal("rod").executes(context -> {
                     ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
                     if (!player.getInventory().insertStack(new ItemStack(anvilRod))) {
                         context.getSource().sendError(Text.literal("Inventory is full."));
@@ -103,7 +105,9 @@ public final class NullArenaMod implements ModInitializer {
                     }
                     context.getSource().sendFeedback(() -> Text.literal("Aim at a block and right-click the Anvil Cannon Rod."), false);
                     return 1;
-                })))));
+                })))
+                .then(CommandManager.literal("landmark").then(CommandManager.literal("spawn")
+                    .executes(context -> StructureBuilder.start(context.getSource(), true))))));
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
@@ -115,6 +119,7 @@ public final class NullArenaMod implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ticks++;
+            StructureBuilder.tick(server);
             cooldowns.entrySet().removeIf(entry -> entry.getValue() <= ticks);
             for (int i = 0; i < LIMIT_PER_TICK && !strikes.isEmpty(); i++) {
                 Strike strike = strikes.removeFirst();
@@ -122,7 +127,7 @@ public final class NullArenaMod implements ModInitializer {
                 if (strike.index < 45) strikes.addLast(strike);
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); ticks = 0; });
     }
 
     private static void spawnNext(Strike strike) {

@@ -17,6 +17,5 @@ This project is an independent mod, not a new mode or release of Orbital TNT Can
 
 ## Decisions still needed
 
-1. Overworld NULL Capital or End NULL Capital? A source screenshot or a usable schematic would help match the design.
-2. For the anvil rod, fire immediately at the aimed block, or cast the bobber and fire at its landing point when reeled in?
-3. Should a totem pop remove only the holder's guards? The safe default above says yes, and will never kill unrelated players.
+1. The user selected a compact, modified blue Overworld capital and aim-at-the-target rod activation. Initial structure prototypes exist, but are not registered as capturable landmarks and the machine is not yet linked to the rod.
+2. Should a totem pop remove only the holder's guards? The safe default above says yes, and will never kill unrelated players.
