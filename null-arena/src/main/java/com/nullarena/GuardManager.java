@@ -85,6 +85,11 @@ public final class GuardManager {
     public static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         Entity attacker = source.getAttacker();
         Guard guard = owned(attacker);
+        if (guard == null && attacker instanceof ServerPlayerEntity player) {
+            Guard pending = guards.get(player.getGameProfile().name());
+            if (pending != null && pending.uuid == null
+                && VexBotAdapter.isBot(player.getEntityWorld().getServer(), pending.name)) return false;
+        }
         if (guard == null) return true;
         // VexBot can auto-target; a guard may damage only its squad's explicitly chosen target.
         return victim.getUuid().equals(guard.squad.target) && now < guard.squad.targetUntil;
@@ -134,13 +139,15 @@ public final class GuardManager {
             else if (existing != null && !active) retire(existing);
         }
         int budget = SPAWNS_PER_TICK;
+        int removalBudget = 8;
         for (Squad squad : new ArrayList<>(squads.values())) {
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
             if (owner == null || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !holding(owner)
                 || disarmed.contains(squad.owner)) retire(squad);
             if (squad.retiring) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
-                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                    if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                        removalBudget--;
                         LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
                     }
                 }
@@ -154,7 +161,8 @@ public final class GuardManager {
             if (squad.members.size() > config.count()) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
                     if (squad.members.size() <= config.count()) break;
-                    if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                    if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
+                        removalBudget--;
                         LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(guard);
                     }
                 }

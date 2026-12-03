@@ -213,7 +213,7 @@ def main():
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             # Owner damage requests both real splash potions, not direct effects.
-            command('damage NullTester 17 minecraft:generic', 'Damaged NullTester')
+            command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
             expect('threw turtle master for NullTester', 30)
             expect('threw healing for NullTester', 30)
             # Damage by the owner orders their squad to retaliate/assist.
