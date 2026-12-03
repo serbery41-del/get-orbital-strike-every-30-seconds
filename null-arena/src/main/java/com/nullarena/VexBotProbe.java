@@ -18,7 +18,7 @@ final class VexBotProbe {
             || server.getPlayerManager().getPlayer(name) != null || VexBotAdapter.isBot(server, name)) {
             source.sendError(Text.literal("Probe refused existing or invalid name.")); return 0;
         }
-        if (!VexBotAdapter.spawnBot(server, name, source.getPosition(), source.getRotation().y, null)) {
+        if (!VexBotAdapter.spawnBot(server, name, source.getPosition(), source.getRotation().y, "")) {
             source.sendError(Text.literal("Probe spawn rejected by VexBot.")); return 0;
         }
         ServerPlayerEntity bot = VexBotAdapter.resolveBot(server, name);
