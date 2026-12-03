@@ -6,6 +6,8 @@ const client = mc.createClient({
   version: '1.21.11', auth: 'offline'
 });
 const tntId = require('minecraft-data')('1.21.11').entitiesByName.tnt.id;
+// Vanilla clients answer Fabric's configuration ping; minecraft-protocol does not.
+client.on('ping', packet => client.write('pong', {id: packet.id}));
 client.on('connect', () => console.log('TEST_CLIENT_CONNECT'));
 client.on('state', (state) => console.log('TEST_CLIENT_STATE', state));
 client.on('disconnect', packet => console.log('TEST_DISCONNECT', JSON.stringify(packet)));
