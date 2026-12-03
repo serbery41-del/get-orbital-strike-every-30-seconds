@@ -1,0 +1,183 @@
+package com.orbitalcannon;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.entity.TntEntity;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
+
+/** All state is accessed on the server thread. No client-side components are needed. */
+public final class OrbitalCannonMod implements ModInitializer {
+    private static final int TICKS_PER_SECOND = 20;
+    private static final int WARNING_TICKS = 3 * TICKS_PER_SECOND;
+    private static final int DEFAULT_INTERVAL = 30 * TICKS_PER_SECOND;
+    private static final int MAX_INTERVAL_SECONDS = Integer.MAX_VALUE / TICKS_PER_SECOND;
+
+    private enum Mode { STAB, NUKE }
+
+    private record Strike(ServerWorld world, double x, double y, double z,
+                          Mode mode, long fireAtTick) { }
+
+    private final List<Strike> pending = new ArrayList<>();
+    private final Map<UUID, Long> warningUntil = new HashMap<>();
+    private boolean enabled = true;
+    private boolean hud = true;
+    private Mode mode = Mode.STAB;
+    private int intervalTicks = DEFAULT_INTERVAL;
+    private int ticksUntilLock = DEFAULT_INTERVAL;
+    private long tick;
+
+    @Override
+    public void onInitialize() {
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> reset());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> reset());
+        ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+            dispatcher.register(CommandManager.literal("orbitalcannon")
+                .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                .then(CommandManager.literal("toggle").executes(context -> toggle(context.getSource())))
+                .then(CommandManager.literal("interval")
+                    .then(CommandManager.argument("seconds", IntegerArgumentType.integer(5, MAX_INTERVAL_SECONDS))
+                        .executes(context -> setInterval(context.getSource(),
+                            IntegerArgumentType.getInteger(context, "seconds")))))
+                .then(CommandManager.literal("mode")
+                    .then(CommandManager.literal("stab")
+                        .executes(context -> setMode(context.getSource(), Mode.STAB)))
+                    .then(CommandManager.literal("nuke")
+                        .executes(context -> setMode(context.getSource(), Mode.NUKE))))
+                .then(CommandManager.literal("hud").executes(context -> toggleHud(context.getSource())))));
+    }
+
+    private void reset() {
+        pending.clear();
+        warningUntil.clear();
+        enabled = true;
+        hud = true;
+        mode = Mode.STAB;
+        intervalTicks = DEFAULT_INTERVAL;
+        ticksUntilLock = intervalTicks;
+        tick = 0;
+    }
+
+    private void onServerTick(MinecraftServer server) {
+        tick++;
+        if (!enabled) return;
+
+        for (Iterator<Strike> it = pending.iterator(); it.hasNext();) {
+            Strike strike = it.next();
+            if (tick >= strike.fireAtTick()) {
+                dropPayload(strike);
+                it.remove();
+            }
+        }
+        warningUntil.entrySet().removeIf(entry -> entry.getValue() <= tick);
+
+        if (--ticksUntilLock <= 0) {
+            lockOn(server);
+            ticksUntilLock = intervalTicks;
+        }
+        if (hud && tick % TICKS_PER_SECOND == 0) {
+            int seconds = 1 + (ticksUntilLock - 1) / TICKS_PER_SECOND;
+            for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                if (!warningUntil.containsKey(player.getUuid())) {
+                    player.sendMessage(Text.literal("Orbital cannon: " + seconds + "s until lock-on"), true);
+                }
+            }
+        }
+    }
+
+    private void lockOn(MinecraftServer server) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (player.isCreative() || player.isSpectator()) continue;
+            ServerWorld world = player.getServerWorld();
+            double x = player.getX(), y = player.getY(), z = player.getZ();
+            pending.add(new Strike(world, x, y, z, mode, tick + WARNING_TICKS));
+            warningUntil.put(player.getUuid(), tick + WARNING_TICKS);
+            player.sendMessage(Text.literal(String.format(Locale.ROOT,
+                "⚠ ORBITAL CANNON LOCKED: [%.1f, %.1f] — 3s TO IMPACT", x, z)), true);
+            world.playSound(null, x, y, z, SoundEvents.BLOCK_PISTON_EXTEND, SoundCategory.BLOCKS, 1.0f, 1.0f);
+            world.playSound(null, x, y, z, SoundEvents.BLOCK_DISPENSER_DISPENSE, SoundCategory.BLOCKS, 1.0f, 1.0f);
+        }
+    }
+
+    private void dropPayload(Strike strike) {
+        double spawnY = Math.min(strike.y() + 50.0, strike.world().getTopYInclusive() - 1.0);
+        int travelTicks = estimateFallTicks(Math.max(0.0, spawnY - strike.y()));
+        int count = strike.mode() == Mode.STAB ? 18 : 24;
+        for (int i = 0; i < count; i++) {
+            TntEntity tnt = new TntEntity(strike.world(), strike.x(), spawnY, strike.z(), null);
+            double vx = 0, vz = 0;
+            if (strike.mode() == Mode.NUKE) {
+                // Three evenly spaced rings; in an unobstructed fall they spread across the surface.
+                double angle = 2.0 * Math.PI * (i % 8) / 8.0 + (i / 8) * Math.PI / 8.0;
+                double speed = 0.16 + 0.14 * (i / 8);
+                vx = Math.cos(angle) * speed;
+                vz = Math.sin(angle) * speed;
+            }
+            tnt.setVelocity(new Vec3d(vx, -2.5, vz));
+            tnt.setFuse(travelTicks + (strike.mode() == Mode.STAB ? i : 0));
+            strike.world().spawnEntity(tnt);
+        }
+    }
+
+    /** Estimate TNT flight in clear air using vanilla gravity and drag, in ticks. */
+    private static int estimateFallTicks(double distance) {
+        double fallen = 0.0;
+        double velocity = 2.5;
+        int ticks = 0;
+        while (fallen < distance && ticks < 80) {
+            velocity += 0.04;
+            fallen += velocity;
+            velocity *= 0.98;
+            ticks++;
+        }
+        return Math.max(1, ticks);
+    }
+
+    private int toggle(ServerCommandSource source) {
+        enabled = !enabled;
+        // Cancel warnings not yet fired. Already spawned vanilla TNT remains in the world.
+        pending.clear();
+        warningUntil.clear();
+        ticksUntilLock = intervalTicks;
+        return reply(source, "Orbital cannon " + (enabled ? "enabled" : "paused") + ".");
+    }
+
+    private int setInterval(ServerCommandSource source, int seconds) {
+        intervalTicks = seconds * TICKS_PER_SECOND;
+        ticksUntilLock = intervalTicks;
+        return reply(source, "Orbital cannon lock-on interval set to " + seconds + " seconds.");
+    }
+
+    private int setMode(ServerCommandSource source, Mode newMode) {
+        mode = newMode;
+        return reply(source, "Orbital cannon mode set to " + mode.name().toLowerCase(Locale.ROOT) + ".");
+    }
+
+    private int toggleHud(ServerCommandSource source) {
+        hud = !hud;
+        return reply(source, "Orbital cannon countdown HUD " + (hud ? "enabled" : "disabled") + ".");
+    }
+
+    private int reply(ServerCommandSource source, String message) {
+        source.sendFeedback(() -> Text.literal(message), true);
+        return 1;
+    }
+}

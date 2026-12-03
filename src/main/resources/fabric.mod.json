@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "orbital_cannon",
+  "version": "${version}",
+  "name": "Orbital TNT Cannon Survival",
+  "description": "A server-side orbital TNT cannon that targets survival and adventure players.",
+  "environment": "server",
+  "entrypoints": {
+    "main": ["com.orbitalcannon.OrbitalCannonMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "fabric-api": ">=0.141.4+1.21.11",
+    "minecraft": "=1.21.11",
+    "java": ">=21"
+  }
+}
