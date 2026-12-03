@@ -135,14 +135,18 @@ def main():
                     # A durable target directly under the locked position verifies actual impact.
                     command('fill -12 99 -12 12 99 12 minecraft:obsidian', 'Successfully filled')
                 command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
-                command('gamemode survival OrbitalTest', 'game mode')
+                process.stdin.write('gamemode survival OrbitalTest\n')
+                process.stdin.flush()
+                command('execute if entity @a[name=OrbitalTest,gamemode=survival] run say TEST_SURVIVAL', 'TEST_SURVIVAL')
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
                 command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
                 command('orbitalcannon interval 5', 'lock-on interval set to 5 seconds.')
                 command('orbitalcannon toggle', 'Orbital cannon enabled.')
                 bot_expect('TEST_WARNING', 30)
                 # Keep the observer stationary and safe; lock-on must survive the mode change.
-                command('gamemode spectator OrbitalTest', 'game mode')
+                process.stdin.write('gamemode spectator OrbitalTest\n')
+                process.stdin.flush()
+                command('execute if entity @a[name=OrbitalTest,gamemode=spectator] run say TEST_SPECTATOR', 'TEST_SPECTATOR')
                 # Keep the locked strike but prevent another lock while packets arrive.
                 command('orbitalcannon interval 300', 'lock-on interval set to 300 seconds.')
                 if mode == 'stab' and difficulty == 'easy':
