@@ -154,6 +154,14 @@ def main():
                     client_lines.put(line)
             threading.Thread(target=collect_client, daemon=True).start()
             client_expect('VANILLA_CLIENT_READY', 60)
+            # Verify public spawn/identity/despawn methods against the real pinned VexBot.
+            command('gamemode spectator NullTester', 'Set NullTester')
+            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawned verified VexBot NUTestBot')
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
+            command('nullguardprobe despawn NullTester', 'Probe refused to remove an unverified bot')
+            command('nullguardprobe despawn NUTestBot', 'Probe removed verified VexBot NUTestBot')
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: false')
+            command('gamemode survival NullTester', 'Set NullTester')
             command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
             while not client_lines.empty():
                 client_lines.get_nowait()
@@ -170,13 +178,6 @@ def main():
             command('execute as NullTester run null totem', 'Gave Totem of Null')
             command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
-            # Verify public spawn/identity/despawn methods against the real pinned VexBot.
-            command('gamemode spectator NullTester', 'Set NullTester')
-            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawned verified VexBot NUTestBot')
-            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
-            command('nullguardprobe despawn NullTester', 'Probe refused to remove an unverified bot')
-            command('nullguardprobe despawn NUTestBot', 'Probe removed verified VexBot NUTestBot')
-            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: false')
             bot.stdin.write('exit\n'); bot.stdin.flush()
             bot.wait(timeout=10)
             command('stop', 'Stopping the server')
