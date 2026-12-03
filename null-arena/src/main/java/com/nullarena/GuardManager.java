@@ -59,8 +59,9 @@ public final class GuardManager {
         return stack.isOf(Items.TOTEM_OF_UNDYING) && data != null
             && data.copyNbt().getBoolean("null_arena_totem", false);
     }
-    private static boolean holding(ServerPlayerEntity player) {
-        return isNullTotem(player.getMainHandStack()) || isNullTotem(player.getOffHandStack());
+    private static boolean hasTotem(ServerPlayerEntity player) {
+        // Carried inventory, including hotbar and offhand; not ender chests or nested containers.
+        return isNullTotem(player.getOffHandStack()) || player.getInventory().contains(GuardManager::isNullTotem);
     }
     private static Guard owned(Entity entity) {
         if (!(entity instanceof ServerPlayerEntity player)) return null;
@@ -146,8 +147,8 @@ public final class GuardManager {
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
             if (VexBotAdapter.isBot(server, player.getGameProfile().name())) continue;
-            if (!holding(player)) disarmed.remove(player.getUuid());
-            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive() && holding(player)
+            if (!hasTotem(player)) disarmed.remove(player.getUuid());
+            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive() && hasTotem(player)
                 && !disarmed.contains(player.getUuid());
             Squad existing = squads.get(player.getUuid());
             if (existing == null && active) squads.put(player.getUuid(), new Squad(player.getUuid()));
@@ -157,7 +158,7 @@ public final class GuardManager {
         int removalBudget = 8;
         for (Squad squad : new ArrayList<>(squads.values())) {
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
-            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !holding(owner)
+            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !hasTotem(owner)
                 || disarmed.contains(squad.owner)) retire(squad);
             if (squad.retiring) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
@@ -191,11 +192,7 @@ public final class GuardManager {
     }
     private static void initialize(MinecraftServer server, Guard guard, ServerPlayerEntity bot) {
         // Equipment is supplied only after the VexBot identity and UUID are verified.
-        bot.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        bot.equipStack(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-        bot.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-        bot.equipStack(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-        bot.equipStack(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        NullEquipment.equip(bot);
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
         if (owner != null) {
             VexBotAdapter.follow(guard.name, owner.getGameProfile().name());

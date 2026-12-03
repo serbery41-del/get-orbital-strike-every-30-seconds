@@ -1,0 +1,59 @@
+package com.nullarena;
+
+import net.minecraft.block.entity.BannerPatterns;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.BannerPatternsComponent;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.equipment.trim.ArmorTrim;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterials;
+import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.DyeColor;
+
+/** Vanilla-compatible NULL soldier kit based on the Unstable Universe wiki. */
+final class NullEquipment {
+    private NullEquipment() { }
+    static void equip(ServerPlayerEntity bot) {
+        bot.equipStack(EquipmentSlot.MAINHAND, sword(bot));
+        bot.equipStack(EquipmentSlot.OFFHAND, shield(bot));
+        bot.equipStack(EquipmentSlot.HEAD, armor(bot, Items.NETHERITE_HELMET));
+        bot.equipStack(EquipmentSlot.CHEST, armor(bot, Items.NETHERITE_CHESTPLATE));
+        bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS));
+        bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS));
+    }
+    private static ItemStack armor(ServerPlayerEntity bot, Item item) {
+        var registries = bot.getEntityWorld().getRegistryManager();
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponentTypes.TRIM, new ArmorTrim(registries.getEntryOrThrow(ArmorTrimMaterials.NETHERITE),
+            registries.getEntryOrThrow(ArmorTrimPatterns.FLOW)));
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.PROTECTION), 4);
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.UNBREAKING), 3);
+        return stack;
+    }
+    private static ItemStack sword(ServerPlayerEntity bot) {
+        var registries = bot.getEntityWorld().getRegistryManager();
+        ItemStack stack = new ItemStack(Items.NETHERITE_SWORD);
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.SHARPNESS), 3);
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.UNBREAKING), 3);
+        return stack;
+    }
+    private static ItemStack shield(ServerPlayerEntity bot) {
+        var registries = bot.getEntityWorld().getRegistryManager();
+        ItemStack stack = new ItemStack(Items.SHIELD);
+        stack.set(DataComponentTypes.BASE_COLOR, DyeColor.LIGHT_GRAY);
+        stack.set(DataComponentTypes.BANNER_PATTERNS, new BannerPatternsComponent.Builder()
+            .add(registries.getEntryOrThrow(BannerPatterns.BRICKS), DyeColor.BLACK)
+            .add(registries.getEntryOrThrow(BannerPatterns.GRADIENT), DyeColor.BLACK)
+            .add(registries.getEntryOrThrow(BannerPatterns.GRADIENT_UP), DyeColor.BLACK)
+            .add(registries.getEntryOrThrow(BannerPatterns.STRIPE_DOWNRIGHT), DyeColor.BLACK)
+            .add(registries.getEntryOrThrow(BannerPatterns.CIRCLE), DyeColor.WHITE)
+            .add(registries.getEntryOrThrow(BannerPatterns.CURLY_BORDER), DyeColor.BLACK).build());
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.UNBREAKING), 3);
+        stack.addEnchantment(registries.getEntryOrThrow(Enchantments.MENDING), 1);
+        return stack;
+    }
+}

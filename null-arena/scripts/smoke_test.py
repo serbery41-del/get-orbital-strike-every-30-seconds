@@ -191,6 +191,15 @@ def main():
             command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
             one = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
             command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            # A stored totem keeps this same VexBot alive; hands are not required.
+            command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
+            command('item replace entity NullTester weapon.offhand with minecraft:air', 'Replaced')
+            time.sleep(2)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            command('item replace entity NullTester weapon.offhand from entity NullTester inventory.9', 'Replaced')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            command('data get entity ' + one, 'minecraft:netherite_chestplate')
+            command('data get entity ' + one, 'minecraft:shield')
             helper = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port), 'NullHelper'],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                       text=True, bufsize=1)

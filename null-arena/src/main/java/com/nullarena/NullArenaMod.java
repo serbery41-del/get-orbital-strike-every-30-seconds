@@ -177,7 +177,7 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                         context.getSource().sendFeedback(() -> Text.literal(
-                            "Gave Totem of Null. Hold it to summon guards."), false);
+                            "Gave Totem of Null. Keep it in your inventory to summon guards."), false);
                         return 1;
                     }))
                 .then(CommandManager.literal("botcheck")
