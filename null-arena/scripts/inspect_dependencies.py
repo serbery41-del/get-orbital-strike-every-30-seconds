@@ -38,6 +38,10 @@ for project in PROJECTS:
             print('::notice title=VexBot public API::' + result.stdout.strip().replace('%', '%25').replace('\n', '%0A'))
             detail = subprocess.run(['javap', '-c', '-p', '-classpath', str(jar_path), 'vexbot.api.VexBotApi'],
                                     check=True, text=True, capture_output=True)
+            for clazz in ('vexbot.bot.BotManager',):
+                summary = subprocess.run(['javap', '-public', '-classpath', str(jar_path), clazz],
+                                         check=True, text=True, capture_output=True).stdout
+                print('::notice title=VexBot manager API::' + summary[-14000:].replace('%', '%25').replace('\n', '%0A'))
             for name in ('spawnBot', 'despawnBot', 'hunt'):
                 marker = ' ' + name + '('
                 pos = detail.stdout.find(marker)
