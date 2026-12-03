@@ -30,9 +30,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.0.0 build/libs/orbital-tnt-cannon-survival-1.0.0.jar \
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          gh release create "v$version" "build/libs/orbital-tnt-cannon-survival-$version.jar" \
             --target "$GITHUB_SHA" \
-            --title "Orbital TNT Cannon Survival 1.0.0" \
+            --title "Orbital TNT Cannon Survival $version" \
             --notes "Server-side Fabric mod for Minecraft 1.21.11. Requires Fabric Loader 0.18.1+, Fabric API 0.141.4+1.21.11 and Java 21. See README for command and TNT physics details."
       - uses: actions/setup-node@v4
         with:
