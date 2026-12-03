@@ -1,10 +1,14 @@
 const mc = require('minecraft-protocol');
 const readline = require('node:readline');
+console.log('TEST_CLIENT_START', process.argv[2]);
 const client = mc.createClient({
   host: '127.0.0.1', port: Number(process.argv[2]), username: 'OrbitalTest',
   version: '1.21.11', auth: 'offline'
 });
 const tntId = require('minecraft-data')('1.21.11').entitiesByName.tnt.id;
+client.on('connect', () => console.log('TEST_CLIENT_CONNECT'));
+client.on('state', (state) => console.log('TEST_CLIENT_STATE', state));
+client.on('disconnect', packet => console.log('TEST_DISCONNECT', JSON.stringify(packet)));
 client.on('login', () => console.log('TEST_CLIENT_READY'));
 client.on('action_bar', packet => {
   if (JSON.stringify(packet.text).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
