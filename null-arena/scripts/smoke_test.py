@@ -16,7 +16,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALLER = 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'
 API = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.4+1.21.11/fabric-api-0.141.4+1.21.11.jar'
-MOD = ROOT / 'build/libs/null-arena-0.1.0-dev.jar'
+MOD = ROOT / 'build/libs/null-arena-0.2.0-dev.jar'
 
 
 def download(url, target):
