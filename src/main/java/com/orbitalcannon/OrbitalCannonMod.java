@@ -33,14 +33,18 @@ public final class OrbitalCannonMod implements ModInitializer {
     private enum Mode { STAB, NUKE }
 
     private enum Difficulty {
-        EASY(12, 16), MEDIUM(18, 24), HARD(30, 40);
+        EASY(36, 48, 2, 11), MEDIUM(90, 120, 3, 17), HARD(360, 480, 5, 29);
 
         private final int stabCount;
         private final int nukeCount;
+        private final int nukeRings;
+        private final int stabFuseSpread;
 
-        Difficulty(int stabCount, int nukeCount) {
+        Difficulty(int stabCount, int nukeCount, int nukeRings, int stabFuseSpread) {
             this.stabCount = stabCount;
             this.nukeCount = nukeCount;
+            this.nukeRings = nukeRings;
+            this.stabFuseSpread = stabFuseSpread;
         }
     }
 
@@ -146,14 +150,19 @@ public final class OrbitalCannonMod implements ModInitializer {
             TntEntity tnt = new TntEntity(strike.world(), strike.x(), spawnY, strike.z(), null);
             double vx = 0, vz = 0;
             if (strike.mode() == Mode.NUKE) {
-                // Eight TNT per ring; harder difficulties add outer rings for wider coverage.
-                double angle = 2.0 * Math.PI * (i % 8) / 8.0 + (i / 8) * Math.PI / 8.0;
-                double speed = 0.16 + 0.14 * (i / 8);
+                // Keep the same number of rings and increase density, not velocity.
+                int perRing = count / strike.difficulty().nukeRings;
+                int ring = i / perRing;
+                double angle = 2.0 * Math.PI * (i % perRing) / perRing + ring * Math.PI / perRing;
+                double speed = 0.16 + 0.14 * ring;
                 vx = Math.cos(angle) * speed;
                 vz = Math.sin(angle) * speed;
             }
             tnt.setVelocity(new Vec3d(vx, -2.5, vz));
-            tnt.setFuse(travelTicks + (strike.mode() == Mode.STAB ? i : 0));
+            // Distribute the larger payload over the same short stagger window.
+            int offset = strike.mode() == Mode.STAB
+                ? i * strike.difficulty().stabFuseSpread / (count - 1) : 0;
+            tnt.setFuse(travelTicks + offset);
             strike.world().spawnEntity(tnt);
         }
     }

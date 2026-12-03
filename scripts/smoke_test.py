@@ -117,8 +117,8 @@ def main():
             command('orbitalcannon toggle', 'Orbital cannon enabled.')
             command('orbitalcannon toggle', 'Orbital cannon paused.')
             for mode, difficulty, count in [
-                    ('stab', 'easy', 12), ('stab', 'medium', 18), ('stab', 'hard', 30),
-                    ('nuke', 'easy', 16), ('nuke', 'medium', 24), ('nuke', 'hard', 40)]:
+                    ('stab', 'easy', 36), ('stab', 'medium', 90), ('stab', 'hard', 360),
+                    ('nuke', 'easy', 48), ('nuke', 'medium', 120), ('nuke', 'hard', 480)]:
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
                 command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
                 command('orbitalcannon toggle', 'Orbital cannon enabled.')
