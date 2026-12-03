@@ -5,6 +5,11 @@ on:
   pull_request:
     paths: ['null-arena/**', '.github/workflows/null-arena.yml']
   workflow_dispatch:
+    inputs:
+      full_capital:
+        description: Run the full destructive capital build on a disposable server
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -33,6 +38,8 @@ jobs:
       - name: Exercise structures and vanilla client on a Fabric server
         working-directory: null-arena
         shell: bash
+        env:
+          NULL_FULL_CAPITAL_TEST: ${{ inputs.full_capital }}
         run: |
           set -o pipefail
           python3 scripts/smoke_test.py 2>&1 | tee /tmp/null-arena-test.log || {

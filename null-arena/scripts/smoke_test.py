@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise prototype structures on a real disposable Fabric 1.21.11 server."""
 import pathlib
+import os
 import json
 import hashlib
 import queue
@@ -63,7 +64,7 @@ def main():
             if actual != file['hashes']['sha512']:
                 raise RuntimeError('Artifact checksum mismatch: ' + project)
             print('Using official', project, version, flush=True)
-        server = subprocess.Popen(['java', '-Xmx1G', '-jar', 'fabric-server-launch.jar', 'nogui'],
+        server = subprocess.Popen(['java', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'],
                                   cwd=path, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         lines = queue.Queue()
@@ -133,6 +134,12 @@ def main():
             time.sleep(3)
             command('execute if block -176 64 416 minecraft:air run say TEST_CAPITAL_CLEARED', 'TEST_CAPITAL_CLEARED')
             command('null landmark cancel', 'Capital build cancelled')
+            if os.environ.get('NULL_FULL_CAPITAL_TEST', '').lower() == 'true':
+                command('execute in minecraft:overworld positioned 0 64 400 run null landmark spawn', 'DESTRUCTIVE: building Blue NULL Capital')
+                expect('Blue NULL Capital construction complete;', 1200)
+                command('execute if block -26 260 583 minecraft:prismarine_bricks run say TEST_CAPITAL_SPIRE', 'TEST_CAPITAL_SPIRE')
+                command('execute if block -26 160 583 minecraft:dark_prismarine run say TEST_CAPITAL_BODY', 'TEST_CAPITAL_BODY')
+
             bot = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port)],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, bufsize=1)
