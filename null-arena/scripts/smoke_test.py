@@ -152,6 +152,7 @@ def main():
             client_expect('VANILLA_ANVIL_FALLING', 30)
             command('null botcheck NullTester', 'VexBot identity NullTester: false')
             command('execute as NullTester run null totem', 'Gave Totem of Null')
+            command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
             # Exercise the identity adapter against a real VexBot, not just an ordinary player.
             command('gamemode spectator NullTester', 'Set NullTester')

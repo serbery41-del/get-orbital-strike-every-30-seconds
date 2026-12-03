@@ -16,7 +16,7 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 
 ### Totem and VexBot identity groundwork
 
-`/null totem` gives a named, marked vanilla Totem of Undying. It does **not** summon guardians or implement special pop effects yet. `/null botcheck <name>` checks VexBot's public bot identity API, without changing or killing the named player. Essential VexBot API method signatures are checked at server startup.
+`/null totem` gives a named, marked vanilla Totem of Undying with Curse of Vanishing. It does **not** summon guardians or implement special pop effects yet. `/null botcheck <name>` checks VexBot's public bot identity API, without changing or killing the named player. Essential VexBot API method signatures are checked at server startup.
 
 ### Guard settings (guardian spawning is not implemented yet)
 

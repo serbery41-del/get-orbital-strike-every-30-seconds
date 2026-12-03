@@ -18,6 +18,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.FallingBlockEntity;
+import net.minecraft.enchantment.Enchantments;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
 import net.minecraft.nbt.NbtCompound;
@@ -66,12 +67,13 @@ public final class NullArenaMod implements ModInitializer {
         return rod;
     }
 
-    private static ItemStack makeNullTotem() {
+    private static ItemStack makeNullTotem(ServerPlayerEntity player) {
         ItemStack totem = new ItemStack(Items.TOTEM_OF_UNDYING);
         NbtCompound marker = new NbtCompound();
         marker.putBoolean("null_arena_totem", true);
         totem.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
         totem.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Totem of Null"));
+        totem.addEnchantment(player.getEntityWorld().getRegistryManager().getEntryOrThrow(Enchantments.VANISHING_CURSE), 1);
         return totem;
     }
 
@@ -169,7 +171,7 @@ public final class NullArenaMod implements ModInitializer {
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> {
                         ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-                        if (!player.getInventory().insertStack(makeNullTotem())) {
+                        if (!player.getInventory().insertStack(makeNullTotem(player))) {
                             context.getSource().sendError(Text.literal("Inventory is full."));
                             return 0;
                         }
