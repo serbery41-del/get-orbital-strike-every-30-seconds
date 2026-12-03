@@ -33,7 +33,6 @@ public final class GuardManager {
     private static final long PENDING_TIMEOUT = 20 * 60;
     private static final Map<UUID, Squad> squads = new LinkedHashMap<>();
     private static final Map<String, Guard> guards = new LinkedHashMap<>();
-    private static final java.util.Set<UUID> disarmed = new java.util.HashSet<>();
     private static long now;
     private static GuardJournal journal;
 
@@ -88,7 +87,6 @@ public final class GuardManager {
 
     /** Called from the death-protection mixin only after the marked stack was consumed. */
     public static void popped(ServerPlayerEntity owner) {
-        disarmed.add(owner.getUuid());
         Squad squad = squads.get(owner.getUuid());
         if (squad != null) { retire(squad); LOG.info("Totem popped for {}; retiring their guards", owner.getGameProfile().name()); }
     }
@@ -147,9 +145,7 @@ public final class GuardManager {
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
             if (VexBotAdapter.isBot(server, player.getGameProfile().name())) continue;
-            if (!hasTotem(player)) disarmed.remove(player.getUuid());
-            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive() && hasTotem(player)
-                && !disarmed.contains(player.getUuid());
+            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive() && hasTotem(player);
             Squad existing = squads.get(player.getUuid());
             if (existing == null && active) squads.put(player.getUuid(), new Squad(player.getUuid()));
             else if (existing != null && !active) retire(existing);
@@ -158,8 +154,7 @@ public final class GuardManager {
         int removalBudget = 8;
         for (Squad squad : new ArrayList<>(squads.values())) {
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
-            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !hasTotem(owner)
-                || disarmed.contains(squad.owner)) retire(squad);
+            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !hasTotem(owner)) retire(squad);
             if (squad.retiring) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
                     if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
@@ -252,6 +247,6 @@ public final class GuardManager {
         for (Guard guard : new ArrayList<>(guards.values())) {
             if (verified(server, guard) != null) VexBotAdapter.despawnBot(server, guard.name);
         }
-        guards.clear(); squads.clear(); disarmed.clear(); now = 0; journal = null;
+        guards.clear(); squads.clear(); now = 0; journal = null;
     }
 }

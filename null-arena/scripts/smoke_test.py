@@ -234,12 +234,18 @@ def main():
             if health <= 3: raise RuntimeError('Healing splash did not heal the holder: ' + str(health))
             # Damage by the owner orders their squad to retaliate/assist.
             command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
+            # A spare in the backpack must not prevent retirement on pop, but rearms after cleanup.
+            command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
             # A lethal hit pops only the first owner's marked totem.
             time.sleep(2)
             command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
             expect('Guard ' + one + ' removed for ', 30)
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            replacement = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            assert replacement != one
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            expect('Guard ' + replacement + ' removed for ', 30)
             command('null guards enabled false', 'Null guards disabled')
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
@@ -254,6 +260,14 @@ def main():
             expect('Anvil strike spawned 45/45 falling blocks', 40)
             client_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
             client_expect('VANILLA_ANVIL_FALLING', 30)
+            # Fire a real owned pearl toward an overhead obstruction and observe the teleport.
+            command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            command('fill -1 125 1 1 125 35 minecraft:obsidian', 'Successfully filled')
+            command('execute as NullTester run null pearl fire', 'Pearl cannon fired')
+            command('execute as NullTester run null pearl fire', 'Pearl cannon is cooling down')
+            client_expect('VANILLA_TELEPORT_CONFIRMED', 15)
+            command('execute unless entity @e[type=minecraft:ender_pearl] run say TEST_PEARL_IMPACT', 'TEST_PEARL_IMPACT')
             command('null botcheck NullTester', 'VexBot identity NullTester: false')
             command('execute as NullTester run null totem', 'Gave Totem of Null')
             command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')

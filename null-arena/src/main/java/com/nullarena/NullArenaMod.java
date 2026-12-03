@@ -193,6 +193,9 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                     })))
+                .then(CommandManager.literal("pearl")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource()))))
                 .then(CommandManager.literal("anvil")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> StructureBuilder.start(context.getSource(), false))
@@ -232,9 +235,10 @@ public final class NullArenaMod implements ModInitializer {
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(GuardManager::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(GuardManager::afterDamage);
-        ServerLifecycleEvents.SERVER_STOPPING.register(GuardManager::stop);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { PearlCannon.stop(); GuardManager.stop(server); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             GuardManager.tick(server, config);
+            PearlCannon.tick(server);
             ticks++;
             StructureBuilder.tick(server);
             CapitalBuilder.tick();
