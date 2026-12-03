@@ -155,7 +155,7 @@ def main():
                         charged += 1
                 command('orbitalcannon toggle', 'Orbital cannon paused.')
                 # Check three-dimensional spacing at spawn, not only the total count.
-                min_spacing = 1.20 if mode == 'stab' else 1.45
+                min_spacing = 1.95
                 for i, first in enumerate(positions):
                     for second in positions[i + 1:]:
                         if math.dist(first, second) < min_spacing:

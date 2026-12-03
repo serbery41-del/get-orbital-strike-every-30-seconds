@@ -14,7 +14,7 @@ The installable jar is `build/libs/orbital-tnt-cannon-survival-1.2.0.jar` (not t
 
 ## Behavior
 
-Every 600 server ticks (30 seconds at 20 TPS), the cannon locks the position and dimension of each online non-creative, non-spectator player. It warns that player on the action bar and plays piston and dispenser sounds at the locked position. **60 ticks after lock-on**, the payload is spawned; TNT then needs roughly another second to fall 50 blocks. Thus the requested warning text says “3s TO IMPACT”, but 3 seconds actually means time to payload release, not actual impact. At low TPS all times take longer in real seconds.
+Every 600 server ticks (30 seconds at 20 TPS), the cannon locks the position and dimension of each online non-creative, non-spectator player. It warns that player on the action bar and plays piston and dispenser sounds at the locked position. **60 ticks after lock-on**, the payload is spawned; TNT then needs roughly two more seconds to fall 50 blocks in clear air, making the drop visible. Thus the requested warning text says “3s TO IMPACT”, but 3 seconds actually means time to payload release, not actual impact. At low TPS all times take longer in real seconds.
 
 Difficulty controls the payload for both modes. Medium is the default. Counts are multiplied from the previous difficulty settings:
 
@@ -24,7 +24,7 @@ Difficulty controls the payload for both modes. Medium is the default. Counts ar
 | Medium (5×) | 90 | 120 | 120 |
 | Hard (12×) | 360 | 480 | 240 |
 
-Stab arranges TNT in a compact, spaced vertical stack over the target; near the build ceiling the stack widens as needed. Fuses are distributed over an 11–29 tick stagger window and adjusted for each spawn height. Nuke spreads its TNT across a wider golden-angle disk, with outward velocities. Both modes now spawn TNT at separate positions rather than stacking every entity in one point; stab is no longer an exact single-block column.
+Stab arranges TNT in a compact vertical stack with two blocks between spawn centers; near the build ceiling the stack widens as needed. Fuses are distributed over an 11–29 tick stagger window and adjusted for each spawn height. Nuke spreads its TNT across a wider golden-angle disk, with about two blocks or more between spawn centers and outward velocities. Both modes launch downward at one block per tick initially, so players can see the TNT fall. Both modes now spawn TNT at separate positions rather than stacking every entity in one point; stab is no longer an exact single-block column.
 
 Wither mode rains ownerless, charged **blue wither skulls** in a spaced disk from the same altitude. They fly downward and explode on collision rather than using TNT fuses; missed loaded skulls tracked by the mod are discarded after 200 server ticks, even while paused. Skulls can damage entities and break terrain, including some blocks resistant to TNT. Actual damage depends on collision, vanilla game rules, and protection mods; this is not a literal redstone cannon or a guarantee that every block will break.
 

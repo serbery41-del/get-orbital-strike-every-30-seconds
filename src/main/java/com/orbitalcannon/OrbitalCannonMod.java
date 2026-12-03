@@ -31,8 +31,8 @@ public final class OrbitalCannonMod implements ModInitializer {
     private static final int WARNING_TICKS = 3 * TICKS_PER_SECOND;
     private static final int DEFAULT_INTERVAL = 30 * TICKS_PER_SECOND;
     private static final int SKULL_LIFETIME_TICKS = 200;
-    private static final double TNT_SPACING = 1.25;
-    private static final double SPIRAL_SPACING = 1.5;
+    private static final double TNT_SPACING = 2.0;
+    private static final double SPIRAL_SPACING = 2.0;
     private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
     private static final int MAX_INTERVAL_SECONDS = Integer.MAX_VALUE / TICKS_PER_SECOND;
 
@@ -176,7 +176,7 @@ public final class OrbitalCannonMod implements ModInitializer {
         // instead of putting multiple TNT in the same capped vertical position.
         int availableLayers = Math.max(1, (int) Math.floor(Math.max(0, topY - strike.y()) / TNT_SPACING) + 1);
         int columns = (count + availableLayers - 1) / availableLayers;
-        int width = Math.max(4, (int) Math.ceil(Math.sqrt(columns)));
+        int width = Math.max(6, (int) Math.ceil(Math.sqrt(columns)));
         int layerSize = width * width;
         for (int i = 0; i < count; i++) {
             double x, y, z, vx = 0, vz = 0;
@@ -197,7 +197,7 @@ public final class OrbitalCannonMod implements ModInitializer {
                 vz = Math.sin(angle) * speed;
             }
             TntEntity tnt = new TntEntity(strike.world(), x, y, z, null);
-            tnt.setVelocity(new Vec3d(vx, -2.5, vz));
+            tnt.setVelocity(new Vec3d(vx, -1.0, vz));
             int travelTicks = estimateFallTicks(Math.max(0.0, y - strike.y()));
             int offset = strike.mode() == Mode.STAB
                 ? i * strike.difficulty().stabFuseSpread / (count - 1) : 0;
@@ -226,7 +226,7 @@ public final class OrbitalCannonMod implements ModInitializer {
     /** Estimate TNT flight in clear air using vanilla gravity and drag, in ticks. */
     private static int estimateFallTicks(double distance) {
         double fallen = 0.0;
-        double velocity = 2.5;
+        double velocity = 1.0;
         int ticks = 0;
         while (fallen < distance && ticks < 80) {
             velocity += 0.04;
