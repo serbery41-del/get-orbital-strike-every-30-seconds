@@ -36,6 +36,16 @@ for project in PROJECTS:
             result = subprocess.run(['javap', '-public', '-classpath', str(jar_path), 'vexbot.api.VexBotApi'],
                                     check=True, text=True, capture_output=True)
             print('::notice title=VexBot public API::' + result.stdout.strip().replace('%', '%25').replace('\n', '%0A'))
+            detail = subprocess.run(['javap', '-c', '-p', '-classpath', str(jar_path), 'vexbot.api.VexBotApi'],
+                                    check=True, text=True, capture_output=True)
+            for name in ('spawnBot', 'despawnBot', 'hunt'):
+                marker = ' ' + name + '('
+                pos = detail.stdout.find(marker)
+                if pos < 0:
+                    raise RuntimeError('API method not found: ' + name)
+                end = detail.stdout.find('\n  public ', pos)
+                snippet = detail.stdout[pos:end if end >= 0 else None].strip()
+                print('::notice title=VexBot '+name+' bytecode::' + snippet.replace('%', '%25').replace('\n', '%0A'))
     print('::notice title=Verified dependency metadata::' + json.dumps({
         'project': project, 'version_number': latest['version_number'], 'id': metadata['id'],
         'mod_version': metadata['version'], 'depends': metadata.get('depends', {}),
