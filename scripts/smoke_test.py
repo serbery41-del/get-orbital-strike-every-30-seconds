@@ -135,7 +135,9 @@ def main():
                 while not bot_lines.empty():
                     bot_lines.get_nowait()
                 # Keep the real observer in survival so its chunks keep ticking.
-                command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+                process.stdin.write('fill -20 99 -20 20 99 20 minecraft:obsidian\n')
+                process.stdin.flush()
+                command('execute if block 0 99 0 minecraft:obsidian run say TEST_PAD_READY', 'TEST_PAD_READY')
                 command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
                 command('execute if entity @a[name=OrbitalTest,gamemode=survival] run say TEST_SURVIVAL', 'TEST_SURVIVAL')
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
@@ -201,7 +203,9 @@ def main():
             time.sleep(1)
             while not bot_lines.empty():
                 bot_lines.get_nowait()
-            command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+            process.stdin.write('fill -20 99 -20 20 99 20 minecraft:obsidian\n')
+            process.stdin.flush()
+            command('execute if block 0 99 0 minecraft:obsidian run say TEST_AUTO_PAD_READY', 'TEST_AUTO_PAD_READY')
             command('tp OrbitalTest 0.5 100 0.5', 'Teleported OrbitalTest')
             command('orbitalcannon mode stab', 'mode set to stab')
             command('orbitalcannon difficulty easy', 'difficulty set to easy')
