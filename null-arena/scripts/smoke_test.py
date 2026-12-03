@@ -3,6 +3,7 @@
 import pathlib
 import queue
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -27,7 +28,10 @@ def main():
         subprocess.run(['java', '-jar', 'installer.jar', 'server', '-mcversion', '1.21.11',
                         '-loader', '0.18.6', '-downloadMinecraft'], cwd=path, check=True, timeout=180)
         (path / 'eula.txt').write_text('eula=true\n')
-        (path / 'server.properties').write_text('online-mode=false\nserver-port=0\nspawn-protection=0\n')
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\n')
         (path / 'mods').mkdir()
         download(API, path / 'mods/fabric-api.jar')
         shutil.copy2(MOD, path / 'mods')
@@ -56,6 +60,20 @@ def main():
             print('TEST COMMAND:', cmd, flush=True)
             server.stdin.write(cmd + '\n'); server.stdin.flush()
             expect(expected)
+        bot = None
+        client_lines = queue.Queue()
+        def client_expect(text, timeout=30):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = client_lines.get(timeout=1)
+                except queue.Empty:
+                    if bot.poll() is not None:
+                        raise RuntimeError('Vanilla client exited waiting for ' + text)
+                    continue
+                if text in line:
+                    return
+            raise TimeoutError('Vanilla client did not receive ' + text)
         try:
             expect('Done (', 180)
             command('forceload add -32 -32 144 64', 'Marked')
@@ -68,12 +86,34 @@ def main():
             expect('Blue NULL Capital construction complete.')
             command('execute if block 96 201 35 minecraft:blue_concrete run say TEST_BLUE_WALL', 'TEST_BLUE_WALL')
             command('execute if block 96 210 25 minecraft:sea_lantern run say TEST_KEEP_LIGHT', 'TEST_KEEP_LIGHT')
+            bot = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port)],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, bufsize=1)
+            def collect_client():
+                for line in bot.stdout:
+                    print('CLIENT:', line, end='', flush=True)
+                    client_lines.put(line)
+            threading.Thread(target=collect_client, daemon=True).start()
+            client_expect('VANILLA_CLIENT_READY', 60)
+            command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            command('execute as NullTester run null anvil rod', 'Aim at a block')
+            # Allow client tracking and player look state to settle before firing.
+            time.sleep(4)
+            bot.stdin.write('use\n'); bot.stdin.flush()
+            expect('Anvil strike spawned 45/45 falling blocks', 40)
+            client_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
+            client_expect('VANILLA_ANVIL_FALLING', 30)
+            bot.stdin.write('exit\n'); bot.stdin.flush()
+            bot.wait(timeout=10)
             command('stop', 'Stopping the server')
             server.wait(timeout=60)
             if server.returncode:
                 raise RuntimeError('Server returned ' + str(server.returncode))
             print('Real-server structure tests passed.', flush=True)
         finally:
+            if bot is not None and bot.poll() is None:
+                bot.kill(); bot.wait()
             if server.poll() is None:
                 server.kill(); server.wait()
 

@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "Null Arena (development)",
   "description": "Work-in-progress standalone Null Arena mod; not release-ready.",
-  "environment": "*",
+  "environment": "server",
   "entrypoints": { "main": ["com.nullarena.NullArenaMod"] },
   "mixins": ["null_arena.mixins.json"],
   "depends": {

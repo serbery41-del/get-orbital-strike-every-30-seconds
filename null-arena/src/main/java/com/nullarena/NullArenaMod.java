@@ -9,39 +9,37 @@ import com.nullarena.mixin.FallingBlockEntityInvoker;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.Item;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.NbtComponent;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.item.Items;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Development slice: an independent, manually targeted anvil cannon. */
 public final class NullArenaMod implements ModInitializer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("null_arena");
     private static final int LIMIT_PER_TICK = 6;
     private static final int MAX_QUEUED_STRIKES = 4;
     private static final long COOLDOWN = 20L * 30;
     private static final Deque<Strike> strikes = new ArrayDeque<>();
     private static final Map<UUID, Long> cooldowns = new HashMap<>();
     private static long ticks;
-    private static Item anvilRod;
 
     private static final class Strike {
         final ServerWorld world;
@@ -54,12 +52,27 @@ public final class NullArenaMod implements ModInitializer {
         }
     }
 
-    private static final class AnvilRod extends Item {
-        AnvilRod(Settings settings) { super(settings); }
-        @Override
-        public ActionResult use(World world, PlayerEntity user, Hand hand) {
+    private static ItemStack makeRod() {
+        ItemStack rod = new ItemStack(Items.FISHING_ROD);
+        NbtCompound marker = new NbtCompound();
+        marker.putBoolean("null_arena_anvil_rod", true);
+        rod.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
+        rod.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Anvil Cannon Rod"));
+        return rod;
+    }
+
+    private static boolean isAnvilRod(ItemStack stack) {
+        NbtComponent data = stack.get(DataComponentTypes.CUSTOM_DATA);
+        return stack.isOf(Items.FISHING_ROD) && data != null
+            && data.copyNbt().getBoolean("null_arena_anvil_rod", false);
+    }
+
+    @Override
+    public void onInitialize() {
+        UseItemCallback.EVENT.register((user, world, hand) -> {
+            if (!isAnvilRod(user.getStackInHand(hand))) return ActionResult.PASS;
             if (!(world instanceof ServerWorld serverWorld) || !(user instanceof ServerPlayerEntity player)) {
-                return ActionResult.SUCCESS;
+                return ActionResult.PASS;
             }
             if (player.isSpectator()) return ActionResult.FAIL;
             long until = cooldowns.getOrDefault(player.getUuid(), 0L);
@@ -84,22 +97,16 @@ public final class NullArenaMod implements ModInitializer {
             }
             strikes.addLast(new Strike(serverWorld, target, y));
             cooldowns.put(player.getUuid(), ticks + COOLDOWN);
-            player.sendMessage(Text.literal("Anvil cannon firing: 45 falling anvils."), true);
+            player.sendMessage(Text.literal("Anvil cannon firing: up to 45 falling anvils."), true);
             return ActionResult.SUCCESS;
-        }
-    }
-
-    @Override
-    public void onInitialize() {
-        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, Identifier.of("null_arena", "anvil_cannon_rod"));
-        anvilRod = Registry.register(Registries.ITEM, key, new AnvilRod(new Item.Settings().registryKey(key).maxCount(1)));
+        });
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
             CommandManager.literal("null").requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                 .then(CommandManager.literal("anvil")
                     .executes(context -> StructureBuilder.start(context.getSource(), false))
                     .then(CommandManager.literal("rod").executes(context -> {
                     ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-                    if (!player.getInventory().insertStack(new ItemStack(anvilRod))) {
+                    if (!player.getInventory().insertStack(makeRod())) {
                         context.getSource().sendError(Text.literal("Inventory is full."));
                         return 0;
                     }
@@ -125,6 +132,7 @@ public final class NullArenaMod implements ModInitializer {
                 Strike strike = strikes.removeFirst();
                 spawnNext(strike);
                 if (strike.index < 45) strikes.addLast(strike);
+                else LOGGER.info("Anvil strike spawned {}/45 falling blocks", strike.spawned);
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); ticks = 0; });

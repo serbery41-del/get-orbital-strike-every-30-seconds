@@ -1,6 +1,6 @@
 # Null Arena implementation plan
 
-This project is an independent mod, not a new mode or release of Orbital TNT Cannon Survival. The current code is only a development slice and has not been tested in gameplay.
+This project is an independent server-side mod for vanilla clients, not a new mode or release of Orbital TNT Cannon Survival. Custom items and guardians must use vanilla-compatible representations. The current code is only a development slice and has not been tested in gameplay.
 
 ## Intended requirements
 
