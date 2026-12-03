@@ -207,7 +207,8 @@ public final class NullArenaMod implements ModInitializer {
                 .then(CommandManager.literal("landmark")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("spawn")
-                    .executes(context -> StructureBuilder.start(context.getSource(), true))))));
+                    .executes(context -> CapitalBuilder.start(context.getSource())))
+                    .then(CommandManager.literal("cancel").executes(context -> CapitalBuilder.cancel(context.getSource()))))));
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
@@ -220,6 +221,7 @@ public final class NullArenaMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ticks++;
             StructureBuilder.tick(server);
+            CapitalBuilder.tick();
             cooldowns.entrySet().removeIf(entry -> entry.getValue() <= ticks);
             for (int i = 0; i < LIMIT_PER_TICK && !strikes.isEmpty(); i++) {
                 Strike strike = strikes.removeFirst();
@@ -236,7 +238,7 @@ public final class NullArenaMod implements ModInitializer {
                 LOGGER.error("Cannot load Null Arena settings; keeping defaults: {}", error.getMessage());
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); CapitalBuilder.stop(); ticks = 0; });
     }
 
     private static void spawnNext(Strike strike) {

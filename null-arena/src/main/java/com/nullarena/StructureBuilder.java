@@ -33,8 +33,10 @@ final class StructureBuilder {
         }
     }
 
+    static boolean isActive() { return active != null; }
+
     static int start(ServerCommandSource source, boolean capital) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        if (active != null) {
+        if (active != null || CapitalBuilder.isActive()) {
             source.sendError(Text.literal("Another Null Arena structure is already being built."));
             return 0;
         }
