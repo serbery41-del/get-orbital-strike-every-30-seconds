@@ -18,9 +18,12 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Bounded, destructive placement of the supplied, converted capital capture. */
 final class CapitalBuilder {
+    private static final Logger LOGGER = LoggerFactory.getLogger("null_arena");
     private static final int WIDTH = 348, LENGTH = 348, HEIGHT = 226;
     private static final int MAX_VISITS_PER_TICK = 12_000;
     private static Template template;
@@ -168,7 +171,11 @@ final class CapitalBuilder {
             }
             if (job.position == total) {
                 job.position = 0;
-                if (++job.chunkX * 16 >= WIDTH) { job.chunkX = 0; job.chunkZ++; }
+                if (++job.chunkX * 16 >= WIDTH) {
+                    job.chunkX = 0; job.chunkZ++;
+                    LOGGER.info("Capital build: completed chunk row {}/{} ({} blocks changed)",
+                        job.chunkZ, (LENGTH + 15) / 16, job.changed);
+                }
                 break; // Avoid generating many chunks in one server tick.
             }
         }

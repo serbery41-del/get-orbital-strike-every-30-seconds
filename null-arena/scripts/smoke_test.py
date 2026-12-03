@@ -34,7 +34,7 @@ def main():
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
-        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\n')
+        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\npause-when-empty-seconds=-1\n')
         (path / 'mods').mkdir()
         download(API, path / 'mods/fabric-api.jar')
         shutil.copy2(MOD, path / 'mods')
