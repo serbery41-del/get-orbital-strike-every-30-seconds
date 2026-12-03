@@ -215,7 +215,8 @@ public final class OrbitalCannonMod implements ModInitializer {
             skull.setPos(strike.x() + radius * Math.cos(angle), spawnY,
                          strike.z() + radius * Math.sin(angle));
             skull.setCharged(true);
-            skull.setVelocityWithAcceleration(new Vec3d(0, -2.0, 0), 0.35);
+            skull.setVelocity(new Vec3d(0, -2.0, 0));
+            skull.accelerationPower = 0.35;
             if (strike.world().spawnEntity(skull)) {
                 skulls.add(new SkullExpiry(skull, tick + SKULL_LIFETIME_TICKS));
             }
