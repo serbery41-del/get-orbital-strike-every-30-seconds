@@ -209,6 +209,15 @@ public final class NullArenaMod implements ModInitializer {
                     .then(CommandManager.literal("spawn")
                     .executes(context -> CapitalBuilder.start(context.getSource())))
                     .then(CommandManager.literal("cancel").executes(context -> CapitalBuilder.cancel(context.getSource()))))));
+        if (Boolean.getBoolean("nullarena.testmode")) {
+            CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
+                CommandManager.literal("nullguardprobe")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("spawn").then(CommandManager.argument("name", StringArgumentType.word())
+                        .executes(c -> VexBotProbe.spawn(c.getSource(), StringArgumentType.getString(c, "name")))))
+                    .then(CommandManager.literal("despawn").then(CommandManager.argument("name", StringArgumentType.word())
+                        .executes(c -> VexBotProbe.despawn(c.getSource(), StringArgumentType.getString(c, "name")))))));
+        }
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
@@ -238,7 +247,7 @@ public final class NullArenaMod implements ModInitializer {
                 LOGGER.error("Cannot load Null Arena settings; keeping defaults: {}", error.getMessage());
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); CapitalBuilder.stop(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); CapitalBuilder.stop(); VexBotProbe.stop(); ticks = 0; });
     }
 
     private static void spawnNext(Strike strike) {

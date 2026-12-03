@@ -64,7 +64,7 @@ def main():
             if actual != file['hashes']['sha512']:
                 raise RuntimeError('Artifact checksum mismatch: ' + project)
             print('Using official', project, version, flush=True)
-        server = subprocess.Popen(['java', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'],
+        server = subprocess.Popen(['java', '-Dnullarena.testmode=true', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'],
                                   cwd=path, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         lines = queue.Queue()
@@ -166,13 +166,13 @@ def main():
             command('execute as NullTester run null totem', 'Gave Totem of Null')
             command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
-            # Exercise the identity adapter against a real VexBot, not just an ordinary player.
+            # Verify public spawn/identity/despawn methods against the real pinned VexBot.
             command('gamemode spectator NullTester', 'Set NullTester')
-            server.stdin.write('execute as NullTester at NullTester run vexbot spawn NUTestBot\nsay TEST_VEX_REQUESTED\n')
-            server.stdin.flush()
-            expect('TEST_VEX_REQUESTED')
-            time.sleep(5)
+            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawned verified VexBot NUTestBot')
             command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
+            command('nullguardprobe despawn NullTester', 'Probe refused to remove an unverified bot')
+            command('nullguardprobe despawn NUTestBot', 'Probe removed verified VexBot NUTestBot')
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: false')
             bot.stdin.write('exit\n'); bot.stdin.flush()
             bot.wait(timeout=10)
             command('stop', 'Stopping the server')

@@ -11,6 +11,9 @@ import net.minecraft.util.math.Vec3d;
 /** Checks the pinned VexBot public extension API without bundling or copying VexBot. */
 public final class VexBotAdapter {
     private static Method isBot;
+    private static Method spawnBot;
+    private static Method despawnBot;
+    private static Method resolveBot;
 
     private VexBotAdapter() { }
 
@@ -18,12 +21,12 @@ public final class VexBotAdapter {
         try {
             Class<?> api = Class.forName("vexbot.api.VexBotApi");
             Method identity = require(api, "isBot", boolean.class, MinecraftServer.class, String.class);
-            require(api, "resolveBot", ServerPlayerEntity.class, MinecraftServer.class, String.class);
-            require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
-            require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
+            Method resolve = require(api, "resolveBot", ServerPlayerEntity.class, MinecraftServer.class, String.class);
+            Method spawn = require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
+            Method despawn = require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
             require(api, "hunt", boolean.class, String.class, String.class);
             require(api, "listBots", List.class);
-            isBot = identity;
+            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn;
         } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Null Arena requires the compatible VexBot 3.2.0 public API; "
                 + "check the installed Fabric jar and version.", error);
@@ -36,6 +39,34 @@ public final class VexBotAdapter {
         if (!Modifier.isStatic(method.getModifiers()) || method.getReturnType() != result)
             throw new NoSuchMethodException("Unexpected signature for " + name);
         return method;
+    }
+
+    public static boolean spawnBot(MinecraftServer server, String name, Vec3d pos, float yaw, String kit) {
+        if (spawnBot == null) throw new IllegalStateException("VexBot API has not been initialized.");
+        try {
+            return (Boolean) spawnBot.invoke(null, server, name, pos, yaw, kit);
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot spawn failed.", error);
+        }
+    }
+
+    public static ServerPlayerEntity resolveBot(MinecraftServer server, String name) {
+        if (resolveBot == null) throw new IllegalStateException("VexBot API has not been initialized.");
+        try {
+            return (ServerPlayerEntity) resolveBot.invoke(null, server, name);
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot lookup failed.", error);
+        }
+    }
+
+    /** Callers must independently verify ownership and UUID before using this kill API. */
+    public static boolean despawnBot(MinecraftServer server, String name) {
+        if (despawnBot == null) throw new IllegalStateException("VexBot API has not been initialized.");
+        try {
+            return (Boolean) despawnBot.invoke(null, server, name);
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot removal failed.", error);
+        }
     }
 
     public static boolean isBot(MinecraftServer server, String name) {
