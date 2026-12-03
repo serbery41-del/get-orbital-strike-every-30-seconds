@@ -46,9 +46,9 @@ final class StructureBuilder {
         }
         BlockPos origin = BlockPos.ofFloored(source.getPosition());
         Direction facing = player == null ? Direction.SOUTH : player.getHorizontalFacing();
-        BlockPos center = origin.offset(facing, capital ? 25 : 17);
-        int radius = capital ? 10 : 5;
-        int height = capital ? 14 : 20;
+        BlockPos center = origin.offset(facing, capital ? 40 : 17);
+        int radius = capital ? 24 : 5;
+        int height = capital ? 31 : 20;
         // Require a completely empty volume: do not silently overwrite blocks, fluids or builds.
         for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
             for (int y = 0; y <= height; y++) {
@@ -133,43 +133,84 @@ final class StructureBuilder {
         return p;
     }
 
+    /** Original, scaled-down interpretation: two roads, houses and a central castle.
+     * The reference is the Overworld NULL capital, not the similarly named Capital City.
+     */
     private static Map<BlockPos, BlockState> capital(BlockPos c) {
         Map<BlockPos, BlockState> p = new LinkedHashMap<>();
-        // Compact original interpretation of the Overworld capital: courtyard, blue walls,
-        // corner towers and a central keep. The gate faces north.
-        for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++)
-            put(p, c, x, 0, z, (Math.abs(x) <= 1 || Math.abs(z) <= 1) ? Blocks.SMOOTH_STONE : Blocks.STONE_BRICKS);
-        for (int y = 1; y <= 6; y++) for (int a = -10; a <= 10; a++) {
-            if (!(Math.abs(a) <= 1 && y <= 3)) put(p, c, a, y, -10, Blocks.BLUE_CONCRETE);
-            put(p, c, a, y, 10, Blocks.BLUE_CONCRETE);
-            put(p, c, -10, y, a, Blocks.BLUE_CONCRETE);
-            put(p, c, 10, y, a, Blocks.BLUE_CONCRETE);
+        // Circular foundations and paths: dark outer road, pale inner road, central avenue.
+        for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) {
+            double r = Math.sqrt(x*x + z*z);
+            if (r > 24.0) continue;
+            Block block = r > 21.0 ? Blocks.DEEPSLATE_BRICKS
+                : (r >= 13 && r <= 15) ? Blocks.SMOOTH_STONE
+                : (Math.abs(x) <= 2 && z < -8) ? Blocks.SMOOTH_STONE
+                : Blocks.STONE_BRICKS;
+            put(p, c, x, 0, z, block);
         }
-        for (int a = -10; a <= 10; a += 2) {
-            put(p, c, a, 7, -10, Blocks.DARK_PRISMARINE);
-            put(p, c, a, 7, 10, Blocks.DARK_PRISMARINE);
-            put(p, c, -10, 7, a, Blocks.DARK_PRISMARINE);
-            put(p, c, 10, 7, a, Blocks.DARK_PRISMARINE);
+        // Low outer parapet and a wide northern entrance, leaving the city open to explore.
+        for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) {
+            double r = Math.sqrt(x*x + z*z);
+            if (r < 23 || r > 24 || (z < 0 && Math.abs(x) <= 3)) continue;
+            put(p, c, x, 1, z, Blocks.DEEPSLATE_BRICK_WALL);
         }
-        for (int cx : new int[]{-8, 8}) for (int cz : new int[]{-8, 8}) {
-            for (int y = 1; y <= 11; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-                if (Math.abs(dx) == 2 || Math.abs(dz) == 2)
-                    put(p, c, cx + dx, y, cz + dz, y % 4 == 0 ? Blocks.LIGHT_BLUE_CONCRETE : Blocks.DEEPSLATE_BRICKS);
+        // Six small houses between the inner and outer roads, each with a walkable doorway.
+        for (int hx : new int[]{-17, 17}) for (int hz : new int[]{-11, 0, 11}) {
+            for (int y = 1; y <= 5; y++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                if (Math.abs(dx) != 3 && Math.abs(dz) != 3) continue;
+                boolean door = dx == (hx < 0 ? 3 : -3) && dz == 0 && y <= 3;
+                if (door) continue;
+                Block wall = (y == 3 && ((Math.abs(dx) == 3 && Math.abs(dz) == 1)
+                    || (Math.abs(dz) == 3 && Math.abs(dx) == 1))) ? Blocks.LIGHT_BLUE_STAINED_GLASS
+                    : (Math.abs(dx) == 3 && Math.abs(dz) == 3) ? Blocks.POLISHED_DEEPSLATE
+                    : Blocks.STONE_BRICKS;
+                put(p, c, hx + dx, y, hz + dz, wall);
             }
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
-                put(p, c, cx + dx, 12, cz + dz, Blocks.BLUE_CONCRETE);
-            put(p, c, cx, 13, cz, Blocks.SEA_LANTERN);
+            for (int y = 6; y <= 9; y++) {
+                int width = 9 - y;
+                for (int dx = -width; dx <= width; dx++) for (int dz = -3; dz <= 3; dz++)
+                    put(p, c, hx + dx, y, hz + dz, y == 9 ? Blocks.LIGHT_BLUE_CONCRETE : Blocks.BLUE_CONCRETE);
+            }
+            put(p, c, hx, 5, hz, Blocks.SEA_LANTERN);
         }
-        for (int y = 1; y <= 8; y++) for (int a = -5; a <= 5; a++) {
-            Block wall = (y >= 3 && y <= 5 && Math.abs(a) == 3) ? Blocks.LIGHT_BLUE_STAINED_GLASS : Blocks.BLUE_CONCRETE;
-            if (!(Math.abs(a) <= 1 && y <= 3)) put(p, c, a, y, -5, wall);
-            put(p, c, a, y, 5, wall);
-            put(p, c, -5, y, a, wall);
-            put(p, c, 5, y, a, wall);
+        // Main keep: hollow nave, blue buttresses, tall windows and an open north doorway.
+        for (int y = 1; y <= 16; y++) for (int a = -8; a <= 8; a++) {
+            boolean doorway = Math.abs(a) <= 2 && y <= 5;
+            Block wall = (Math.abs(a) == 8 || y % 5 == 0) ? Blocks.POLISHED_DEEPSLATE
+                : ((Math.abs(a) == 4 || Math.abs(a) == 5) && y >= 5 && y <= 11)
+                    ? Blocks.LIGHT_BLUE_STAINED_GLASS : Blocks.BLUE_CONCRETE;
+            if (!doorway) put(p, c, a, y, -8, wall);
+            put(p, c, a, y, 8, wall);
+            put(p, c, -8, y, a, wall);
+            put(p, c, 8, y, a, wall);
         }
-        for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++)
-            put(p, c, x, 9, z, Blocks.DARK_PRISMARINE);
-        put(p, c, 0, 10, 0, Blocks.SEA_LANTERN);
+        // Blue stepped roofs and a taller central spire for a recognizable silhouette.
+        for (int y = 17; y <= 22; y++) {
+            int width = 25 - y;
+            for (int x = -width; x <= width; x++) for (int z = -width; z <= width; z++)
+                put(p, c, x, y, z, (y % 2 == 0) ? Blocks.BLUE_CONCRETE : Blocks.DARK_PRISMARINE);
+        }
+        for (int y = 23; y <= 28; y++) {
+            int width = Math.max(0, (28 - y) / 2);
+            for (int x = -width; x <= width; x++) for (int z = -width; z <= width; z++)
+                put(p, c, x, y, z, Blocks.LIGHT_BLUE_CONCRETE);
+        }
+        put(p, c, 0, 29, 0, Blocks.SEA_LANTERN);
+        // Four distinct corner towers and crenellations.
+        for (int tx : new int[]{-8, 8}) for (int tz : new int[]{-8, 8}) {
+            for (int y = 1; y <= 20; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                if (Math.abs(dx) != 2 && Math.abs(dz) != 2) continue;
+                put(p, c, tx + dx, y, tz + dz, y % 5 == 0 ? Blocks.LIGHT_BLUE_CONCRETE : Blocks.DEEPSLATE_BRICKS);
+            }
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                put(p, c, tx + dx, 21, tz + dz, Blocks.BLUE_CONCRETE);
+                if ((Math.abs(dx) == 2 || Math.abs(dz) == 2) && (dx + dz) % 2 == 0)
+                    put(p, c, tx + dx, 22, tz + dz, Blocks.LIGHT_BLUE_CONCRETE);
+            }
+            put(p, c, tx, 23, tz, Blocks.SEA_LANTERN);
+        }
+        // Mark a central meeting table inside the keep, while keeping the entrance open.
+        for (int x = -3; x <= 3; x++) put(p, c, x, 1, 2, Blocks.POLISHED_DEEPSLATE);
         return p;
     }
 }

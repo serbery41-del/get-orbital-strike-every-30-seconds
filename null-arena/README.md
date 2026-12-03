@@ -11,7 +11,7 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 ### Structure prototypes
 
 - `/null anvil` builds a decorative 11×11 orbital-style anvil cannon machine 17 blocks ahead, at the executing player's feet height. It is not yet mechanically linked to the rod.
-- `/null landmark spawn` builds a compact blue 21×21 Overworld-capital-inspired castle 25 blocks ahead, with a north-facing gate, towers, courtyard and keep. This is an original interpretation, not an exact copy. It is not yet registered as a capturable landmark.
+- `/null landmark spawn` builds an original compact blue 49×49 Overworld-NULL-capital-inspired town 40 blocks ahead, with two circular roads, six small houses, an approach avenue, and a central castle with four towers and a spire. This is an original interpretation, not an exact copy. It is not yet registered as a capturable landmark.
 - Both commands require operator level 2; console sources use their execution position and build south. The entire build volume must be clear air, inside the border and height limits, loaded and free of entities. Blocks are placed at up to 100 per tick. If something obstructs or unloads during construction, placement stops; already placed blocks remain. A server shutdown can also leave a partial structure. These prototypes do not force-load chunks or overwrite existing blocks. Build on a flat, cleared area and back up your world.
 
 ### Totem and VexBot identity groundwork

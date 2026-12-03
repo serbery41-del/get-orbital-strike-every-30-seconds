@@ -127,8 +127,11 @@ def main():
             command('execute in minecraft:overworld positioned 0 200 0 run null anvil', 'Build area blocked')
             command('execute in minecraft:overworld positioned 96 200 0 run null landmark spawn', 'Building Blue NULL Capital')
             expect('Blue NULL Capital construction complete.')
-            command('execute if block 96 201 35 minecraft:blue_concrete run say TEST_BLUE_WALL', 'TEST_BLUE_WALL')
-            command('execute if block 96 210 25 minecraft:sea_lantern run say TEST_KEEP_LIGHT', 'TEST_KEEP_LIGHT')
+            command('execute if block 96 201 48 minecraft:blue_concrete run say TEST_BLUE_WALL', 'TEST_BLUE_WALL')
+            command('execute if block 96 229 40 minecraft:sea_lantern run say TEST_KEEP_LIGHT', 'TEST_KEEP_LIGHT')
+            command('execute if block 79 201 26 minecraft:polished_deepslate run say TEST_HOUSE', 'TEST_HOUSE')
+            command('execute if block 96 200 18 minecraft:deepslate_bricks run say TEST_OUTER_ROAD', 'TEST_OUTER_ROAD')
+            command('execute if block 110 200 40 minecraft:smooth_stone run say TEST_INNER_ROAD', 'TEST_INNER_ROAD')
             bot = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port)],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, bufsize=1)
