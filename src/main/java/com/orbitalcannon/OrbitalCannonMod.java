@@ -12,7 +12,9 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
@@ -28,22 +30,26 @@ public final class OrbitalCannonMod implements ModInitializer {
     private static final int TICKS_PER_SECOND = 20;
     private static final int WARNING_TICKS = 3 * TICKS_PER_SECOND;
     private static final int DEFAULT_INTERVAL = 30 * TICKS_PER_SECOND;
+    private static final int SKULL_LIFETIME_TICKS = 200;
+    private static final double TNT_SPACING = 1.25;
+    private static final double SPIRAL_SPACING = 1.5;
+    private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
     private static final int MAX_INTERVAL_SECONDS = Integer.MAX_VALUE / TICKS_PER_SECOND;
 
-    private enum Mode { STAB, NUKE }
+    private enum Mode { STAB, NUKE, WITHER }
 
     private enum Difficulty {
-        EASY(36, 48, 2, 11), MEDIUM(90, 120, 3, 17), HARD(360, 480, 5, 29);
+        EASY(36, 48, 48, 11), MEDIUM(90, 120, 120, 17), HARD(360, 480, 240, 29);
 
         private final int stabCount;
         private final int nukeCount;
-        private final int nukeRings;
+        private final int skullCount;
         private final int stabFuseSpread;
 
-        Difficulty(int stabCount, int nukeCount, int nukeRings, int stabFuseSpread) {
+        Difficulty(int stabCount, int nukeCount, int skullCount, int stabFuseSpread) {
             this.stabCount = stabCount;
             this.nukeCount = nukeCount;
-            this.nukeRings = nukeRings;
+            this.skullCount = skullCount;
             this.stabFuseSpread = stabFuseSpread;
         }
     }
@@ -51,6 +57,9 @@ public final class OrbitalCannonMod implements ModInitializer {
     private record Strike(ServerWorld world, double x, double y, double z,
                           Mode mode, Difficulty difficulty, long fireAtTick) { }
 
+    private record SkullExpiry(WitherSkullEntity skull, long discardAtTick) { }
+
+    private final List<SkullExpiry> skulls = new ArrayList<>();
     private final List<Strike> pending = new ArrayList<>();
     private final Map<UUID, Long> warningUntil = new HashMap<>();
     private boolean enabled = true;
@@ -78,7 +87,9 @@ public final class OrbitalCannonMod implements ModInitializer {
                     .then(CommandManager.literal("stab")
                         .executes(context -> setMode(context.getSource(), Mode.STAB)))
                     .then(CommandManager.literal("nuke")
-                        .executes(context -> setMode(context.getSource(), Mode.NUKE))))
+                        .executes(context -> setMode(context.getSource(), Mode.NUKE)))
+                    .then(CommandManager.literal("wither")
+                        .executes(context -> setMode(context.getSource(), Mode.WITHER))))
                 .then(CommandManager.literal("difficulty")
                     .then(CommandManager.literal("easy")
                         .executes(context -> setDifficulty(context.getSource(), Difficulty.EASY)))
@@ -91,6 +102,7 @@ public final class OrbitalCannonMod implements ModInitializer {
 
     private void reset() {
         pending.clear();
+        skulls.clear();
         warningUntil.clear();
         enabled = true;
         hud = true;
@@ -103,6 +115,16 @@ public final class OrbitalCannonMod implements ModInitializer {
 
     private void onServerTick(MinecraftServer server) {
         tick++;
+        // Clean up missed skulls even while the cannon is paused.
+        for (Iterator<SkullExpiry> it = skulls.iterator(); it.hasNext();) {
+            SkullExpiry expiry = it.next();
+            if (expiry.skull().isRemoved()) {
+                it.remove();
+            } else if (tick >= expiry.discardAtTick()) {
+                expiry.skull().discard();
+                it.remove();
+            }
+        }
         if (!enabled) return;
 
         for (Iterator<Strike> it = pending.iterator(); it.hasNext();) {
@@ -143,27 +165,60 @@ public final class OrbitalCannonMod implements ModInitializer {
     }
 
     private void dropPayload(Strike strike) {
-        double spawnY = Math.min(strike.y() + 50.0, strike.world().getTopYInclusive() - 1.0);
-        int travelTicks = estimateFallTicks(Math.max(0.0, spawnY - strike.y()));
+        double topY = Math.min(strike.y() + 50.0, strike.world().getTopYInclusive() - 1.0);
+        if (strike.mode() == Mode.WITHER) {
+            dropSkulls(strike, topY);
+            return;
+        }
+
         int count = strike.mode() == Mode.STAB ? strike.difficulty().stabCount : strike.difficulty().nukeCount;
+        // Compact three-dimensional stack for stab; widen near the build ceiling
+        // instead of putting multiple TNT in the same capped vertical position.
+        int availableLayers = Math.max(1, (int) Math.floor(Math.max(0, topY - strike.y()) / TNT_SPACING) + 1);
+        int columns = (count + availableLayers - 1) / availableLayers;
+        int width = Math.max(4, (int) Math.ceil(Math.sqrt(columns)));
+        int layerSize = width * width;
         for (int i = 0; i < count; i++) {
-            TntEntity tnt = new TntEntity(strike.world(), strike.x(), spawnY, strike.z(), null);
-            double vx = 0, vz = 0;
-            if (strike.mode() == Mode.NUKE) {
-                // Keep the same number of rings and increase density, not velocity.
-                int perRing = count / strike.difficulty().nukeRings;
-                int ring = i / perRing;
-                double angle = 2.0 * Math.PI * (i % perRing) / perRing + ring * Math.PI / perRing;
-                double speed = 0.16 + 0.14 * ring;
+            double x, y, z, vx = 0, vz = 0;
+            if (strike.mode() == Mode.STAB) {
+                int column = i % layerSize;
+                x = strike.x() + (column % width - (width - 1) / 2.0) * TNT_SPACING;
+                z = strike.z() + (column / width - (width - 1) / 2.0) * TNT_SPACING;
+                y = topY - (i / layerSize) * TNT_SPACING;
+            } else {
+                // Golden-angle distribution gives each TNT its own position in a wider disk.
+                double angle = i * GOLDEN_ANGLE;
+                double radius = SPIRAL_SPACING * Math.sqrt(i);
+                x = strike.x() + radius * Math.cos(angle);
+                z = strike.z() + radius * Math.sin(angle);
+                y = topY;
+                double speed = 0.16 + 0.56 * i / (count - 1.0);
                 vx = Math.cos(angle) * speed;
                 vz = Math.sin(angle) * speed;
             }
+            TntEntity tnt = new TntEntity(strike.world(), x, y, z, null);
             tnt.setVelocity(new Vec3d(vx, -2.5, vz));
-            // Distribute the larger payload over the same short stagger window.
+            int travelTicks = estimateFallTicks(Math.max(0.0, y - strike.y()));
             int offset = strike.mode() == Mode.STAB
                 ? i * strike.difficulty().stabFuseSpread / (count - 1) : 0;
             tnt.setFuse(travelTicks + offset);
             strike.world().spawnEntity(tnt);
+        }
+    }
+
+    private void dropSkulls(Strike strike, double spawnY) {
+        int count = strike.difficulty().skullCount;
+        for (int i = 0; i < count; i++) {
+            double angle = i * GOLDEN_ANGLE;
+            double radius = SPIRAL_SPACING * Math.sqrt(i);
+            WitherSkullEntity skull = new WitherSkullEntity(EntityType.WITHER_SKULL, strike.world());
+            skull.setPos(strike.x() + radius * Math.cos(angle), spawnY,
+                         strike.z() + radius * Math.sin(angle));
+            skull.setCharged(true);
+            skull.setVelocityWithAcceleration(new Vec3d(0, -2.0, 0), 0.35);
+            if (strike.world().spawnEntity(skull)) {
+                skulls.add(new SkullExpiry(skull, tick + SKULL_LIFETIME_TICKS));
+            }
         }
     }
 

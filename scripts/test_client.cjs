@@ -5,7 +5,10 @@ const client = mc.createClient({
   host: '127.0.0.1', port: Number(process.argv[2]), username: 'OrbitalTest',
   version: '1.21.11', auth: 'offline'
 });
-const tntId = require('minecraft-data')('1.21.11').entitiesByName.tnt.id;
+const entities = require('minecraft-data')('1.21.11').entitiesByName;
+const tntId = entities.tnt.id;
+const skullId = entities.wither_skull.id;
+const skullIds = new Set();
 // Vanilla clients answer Fabric's configuration ping; minecraft-protocol does not.
 client.on('ping', packet => client.write('pong', {id: packet.id}));
 client.on('connect', () => console.log('TEST_CLIENT_CONNECT'));
@@ -19,7 +22,16 @@ client.on('system_chat', packet => {
   if (packet.isActionBar && JSON.stringify(packet.content).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
 });
 client.on('spawn_entity', packet => {
-  if (packet.type === tntId) console.log('TEST_TNT');
+  if (packet.type === tntId) console.log('TEST_TNT', packet.x, packet.y, packet.z);
+  if (packet.type === skullId) {
+    skullIds.add(packet.entityId);
+    console.log('TEST_SKULL', packet.x, packet.y, packet.z);
+  }
+});
+client.on('entity_metadata', packet => {
+  if (skullIds.has(packet.entityId) && packet.metadata.some(item => item.key === 8 && item.value === true)) {
+    console.log('TEST_CHARGED', packet.entityId);
+  }
 });
 client.on('error', error => { console.error(error); process.exitCode = 1; });
 client.on('end', () => process.exit());
