@@ -32,14 +32,27 @@ public final class OrbitalCannonMod implements ModInitializer {
 
     private enum Mode { STAB, NUKE }
 
+    private enum Difficulty {
+        EASY(12, 16), MEDIUM(18, 24), HARD(30, 40);
+
+        private final int stabCount;
+        private final int nukeCount;
+
+        Difficulty(int stabCount, int nukeCount) {
+            this.stabCount = stabCount;
+            this.nukeCount = nukeCount;
+        }
+    }
+
     private record Strike(ServerWorld world, double x, double y, double z,
-                          Mode mode, long fireAtTick) { }
+                          Mode mode, Difficulty difficulty, long fireAtTick) { }
 
     private final List<Strike> pending = new ArrayList<>();
     private final Map<UUID, Long> warningUntil = new HashMap<>();
     private boolean enabled = true;
     private boolean hud = true;
     private Mode mode = Mode.STAB;
+    private Difficulty difficulty = Difficulty.MEDIUM;
     private int intervalTicks = DEFAULT_INTERVAL;
     private int ticksUntilLock = DEFAULT_INTERVAL;
     private long tick;
@@ -62,6 +75,13 @@ public final class OrbitalCannonMod implements ModInitializer {
                         .executes(context -> setMode(context.getSource(), Mode.STAB)))
                     .then(CommandManager.literal("nuke")
                         .executes(context -> setMode(context.getSource(), Mode.NUKE))))
+                .then(CommandManager.literal("difficulty")
+                    .then(CommandManager.literal("easy")
+                        .executes(context -> setDifficulty(context.getSource(), Difficulty.EASY)))
+                    .then(CommandManager.literal("medium")
+                        .executes(context -> setDifficulty(context.getSource(), Difficulty.MEDIUM)))
+                    .then(CommandManager.literal("hard")
+                        .executes(context -> setDifficulty(context.getSource(), Difficulty.HARD))))
                 .then(CommandManager.literal("hud").executes(context -> toggleHud(context.getSource())))));
     }
 
@@ -71,6 +91,7 @@ public final class OrbitalCannonMod implements ModInitializer {
         enabled = true;
         hud = true;
         mode = Mode.STAB;
+        difficulty = Difficulty.MEDIUM;
         intervalTicks = DEFAULT_INTERVAL;
         ticksUntilLock = intervalTicks;
         tick = 0;
@@ -108,7 +129,7 @@ public final class OrbitalCannonMod implements ModInitializer {
             if (player.isCreative() || player.isSpectator()) continue;
             ServerWorld world = player.getEntityWorld();
             double x = player.getX(), y = player.getY(), z = player.getZ();
-            pending.add(new Strike(world, x, y, z, mode, tick + WARNING_TICKS));
+            pending.add(new Strike(world, x, y, z, mode, difficulty, tick + WARNING_TICKS));
             warningUntil.put(player.getUuid(), tick + WARNING_TICKS);
             player.sendMessage(Text.literal(String.format(Locale.ROOT,
                 "⚠ ORBITAL CANNON LOCKED: [%.1f, %.1f] — 3s TO IMPACT", x, z)), true);
@@ -120,12 +141,12 @@ public final class OrbitalCannonMod implements ModInitializer {
     private void dropPayload(Strike strike) {
         double spawnY = Math.min(strike.y() + 50.0, strike.world().getTopYInclusive() - 1.0);
         int travelTicks = estimateFallTicks(Math.max(0.0, spawnY - strike.y()));
-        int count = strike.mode() == Mode.STAB ? 18 : 24;
+        int count = strike.mode() == Mode.STAB ? strike.difficulty().stabCount : strike.difficulty().nukeCount;
         for (int i = 0; i < count; i++) {
             TntEntity tnt = new TntEntity(strike.world(), strike.x(), spawnY, strike.z(), null);
             double vx = 0, vz = 0;
             if (strike.mode() == Mode.NUKE) {
-                // Three evenly spaced rings; in an unobstructed fall they spread across the surface.
+                // Eight TNT per ring; harder difficulties add outer rings for wider coverage.
                 double angle = 2.0 * Math.PI * (i % 8) / 8.0 + (i / 8) * Math.PI / 8.0;
                 double speed = 0.16 + 0.14 * (i / 8);
                 vx = Math.cos(angle) * speed;
@@ -169,6 +190,11 @@ public final class OrbitalCannonMod implements ModInitializer {
     private int setMode(ServerCommandSource source, Mode newMode) {
         mode = newMode;
         return reply(source, "Orbital cannon mode set to " + mode.name().toLowerCase(Locale.ROOT) + ".");
+    }
+
+    private int setDifficulty(ServerCommandSource source, Difficulty newDifficulty) {
+        difficulty = newDifficulty;
+        return reply(source, "Orbital cannon difficulty set to " + difficulty.name().toLowerCase(Locale.ROOT) + ".");
     }
 
     private int toggleHud(ServerCommandSource source) {

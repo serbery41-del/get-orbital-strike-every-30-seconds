@@ -13,7 +13,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 INSTALLER = 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'
 API = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.4+1.21.11/fabric-api-0.141.4+1.21.11.jar'
-MOD = ROOT / 'build/libs/orbital-tnt-cannon-survival-1.0.0.jar'
+MOD = ROOT / 'build/libs/orbital-tnt-cannon-survival-1.1.0.jar'
 
 
 def download(url, target):
@@ -92,6 +92,10 @@ def main():
             command('orbitalcannon interval 4', 'Integer must not be less than 5')
             command('orbitalcannon mode nuke', 'mode set to nuke.')
             command('orbitalcannon mode stab', 'mode set to stab.')
+            for difficulty in ('easy', 'medium', 'hard'):
+                command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
+            command('orbitalcannon difficulty invalid', 'Incorrect argument')
+            command('orbitalcannon difficulty medium', 'difficulty set to medium')
             command('orbitalcannon hud', 'countdown HUD disabled.')
             command('orbitalcannon hud', 'countdown HUD enabled.')
             command('orbitalcannon toggle', 'Orbital cannon paused.')
@@ -112,14 +116,30 @@ def main():
             time.sleep(2)
             command('orbitalcannon toggle', 'Orbital cannon enabled.')
             command('orbitalcannon toggle', 'Orbital cannon paused.')
-            for mode, count in [('stab', 18), ('nuke', 24)]:
+            for mode, difficulty, count in [
+                    ('stab', 'easy', 12), ('stab', 'medium', 18), ('stab', 'hard', 30),
+                    ('nuke', 'easy', 16), ('nuke', 'medium', 24), ('nuke', 'hard', 40)]:
                 command('orbitalcannon mode ' + mode, 'mode set to ' + mode)
+                command('orbitalcannon difficulty ' + difficulty, 'difficulty set to ' + difficulty)
                 command('orbitalcannon toggle', 'Orbital cannon enabled.')
                 bot_expect('TEST_WARNING', 20)
+                # A difficulty change during the warning applies only to the next lock-on.
+                if mode == 'stab' and difficulty == 'easy':
+                    command('orbitalcannon difficulty hard', 'difficulty set to hard')
                 for _ in range(count):
                     bot_expect('TEST_TNT', 20)
                 command('orbitalcannon toggle', 'Orbital cannon paused.')
-                print(f'Verified {mode} warning and {count} TNT spawn packets.', flush=True)
+                # All entities in a payload spawn on the same tick. Check for extra
+                # packets as well, so an accidentally larger payload cannot pass.
+                deadline = time.monotonic() + 0.5
+                while time.monotonic() < deadline:
+                    try:
+                        extra = bot_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                    except queue.Empty:
+                        break
+                    if 'TEST_TNT' in extra:
+                        raise AssertionError(f'{difficulty} {mode}: more than {count} TNT')
+                print(f'Verified {difficulty} {mode} warning and {count} TNT spawn packets.', flush=True)
             bot.stdin.write('exit\n')
             bot.stdin.flush()
             bot.wait(timeout=10)
