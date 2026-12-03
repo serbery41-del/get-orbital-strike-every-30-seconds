@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Minecraft protocol client used for server smoke tests",
+  "dependencies": {
+    "minecraft-protocol": "1.68.0"
+  }
+}
