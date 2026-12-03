@@ -102,6 +102,7 @@ public final class GuardManager {
     private static void target(Squad squad, ServerPlayerEntity target) {
         if (squad == null || squad.retiring || squad.owner.equals(target.getUuid()) || owned(target) != null || target.isSpectator()) return;
         squad.target = target.getUuid(); squad.targetUntil = now + 20 * 15;
+        LOG.info("Guard squad for {} targeting {}", squad.owner, target.getGameProfile().name());
         for (Guard guard : new ArrayList<>(squad.members.values())) {
             if (guard.uuid != null) VexBotAdapter.hunt(guard.name, target.getGameProfile().name());
         }

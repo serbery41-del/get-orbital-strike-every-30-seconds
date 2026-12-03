@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise prototype structures on a real disposable Fabric 1.21.11 server."""
 import pathlib
+import re
 import os
 import json
 import hashlib
@@ -87,11 +88,25 @@ def main():
                 if "Probe spawn rejected by VexBot" in line:
                     raise RuntimeError("VexBot probe spawn rejected; see server exception above")
             raise TimeoutError('Server did not output ' + text)
+        def expect_match(pattern, timeout=60):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    if server.poll() is not None:
+                        raise RuntimeError('Server exited waiting for ' + pattern)
+                    continue
+                match = re.search(pattern, line)
+                if match:
+                    return match
+            raise TimeoutError('Server did not match ' + pattern)
         def command(cmd, expected):
             print('TEST COMMAND:', cmd, flush=True)
             server.stdin.write(cmd + '\n'); server.stdin.flush()
             expect(expected)
         bot = None
+        helper = None
         client_lines = queue.Queue()
         def client_expect(text, timeout=30):
             deadline = time.monotonic() + timeout
@@ -170,6 +185,49 @@ def main():
                 client_lines.get_nowait()
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            # Two independent holders, real asynchronous bot joins and marked-totem pop.
+            command('null count 1', 'applied 1')
+            command('null guards enabled true', 'Null guards enabled')
+            command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            one = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            helper = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port), 'NullHelper'],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      text=True, bufsize=1)
+            helper_lines = queue.Queue()
+            def collect_helper():
+                for line in helper.stdout:
+                    print('HELPER:', line, end='', flush=True)
+                    helper_lines.put(line)
+            threading.Thread(target=collect_helper, daemon=True).start()
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                try:
+                    if 'VANILLA_CLIENT_READY' in helper_lines.get(timeout=1): break
+                except queue.Empty:
+                    if helper.poll() is not None: raise RuntimeError('Second vanilla client exited')
+            else: raise TimeoutError('Second vanilla client did not connect')
+            command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
+            command('item replace entity NullHelper weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
+            assert one != two
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            # Owner damage requests both real splash potions, not direct effects.
+            command('damage NullTester 17 minecraft:generic', 'Damaged NullTester')
+            expect('threw turtle master for NullTester', 30)
+            expect('threw healing for NullTester', 30)
+            # Damage by the owner orders their squad to retaliate/assist.
+            command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
+            # A lethal hit pops only the first owner's marked totem.
+            time.sleep(2)
+            command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
+            expect('Guard ' + one + ' removed for ', 30)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            command('null guards enabled false', 'Null guards disabled')
+            expect('Guard ' + two + ' removed for ', 30)
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
+            helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
             command('execute as NullTester run null anvil rod', 'Aim at a block')
             # Allow client tracking and player look state to settle before firing.
             time.sleep(4)
@@ -189,6 +247,8 @@ def main():
                 raise RuntimeError('Server returned ' + str(server.returncode))
             print('Real-server structure tests passed.', flush=True)
         finally:
+            if helper is not None and helper.poll() is None:
+                helper.kill(); helper.wait()
             if bot is not None and bot.poll() is None:
                 bot.kill(); bot.wait()
             if server.poll() is None:
