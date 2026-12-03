@@ -4,7 +4,7 @@ This project is an independent server-side mod for vanilla clients, not a new mo
 
 ## Intended requirements
 
-- Require compatible VexBot, Orbital+, and Unstable Generation artifacts. Verify exact Fabric mod IDs, versions, server/client support, APIs and licenses before adding metadata. Do not ship without these hard dependencies or claim their integration is implemented. Do not redistribute their JARs.
+- Require VexBot, Orbital+, and Unstable Generation artifacts. Hard dependencies are pinned to the versions whose official metadata was inspected; verify server/client support and API behavior before release. Do not claim their integration is implemented. Do not redistribute their JARs.
 - Suppress join and leave announcements in chat, including bots; preserve server logs. Vanilla translation-key filtering is implemented, but other mods may send different messages and require separate handling.
 - Orbital Pearl: long-range high arc, server-owned trajectory and collision, bounded temporary entity-ticking tickets, safe landing and cooldown, cleanup on timeout, logout, death, dimension change and server stop.
 - Totem: hold in either hand; 20 owner-associated guards by default, configurable to a strict maximum of 150; a bounded global spawn queue and entity cap. Unequipping removes guards and cancels queued slots.

@@ -1,6 +1,6 @@
 # Null Arena — development project
 
-This is a separate mod from Orbital TNT Cannon Survival, with its own build and mod ID. It is **not release-ready**. This is a server-side mod: vanilla clients do not install it. The cannon rod is a marked vanilla fishing rod. Build from this directory with Java 21: `./gradlew build`.
+This is a separate mod from Orbital TNT Cannon Survival, with its own build and mod ID. It is **not release-ready**. This is a server-side mod: vanilla clients do not install it. The cannon rod is a marked vanilla fishing rod. Build from this directory with Java 21: `./gradlew build`. The server requires Fabric Loader 0.19.5+, Fabric API 0.141.4+1.21.11, VexBot 3.2.0+mc1.21.11, Orbital+ 1.4.0+1.21.11, and Unstable Generation 1.0.7. These are not bundled.
 
 ## First experimental slice
 
@@ -20,4 +20,4 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 
 ## Not implemented yet
 
-VexBot/Orbital+/Unstable Generation dependency metadata and compatibility checks; Null guardians, potions, totem-pop behavior, orbital pearl, landmark persistence, landmark persistence and capture, and actual linking of the machine to the rod. Do not publish this prototype as fulfilling those requirements. Exact external mod IDs, licenses, and supported APIs must be verified before wiring hard dependencies. Unstable Generation is listed as singleplayer-only and dedicated-server compatibility must be verified. The user selected a smaller blue Overworld capital; a licensed schematic would be needed for an exact recreation.
+VexBot/Orbital+/Unstable Generation integration beyond required metadata; Null guardians, potions, totem-pop behavior, orbital pearl, landmark persistence, landmark persistence and capture, and actual linking of the machine to the rod. Do not publish this prototype as fulfilling those requirements. Required IDs and versions were inspected from official artifacts. The actual dependency combination and public API behavior must pass dedicated-server integration testing; Unstable Generation is listed as singleplayer-only on its project page. The user selected a smaller blue Overworld capital; a licensed schematic would be needed for an exact recreation.

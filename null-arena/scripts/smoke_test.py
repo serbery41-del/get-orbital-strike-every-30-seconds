@@ -2,6 +2,7 @@
 """Exercise prototype structures on a real disposable Fabric 1.21.11 server."""
 import pathlib
 import json
+import hashlib
 import queue
 import shutil
 import socket
@@ -27,7 +28,7 @@ def main():
         path = pathlib.Path(directory)
         download(INSTALLER, path / 'installer.jar')
         subprocess.run(['java', '-jar', 'installer.jar', 'server', '-mcversion', '1.21.11',
-                        '-loader', '0.18.6', '-downloadMinecraft'], cwd=path, check=True, timeout=180)
+                        '-loader', '0.19.5', '-downloadMinecraft'], cwd=path, check=True, timeout=180)
         (path / 'eula.txt').write_text('eula=true\n')
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
@@ -36,6 +37,32 @@ def main():
         (path / 'mods').mkdir()
         download(API, path / 'mods/fabric-api.jar')
         shutil.copy2(MOD, path / 'mods')
+        # Required mods must produce a clear loader rejection if absent.
+        missing = subprocess.run(['java', '-Xmx1G', '-jar', 'fabric-server-launch.jar', 'nogui'],
+                                 cwd=path, capture_output=True, text=True, timeout=90)
+        missing_text = (missing.stdout + missing.stderr).lower()
+        if missing.returncode == 0 or any(name not in missing_text for name in ('vexbot', 'orbital', 'unstable')):
+            raise RuntimeError('Expected missing dependency errors; got: ' + missing_text[-2500:])
+        print('Verified required dependency rejection.', flush=True)
+        for project, version in [('vexbot', '3.2.0+mc1.21.11'),
+                                 ('orbital-plus', '1.4.0+1.21.11'),
+                                 ('unstable-generation', '1.0.7')]:
+            request = urllib.request.Request(f'https://api.modrinth.com/v2/project/{project}/version',
+                headers={'User-Agent': 'null-arena-test/0.1 (https://github.com/serbery41-del/get-orbital-strike-every-30-seconds)'})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                versions = json.load(response)
+            candidates = [v for v in versions if v['version_number'] == version and '1.21.11' in v['game_versions']
+                          and 'fabric' in v['loaders']]
+            if not candidates:
+                raise RuntimeError('Required Fabric version unavailable: ' + project + ' ' + version)
+            files = candidates[0]['files']
+            file = next((f for f in files if f.get('primary')), files[0])
+            target = path / 'mods' / (project + '.jar')
+            download(file['url'], target)
+            actual = hashlib.sha512(target.read_bytes()).hexdigest()
+            if actual != file['hashes']['sha512']:
+                raise RuntimeError('Artifact checksum mismatch: ' + project)
+            print('Using official', project, version, flush=True)
         server = subprocess.Popen(['java', '-Xmx1G', '-jar', 'fabric-server-launch.jar', 'nogui'],
                                   cwd=path, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
