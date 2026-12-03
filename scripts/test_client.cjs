@@ -1,0 +1,20 @@
+const mc = require('minecraft-protocol');
+const readline = require('node:readline');
+const client = mc.createClient({
+  host: '127.0.0.1', port: Number(process.argv[2]), username: 'OrbitalTest',
+  version: '1.21.11', auth: 'offline'
+});
+const tntId = require('minecraft-data')('1.21.11').entitiesByName.tnt.id;
+client.on('login', () => console.log('TEST_CLIENT_READY'));
+client.on('action_bar', packet => {
+  if (JSON.stringify(packet.text).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
+});
+client.on('spawn_entity', packet => {
+  if (packet.type === tntId) console.log('TEST_TNT');
+});
+client.on('error', error => { console.error(error); process.exitCode = 1; });
+client.on('end', () => process.exit());
+readline.createInterface({input: process.stdin}).on('line', line => {
+  if (line === 'permission-test') client.write('chat_command', {command: 'orbitalcannon toggle'});
+  if (line === 'exit') client.end();
+});

@@ -22,6 +22,11 @@ jobs:
             python3 -c 'import pathlib; text=pathlib.Path("/tmp/orbital-build.log").read_text()[:12000]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test client
+        run: npm ci --prefix scripts --ignore-scripts --no-audit --no-fund
       - name: Exercise commands on a real Fabric server
         shell: bash
         run: |
