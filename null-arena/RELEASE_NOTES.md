@@ -16,6 +16,18 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 ### Available features
 
+### New in 0.7.0-dev
+
+- `/null kit soldier|general|commander` gives a matching NULL armor, sword and shield kit if you have six empty inventory slots.
+- `/null guards formation line|column|circle` changes your squad's VexBot follow formation for the current squad activation.
+- `/null guards ceasefire` clears your squad's current attack and returns it to following; new attacks can trigger retaliation.
+- `/null pearl status` shows your active flights and cooldown.
+- `/null pearl cancel` discards your in-flight pearls without changing the cooldown; it cannot reverse an impact that already happened.
+
+These commands require operator level 2 and a player. Kits and shields match the existing experimental guard equipment; formations rely on VexBot behavior.
+
+### Existing features
+
 - `/null anvil` constructs a decorative cannon; `/null anvil rod` gives a marked rod that fires falling anvils where aimed.
 - `/null totem` gives a marked vanilla totem with Curse of Vanishing. Carry it anywhere in your inventory to summon a real VexBot squad: default 20, maximum 150 per holder and 300 globally. Nested containers and ender chests do not count.
 - With three or more desired at squad activation, the first guard is a quartz-Flow-chestplate commander, the second a redstone-Flow-chestplate general, and the remainder netherite-Flow soldiers. Smaller squads are soldiers; rank is cosmetic and assigned on recruitment. All guards wear netherite armor with Flow trim, Protection IV and Unbreaking III, and shields with Unbreaking III and Mending, based on the [NULL wiki](https://unstable-universe-mc.fandom.com/wiki/NULL). The shield banner is an approximation; the wiki does not specify its exact layers. VexBot's skin service attempts to apply an included black skin and may upload the generated image to MineSkin for a signed texture. Network/service failures leave normal skins and log a warning. Shield use depends on VexBot AI and is not guaranteed.

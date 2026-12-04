@@ -18,6 +18,16 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 
 `/null pearl rod` (operator level 2) gives a marked vanilla fishing rod. Right-click while facing the direction to fire; unlike the anvil rod, it does not aim at a block or cast a bobber. `/null pearl fire` is an operator command alternative. Both share the same cooldown and simulate a launcher firing a real player-owned vanilla ender pearl in the horizontal facing direction, with a high arc (approximately 80 blocks above launch in open air). This is **not a physical TNT/redstone machine** or an automatic guard deployment system. Obstacles can stop the pearl early, and vanilla impact teleportation and damage apply; there is no safe-landing guarantee. It has a 30-second per-player cooldown and four-flight server-wide cap. Flights are discarded on timeout (20 seconds), owner logout, death, dimension change, spectator mode or clean server stop. Vanilla player-owned pearls manage their own chunk loading while flying; abrupt crashes and restart recovery are untested. Test on a disposable world.
 
+### Five extra controls
+
+All require operator level 2 and run as a player:
+
+1. `/null kit soldier`, `/null kit general`, or `/null kit commander` gives the matching guard-style armor, shield and sword. It needs six empty main-inventory slots and does not equip them automatically.
+2. `/null guards formation line|column|circle` chooses a VexBot follow formation for **your** active squad. The choice lasts for this squad activation; it applies to new recruits and when following resumes after combat. VexBot controls actual positioning.
+3. `/null guards ceasefire` clears **your** squad's current target and returns it to following. New attacks can trigger retaliation again.
+4. `/null pearl status` reports your active launched pearls and remaining cooldown in seconds.
+5. `/null pearl cancel` discards your still-flying launched pearls, preventing their impact teleport. It cannot undo a teleport that already happened and does not reset the cooldown or affect other players' pearls.
+
 ### Experimental Totem of Null guards
 
 `/null totem` gives a marked vanilla Totem of Undying with Curse of Vanishing. Keep it anywhere in your carried inventory (including either hand) to summon actual VexBot guards. Containers such as ender chests and shulker boxes do not count. `/null count <integer>` or `/null guards count <integer>` sets 1–150 per holder (default 20); `/null guards enabled <true|false>` toggles them, `/null status` shows settings and the global total; `/null guards status` shows your squad’s active/pending count and losses, and `/null reload` reloads settings. Changes require operator access and are persisted in `config/null_arena.json`. Spawns are limited to four per tick and 300 globally; guards need clear, loaded ground near the holder.
