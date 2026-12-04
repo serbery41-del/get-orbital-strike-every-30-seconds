@@ -11,6 +11,7 @@ on:
         options:
           - orbital
           - null-arena
+          - leafmotion
         default: orbital
       prerelease:
         description: Publish as an experimental release
@@ -22,7 +23,7 @@ permissions:
 
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch' || inputs.release_target != 'null-arena'
+    if: github.event_name != 'workflow_dispatch' || inputs.release_target == 'orbital'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -108,3 +109,63 @@ jobs:
           gh release create "null-arena-v$version" "null-arena/build/libs/null-arena-$version.jar" \
             --target "$GITHUB_SHA" --prerelease --title "Null Arena $version (prototype)" \
             --notes-file null-arena/RELEASE_NOTES.md
+
+  leafmotion-release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/9862a7b7-mod' && inputs.release_target == 'leafmotion' && inputs.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.3'
+      - name: Install, typecheck and build
+        working-directory: motion-studio
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          npm run build
+      - name: Download verified AppImage tool
+        shell: bash
+        run: |
+          curl -fL --retry 3 -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          echo 'e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03  '"$RUNNER_TEMP/appimagetool" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/appimagetool"
+      - name: Build AppImage without bundling user data or FFmpeg
+        working-directory: motion-studio
+        env:
+          APPIMAGETOOL: ${{ runner.temp }}/appimagetool
+        run: |
+          ./scripts/package-linux.sh
+          test ! -e dist/Leafmotion.AppDir/app/data
+          test ! -e dist/Leafmotion.AppDir/app/node_modules/@ffmpeg-installer
+      - name: Test AppImage and transparent video export
+        working-directory: motion-studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          export PORT=33557 LEAFMOTION_NO_BROWSER=1 LEAFMOTION_DATA_DIR="$RUNNER_TEMP/leafmotion-test"
+          ./dist/Leafmotion-x86_64.AppImage --appimage-extract-and-run > "$RUNNER_TEMP/leafmotion.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:33557/ > /dev/null; then ready=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then cat "$RUNNER_TEMP/leafmotion.log"; exit 1; fi
+          TEST_BASE_URL=http://127.0.0.1:33557 TEST_RENDER=1 npm test
+          cd dist
+          sha256sum Leafmotion-x86_64.AppImage > Leafmotion-x86_64.AppImage.sha256
+      - name: Publish experimental release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./motion-studio/package.json').version")
+          gh release create "leafmotion-v$version" \
+            motion-studio/dist/Leafmotion-x86_64.AppImage motion-studio/dist/Leafmotion-x86_64.AppImage.sha256 \
+            --target "$GITHUB_SHA" --prerelease --title "Leafmotion Studio $version (experimental)" \
+            --notes-file motion-studio/RELEASE_NOTES.md
