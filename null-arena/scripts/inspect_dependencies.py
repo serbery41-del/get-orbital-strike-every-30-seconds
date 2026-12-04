@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Identify actual Fabric mod IDs from official Modrinth artifacts; do not redistribute jars."""
+import re
 import io
 import json
 import urllib.request
@@ -47,8 +48,9 @@ for project in PROJECTS:
                 for method in names:
                     pos = listing.find(' ' + method + '(')
                     if pos >= 0:
-                        end = listing.find('\n  ', listing.find('\n    ', pos) + 1)
-                        text = listing[pos:end if end >= 0 else None][:10000]
+                        match = re.search(r'\n  (?:public|private|protected|static) ', listing[pos + 1:])
+                        end = pos + 1 + match.start() if match else len(listing)
+                        text = listing[pos:end][:18000]
                         print('::notice title=' + clazz + '.' + method + ' bytecode::' + text.replace('%', '%25').replace('\n', '%0A'))
             for name in ('spawnBot', 'despawnBot', 'hunt'):
                 marker = ' ' + name + '('
