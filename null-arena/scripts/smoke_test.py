@@ -230,6 +230,21 @@ def main():
             two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            command('execute as NullTester run null guards formation line', 'NULL squad formation: line')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
+            command('execute as NullHelper run null guards formation circle', 'NULL squad formation: circle')
+            command('nullguardprobe formation ' + two, 'VexBot formation ' + two + ': CIRCLE')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
+            command('execute as NullTester run null guards formation column', 'NULL squad formation: column')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
+            # Owner-specific in-flight status and cancel: another owner's flight is untouched.
+            command('execute as NullHelper run null pearl fire', 'Pearl cannon fired in your facing direction')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
+            command('execute as NullTester run null pearl cancel', 'Cancelled 0 of your pearl flights')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
+            command('execute as NullHelper run null pearl cancel', 'Cancelled 1 of your pearl flights')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 0')
+            command('execute as NullHelper run null pearl fire', 'Pearl cannon is cooling down')
             command('execute if entity @a[name=' + one + ',team=null] if entity @a[name=' + two + ',team=null] run say TEST_NULL_TEAM', '[Server] TEST_NULL_TEAM')
             # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
             time.sleep(5)
@@ -247,6 +262,10 @@ def main():
             if health <= 3: raise RuntimeError('Healing splash did not heal the holder: ' + str(health))
             # Damage by the owner orders their squad to retaliate/assist.
             command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': NullHelper')
+            command('execute as NullTester run null guards ceasefire', 'NULL squad stopped its current attack')
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': none')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
             # A spare in the backpack must not prevent retirement on pop, but rearms after cleanup.
             command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
             # A lethal hit pops only the first owner's marked totem.
@@ -287,6 +306,9 @@ def main():
             time.sleep(3)
             for name in ranked.values(): command('null botcheck ' + name, 'VexBot identity ' + name + ': false')
             command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            command('execute as NullTester run null kit commander', 'Gave NULL commander kit')
+            command('data get entity NullTester Inventory', 'minecraft:quartz')
+            command('data get entity NullTester Inventory', 'minecraft:shield')
             # Combat and totem knockback may have moved the observer away from the strike.
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')

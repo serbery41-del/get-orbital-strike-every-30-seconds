@@ -84,6 +84,23 @@ public final class NullArenaMod implements ModInitializer {
             && data.copyNbt().getBoolean("null_arena_anvil_rod", false);
     }
 
+    private static int giveKit(net.minecraft.server.command.ServerCommandSource source, NullEquipment.Rank rank)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        int empty = 0;
+        for (int i = 0; i < 36; i++) if (player.getInventory().getStack(i).isEmpty()) empty++;
+        if (empty < 6) { source.sendError(Text.literal("NULL kit needs six empty inventory slots.")); return 0; }
+        for (ItemStack item : NullEquipment.kit(player, rank)) player.getInventory().insertStack(item);
+        source.sendFeedback(() -> Text.literal("Gave NULL " + rank.name().toLowerCase(java.util.Locale.ROOT) + " kit."), false);
+        return 1;
+    }
+    private static int guardFormation(net.minecraft.server.command.ServerCommandSource source, String formation)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        String message = GuardManager.formation(source.getPlayerOrThrow(), formation);
+        source.sendFeedback(() -> Text.literal(message), false);
+        return message.startsWith("No active") ? 0 : 1;
+    }
+
     @Override
     public void onInitialize() {
         UseItemCallback.EVENT.register((user, world, hand) -> {
@@ -151,6 +168,15 @@ public final class NullArenaMod implements ModInitializer {
                         context.getSource().sendFeedback(() -> Text.literal(GuardManager.describe(player)), false);
                         return 1;
                     }))
+                    .then(CommandManager.literal("ceasefire").executes(context -> {
+                        String message = GuardManager.ceasefire(context.getSource().getPlayerOrThrow());
+                        context.getSource().sendFeedback(() -> Text.literal(message), false);
+                        return message.startsWith("No active") ? 0 : 1;
+                    }))
+                    .then(CommandManager.literal("formation")
+                        .then(CommandManager.literal("line").executes(c -> guardFormation(c.getSource(), "LINE")))
+                        .then(CommandManager.literal("column").executes(c -> guardFormation(c.getSource(), "COLUMN")))
+                        .then(CommandManager.literal("circle").executes(c -> guardFormation(c.getSource(), "CIRCLE"))))
                     .then(CommandManager.literal("count").then(CommandManager.argument("number", StringArgumentType.word())
                         .executes(context -> {
                             String requested = StringArgumentType.getString(context, "number");
@@ -191,6 +217,11 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                     }))
+                .then(CommandManager.literal("kit")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("soldier").executes(c -> giveKit(c.getSource(), NullEquipment.Rank.SOLDIER)))
+                    .then(CommandManager.literal("general").executes(c -> giveKit(c.getSource(), NullEquipment.Rank.GENERAL)))
+                    .then(CommandManager.literal("commander").executes(c -> giveKit(c.getSource(), NullEquipment.Rank.COMMANDER))))
                 .then(CommandManager.literal("totem")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> {
@@ -219,6 +250,8 @@ public final class NullArenaMod implements ModInitializer {
                 .then(CommandManager.literal("pearl")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource())))
+                    .then(CommandManager.literal("status").executes(context -> PearlCannon.status(context.getSource())))
+                    .then(CommandManager.literal("cancel").executes(context -> PearlCannon.cancel(context.getSource())))
                     .then(CommandManager.literal("rod").executes(context -> {
                         ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
                         if (!player.getInventory().insertStack(PearlCannon.makeRod())) {
@@ -251,6 +284,26 @@ public final class NullArenaMod implements ModInitializer {
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("spawn").then(CommandManager.argument("name", StringArgumentType.word())
                         .executes(c -> VexBotProbe.spawn(c.getSource(), StringArgumentType.getString(c, "name")))))
+                    .then(CommandManager.literal("target").then(CommandManager.argument("name", StringArgumentType.word())
+                        .executes(c -> {
+                            String name = StringArgumentType.getString(c, "name");
+                            if (!VexBotAdapter.isBot(c.getSource().getServer(), name)) {
+                                c.getSource().sendError(Text.literal("Not a VexBot.")); return 0;
+                            }
+                            String value = VexBotAdapter.attackTarget(name);
+                            c.getSource().sendFeedback(() -> Text.literal("VexBot target " + name + ": " + value), false);
+                            return 1;
+                        })))
+                    .then(CommandManager.literal("formation").then(CommandManager.argument("name", StringArgumentType.word())
+                        .executes(c -> {
+                            String name = StringArgumentType.getString(c, "name");
+                            if (!VexBotAdapter.isBot(c.getSource().getServer(), name)) {
+                                c.getSource().sendError(Text.literal("Not a VexBot.")); return 0;
+                            }
+                            String value = VexBotAdapter.formation(name);
+                            c.getSource().sendFeedback(() -> Text.literal("VexBot formation " + name + ": " + value), false);
+                            return 1;
+                        })))
                     .then(CommandManager.literal("claim").then(CommandManager.argument("name", StringArgumentType.word())
                         .executes(c -> VexBotProbe.claim(c.getSource(), StringArgumentType.getString(c, "name")))))
                     .then(CommandManager.literal("despawn").then(CommandManager.argument("name", StringArgumentType.word())

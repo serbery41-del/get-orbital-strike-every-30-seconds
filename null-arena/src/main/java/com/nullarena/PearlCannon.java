@@ -80,6 +80,28 @@ final class PearlCannon {
     private static void message(ServerPlayerEntity player, String text) {
         player.sendMessage(Text.literal(text), false);
     }
+    static int status(ServerCommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        long active = flights.stream().filter(f -> f.owner().equals(player.getUuid()) && !f.pearl().isRemoved()).count();
+        long remaining = Math.max(0, cooldowns.getOrDefault(player.getUuid(), 0L) - tick);
+        long seconds = (remaining + 19) / 20;
+        source.sendFeedback(() -> Text.literal("Your pearl: active " + active + ", cooldown " + seconds + " seconds."), false);
+        return 1;
+    }
+    static int cancel(ServerCommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        int count = 0;
+        var it = flights.iterator();
+        while (it.hasNext()) {
+            Flight flight = it.next();
+            if (!flight.owner().equals(player.getUuid())) continue;
+            if (!flight.pearl().isRemoved()) { flight.pearl().discard(); count++; }
+            it.remove();
+        }
+        int cancelled = count;
+        source.sendFeedback(() -> Text.literal("Cancelled " + cancelled + " of your pearl flights; cooldown is unchanged."), false);
+        return cancelled;
+    }
     static void tick(MinecraftServer server) {
         tick++;
         cooldowns.entrySet().removeIf(e -> e.getValue() <= tick);

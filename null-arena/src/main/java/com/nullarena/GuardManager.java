@@ -44,6 +44,7 @@ public final class GuardManager {
         int losses; // Deaths/disconnects are not replaced during this squad activation.
         int recruited;
         UUID target;
+        String formation; // null retains VexBot's default follow behavior.
         long targetUntil, nextHeal, nextTurtle;
         Squad(UUID owner) { this.owner = owner; }
     }
@@ -210,7 +211,7 @@ public final class GuardManager {
             }
             if (squad.target != null && now >= squad.targetUntil) {
                 squad.target = null;
-                for (Guard guard : squad.members.values()) if (verified(server, guard) != null) VexBotAdapter.follow(guard.name, owner.getGameProfile().name());
+                for (Guard guard : squad.members.values()) if (verified(server, guard) != null) VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
             }
             if (squad.members.size() > config.count()) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
@@ -238,7 +239,7 @@ public final class GuardManager {
         scoreboard.addScoreHolderToTeam(guard.name, team);
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
         if (owner != null) {
-            VexBotAdapter.follow(guard.name, owner.getGameProfile().name());
+            VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), guard.squad.formation);
             LOG.info("Guard {} ready for {} ({})", guard.name, owner.getGameProfile().name(), guard.rank);
         }
     }
@@ -293,6 +294,28 @@ public final class GuardManager {
         }
     }
     private static String guardName(ServerPlayerEntity bot) { return bot.getGameProfile().name(); }
+    public static String formation(ServerPlayerEntity owner, String value) {
+        Squad squad = squads.get(owner.getUuid());
+        if (squad == null || squad.retiring) return "No active NULL squad.";
+        if (!List.of("LINE", "COLUMN", "CIRCLE").contains(value)) return "Unknown formation.";
+        squad.formation = value;
+        // Do not interrupt an active defensive target; it applies when follow resumes.
+        if (squad.target == null) {
+            MinecraftServer server = owner.getEntityWorld().getServer();
+            for (Guard guard : squad.members.values()) if (verified(server, guard) != null && !guard.dead)
+                VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), value);
+        }
+        return "NULL squad formation: " + value.toLowerCase(java.util.Locale.ROOT) + ".";
+    }
+    public static String ceasefire(ServerPlayerEntity owner) {
+        Squad squad = squads.get(owner.getUuid());
+        if (squad == null || squad.retiring) return "No active NULL squad.";
+        squad.target = null; squad.targetUntil = 0;
+        MinecraftServer server = owner.getEntityWorld().getServer();
+        for (Guard guard : squad.members.values()) if (verified(server, guard) != null && !guard.dead)
+            VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
+        return "NULL squad stopped its current attack and is following you.";
+    }
     public static int count() { return guards.size(); }
     public static String describe(ServerPlayerEntity player) {
         Squad squad = squads.get(player.getUuid());

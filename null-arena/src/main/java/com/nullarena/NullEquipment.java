@@ -28,6 +28,14 @@ final class NullEquipment {
         bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS, ArmorTrimMaterials.NETHERITE));
         bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS, ArmorTrimMaterials.NETHERITE));
     }
+    static java.util.List<ItemStack> kit(ServerPlayerEntity player, Rank rank) {
+        RegistryKey<ArmorTrimMaterial> chest = rank == Rank.COMMANDER ? ArmorTrimMaterials.QUARTZ
+            : rank == Rank.GENERAL ? ArmorTrimMaterials.REDSTONE : ArmorTrimMaterials.NETHERITE;
+        return java.util.List.of(armor(player, Items.NETHERITE_HELMET, ArmorTrimMaterials.NETHERITE),
+            armor(player, Items.NETHERITE_CHESTPLATE, chest),
+            armor(player, Items.NETHERITE_LEGGINGS, ArmorTrimMaterials.NETHERITE),
+            armor(player, Items.NETHERITE_BOOTS, ArmorTrimMaterials.NETHERITE), shield(player), sword(player));
+    }
     private static ItemStack armor(ServerPlayerEntity bot, Item item, RegistryKey<ArmorTrimMaterial> material) {
         var registries = bot.getEntityWorld().getRegistryManager();
         ItemStack stack = new ItemStack(item);

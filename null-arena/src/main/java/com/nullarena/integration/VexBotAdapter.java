@@ -15,6 +15,10 @@ public final class VexBotAdapter {
     private static Method despawnBot;
     private static Method resolveBot;
     private static Method follow;
+    private static Method followFormation;
+    private static Method getFormation;
+    private static Method getAttack;
+    private static Class<?> formationType;
     private static Method clearAttack;
     private static Method hunt;
 
@@ -31,6 +35,16 @@ public final class VexBotAdapter {
             Class<?> manager = Class.forName("vexbot.bot.BotManager");
             Method followMethod = require(manager, "setFollowTarget", void.class, String.class, String.class);
             Method clearAttackMethod = require(manager, "clearAttackTarget", void.class, String.class);
+            Class<?> formation = Class.forName("vexbot.bot.ai.FollowFormation$Type");
+            Method setFormation = require(manager, "setFollowTarget", void.class, String.class, String.class, formation);
+            Method readFormation = require(manager, "getFollowFormation", formation, String.class);
+            getAttack = require(manager, "getAttackTarget", String.class, String.class);
+            for (String required : List.of("LINE", "COLUMN", "CIRCLE")) {
+                boolean found = false;
+                for (Object option : formation.getEnumConstants()) if (((Enum<?>) option).name().equals(required)) found = true;
+                if (!found) throw new NoSuchMethodException("Missing VexBot formation " + required);
+            }
+            formationType = formation; followFormation = setFormation; getFormation = readFormation;
             require(api, "listBots", List.class);
             isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; hunt = attack; follow = followMethod; clearAttack = clearAttackMethod;
         } catch (ReflectiveOperationException | LinkageError error) {
@@ -54,6 +68,33 @@ public final class VexBotAdapter {
         }
     }
 
+    public static void follow(String name, String target, String formation) {
+        if (formation == null) { follow(name, target); return; }
+        try {
+            Object selected = null;
+            for (Object option : formationType.getEnumConstants()) {
+                if (((Enum<?>) option).name().equals(formation)) selected = option;
+            }
+            if (selected == null) throw new IllegalArgumentException("Unknown VexBot formation");
+            clearAttack.invoke(null, name);
+            followFormation.invoke(null, name, target, selected);
+        } catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot formation follow failed.", error);
+        }
+    }
+    public static String formation(String name) {
+        try { Object value = getFormation.invoke(null, name); return value == null ? "NONE" : ((Enum<?>) value).name(); }
+        catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot formation lookup failed.", error);
+        }
+    }
+
+    public static String attackTarget(String name) {
+        try { String value = (String) getAttack.invoke(null, name); return value == null ? "none" : value; }
+        catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
+            throw new IllegalStateException("VexBot target lookup failed.", error);
+        }
+    }
     public static boolean hunt(String name, String target) {
         try { return (Boolean) hunt.invoke(null, name, target); }
         catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
