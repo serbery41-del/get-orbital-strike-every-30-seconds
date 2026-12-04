@@ -55,7 +55,7 @@ final class NullSkins {
         if (pending == null || !pending.isDone()) return;
         try {
             Object result = pending.join();
-            if (!(result instanceof String[] values) || values.length < 2 || values[0] == null || values[0].isBlank())
+            if (!(result instanceof String[] values) || values.length < 2 || values[0] == null || values[0].isBlank() || values[1] == null || values[1].isBlank())
                 throw new IllegalStateException("Invalid VexBot texture response");
             texture = values.clone();
             LOG.info("Black NULL guard skin is ready");

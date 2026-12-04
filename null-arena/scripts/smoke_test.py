@@ -70,8 +70,11 @@ def main():
                                   cwd=path, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         lines = queue.Queue()
+        skin_events = []
         def collect():
             for line in server.stdout:
+                if 'NULL guard skin' in line or 'black NULL guard skin' in line:
+                    skin_events.append(line.strip())
                 print(line, end='', flush=True)
                 lines.put(line)
         threading.Thread(target=collect, daemon=True).start()
@@ -292,6 +295,7 @@ def main():
             client_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
             client_expect('VANILLA_ANVIL_FALLING', 30)
             # Fire a real owned pearl toward an overhead obstruction and observe the teleport.
+            while not client_lines.empty(): client_lines.get_nowait()
             command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
             command('fill -1 125 1 1 125 35 minecraft:obsidian', 'Successfully filled')
@@ -314,6 +318,7 @@ def main():
             server.wait(timeout=60)
             if server.returncode:
                 raise RuntimeError('Server returned ' + str(server.returncode))
+            print('::notice title=NULL skin integration::' + ' | '.join(skin_events).replace('%', '%25'), flush=True)
             print('Real-server structure tests passed.', flush=True)
         finally:
             if helper is not None and helper.poll() is None:
