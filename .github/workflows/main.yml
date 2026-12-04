@@ -144,22 +144,28 @@ jobs:
         working-directory: motion-studio
         shell: bash
         run: |
-          set -euo pipefail
-          command -v ffmpeg
-          export PORT=33557 LEAFMOTION_NO_BROWSER=1 LEAFMOTION_DATA_DIR="$RUNNER_TEMP/leafmotion-test"
-          ./dist/Leafmotion-x86_64.AppImage --appimage-extract-and-run > "$RUNNER_TEMP/leafmotion.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
-          ready=0
-          for i in $(seq 1 120); do
-            if curl -fsS http://127.0.0.1:33557/ > /dev/null; then ready=1; break; fi
-            if ! kill -0 "$pid" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          if [ "$ready" != 1 ]; then cat "$RUNNER_TEMP/leafmotion.log"; exit 1; fi
-          TEST_BASE_URL=http://127.0.0.1:33557 TEST_RENDER=1 npm test
-          cd dist
-          sha256sum Leafmotion-x86_64.AppImage > Leafmotion-x86_64.AppImage.sha256
+          set -o pipefail
+          (
+            set -euo pipefail
+            command -v ffmpeg
+            export PORT=33557 LEAFMOTION_NO_BROWSER=1 LEAFMOTION_DATA_DIR="$RUNNER_TEMP/leafmotion-test"
+            ./dist/Leafmotion-x86_64.AppImage --appimage-extract-and-run > "$RUNNER_TEMP/leafmotion.log" 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+            ready=0
+            for i in $(seq 1 120); do
+              if curl -fsS http://127.0.0.1:33557/ > /dev/null; then ready=1; break; fi
+              if ! kill -0 "$pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if [ "$ready" != 1 ]; then cat "$RUNNER_TEMP/leafmotion.log"; exit 1; fi
+            TEST_BASE_URL=http://127.0.0.1:33557 TEST_RENDER=1 npm test
+            cd dist
+            sha256sum Leafmotion-x86_64.AppImage > Leafmotion-x86_64.AppImage.sha256
+          ) 2>&1 | tee "$RUNNER_TEMP/leafmotion-test-output.log" || {
+            python3 -c 'import os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"]); text=(p/"leafmotion-test-output.log").read_text()[-5000:]; extra=(p/"leafmotion.log").read_text()[-2500:] if (p/"leafmotion.log").exists() else ""; print("::error title=Leafmotion test diagnostic::" + (text+"\nSERVER LOG:\n"+extra).replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
