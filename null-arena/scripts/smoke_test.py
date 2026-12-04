@@ -287,6 +287,13 @@ def main():
             # Combat and totem knockback may have moved the observer away from the strike.
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            # Dead test bots can drop equipment into the player's hotbar; remove it
+            # before giving the rod so the protocol client's selected slot holds it.
+            print('TEST COMMAND: clear test drops and inventory', flush=True)
+            server.stdin.write('kill @e[type=minecraft:item]\n'); server.stdin.flush()
+            expect_match(r'Killed|No entity was found')
+            server.stdin.write('clear NullTester\n'); server.stdin.flush()
+            expect_match(r'Removed|No items were found')
             command('execute as NullTester run null anvil rod', 'Aim at a block')
             # Allow client tracking and player look state to settle before firing.
             time.sleep(4)
