@@ -5,7 +5,7 @@ const ids=['minecraft-objective-banner','youtube-comment-typing-reveal','playful
 const params={title:'Test title',subtitle:'Test subtitle',accent:'#abcdef',secondary:'#ffffff',value:42,font:'Inter',speed:1,sfx:true,volume:.5,avatar:''};
 async function post(path,body){return fetch(base+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})}
 test('all 13 editor routes render and unknown routes 404',async()=>{for(const id of ids){const r=await fetch(base+'/editor/'+id);assert.equal(r.status,200,id)}assert.equal((await fetch(base+'/editor/not-a-template')).status,404)});
-test('collections persist a validated variant and reject invalid input',async()=>{let r=await post('/api/collections',{action:'save',templateId:ids[0],params:{...params,accent:'not-a-color'}});assert.equal(r.status,400);r=await post('/api/collections',{action:'save',templateId:ids[0],params});assert.equal(r.status,200);const data=await (await fetch(base+'/api/collections')).json();const saved=data.variants.find(x=>JSON.parse(x.params).title==='Test title');assert.ok(saved);assert.equal(JSON.parse(saved.params).accent,'#abcdef');assert.equal((await post('/api/collections',{action:'delete',id:saved.id})).status,200)});
+test('collections persist a validated variant and reject invalid input',async()=>{let r=await post('/api/collections',{action:'save',templateId:ids[0],params:{...params,accent:'not-a-color'}});assert.equal(r.status,400);r=await post('/api/collections',{action:'save',templateId:ids[0],params});assert.equal(r.status,200);const data=await (await fetch(base+'/api/collections')).json();const saved=data.variants.find(x=>JSON.parse(x.params).title==='Test title');assert.ok(saved);assert.equal(JSON.parse(saved.params).accent,'#abcdef');assert.equal(JSON.parse(saved.params).startValue,0);assert.equal(JSON.parse(saved.params).endValue,100);assert.equal((await post('/api/collections',{action:'delete',id:saved.id})).status,200)});
 test('render endpoint rejects unknown formats',async()=>{const r=await post('/api/render',{templateId:ids[0],params,format:'bad',resolution:720,fps:24,ratio:'16:9',includeSfx:true});assert.equal(r.status,400)});
 
 test('collections can be renamed, variants duplicated and moved, then deleted',async()=>{
@@ -33,7 +33,7 @@ test('cross-origin and non-JSON state changes are rejected',async()=>{
 });
 test('720p WebM export contains alpha', {skip:process.env.TEST_RENDER!=='1', timeout:120000},async()=>{
  const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {join}=await import('node:path');const {tmpdir}=await import('node:os');const {execFile}=await import('node:child_process');const {promisify}=await import('node:util');
- const r=await post('/api/render',{templateId:'pack-orbit-title',params,format:'webm',resolution:720,fps:24,ratio:'16:9',includeSfx:true});assert.equal(r.status,200);const {id}=await r.json();
+ const r=await post('/api/render',{templateId:'corner-number-counter',params:{...params,startValue:-25,endValue:500},format:'webm',resolution:720,fps:24,ratio:'16:9',includeSfx:true});assert.equal(r.status,200);const {id}=await r.json();
  let state;for(let i=0;i<300;i++){await new Promise(r=>setTimeout(r,300));state=await (await fetch(base+'/api/render?id='+id)).json();if(state.status!=='rendering')break;}
  assert.equal(state.status,'done',JSON.stringify(state));const result=await fetch(base+'/api/render?id='+id+'&download=1');assert.equal(result.status,200);const video=Buffer.from(await result.arrayBuffer());assert.ok(video.length>1000);
  const dir=await mkdtemp(join(tmpdir(),'leaf-test-'));try{const file=join(dir,'video.webm');await writeFile(file,video);const ffmpeg=process.env.TEST_FFMPEG||'ffmpeg';const {stdout}=await promisify(execFile)(ffmpeg,['-v','error','-c:v','libvpx-vp9','-i',file,'-ss','1','-frames:v','1','-vf','alphaextract','-f','rawvideo','-pix_fmt','gray','pipe:1'],{encoding:'buffer',maxBuffer:2_000_000});assert.ok(stdout.includes(0),'transparent pixels missing');assert.ok(stdout.includes(255),'opaque pixels missing');}finally{await rm(dir,{recursive:true,force:true})}
@@ -41,7 +41,7 @@ test('720p WebM export contains alpha', {skip:process.env.TEST_RENDER!=='1', tim
 
 test('catalog has one preset per old layout and 20 distinct two-asset packs', {timeout:120000},async()=>{
  const response=await fetch(base+'/api/templates');assert.equal(response.status,200);const data=await response.json();
- assert.equal(data.count,73);assert.equal(new Set(data.templates.map(t=>t.id)).size,73);assert.equal(new Set(data.templates.map(t=>t.title.toLowerCase())).size,73);
+ assert.equal(data.count,74);assert.equal(new Set(data.templates.map(t=>t.id)).size,74);assert.equal(new Set(data.templates.map(t=>t.title.toLowerCase())).size,74);
  const presets=data.templates.filter(t=>t.family);assert.equal(presets.length,20);assert.equal(new Set(presets.map(t=>t.family)).size,20);
  const packs=data.templates.filter(t=>t.pack);assert.equal(packs.length,40);const groups=new Map();for(const t of packs)groups.set(t.pack,[...(groups.get(t.pack)||[]),t]);
  assert.equal(groups.size,20);for(const pair of groups.values()){assert.equal(pair.length,2);assert.deepEqual(pair.map(t=>t.decoration).sort(),[false,true]);}
@@ -56,4 +56,12 @@ test('catalog has one preset per old layout and 20 distinct two-asset packs', {t
  // Old saved links are still addressable even though duplicate-layout presets are hidden.
  assert.equal((await fetch(base+'/editor/preset-mission-level-up')).status,200);
  assert.equal((await fetch(base+'/studio')).status,200);
+});
+
+test('counter saves start and finish, validates bounds and supports legacy params',async()=>{
+ const save={action:'save',templateId:'corner-number-counter',params:{...params,title:'Counter integration test',startValue:-250,endValue:4500}};
+ let r=await post('/api/collections',save);assert.equal(r.status,200);let data=await(await fetch(base+'/api/collections')).json();const item=data.variants.find(v=>JSON.parse(v.params).title==='Counter integration test');assert.ok(item);assert.equal(JSON.parse(item.params).startValue,-250);assert.equal(JSON.parse(item.params).endValue,4500);
+ assert.equal((await post('/api/collections',{...save,params:{...save.params,startValue:1000001}})).status,400);
+ assert.equal((await post('/api/collections',{...save,params:{...save.params,endValue:1.5}})).status,400);
+ assert.equal((await post('/api/collections',{action:'delete',id:item.id})).status,200);
 });

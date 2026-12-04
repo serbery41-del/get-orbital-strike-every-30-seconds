@@ -1,10 +1,13 @@
-# Leafmotion Studio 0.4.0-dev — experimental Linux preview
+# Leafmotion Studio 0.5.0-dev — experimental Linux preview
 
 A locally running creator studio inspired by motion-template libraries. This is not ccLeaf and is not affiliated with it.
 
 ## What is new
 
-- 73 browsable assets: 13 original graphics, one example from each of 20 older layouts, and 40 new assets in 20 themed creative packs. Each pack has a title and a distinct companion overlay. Repeated old layout variants are hidden from browsing but old links and saved collections remain usable.
+- New top-left counter with editable starting and finishing whole numbers, including counting down. Use it in the template editor or as a layer in Studio.
+- Interface colors can be changed between Violet, Ocean, Sunset and Leaf; graphics retain their own independent color controls.
+
+- 74 browsable assets: 13 original graphics, a new top-left counter, one example from each of 20 older layouts, and 40 new assets in 20 themed creative packs. Each pack has a title and a distinct companion overlay. Repeated old layout variants are hidden from browsing but old links and saved collections remain usable.
 - Create in Studio: import one local video, trim its start and project length, stack and customize motion layers, preview on a timeline and record a silent 720p WebM in real time. Studio projects and videos are not saved when the page reloads, and Studio exports do not include audio. The existing single-template editor still offers transparent and audio exports.
 - Easy mode guides beginners through changing words, picking colors and downloading; All controls preserves the advanced editor. Search, category filters and pagination make the expanded library easier to browse.
 - Bundled fonts, scale and positioning controls, slide/bounce/fade entrances, a verified-badge toggle, looping controls and playback speed.
