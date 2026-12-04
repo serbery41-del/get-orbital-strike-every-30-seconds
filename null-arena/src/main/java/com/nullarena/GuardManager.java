@@ -146,7 +146,7 @@ public final class GuardManager {
         LOG.info("Guard squad for {} targeting {}", squad.owner, target.getGameProfile().name());
         for (Guard guard : new ArrayList<>(squad.members.values())) {
             if (verified(target.getEntityWorld().getServer(), guard) != null)
-                VexBotAdapter.hunt(guard.name, target.getGameProfile().name());
+                VexBotAdapter.attack(guard.name, target.getGameProfile().name());
         }
     }
 

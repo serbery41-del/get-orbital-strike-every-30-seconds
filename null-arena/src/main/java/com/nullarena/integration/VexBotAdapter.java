@@ -20,7 +20,7 @@ public final class VexBotAdapter {
     private static Method getAttack;
     private static Class<?> formationType;
     private static Method clearAttack;
-    private static Method hunt;
+    private static Method attack;
 
     private VexBotAdapter() { }
 
@@ -31,9 +31,10 @@ public final class VexBotAdapter {
             Method resolve = require(api, "resolveBot", ServerPlayerEntity.class, MinecraftServer.class, String.class);
             Method spawn = require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
             Method despawn = require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
-            Method attack = require(api, "hunt", boolean.class, String.class, String.class);
+            require(api, "hunt", boolean.class, String.class, String.class);
             Class<?> manager = Class.forName("vexbot.bot.BotManager");
             Method followMethod = require(manager, "setFollowTarget", void.class, String.class, String.class);
+            Method attackMethod = require(manager, "setAttackTarget", void.class, String.class, String.class);
             Method clearAttackMethod = require(manager, "clearAttackTarget", void.class, String.class);
             Class<?> formation = Class.forName("vexbot.bot.ai.FollowFormation$Type");
             Method setFormation = require(manager, "setFollowTarget", void.class, String.class, String.class, formation);
@@ -46,7 +47,7 @@ public final class VexBotAdapter {
             }
             formationType = formation; followFormation = setFormation; getFormation = readFormation;
             require(api, "listBots", List.class);
-            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; hunt = attack; follow = followMethod; clearAttack = clearAttackMethod;
+            isBot = identity; resolveBot = resolve; spawnBot = spawn; despawnBot = despawn; attack = attackMethod; follow = followMethod; clearAttack = clearAttackMethod;
         } catch (ReflectiveOperationException | LinkageError error) {
             throw new IllegalStateException("Null Arena requires the compatible VexBot 3.2.0 public API; "
                 + "check the installed Fabric jar and version.", error);
@@ -95,8 +96,8 @@ public final class VexBotAdapter {
             throw new IllegalStateException("VexBot target lookup failed.", error);
         }
     }
-    public static boolean hunt(String name, String target) {
-        try { return (Boolean) hunt.invoke(null, name, target); }
+    public static void attack(String name, String target) {
+        try { attack.invoke(null, name, target); }
         catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
             throw new IllegalStateException("VexBot hunt failed.", error);
         }
