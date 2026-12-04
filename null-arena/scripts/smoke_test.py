@@ -227,8 +227,10 @@ def main():
             two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
-            command('execute if entity ' + one + '[team=null] if entity ' + two + '[team=null] run say TEST_NULL_TEAM', 'TEST_NULL_TEAM')
-            command('damage ' + one + ' 1 minecraft:player_attack by ' + two, "Couldn't hurt")
+            command('execute if entity @a[name=' + one + ',team=null] if entity @a[name=' + two + ',team=null] run say TEST_NULL_TEAM', '[Server] TEST_NULL_TEAM')
+            # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
+            time.sleep(5)
+            command('damage ' + one + ' 1 minecraft:player_attack by ' + two, 'Target is invulnerable')
             # Owner damage requests both real splash potions, not direct effects.
             command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
             expect('threw turtle master for NullTester', 30)
