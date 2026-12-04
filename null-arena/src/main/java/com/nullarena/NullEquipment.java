@@ -11,24 +11,27 @@ import net.minecraft.item.Items;
 import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterials;
 import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.DyeColor;
 
 /** Vanilla-compatible NULL soldier kit based on the Unstable Universe wiki. */
 final class NullEquipment {
     private NullEquipment() { }
-    static void equip(ServerPlayerEntity bot) {
+    enum Rank { SOLDIER, GENERAL, COMMANDER }
+    static void equip(ServerPlayerEntity bot, Rank rank) {
         bot.equipStack(EquipmentSlot.MAINHAND, sword(bot));
         bot.equipStack(EquipmentSlot.OFFHAND, shield(bot));
-        bot.equipStack(EquipmentSlot.HEAD, armor(bot, Items.NETHERITE_HELMET));
-        bot.equipStack(EquipmentSlot.CHEST, armor(bot, Items.NETHERITE_CHESTPLATE));
-        bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS));
-        bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS));
+        bot.equipStack(EquipmentSlot.HEAD, armor(bot, Items.NETHERITE_HELMET, ArmorTrimMaterials.NETHERITE));
+        bot.equipStack(EquipmentSlot.CHEST, armor(bot, Items.NETHERITE_CHESTPLATE, rank == Rank.COMMANDER ? ArmorTrimMaterials.QUARTZ : rank == Rank.GENERAL ? ArmorTrimMaterials.REDSTONE : ArmorTrimMaterials.NETHERITE));
+        bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS, ArmorTrimMaterials.NETHERITE));
+        bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS, ArmorTrimMaterials.NETHERITE));
     }
-    private static ItemStack armor(ServerPlayerEntity bot, Item item) {
+    private static ItemStack armor(ServerPlayerEntity bot, Item item, RegistryKey<ArmorTrimMaterial> material) {
         var registries = bot.getEntityWorld().getRegistryManager();
         ItemStack stack = new ItemStack(item);
-        stack.set(DataComponentTypes.TRIM, new ArmorTrim(registries.getEntryOrThrow(ArmorTrimMaterials.NETHERITE),
+        stack.set(DataComponentTypes.TRIM, new ArmorTrim(registries.getEntryOrThrow(material),
             registries.getEntryOrThrow(ArmorTrimPatterns.FLOW)));
         stack.addEnchantment(registries.getEntryOrThrow(Enchantments.PROTECTION), 4);
         stack.addEnchantment(registries.getEntryOrThrow(Enchantments.UNBREAKING), 3);

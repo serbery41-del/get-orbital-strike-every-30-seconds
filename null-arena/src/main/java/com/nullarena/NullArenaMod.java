@@ -87,6 +87,10 @@ public final class NullArenaMod implements ModInitializer {
     @Override
     public void onInitialize() {
         UseItemCallback.EVENT.register((user, world, hand) -> {
+            if (PearlCannon.isRod(user.getStackInHand(hand))) {
+                if (!(world instanceof ServerWorld) || !(user instanceof ServerPlayerEntity player)) return ActionResult.PASS;
+                return PearlCannon.fire(player) ? ActionResult.SUCCESS : ActionResult.FAIL;
+            }
             if (!isAnvilRod(user.getStackInHand(hand))) return ActionResult.PASS;
             if (!(world instanceof ServerWorld serverWorld) || !(user instanceof ServerPlayerEntity player)) {
                 return ActionResult.PASS;
@@ -142,6 +146,25 @@ public final class NullArenaMod implements ModInitializer {
                     })))
                 .then(CommandManager.literal("guards")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .then(CommandManager.literal("status").executes(context -> {
+                        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+                        context.getSource().sendFeedback(() -> Text.literal(GuardManager.describe(player)), false);
+                        return 1;
+                    }))
+                    .then(CommandManager.literal("count").then(CommandManager.argument("number", StringArgumentType.word())
+                        .executes(context -> {
+                            String requested = StringArgumentType.getString(context, "number");
+                            try {
+                                int applied = NullConfig.clampCount(requested);
+                                config.update(applied, config.enabled());
+                                context.getSource().sendFeedback(() -> Text.literal("Null guard count requested " + requested
+                                    + "; applied " + applied + " (maximum 150)."), false);
+                                return 1;
+                            } catch (IllegalArgumentException | IOException error) {
+                                context.getSource().sendError(Text.literal("Count not saved: " + error.getMessage()));
+                                return 0;
+                            }
+                        })))
                     .then(CommandManager.literal("enabled").then(CommandManager.argument("value", BoolArgumentType.bool())
                         .executes(context -> {
                             boolean enabled = BoolArgumentType.getBool(context, "value");
@@ -195,7 +218,16 @@ public final class NullArenaMod implements ModInitializer {
                     })))
                 .then(CommandManager.literal("pearl")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
-                    .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource()))))
+                    .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource())))
+                    .then(CommandManager.literal("rod").executes(context -> {
+                        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+                        if (!player.getInventory().insertStack(PearlCannon.makeRod())) {
+                            context.getSource().sendError(Text.literal("Inventory is full."));
+                            return 0;
+                        }
+                        context.getSource().sendFeedback(() -> Text.literal("Gave Pearl Cannon Rod. Face a direction and right-click to launch."), false);
+                        return 1;
+                    })))
                 .then(CommandManager.literal("anvil")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> StructureBuilder.start(context.getSource(), false))

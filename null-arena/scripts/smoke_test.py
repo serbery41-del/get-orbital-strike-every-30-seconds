@@ -139,7 +139,7 @@ def main():
             (path / 'config/null_arena.json').write_text('{"schemaVersion":1,"guardCount":1.5,"guardsEnabled":true}')
             command('null reload', 'Reload failed; settings unchanged')
             command('null status', 'Null guards: desired 150/150')
-            command('null count 20', 'applied 20')
+            command('null guards count 20', 'applied 20')
             command('forceload add -32 -32 144 64', 'Marked')
             # Test above the terrain so that the entire structure volume is air.
             command('execute in minecraft:overworld positioned 0 200 0 run null anvil', 'Building Anvil Cannon Machine')
@@ -264,6 +264,23 @@ def main():
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
             helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
+            # A three-guard squad gets one commander, one general and a soldier.
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            command('null guards count 3', 'applied 3')
+            command('null guards enabled true', 'Null guards enabled')
+            command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            ranked = {}
+            for _ in range(3):
+                match = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
+                ranked[match.group(2)] = match.group(1)
+            assert set(ranked) == {'SOLDIER', 'GENERAL', 'COMMANDER'}, ranked
+            for rank, material in [('SOLDIER', 'netherite'), ('GENERAL', 'redstone'), ('COMMANDER', 'quartz')]:
+                command('data get entity ' + ranked[rank] + ' equipment.chest', 'minecraft:' + material)
+            command('execute as NullTester run null guards status', 'Your NULL squad: 3 active/pending, 0 lost')
+            command('null guards enabled false', 'Null guards disabled')
+            time.sleep(3)
+            for name in ranked.values(): command('null botcheck ' + name, 'VexBot identity ' + name + ': false')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
             # Combat and totem knockback may have moved the observer away from the strike.
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
@@ -278,7 +295,12 @@ def main():
             command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
             client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
             command('fill -1 125 1 1 125 35 minecraft:obsidian', 'Successfully filled')
-            command('execute as NullTester run null pearl fire', 'Pearl cannon fired')
+            command('clear NullTester minecraft:fishing_rod', 'Removed')
+            command('execute as NullTester run null pearl rod', 'Gave Pearl Cannon Rod')
+            time.sleep(2)
+            bot.stdin.write('pearl\n'); bot.stdin.flush()
+            expect('Pearl cannon fired for NullTester', 15)
+            client_expect('VANILLA_PEARL_VISIBLE', 15)
             command('execute as NullTester run null pearl fire', 'Pearl cannon is cooling down')
             client_expect('VANILLA_TELEPORT_CONFIRMED', 15)
             command('execute unless entity @e[type=minecraft:ender_pearl] run say TEST_PEARL_IMPACT', 'TEST_PEARL_IMPACT')

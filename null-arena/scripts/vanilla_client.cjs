@@ -1,6 +1,8 @@
 // Protocol-only vanilla client. It does not load Fabric or Null Arena.
 const mc = require('../../scripts/node_modules/minecraft-protocol');
 const readline = require('node:readline');
+const pearlId = require('../../scripts/node_modules/minecraft-data')('1.21.11').entitiesByName.ender_pearl.id;
+let watchingPearl = false;
 const fallingId = require('../../scripts/node_modules/minecraft-data')('1.21.11').entitiesByName.falling_block.id;
 const client = mc.createClient({host: '127.0.0.1', port: Number(process.argv[2]), username: process.argv[3] || 'NullTester', version: '1.21.11', auth: 'offline'});
 let falling = new Set();
@@ -13,6 +15,7 @@ client.on('position', packet => {
   console.log('VANILLA_TELEPORT_CONFIRMED', packet.x, packet.y, packet.z);
 });
 client.on('spawn_entity', packet => {
+  if (watchingPearl && packet.type === pearlId) { watchingPearl = false; console.log('VANILLA_PEARL_VISIBLE'); }
   if (watchingStrike && packet.type === fallingId && Math.abs(packet.x) < 15 && Math.abs(packet.z) < 15 && packet.y >= 120) {
     falling.add(packet.entityId);
     if (falling.size === 1) console.log('VANILLA_FALLING_BLOCK_VISIBLE');
@@ -34,5 +37,6 @@ readline.createInterface({input: process.stdin}).on('line', line => {
     falling.clear(); movementReported = false; watchingStrike = true;
     client.write('use_item', {hand: 0, sequence: 1, rotation: {x: 0, y: 90}});
   }
+  if (line === 'pearl') { watchingPearl = true; client.write('use_item', {hand: 0, sequence: 2, rotation: {x: 0, y: 0}}); }
   if (line === 'exit') client.end();
 });
