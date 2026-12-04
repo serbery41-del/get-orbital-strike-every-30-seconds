@@ -1,6 +1,6 @@
 {
   "name": "leafmotion-studio",
-  "version": "0.2.0-dev",
+  "version": "0.3.0-dev",
   "description": "",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",

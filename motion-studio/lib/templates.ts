@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { presetFamilies } from './presets';
 export const categories = ['All', 'Gaming', 'Documentary', 'Social Reminders', 'SaaS & Tech', 'Challenges', 'Motion Titles'] as const;
 export const paramsSchema = z.object({
   title: z.string().max(80), subtitle: z.string().max(160), accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -9,9 +10,9 @@ export const paramsSchema = z.object({
   avatar: z.string().max(800000).refine(v => !v || /^data:image\/(png|jpeg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(v)),
 });
 export type Params = z.infer<typeof paramsSchema>;
-export type Template = { id:string; title:string; category:string; description:string; tags:string[]; badge:string; defaults:Params; };
+export type Template = { id:string; title:string; category:string; description:string; tags:string[]; badge:string; defaults:Params; family?:string; icon?:string; };
 const defaults: Params = {title:'',subtitle:'',accent:'#b5ff4d',secondary:'#ffffff',value:72,font:'Inter',speed:1,sfx:true,volume:.5,soundStyle:'chime',scale:1,offsetX:0,offsetY:0,entrance:'slide',verified:true,avatar:''};
-export const templates: Template[] = [
+const originalTemplates: Template[] = [
  {id:'minecraft-objective-banner',title:'Objective unlocked',category:'Gaming',description:'A little victory, made legendary.',tags:['minecraft','achievement','pixel'],badge:'TRENDING',defaults:{...defaults,title:'OBJECTIVE COMPLETE',subtitle:'A new adventure awaits',value:72,accent:'#9ff66b',font:'Pixel'}},
  {id:'youtube-comment-typing-reveal',title:'The comment reveal',category:'Documentary',description:'Give the conversation a starring role.',tags:['youtube','comment','typing'],badge:'NEW',defaults:{...defaults,title:'@creativecorner',subtitle:'This changed the way I see everything.',value:248,accent:'#f4f4f0'}},
  {id:'playful-subscribe-pill',title:'Subscribe, please!',category:'Social Reminders',description:'A friendly nudge to hit subscribe.',tags:['youtube','subscribe','social'],badge:'POPULAR',defaults:{...defaults,title:'Join the community',subtitle:'New videos every week',value:125,accent:'#f04f42'}},
@@ -26,5 +27,16 @@ export const templates: Template[] = [
  {id:'stream-goal-alert',title:'The milestone moment',category:'Social Reminders',description:'Celebrate the people who show up.',tags:['stream','followers','goal'],badge:'TRENDING',defaults:{...defaults,title:'NEW MILESTONE!',subtitle:'Thank you for being here',value:80,accent:'#df9ef8',soundStyle:'pop'}},
  {id:'product-release-banner',title:'Ready for launch',category:'SaaS & Tech',description:'Share your next big update.',tags:['saas','release','launch'],badge:'NEW',defaults:{...defaults,title:'IT’S HERE',subtitle:'Introducing a better way to work',accent:'#90e8e2',soundStyle:'click'}}
 ];
-export function getTemplate(id:string) { return templates.find(t=>t.id===id); }
+const palette = ['#b5ff4d','#8de4ff','#f2bc86','#c8a7ff','#f5d271','#8be9c8','#f5a8a1','#a5b9ff','#c8ee93','#dfb1e3'];
+const slug = (text:string) => text.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+export const presetTemplates: Template[] = presetFamilies.flatMap((family, familyIndex) => family.entries.map(([title,subtitle], index) => ({
+ id:`preset-${family.id}-${slug(title)}`, title, category:family.category, description:family.description,
+ tags:[family.name.toLowerCase(), family.id, ...title.toLowerCase().split(' ')], badge:index<2?'NEW':'SFX INCLUDED',
+ family:family.id, icon:family.icon,
+ defaults:{...defaults,title,subtitle,accent:palette[(index+familyIndex*3)%palette.length],value:35+(index*7)%66,
+  font:family.category==='Gaming'?'JetBrains Mono':family.category==='Motion Titles'?'Space Grotesk':'Inter',soundStyle:family.sound}
+})));
+export const templates: Template[] = [...originalTemplates, ...presetTemplates];
+const byId = new Map(templates.map(template => [template.id,template]));
+export function getTemplate(id:string) { return byId.get(id); }
 export const themes = [{name:'Leaf',color:'#b5ff4d'},{name:'Neon',color:'#54e5ff'},{name:'Noir',color:'#e9e8e1'},{name:'YouTube',color:'#f04f42'},{name:'Blurple',color:'#9294ff'},{name:'Gold',color:'#e9c667'}];

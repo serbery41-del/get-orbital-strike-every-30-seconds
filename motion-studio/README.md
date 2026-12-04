@@ -20,8 +20,8 @@ The experimental AppImage bundles Node and the app but **not FFmpeg**. Install F
 
 ## Included
 
-- 13 deterministic frame-based SVG/Remotion templates, live preview, category filtering and hover previews.
-- Local Latin fonts, text, color, images, entrance style, scale and position controls, undo/redo, themes, frame scrubbing, loop and playback speed. GIF uploads are still images.
+- 213 customizable templates: the original 13 plus 200 hand-written starting presets across 20 reusable motion layouts. Browse by category, search or page through the library; hover to preview. All use deterministic frame-based SVG/Remotion rendering.
+- A beginner-friendly Easy mode guides you through changing words, choosing a style and downloading. Switch to All controls for the full editor. Supports local Latin fonts, text, color, images (on supported templates), entrance style, scale and position, undo/redo, themes, scrubbing, loop and playback speed. GIF uploads are still images.
 - Local SQLite collections with saved/remixable variants, rename, move, duplicate and delete. The default collection is protected from deletion. Back up the data directory. Node's SQLite API is experimental. A Prisma schema is included, but the running app uses Node SQLite; Prisma client generation was blocked in this environment by the unavailable Prisma binary host.
 - Frame-by-frame server-side FFmpeg exports: H.264 MP4 with a chosen solid background, VP9 WebM and ProRes 4444 MOV with alpha, and GIF with binary transparency. Aspect ratios center the widescreen composition. Exports can be cancelled; downloads stream without loading the whole file in memory. 4K/60 rendering may be slow and resource intensive.
 - Four procedural sound styles shared between preview and export. Browsers require a user gesture for playback; scrubbing is not sample-accurate.
