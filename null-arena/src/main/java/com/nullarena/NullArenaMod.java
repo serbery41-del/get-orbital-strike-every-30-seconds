@@ -268,7 +268,7 @@ public final class NullArenaMod implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(GuardManager::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(GuardManager::afterDamage);
         ServerLivingEntityEvents.AFTER_DEATH.register(GuardManager::afterDeath);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { PearlCannon.stop(); GuardManager.stop(server); });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { PearlCannon.stop(); GuardManager.stop(server); NullSkins.stop(); });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             GuardManager.tick(server, config);
             PearlCannon.tick(server);
@@ -286,6 +286,7 @@ public final class NullArenaMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             VexBotAdapter.verifyApi();
             GuardManager.start(server);
+            NullSkins.start(server);
             try {
                 config.loadOrCreate();
             } catch (IOException error) {

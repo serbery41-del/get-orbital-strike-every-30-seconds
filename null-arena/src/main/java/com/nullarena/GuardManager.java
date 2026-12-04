@@ -88,6 +88,7 @@ public final class GuardManager {
     }
     private static void forget(MinecraftServer server, Guard guard) {
         removeFromTeam(server, guard.name, guard.uuid);
+        NullSkins.forget(guard.uuid);
         guards.remove(guard.name); guard.squad.members.remove(guard.name);
         if (journal != null) journal.forget(guard.name);
     }
@@ -150,6 +151,8 @@ public final class GuardManager {
 
     public static void tick(MinecraftServer server, NullConfig config) {
         now++;
+        NullSkins.tick();
+        int skinBudget = 4;
         if (journal != null && now % 20 == 0) journal.recover(server, guards.keySet());
         // Reconcile pending asynchronous joins before cleanup. Do not touch non-bots.
         for (Guard guard : new ArrayList<>(guards.values())) {
@@ -172,10 +175,15 @@ public final class GuardManager {
                     LOG.info("Removed dead guard {}", guard.name);
                     forget(server, guard);
                 }
-            } else if (verified(server, guard) == null) {
-                // A lost bot is also not silently replaced during this activation.
-                if (!guard.squad.retiring) guard.squad.losses++;
-                forget(server, guard);
+            } else {
+                ServerPlayerEntity bot = verified(server, guard);
+                if (bot == null) {
+                    // A lost bot is also not silently replaced during this activation.
+                    if (!guard.squad.retiring) guard.squad.losses++;
+                    forget(server, guard);
+                } else if (!guard.squad.retiring && skinBudget > 0 && NullSkins.apply(bot)) {
+                    skinBudget--;
+                }
             }
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
