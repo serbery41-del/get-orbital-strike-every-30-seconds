@@ -253,6 +253,9 @@ def main():
             time.sleep(2)
             command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
             expect('Guard ' + one + ' removed for ', 30)
+            # The other squad is still targeting the freshly popped, low-health
+            # client. Protect the observer while testing replacement and ranks.
+            command('gamemode creative NullTester', 'Set NullTester')
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             replacement = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
