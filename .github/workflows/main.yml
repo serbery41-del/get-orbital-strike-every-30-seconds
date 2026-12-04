@@ -5,6 +5,13 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      release_target:
+        description: Which separate mod to publish
+        type: choice
+        options:
+          - orbital
+          - null-arena
+        default: orbital
       prerelease:
         description: Publish as an experimental release
         type: boolean
@@ -15,6 +22,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.release_target != 'null-arena'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +38,22 @@ jobs:
             python3 -c 'import pathlib; text=pathlib.Path("/tmp/orbital-build.log").read_text()[:12000]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }
+      - name: Publish experimental release
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/9862a7b7-mod' && inputs.prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          flags=()
+          notes="Server-side Fabric mod for Minecraft 1.21.11. Requires Fabric Loader 0.18.1+, Fabric API 0.141.4+1.21.11 and Java 21. See README for command and TNT physics details."
+          if [[ "${{ inputs.prerelease }}" == "true" ]]; then
+            flags+=(--prerelease)
+            notes="$notes Experimental: wither visibility failed intermittently in gameplay testing. Back up your world before testing."
+          fi
+          gh release create "v$version" "build/libs/orbital-tnt-cannon-survival-$version.jar" \
+            --target "$GITHUB_SHA" \
+            --title "Orbital TNT Cannon Survival $version" \
+            --notes "$notes" "${flags[@]}"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -48,7 +72,7 @@ jobs:
           name: orbital-tnt-cannon-survival
           path: build/libs/*.jar
       - name: Publish GitHub release
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/9862a7b7-mod'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/9862a7b7-mod' && !inputs.prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -63,3 +87,24 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Orbital TNT Cannon Survival $version" \
             --notes "$notes" "${flags[@]}"
+  null-arena-release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/arena/9862a7b7-mod' && inputs.release_target == 'null-arena'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+      - name: Build separate Null Arena mod
+        working-directory: null-arena
+        run: ./gradlew build
+      - name: Publish experimental prototype
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version=$(sed -n 's/^mod_version=//p' null-arena/gradle.properties)
+          gh release create "null-arena-v$version" "null-arena/build/libs/null-arena-$version.jar" \
+            --target "$GITHUB_SHA" --prerelease --title "Null Arena $version (prototype)" \
+            --notes-file null-arena/RELEASE_NOTES.md

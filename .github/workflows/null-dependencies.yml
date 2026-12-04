@@ -1,0 +1,14 @@
+name: Inspect Null Arena dependencies
+on:
+  push:
+    paths: ['null-arena/scripts/inspect_dependencies.py', '.github/workflows/null-dependencies.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect official Fabric metadata
+        run: python3 null-arena/scripts/inspect_dependencies.py

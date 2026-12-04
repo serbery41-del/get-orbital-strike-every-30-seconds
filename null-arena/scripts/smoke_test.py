@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""Exercise prototype structures on a real disposable Fabric 1.21.11 server."""
+import pathlib
+import re
+import os
+import json
+import hashlib
+import queue
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+INSTALLER = 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'
+API = 'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.4+1.21.11/fabric-api-0.141.4+1.21.11.jar'
+VERSION = re.search(r'^mod_version=(.+)$', (ROOT / 'gradle.properties').read_text(), re.M).group(1)
+MOD = ROOT / f'build/libs/null-arena-{VERSION}.jar'
+
+
+def download(url, target):
+    with urllib.request.urlopen(url, timeout=60) as source, open(target, 'wb') as dest:
+        shutil.copyfileobj(source, dest)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='null-arena-test-') as directory:
+        path = pathlib.Path(directory)
+        download(INSTALLER, path / 'installer.jar')
+        subprocess.run(['java', '-jar', 'installer.jar', 'server', '-mcversion', '1.21.11',
+                        '-loader', '0.19.5', '-downloadMinecraft'], cwd=path, check=True, timeout=180)
+        (path / 'eula.txt').write_text('eula=true\n')
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        (path / 'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nspawn-protection=0\nallow-flight=true\npvp=true\npause-when-empty-seconds=-1\n')
+        (path / 'mods').mkdir()
+        download(API, path / 'mods/fabric-api.jar')
+        shutil.copy2(MOD, path / 'mods')
+        # Required mods must produce a clear loader rejection if absent.
+        missing = subprocess.run(['java', '-Xmx1G', '-jar', 'fabric-server-launch.jar', 'nogui'],
+                                 cwd=path, capture_output=True, text=True, timeout=90)
+        missing_text = (missing.stdout + missing.stderr).lower()
+        if missing.returncode == 0 or any(name not in missing_text for name in ('vexbot', 'orbital', 'unstable')):
+            raise RuntimeError('Expected missing dependency errors; got: ' + missing_text[-2500:])
+        print('Verified required dependency rejection.', flush=True)
+        for project, version in [('vexbot', '3.2.0+mc1.21.11'),
+                                 ('orbital-plus', '1.4.0+1.21.11'),
+                                 ('unstable-generation', '1.0.7')]:
+            request = urllib.request.Request(f'https://api.modrinth.com/v2/project/{project}/version',
+                headers={'User-Agent': 'null-arena-test/0.1 (https://github.com/serbery41-del/get-orbital-strike-every-30-seconds)'})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                versions = json.load(response)
+            candidates = [v for v in versions if v['version_number'] == version and '1.21.11' in v['game_versions']
+                          and 'fabric' in v['loaders']]
+            if not candidates:
+                raise RuntimeError('Required Fabric version unavailable: ' + project + ' ' + version)
+            files = candidates[0]['files']
+            file = next((f for f in files if f.get('primary')), files[0])
+            target = path / 'mods' / (project + '.jar')
+            download(file['url'], target)
+            actual = hashlib.sha512(target.read_bytes()).hexdigest()
+            if actual != file['hashes']['sha512']:
+                raise RuntimeError('Artifact checksum mismatch: ' + project)
+            print('Using official', project, version, flush=True)
+        server = subprocess.Popen(['java', '-Dnullarena.testmode=true', '-Xmx2G', '-jar', 'fabric-server-launch.jar', 'nogui'],
+                                  cwd=path, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, bufsize=1)
+        lines = queue.Queue()
+        skin_events = []
+        def collect():
+            for line in server.stdout:
+                if 'NULL guard skin' in line or 'black NULL guard skin' in line:
+                    skin_events.append(line.strip())
+                print(line, end='', flush=True)
+                lines.put(line)
+        threading.Thread(target=collect, daemon=True).start()
+        def expect(text, timeout=60):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    if server.poll() is not None:
+                        raise RuntimeError('Server exited waiting for ' + text)
+                    continue
+                if text in line:
+                    return
+                if "Probe spawn rejected by VexBot" in line:
+                    raise RuntimeError("VexBot probe spawn rejected; see server exception above")
+            raise TimeoutError('Server did not output ' + text)
+        def expect_match(pattern, timeout=60):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    if server.poll() is not None:
+                        raise RuntimeError('Server exited waiting for ' + pattern)
+                    continue
+                match = re.search(pattern, line)
+                if match:
+                    return match
+            raise TimeoutError('Server did not match ' + pattern)
+        def command(cmd, expected):
+            print('TEST COMMAND:', cmd, flush=True)
+            server.stdin.write(cmd + '\n'); server.stdin.flush()
+            expect(expected)
+        bot = None
+        helper = None
+        client_lines = queue.Queue()
+        def client_expect(text, timeout=30):
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                try:
+                    line = client_lines.get(timeout=1)
+                except queue.Empty:
+                    if bot.poll() is not None:
+                        raise RuntimeError('Vanilla client exited waiting for ' + text)
+                    continue
+                if text in line:
+                    return
+                if "Probe spawn rejected by VexBot" in line:
+                    raise RuntimeError("VexBot probe spawn rejected; see server exception above")
+            raise TimeoutError('Vanilla client did not receive ' + text)
+        try:
+            expect('Done (', 180)
+            command('null help', 'NULL commands:')
+            command('null status', 'Null guards: desired 20/150')
+            command('null botcheck NobodyPresent', 'VexBot identity NobodyPresent: false')
+            command('null count 500', 'applied 150')
+            command('null count 999999999999999999999999999999', 'applied 150')
+            command('null count -5', 'applied 1')
+            command('null count nope', 'Count not saved')
+            command('null guards enabled false', 'Null guards disabled')
+            persisted = json.loads((path / 'config/null_arena.json').read_text())
+            assert persisted['guardCount'] == 1 and persisted['guardsEnabled'] is False, persisted
+            (path / 'config/null_arena.json').write_text('{"schemaVersion":1,"guardCount":9999,"guardsEnabled":true}')
+            command('null reload', 'guard count 150')
+            (path / 'config/null_arena.json').write_text('{"schemaVersion":1,"guardCount":1.5,"guardsEnabled":true}')
+            command('null reload', 'Reload failed; settings unchanged')
+            command('null status', 'Null guards: desired 150/150')
+            command('null guards count 20', 'applied 20')
+            command('forceload add -32 -32 144 64', 'Marked')
+            # Test above the terrain so that the entire structure volume is air.
+            command('execute in minecraft:overworld positioned 0 200 0 run null anvil', 'Building Anvil Cannon Machine')
+            expect('Anvil Cannon Machine construction complete.')
+            command('execute if block 0 200 17 minecraft:iron_block run say TEST_CANNON_BASE', 'TEST_CANNON_BASE')
+            command('execute in minecraft:overworld positioned 0 200 0 run null anvil', 'Build area blocked')
+            # First cell of the 348x226x348 template is air. Put an obstruction there
+            # and verify that the destructive job removes it; stop before the full city.
+            command('forceload add -176 416 -176 416', 'Marked')
+            command('setblock -176 64 416 minecraft:diamond_block', 'Changed the block')
+            command('execute in minecraft:overworld positioned 0 64 400 run null landmark spawn', 'DESTRUCTIVE: building Blue NULL Capital')
+            time.sleep(3)
+            command('execute if block -176 64 416 minecraft:air run say TEST_CAPITAL_CLEARED', 'TEST_CAPITAL_CLEARED')
+            command('null landmark cancel', 'Capital build cancelled')
+            if os.environ.get('NULL_FULL_CAPITAL_TEST', '').lower() == 'true':
+                command('execute in minecraft:overworld positioned 0 64 400 run null landmark spawn', 'DESTRUCTIVE: building Blue NULL Capital')
+                expect('Blue NULL Capital construction complete;', 1200)
+                command('forceload add -26 583 -26 583', 'Marked')
+                command('execute if block -26 260 583 minecraft:prismarine_bricks run say TEST_CAPITAL_SPIRE', 'TEST_CAPITAL_SPIRE')
+                command('execute if block -26 160 583 minecraft:dark_prismarine run say TEST_CAPITAL_BODY', 'TEST_CAPITAL_BODY')
+
+            bot = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port)],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, bufsize=1)
+            def collect_client():
+                for line in bot.stdout:
+                    print('CLIENT:', line, end='', flush=True)
+                    client_lines.put(line)
+            threading.Thread(target=collect_client, daemon=True).start()
+            client_expect('VANILLA_CLIENT_READY', 60)
+            # Verify public spawn/identity/despawn methods against the real pinned VexBot.
+            command('gamemode spectator NullTester', 'Set NullTester')
+            command('fill -10 99 -10 10 99 10 minecraft:obsidian', 'Successfully filled')
+            command('execute in minecraft:overworld positioned 0.5 100 8.5 run nullguardprobe spawn NUTestBot', 'Probe spawn accepted NUTestBot')
+            expect("[VexBot] 'NUTestBot' spawned at", 30)
+            command('nullguardprobe claim NUTestBot', 'Probe verified VexBot NUTestBot')
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: true')
+            command('nullguardprobe despawn NullTester', 'Probe refused to remove an unverified bot')
+            command('nullguardprobe despawn NUTestBot', 'Probe removed verified VexBot NUTestBot')
+            command('null botcheck NUTestBot', 'VexBot identity NUTestBot: false')
+            command('gamemode survival NullTester', 'Set NullTester')
+            command('fill -20 99 -20 20 99 20 minecraft:obsidian', 'Successfully filled')
+            # The random world can generate terrain at y=100; clear the test arena
+            # so the client and VexBots do not suffocate or fail spawn checks.
+            print('TEST COMMAND: clear test arena', flush=True)
+            server.stdin.write('fill -20 100 -20 20 103 20 minecraft:air\n'); server.stdin.flush()
+            expect_match(r'Successfully filled|No blocks were filled')
+            while not client_lines.empty():
+                client_lines.get_nowait()
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            # Two independent holders, real asynchronous bot joins and marked-totem pop.
+            command('null count 1', 'applied 1')
+            command('null guards enabled true', 'Null guards enabled')
+            command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            one = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            # A stored totem keeps this same VexBot alive; hands are not required.
+            command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
+            command('item replace entity NullTester weapon.offhand with minecraft:air', 'Replaced')
+            time.sleep(2)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            command('item replace entity NullTester weapon.offhand from entity NullTester inventory.9', 'Replaced')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            command('data get entity ' + one, 'minecraft:netherite_chestplate')
+            command('data get entity ' + one, 'minecraft:shield')
+            helper = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port), 'NullHelper'],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      text=True, bufsize=1)
+            helper_lines = queue.Queue()
+            def collect_helper():
+                for line in helper.stdout:
+                    print('HELPER:', line, end='', flush=True)
+                    helper_lines.put(line)
+            threading.Thread(target=collect_helper, daemon=True).start()
+            deadline = time.monotonic() + 60
+            while time.monotonic() < deadline:
+                try:
+                    if 'VANILLA_CLIENT_READY' in helper_lines.get(timeout=1): break
+                except queue.Empty:
+                    if helper.poll() is not None: raise RuntimeError('Second vanilla client exited')
+            else: raise TimeoutError('Second vanilla client did not connect')
+            command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
+            command('item replace entity NullHelper weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
+            assert one != two
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            command('execute as NullTester run null guards roster', 'Your NULL roster 1/1: ' + one)
+            command('execute as NullHelper run null guards roster', 'Your NULL roster 1/1: ' + two)
+            command('execute as NullTester run null guards roster 2', 'NULL roster page out of range')
+            command('execute as NullTester run null guards formation none', 'NULL squad formation: none')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': NONE')
+            command('execute as NullTester run null guards formation line', 'NULL squad formation: line')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
+            command('execute as NullHelper run null guards formation circle', 'NULL squad formation: circle')
+            command('nullguardprobe formation ' + two, 'VexBot formation ' + two + ': CIRCLE')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
+            command('execute as NullTester run null guards formation column', 'NULL squad formation: column')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
+            # Owner-specific in-flight status and cancel: another owner's flight is untouched.
+            command('execute as NullHelper run null pearl arc low', 'Your pearl arc: low')
+            command('execute as NullHelper run null pearl status', 'arc low')
+            command('execute as NullTester run null pearl status', 'arc high')
+            command('execute as NullHelper run null pearl fire', 'Pearl cannon fired in your facing direction')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
+            command('execute as NullTester run null pearl cancel', 'Cancelled 0 of your pearl flights')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
+            command('execute as NullHelper run null pearl cancel', 'Cancelled 1 of your pearl flights')
+            command('execute as NullHelper run null pearl status', 'Your pearl: active 0')
+            command('execute as NullHelper run null pearl fire', 'Pearl cannon is cooling down')
+            command('execute if entity @a[name=' + one + ',team=null] if entity @a[name=' + two + ',team=null] run say TEST_NULL_TEAM', '[Server] TEST_NULL_TEAM')
+            # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
+            time.sleep(5)
+            command('damage ' + one + ' 1 minecraft:player_attack by ' + two, 'Target is invulnerable')
+            # Owner damage requests both real splash potions, not direct effects.
+            command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
+            expect('threw turtle master for NullTester', 30)
+            expect('threw healing for NullTester', 30)
+            # Allow the newly joined client to finish vanilla spawn protection.
+            time.sleep(4)
+            command('data get entity NullTester active_effects', 'minecraft:resistance')
+            print('TEST COMMAND: data get entity NullTester Health', flush=True)
+            server.stdin.write('data get entity NullTester Health\n'); server.stdin.flush()
+            health = float(expect_match(r'NullTester has the following entity data: ([0-9.]+)f').group(1))
+            if health <= 3: raise RuntimeError('Healing splash did not heal the holder: ' + str(health))
+            # Damage by the owner orders their squad to retaliate/assist.
+            command('damage NullHelper 2 minecraft:player_attack by NullTester', 'Guard squad for ')
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': NullHelper')
+            command('execute as NullTester run null guards ceasefire', 'NULL squad stopped its current attack')
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': none')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
+            # A spare in the backpack must not prevent retirement on pop, but rearms after cleanup.
+            command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
+            # A lethal hit pops only the first owner's marked totem.
+            time.sleep(2)
+            command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
+            expect('Guard ' + one + ' removed for ', 30)
+            # The other squad is still targeting the freshly popped, low-health
+            # client. Protect the observer while testing replacement and ranks.
+            command('gamemode creative NullTester', 'Set NullTester')
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            replacement = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            assert replacement != one
+            command('kill ' + replacement, 'Guard ' + replacement + ' died; it will not be replaced')
+            expect('Removed dead guard ' + replacement, 30)
+            time.sleep(5)
+            command('null botcheck ' + replacement, 'VexBot identity ' + replacement + ': false')
+            command('null status', 'active/pending 1 (global maximum 300)')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            command('null guards enabled false', 'Null guards disabled')
+            expect('Guard ' + two + ' removed for ', 30)
+            command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
+            # Keep the second vanilla client as a close spectator for the anvil strike.
+            command('gamemode spectator NullHelper', 'Set NullHelper')
+            command('tp NullHelper 0.5 145 0.5 0 0', 'Teleported NullHelper')
+            # A three-guard squad gets one commander, one general and a soldier.
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            command('null guards count 3', 'applied 3')
+            command('null guards enabled true', 'Null guards enabled')
+            command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            ranked = {}
+            for _ in range(3):
+                match = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
+                ranked[match.group(2)] = match.group(1)
+            assert set(ranked) == {'SOLDIER', 'GENERAL', 'COMMANDER'}, ranked
+            for rank, material in [('SOLDIER', 'netherite'), ('GENERAL', 'redstone'), ('COMMANDER', 'quartz')]:
+                command('data get entity ' + ranked[rank] + ' equipment.chest', 'minecraft:' + material)
+            command('execute as NullTester run null guards status', 'Your NULL squad: 3 active/pending, 0 lost')
+            command('null guards enabled false', 'Null guards disabled')
+            time.sleep(3)
+            for name in ranked.values(): command('null botcheck ' + name, 'VexBot identity ' + name + ': false')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            command('execute as NullTester run null kit commander', 'Gave NULL commander kit')
+            command('data get entity NullTester Inventory', 'minecraft:quartz')
+            command('data get entity NullTester Inventory', 'minecraft:shield')
+            # Combat and totem knockback may have moved the observer away from the strike.
+            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            # Dead test bots can drop equipment into the player's hotbar; remove it
+            # before giving the rod so the protocol client's selected slot holds it.
+            print('TEST COMMAND: clear test drops and inventory', flush=True)
+            server.stdin.write('kill @e[type=minecraft:item]\n'); server.stdin.flush()
+            expect_match(r'Killed|No entity was found')
+            server.stdin.write('clear NullTester\n'); server.stdin.flush()
+            expect_match(r'Removed|No items were found')
+            command('execute as NullTester run null anvil status', 'Your anvil strikes: 0 queued')
+            command('execute as NullTester run null anvil cancel', 'Cancelled 0 queued anvil strikes')
+            command('execute as NullTester run null anvil rod', 'Aim at a block')
+            # Use a separate nearby spectator so combat knockback and vertical distance
+            # cannot move the projectile observer out of entity tracking range.
+            helper.stdin.write('watch-strike\n'); helper.stdin.flush()
+            def helper_expect(text, timeout=30):
+                deadline = time.monotonic() + timeout
+                while time.monotonic() < deadline:
+                    try: line = helper_lines.get(timeout=1)
+                    except queue.Empty:
+                        if helper.poll() is not None: raise RuntimeError('Observer client exited')
+                        continue
+                    if text in line: return
+                raise TimeoutError('Observer client did not receive ' + text)
+            helper_expect('VANILLA_STRIKE_WATCHING')
+            time.sleep(4)
+            bot.stdin.write('use\n'); bot.stdin.flush()
+            expect('Anvil strike queued at ', 15)
+            expect('Anvil strike spawned 45/45 falling blocks', 40)
+            helper_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
+            helper_expect('VANILLA_ANVIL_FALLING', 30)
+            command('execute as NullTester run null anvil status', 'cooldown ')
+            helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
+            # Fire a real owned pearl toward an overhead obstruction and observe the teleport.
+            while not client_lines.empty(): client_lines.get_nowait()
+            command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
+            command('fill -1 125 1 1 125 35 minecraft:obsidian', 'Successfully filled')
+            command('clear NullTester minecraft:fishing_rod', 'Removed')
+            command('execute as NullTester run null pearl rod', 'Gave Pearl Cannon Rod')
+            time.sleep(2)
+            bot.stdin.write('pearl\n'); bot.stdin.flush()
+            expect('Pearl cannon fired for NullTester', 15)
+            client_expect('VANILLA_PEARL_VISIBLE', 15)
+            command('execute as NullTester run null pearl fire', 'Pearl cannon is cooling down')
+            client_expect('VANILLA_TELEPORT_CONFIRMED', 15)
+            command('execute unless entity @e[type=minecraft:ender_pearl] run say TEST_PEARL_IMPACT', 'TEST_PEARL_IMPACT')
+            command('null botcheck NullTester', 'VexBot identity NullTester: false')
+            command('execute as NullTester run null totem', 'Gave Totem of Null')
+            command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
+            command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
+            bot.stdin.write('exit\n'); bot.stdin.flush()
+            bot.wait(timeout=10)
+            command('stop', 'Stopping the server')
+            server.wait(timeout=60)
+            if server.returncode:
+                raise RuntimeError('Server returned ' + str(server.returncode))
+            print('::notice title=NULL skin integration::' + ' | '.join(skin_events).replace('%', '%25'), flush=True)
+            print('Real-server structure tests passed.', flush=True)
+        finally:
+            if helper is not None and helper.poll() is None:
+                helper.kill(); helper.wait()
+            if bot is not None and bot.poll() is None:
+                bot.kill(); bot.wait()
+            if server.poll() is None:
+                server.kill(); server.wait()
+
+
+if __name__ == '__main__':
+    main()

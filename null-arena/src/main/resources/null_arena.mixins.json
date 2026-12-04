@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.nullarena.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["FallingBlockEntityInvoker", "DeathProtectorMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

@@ -1,0 +1,52 @@
+## Experimental server-side prototype
+
+This is a separate mod from Orbital TNT Cannon Survival and is not feature-complete. Vanilla clients do not need to install it.
+
+### WARNING: destructive landmark command
+
+`/null landmark spawn` **deletes or replaces every block**, including buildings, chests, and their contents, in a **348 × 226 × 348 block volume** near the command's location. Its center is approximately 200 blocks ahead, aligned to chunks. It can generate or load chunks and cause significant lag. **Back up your world before using it.** `/null landmark cancel` stops future placement but does not undo damage, and a server shutdown leaves a partial build. Other entities are not removed and may be harmed.
+
+The capital uses the user-provided schematic, with dark blocks changed to blue-toned blocks and the lowest terrain layers removed. Not every cave has been visually verified as removed. Source entities and block-entity data, including chest contents and sign text, are not copied. The complete structure was built in a disposable server test, but has not been visually inspected in-game. If the server pauses when empty, the build pauses too.
+
+### Requirements
+
+- Minecraft Java 1.21.11 and Java 21
+- Fabric Loader 0.19.5 or newer and Fabric API 0.141.4+1.21.11 or newer
+- VexBot **3.2.0+mc1.21.11**, Orbital+ **1.4.0+1.21.11**, and Unstable Generation **1.0.7**; these are not bundled.
+
+### Available features
+
+### New in 0.8.0-dev
+
+- `/null help` lists the command groups and the landmark warning.
+- `/null guards roster [page]` displays your own squad's names and ranks, ten per page; `/null guards formation none` restores default follow formation.
+- `/null pearl arc low|high` changes your next pearl's trajectory. Each player has an independent setting that resets on logout or server stop; vanilla impacts and cooldowns still apply.
+- `/null anvil status` shows your strike queue and cooldown; `/null anvil cancel` stops your queued, unspawned anvils only. Already spawned anvils still fall and the cooldown is not reset. Strikes normally finish queuing in under a second.
+- The vanilla-client test now uses a nearby spectator for anvil visibility and logs strike positions; the previous observer intermittently missed falling-block packets. This is a test improvement, not proof all client visibility issues are fixed.
+
+All new controls except help require operator level 2 and a player.
+
+### New in 0.7.0-dev
+
+- `/null kit soldier|general|commander` gives a matching NULL armor, sword and shield kit if you have six empty inventory slots.
+- `/null guards formation line|column|circle` changes your squad's VexBot follow formation for the current squad activation.
+- `/null guards ceasefire` clears your squad's current attack and returns it to following; new attacks can trigger retaliation, and VexBot may still pursue independently.
+- `/null pearl status` shows your active flights and cooldown.
+- `/null pearl cancel` discards your in-flight pearls without changing the cooldown; it cannot reverse an impact that already happened.
+
+These commands require operator level 2 and a player. Kits and shields match the existing experimental guard equipment; formations rely on VexBot behavior.
+
+### Existing features
+
+- `/null anvil` constructs a decorative cannon; `/null anvil rod` gives a marked rod that fires falling anvils where aimed.
+- `/null totem` gives a marked vanilla totem with Curse of Vanishing. Carry it anywhere in your inventory to summon a real VexBot squad: default 20, maximum 150 per holder and 300 globally. Nested containers and ender chests do not count.
+- With three or more desired at squad activation, the first guard is a quartz-Flow-chestplate commander, the second a redstone-Flow-chestplate general, and the remainder netherite-Flow soldiers. Smaller squads are soldiers; rank is cosmetic and assigned on recruitment. All guards wear netherite armor with Flow trim, Protection IV and Unbreaking III, and shields with Unbreaking III and Mending, based on the [NULL wiki](https://unstable-universe-mc.fandom.com/wiki/NULL). The shield banner is an approximation; the wiki does not specify its exact layers. VexBot's skin service attempts to apply an included black skin and may upload the generated image to MineSkin for a signed texture. Network/service failures leave normal skins and log a warning. Shield use depends on VexBot AI and is not guaranteed.
+- `/null pearl rod` gives a marked fishing rod; right-click to fire. `/null pearl fire` is an operator command alternative. Both share a cooldown and launch a real player-owned vanilla ender pearl in your facing direction, on a high arc, with vanilla teleport and impact damage. This is a simulated command-driven launcher, not a redstone/TNT machine or automatic reinforcement delivery. Obstacles can stop the pearl early; no safe landing is guaranteed. Cooldown 30 seconds; maximum four flights; timeout 20 seconds. Flights are discarded on logout, death, dimension change, spectator mode or clean shutdown.
+- All guards join the shared scoreboard team `null`, with friendly fire disabled and guard-versus-guard targeting/damage blocked. An existing team named `null` is reused and its friendly-fire setting is changed for all members. Killed or disconnected guards are not replaced during that squad activation. Removing and reacquiring a totem, a pop with a spare, reconnecting or restarting can create a new squad; increasing the count can add new slots.
+- Guards follow, retaliate against player/VexBot attackers and assist when the holder hits one. Injured holders get attempted splash healing and Turtle Master support. Potions can miss or affect others.
+- Popping the marked totem removes that holder's squad, not other owners' squads. If a spare marked totem remains in the inventory, a replacement squad can spawn after the old one has retired. Removing all marked totems, disconnecting or disabling guards also retires the squad. `/null count` or `/null guards count` sets the desired count; `/null guards status` reports your squad, while `/null guards enabled`, `/null reload`, and `/null status` configure/report global settings.
+- A real-server and vanilla-client test exercised two owners, inventory storage, guard spawn/removal and replacement after a pop with a spare totem, potion effects, and pearl impact/teleport and cooldown. This remains experimental: cross-dimension follow, mob targeting, large squads and crash recovery are not fully tested. If a server crashes during asynchronous spawning or loses bot ownership tags, an orphan may require administrator attention.
+
+### Not implemented
+
+Precision-targeted orbital pearls, physical pearl cannon, automatic reinforcement deployment, landmark capture, VexBot landmark AI and Orbital+ special totem integration. Guards currently target players and VexBots, not mobs. The cannon structure is not linked to its rod.
