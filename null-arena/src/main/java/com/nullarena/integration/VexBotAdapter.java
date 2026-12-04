@@ -31,7 +31,6 @@ public final class VexBotAdapter {
             Method resolve = require(api, "resolveBot", ServerPlayerEntity.class, MinecraftServer.class, String.class);
             Method spawn = require(api, "spawnBot", boolean.class, MinecraftServer.class, String.class, Vec3d.class, float.class, String.class);
             Method despawn = require(api, "despawnBot", boolean.class, MinecraftServer.class, String.class);
-            require(api, "hunt", boolean.class, String.class, String.class);
             Class<?> manager = Class.forName("vexbot.bot.BotManager");
             Method followMethod = require(manager, "setFollowTarget", void.class, String.class, String.class);
             Method attackMethod = require(manager, "setAttackTarget", void.class, String.class, String.class);
@@ -99,7 +98,7 @@ public final class VexBotAdapter {
     public static void attack(String name, String target) {
         try { attack.invoke(null, name, target); }
         catch (IllegalAccessException | InvocationTargetException | RuntimeException error) {
-            throw new IllegalStateException("VexBot hunt failed.", error);
+            throw new IllegalStateException("VexBot attack order failed.", error);
         }
     }
 

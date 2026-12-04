@@ -20,7 +20,7 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 - `/null kit soldier|general|commander` gives a matching NULL armor, sword and shield kit if you have six empty inventory slots.
 - `/null guards formation line|column|circle` changes your squad's VexBot follow formation for the current squad activation.
-- `/null guards ceasefire` clears your squad's current attack and returns it to following; new attacks can trigger retaliation.
+- `/null guards ceasefire` clears your squad's current attack and returns it to following; new attacks can trigger retaliation, and VexBot may still pursue independently.
 - `/null pearl status` shows your active flights and cooldown.
 - `/null pearl cancel` discards your in-flight pearls without changing the cooldown; it cannot reverse an impact that already happened.
 

@@ -24,7 +24,7 @@ All require operator level 2 and run as a player:
 
 1. `/null kit soldier`, `/null kit general`, or `/null kit commander` gives the matching guard-style armor, shield and sword. It needs six empty main-inventory slots and does not equip them automatically.
 2. `/null guards formation line|column|circle` chooses a VexBot follow formation for **your** active squad. The choice lasts for this squad activation; it applies to new recruits and when following resumes after combat. VexBot controls actual positioning.
-3. `/null guards ceasefire` clears **your** squad's current target and returns it to following. New attacks can trigger retaliation again.
+3. `/null guards ceasefire` clears **your** squad's current target and returns it to following. New attacks can trigger retaliation again; VexBot controls movement and may still pursue independently.
 4. `/null pearl status` reports your active launched pearls and remaining cooldown in seconds.
 5. `/null pearl cancel` discards your still-flying launched pearls, preventing their impact teleport. It cannot undo a teleport that already happened and does not reset the cooldown or affect other players' pearls.
 
