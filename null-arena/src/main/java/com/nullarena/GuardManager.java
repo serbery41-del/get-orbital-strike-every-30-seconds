@@ -297,7 +297,7 @@ public final class GuardManager {
     public static String formation(ServerPlayerEntity owner, String value) {
         Squad squad = squads.get(owner.getUuid());
         if (squad == null || squad.retiring) return "No active NULL squad.";
-        if (!List.of("LINE", "COLUMN", "CIRCLE").contains(value)) return "Unknown formation.";
+        if (!List.of("NONE", "LINE", "COLUMN", "CIRCLE").contains(value)) return "Unknown formation.";
         squad.formation = value;
         // Do not interrupt an active defensive target; it applies when follow resumes.
         if (squad.target == null) {
@@ -315,6 +315,20 @@ public final class GuardManager {
         for (Guard guard : squad.members.values()) if (verified(server, guard) != null && !guard.dead)
             VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
         return "NULL squad stopped its current attack and is following you.";
+    }
+    public static String roster(ServerPlayerEntity owner, int page) {
+        Squad squad = squads.get(owner.getUuid());
+        if (squad == null) return "No active NULL squad.";
+        List<Guard> members = new ArrayList<>(squad.members.values());
+        int pages = Math.max(1, (members.size() + 9) / 10);
+        if (page > pages) return "NULL roster page out of range; pages: " + pages + ".";
+        int start = (page - 1) * 10;
+        List<String> entries = new ArrayList<>();
+        for (Guard guard : members.subList(start, Math.min(start + 10, members.size()))) {
+            entries.add(guard.name + " (" + guard.rank.name().toLowerCase(java.util.Locale.ROOT)
+                + (guard.dead ? ", lost" : guard.uuid == null ? ", pending" : "") + ")");
+        }
+        return "Your NULL roster " + page + "/" + pages + ": " + (entries.isEmpty() ? "empty" : String.join(", ", entries)) + ".";
     }
     public static int count() { return guards.size(); }
     public static String describe(ServerPlayerEntity player) {

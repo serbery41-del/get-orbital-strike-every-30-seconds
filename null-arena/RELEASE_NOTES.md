@@ -16,6 +16,16 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 ### Available features
 
+### New in 0.8.0-dev
+
+- `/null help` lists the command groups and the landmark warning.
+- `/null guards roster [page]` displays your own squad's names and ranks, ten per page; `/null guards formation none` restores default follow formation.
+- `/null pearl arc low|high` changes your next pearl's trajectory. Each player has an independent setting that resets on logout or server stop; vanilla impacts and cooldowns still apply.
+- `/null anvil status` shows your strike queue and cooldown; `/null anvil cancel` stops your queued, unspawned anvils only. Already spawned anvils still fall and the cooldown is not reset. Strikes normally finish queuing in under a second.
+- The vanilla-client test now uses a nearby spectator for anvil visibility and logs strike positions; the previous observer intermittently missed falling-block packets. This is a test improvement, not proof all client visibility issues are fixed.
+
+All new controls except help require operator level 2 and a player.
+
 ### New in 0.7.0-dev
 
 - `/null kit soldier|general|commander` gives a matching NULL armor, sword and shield kit if you have six empty inventory slots.

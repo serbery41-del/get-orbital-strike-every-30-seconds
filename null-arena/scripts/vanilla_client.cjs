@@ -16,6 +16,7 @@ client.on('position', packet => {
 });
 client.on('spawn_entity', packet => {
   if (watchingPearl && packet.type === pearlId) { watchingPearl = false; console.log('VANILLA_PEARL_VISIBLE'); }
+  if (watchingStrike && packet.type === fallingId) console.log('VANILLA_FALLING_SPAWN', packet.x, packet.y, packet.z);
   if (watchingStrike && packet.type === fallingId && Math.abs(packet.x) < 15 && Math.abs(packet.z) < 15 && packet.y >= 120) {
     falling.add(packet.entityId);
     if (falling.size === 1) console.log('VANILLA_FALLING_BLOCK_VISIBLE');
@@ -37,6 +38,7 @@ readline.createInterface({input: process.stdin}).on('line', line => {
     falling.clear(); movementReported = false; watchingStrike = true;
     client.write('use_item', {hand: 0, sequence: 1, rotation: {x: 0, y: 90}});
   }
+  if (line === 'watch-strike') { falling.clear(); movementReported = false; watchingStrike = true; console.log('VANILLA_STRIKE_WATCHING'); }
   if (line === 'pearl') { watchingPearl = true; client.write('use_item', {hand: 0, sequence: 2, rotation: {x: 0, y: 0}}); }
   if (line === 'exit') client.end();
 });

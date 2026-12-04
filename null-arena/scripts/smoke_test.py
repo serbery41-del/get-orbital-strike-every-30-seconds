@@ -128,6 +128,7 @@ def main():
             raise TimeoutError('Vanilla client did not receive ' + text)
         try:
             expect('Done (', 180)
+            command('null help', 'NULL commands:')
             command('null status', 'Null guards: desired 20/150')
             command('null botcheck NobodyPresent', 'VexBot identity NobodyPresent: false')
             command('null count 500', 'applied 150')
@@ -230,6 +231,11 @@ def main():
             two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
+            command('execute as NullTester run null guards roster', 'Your NULL roster 1/1: ' + one)
+            command('execute as NullHelper run null guards roster', 'Your NULL roster 1/1: ' + two)
+            command('execute as NullTester run null guards roster 2', 'NULL roster page out of range')
+            command('execute as NullTester run null guards formation none', 'NULL squad formation: none')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': NONE')
             command('execute as NullTester run null guards formation line', 'NULL squad formation: line')
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
             command('execute as NullHelper run null guards formation circle', 'NULL squad formation: circle')
@@ -238,6 +244,9 @@ def main():
             command('execute as NullTester run null guards formation column', 'NULL squad formation: column')
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
             # Owner-specific in-flight status and cancel: another owner's flight is untouched.
+            command('execute as NullHelper run null pearl arc low', 'Your pearl arc: low')
+            command('execute as NullHelper run null pearl status', 'arc low')
+            command('execute as NullTester run null pearl status', 'arc high')
             command('execute as NullHelper run null pearl fire', 'Pearl cannon fired in your facing direction')
             command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
             command('execute as NullTester run null pearl cancel', 'Cancelled 0 of your pearl flights')
@@ -288,7 +297,9 @@ def main():
             command('null guards enabled false', 'Null guards disabled')
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
-            helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
+            # Keep the second vanilla client as a close spectator for the anvil strike.
+            command('gamemode spectator NullHelper', 'Set NullHelper')
+            command('tp NullHelper 0.5 145 0.5 0 0', 'Teleported NullHelper')
             # A three-guard squad gets one commander, one general and a soldier.
             command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
             command('null guards count 3', 'applied 3')
@@ -319,13 +330,30 @@ def main():
             expect_match(r'Killed|No entity was found')
             server.stdin.write('clear NullTester\n'); server.stdin.flush()
             expect_match(r'Removed|No items were found')
+            command('execute as NullTester run null anvil status', 'Your anvil strikes: 0 queued')
+            command('execute as NullTester run null anvil cancel', 'Cancelled 0 queued anvil strikes')
             command('execute as NullTester run null anvil rod', 'Aim at a block')
-            # Allow client tracking and player look state to settle before firing.
+            # Use a separate nearby spectator so combat knockback and vertical distance
+            # cannot move the projectile observer out of entity tracking range.
+            helper.stdin.write('watch-strike\n'); helper.stdin.flush()
+            def helper_expect(text, timeout=30):
+                deadline = time.monotonic() + timeout
+                while time.monotonic() < deadline:
+                    try: line = helper_lines.get(timeout=1)
+                    except queue.Empty:
+                        if helper.poll() is not None: raise RuntimeError('Observer client exited')
+                        continue
+                    if text in line: return
+                raise TimeoutError('Observer client did not receive ' + text)
+            helper_expect('VANILLA_STRIKE_WATCHING')
             time.sleep(4)
             bot.stdin.write('use\n'); bot.stdin.flush()
+            expect('Anvil strike queued at ', 15)
             expect('Anvil strike spawned 45/45 falling blocks', 40)
-            client_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
-            client_expect('VANILLA_ANVIL_FALLING', 30)
+            helper_expect('VANILLA_FALLING_BLOCK_VISIBLE', 30)
+            helper_expect('VANILLA_ANVIL_FALLING', 30)
+            command('execute as NullTester run null anvil status', 'cooldown ')
+            helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
             # Fire a real owned pearl toward an overhead obstruction and observe the teleport.
             while not client_lines.empty(): client_lines.get_nowait()
             command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')

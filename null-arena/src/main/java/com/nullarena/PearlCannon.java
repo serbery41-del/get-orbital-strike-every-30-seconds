@@ -26,6 +26,7 @@ final class PearlCannon {
     private static final int MAX_ACTIVE = 4;
     private static final long COOLDOWN = 600, LIFETIME = 400;
     private static final Map<UUID, Long> cooldowns = new HashMap<>();
+    private static final Map<UUID, Boolean> lowArcs = new HashMap<>();
     private static final ArrayList<Flight> flights = new ArrayList<>();
     private static long tick;
     private record Flight(EnderPearlEntity pearl, UUID owner, ServerWorld world, long expires) { }
@@ -69,7 +70,7 @@ final class PearlCannon {
         EnderPearlEntity pearl = new EnderPearlEntity(world, owner, new ItemStack(Items.ENDER_PEARL));
         pearl.setPosition(start);
         // Vanilla gravity and drag yield an approximately 80-block apex in open air.
-        pearl.setVelocity(direction.x * 1.2, 2.7, direction.z * 1.2);
+        pearl.setVelocity(direction.x * 1.2, lowArcs.getOrDefault(owner.getUuid(), false) ? 0.6 : 2.7, direction.z * 1.2);
         if (!world.spawnEntity(pearl)) { message(owner, "Pearl launch failed."); return false; }
         flights.add(new Flight(pearl, owner.getUuid(), world, tick + LIFETIME));
         cooldowns.put(owner.getUuid(), tick + COOLDOWN);
@@ -80,12 +81,18 @@ final class PearlCannon {
     private static void message(ServerPlayerEntity player, String text) {
         player.sendMessage(Text.literal(text), false);
     }
+    static int arc(ServerCommandSource source, boolean low) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        if (low) lowArcs.put(player.getUuid(), true); else lowArcs.remove(player.getUuid());
+        source.sendFeedback(() -> Text.literal("Your pearl arc: " + (low ? "low" : "high") + "."), false);
+        return 1;
+    }
     static int status(ServerCommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         long active = flights.stream().filter(f -> f.owner().equals(player.getUuid()) && !f.pearl().isRemoved()).count();
         long remaining = Math.max(0, cooldowns.getOrDefault(player.getUuid(), 0L) - tick);
         long seconds = (remaining + 19) / 20;
-        source.sendFeedback(() -> Text.literal("Your pearl: active " + active + ", cooldown " + seconds + " seconds."), false);
+        source.sendFeedback(() -> Text.literal("Your pearl: active " + active + ", cooldown " + seconds + " seconds, arc " + (lowArcs.getOrDefault(player.getUuid(), false) ? "low" : "high") + "."), false);
         return 1;
     }
     static int cancel(ServerCommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -105,6 +112,7 @@ final class PearlCannon {
     static void tick(MinecraftServer server) {
         tick++;
         cooldowns.entrySet().removeIf(e -> e.getValue() <= tick);
+        lowArcs.keySet().removeIf(id -> server.getPlayerManager().getPlayer(id) == null);
         flights.removeIf(flight -> {
             if (flight.pearl().isRemoved()) return true;
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(flight.owner());
@@ -117,6 +125,6 @@ final class PearlCannon {
     }
     static void stop() {
         for (Flight flight : flights) if (!flight.pearl().isRemoved()) flight.pearl().discard();
-        flights.clear(); cooldowns.clear(); tick = 0;
+        flights.clear(); cooldowns.clear(); lowArcs.clear(); tick = 0;
     }
 }

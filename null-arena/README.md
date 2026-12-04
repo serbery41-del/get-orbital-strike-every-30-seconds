@@ -18,6 +18,16 @@ Vanilla translated join/leave broadcasts are suppressed. Console logs remain int
 
 `/null pearl rod` (operator level 2) gives a marked vanilla fishing rod. Right-click while facing the direction to fire; unlike the anvil rod, it does not aim at a block or cast a bobber. `/null pearl fire` is an operator command alternative. Both share the same cooldown and simulate a launcher firing a real player-owned vanilla ender pearl in the horizontal facing direction, with a high arc (approximately 80 blocks above launch in open air). This is **not a physical TNT/redstone machine** or an automatic guard deployment system. Obstacles can stop the pearl early, and vanilla impact teleportation and damage apply; there is no safe-landing guarantee. It has a 30-second per-player cooldown and four-flight server-wide cap. Flights are discarded on timeout (20 seconds), owner logout, death, dimension change, spectator mode or clean server stop. Vanilla player-owned pearls manage their own chunk loading while flying; abrupt crashes and restart recovery are untested. Test on a disposable world.
 
+### New controls
+
+- `/null help` lists the main command groups and warns about the destructive landmark.
+- `/null guards roster [page]` lists up to ten members of your own squad per page, with rank and pending/lost state. It does not expose other owners' rosters.
+- `/null guards formation none` resets your current squad to VexBot's default follow formation.
+- `/null pearl arc low` selects a flatter, short-arc launch; `/null pearl arc high` restores the original high arc. This is per player, resets on logout/server stop and applies to the next launch. Both still obey the existing cooldown and vanilla impact behavior; low does not guarantee a safe landing.
+- `/null anvil status` shows your queued strikes and remaining cooldown. `/null anvil cancel` removes your queued, not-yet-spawned portions only: anvils already spawned still fall, and the cooldown is unchanged. Because strikes normally finish queuing in under a second, cancellation must be quick.
+
+These player commands require operator level 2 (except `/null help`).
+
 ### Five extra controls
 
 All require operator level 2 and run as a player:

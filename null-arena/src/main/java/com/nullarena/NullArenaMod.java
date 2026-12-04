@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.io.IOException;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.nullarena.mixin.FallingBlockEntityInvoker;
 import com.nullarena.integration.VexBotAdapter;
@@ -51,11 +52,12 @@ public final class NullArenaMod implements ModInitializer {
     private static final class Strike {
         final ServerWorld world;
         final Vec3d target;
+        final UUID owner;
         final int y;
         int index;
         int spawned;
-        Strike(ServerWorld world, Vec3d target, int y) {
-            this.world = world; this.target = target; this.y = y;
+        Strike(ServerWorld world, Vec3d target, int y, UUID owner) {
+            this.world = world; this.target = target; this.y = y; this.owner = owner;
         }
     }
 
@@ -94,6 +96,24 @@ public final class NullArenaMod implements ModInitializer {
         source.sendFeedback(() -> Text.literal("Gave NULL " + rank.name().toLowerCase(java.util.Locale.ROOT) + " kit."), false);
         return 1;
     }
+    private static int anvilStatus(net.minecraft.server.command.ServerCommandSource source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        long queued = strikes.stream().filter(strike -> strike.owner.equals(player.getUuid())).count();
+        long seconds = (Math.max(0, cooldowns.getOrDefault(player.getUuid(), 0L) - ticks) + 19) / 20;
+        source.sendFeedback(() -> Text.literal("Your anvil strikes: " + queued + " queued, cooldown " + seconds + " seconds."), false);
+        return 1;
+    }
+    private static int anvilCancel(net.minecraft.server.command.ServerCommandSource source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        int before = strikes.size();
+        strikes.removeIf(strike -> strike.owner.equals(player.getUuid()));
+        int cancelled = before - strikes.size();
+        source.sendFeedback(() -> Text.literal("Cancelled " + cancelled + " queued anvil strikes; already spawned anvils remain and cooldown is unchanged."), false);
+        return cancelled;
+    }
+
     private static int guardFormation(net.minecraft.server.command.ServerCommandSource source, String formation)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         String message = GuardManager.formation(source.getPlayerOrThrow(), formation);
@@ -133,13 +153,18 @@ public final class NullArenaMod implements ModInitializer {
                 player.sendMessage(Text.literal("Not enough height for an anvil strike."), true);
                 return ActionResult.FAIL;
             }
-            strikes.addLast(new Strike(serverWorld, target, y));
+            strikes.addLast(new Strike(serverWorld, target, y, player.getUuid()));
+            LOGGER.info("Anvil strike queued at {} {} {} with spawn height {} for {}", target.x, target.y, target.z, y, player.getGameProfile().name());
             cooldowns.put(player.getUuid(), ticks + COOLDOWN);
             player.sendMessage(Text.literal("Anvil cannon firing: up to 45 falling anvils."), true);
             return ActionResult.SUCCESS;
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
             CommandManager.literal("null")
+                .then(CommandManager.literal("help").executes(context -> {
+                    context.getSource().sendFeedback(() -> Text.literal("NULL commands: /null totem, /null guards, /null kit, /null pearl, /null anvil and /null landmark. Landmark spawn is destructive; back up first."), false);
+                    return 1;
+                }))
                 .then(CommandManager.literal("status").executes(context -> {
                     context.getSource().sendFeedback(() -> Text.literal("Null guards: desired " + config.count()
                         + "/150, " + (config.enabled() ? "enabled" : "disabled")
@@ -168,6 +193,12 @@ public final class NullArenaMod implements ModInitializer {
                         context.getSource().sendFeedback(() -> Text.literal(GuardManager.describe(player)), false);
                         return 1;
                     }))
+                    .then(CommandManager.literal("roster")
+                        .executes(c -> { String result = GuardManager.roster(c.getSource().getPlayerOrThrow(), 1); c.getSource().sendFeedback(() -> Text.literal(result), false); return 1; })
+                        .then(CommandManager.argument("page", IntegerArgumentType.integer(1)).executes(c -> {
+                            String result = GuardManager.roster(c.getSource().getPlayerOrThrow(), IntegerArgumentType.getInteger(c, "page"));
+                            c.getSource().sendFeedback(() -> Text.literal(result), false); return 1;
+                        })))
                     .then(CommandManager.literal("ceasefire").executes(context -> {
                         String message = GuardManager.ceasefire(context.getSource().getPlayerOrThrow());
                         context.getSource().sendFeedback(() -> Text.literal(message), false);
@@ -176,7 +207,8 @@ public final class NullArenaMod implements ModInitializer {
                     .then(CommandManager.literal("formation")
                         .then(CommandManager.literal("line").executes(c -> guardFormation(c.getSource(), "LINE")))
                         .then(CommandManager.literal("column").executes(c -> guardFormation(c.getSource(), "COLUMN")))
-                        .then(CommandManager.literal("circle").executes(c -> guardFormation(c.getSource(), "CIRCLE"))))
+                        .then(CommandManager.literal("circle").executes(c -> guardFormation(c.getSource(), "CIRCLE")))
+                        .then(CommandManager.literal("none").executes(c -> guardFormation(c.getSource(), "NONE"))))
                     .then(CommandManager.literal("count").then(CommandManager.argument("number", StringArgumentType.word())
                         .executes(context -> {
                             String requested = StringArgumentType.getString(context, "number");
@@ -251,6 +283,9 @@ public final class NullArenaMod implements ModInitializer {
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource())))
                     .then(CommandManager.literal("status").executes(context -> PearlCannon.status(context.getSource())))
+                    .then(CommandManager.literal("arc")
+                        .then(CommandManager.literal("high").executes(c -> PearlCannon.arc(c.getSource(), false)))
+                        .then(CommandManager.literal("low").executes(c -> PearlCannon.arc(c.getSource(), true))))
                     .then(CommandManager.literal("cancel").executes(context -> PearlCannon.cancel(context.getSource())))
                     .then(CommandManager.literal("rod").executes(context -> {
                         ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
@@ -264,6 +299,8 @@ public final class NullArenaMod implements ModInitializer {
                 .then(CommandManager.literal("anvil")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> StructureBuilder.start(context.getSource(), false))
+                    .then(CommandManager.literal("status").executes(c -> anvilStatus(c.getSource())))
+                    .then(CommandManager.literal("cancel").executes(c -> anvilCancel(c.getSource())))
                     .then(CommandManager.literal("rod").executes(context -> {
                     ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
                     if (!player.getInventory().insertStack(makeRod())) {

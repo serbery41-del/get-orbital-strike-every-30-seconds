@@ -39,7 +39,7 @@ public final class VexBotAdapter {
             Method setFormation = require(manager, "setFollowTarget", void.class, String.class, String.class, formation);
             Method readFormation = require(manager, "getFollowFormation", formation, String.class);
             getAttack = require(manager, "getAttackTarget", String.class, String.class);
-            for (String required : List.of("LINE", "COLUMN", "CIRCLE")) {
+            for (String required : List.of("NONE", "LINE", "COLUMN", "CIRCLE")) {
                 boolean found = false;
                 for (Object option : formation.getEnumConstants()) if (((Enum<?>) option).name().equals(required)) found = true;
                 if (!found) throw new NoSuchMethodException("Missing VexBot formation " + required);
