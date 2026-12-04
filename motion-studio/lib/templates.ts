@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { presetFamilies } from './presets';
-export const categories = ['All', 'Gaming', 'Documentary', 'Social Reminders', 'SaaS & Tech', 'Challenges', 'Motion Titles'] as const;
+import { creativePacks } from './creative-packs';
+export const categories = ['All', 'Gaming', 'Documentary', 'Social Reminders', 'SaaS & Tech', 'Challenges', 'Motion Titles', 'Creative Packs'] as const;
 export const paramsSchema = z.object({
   title: z.string().max(80), subtitle: z.string().max(160), accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   secondary: z.string().regex(/^#[0-9a-fA-F]{6}$/), value: z.number().min(0).max(1000000),
@@ -10,7 +11,7 @@ export const paramsSchema = z.object({
   avatar: z.string().max(800000).refine(v => !v || /^data:image\/(png|jpeg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(v)),
 });
 export type Params = z.infer<typeof paramsSchema>;
-export type Template = { id:string; title:string; category:string; description:string; tags:string[]; badge:string; defaults:Params; family?:string; icon?:string; };
+export type Template = { id:string; title:string; category:string; description:string; tags:string[]; badge:string; defaults:Params; family?:string; icon?:string; pack?:string; decoration?:boolean; };
 const defaults: Params = {title:'',subtitle:'',accent:'#b5ff4d',secondary:'#ffffff',value:72,font:'Inter',speed:1,sfx:true,volume:.5,soundStyle:'chime',scale:1,offsetX:0,offsetY:0,entrance:'slide',verified:true,avatar:''};
 const originalTemplates: Template[] = [
  {id:'minecraft-objective-banner',title:'Objective unlocked',category:'Gaming',description:'A little victory, made legendary.',tags:['minecraft','achievement','pixel'],badge:'TRENDING',defaults:{...defaults,title:'OBJECTIVE COMPLETE',subtitle:'A new adventure awaits',value:72,accent:'#9ff66b',font:'Pixel'}},
@@ -36,7 +37,19 @@ export const presetTemplates: Template[] = presetFamilies.flatMap((family, famil
  defaults:{...defaults,title,subtitle,accent:palette[(index+familyIndex*3)%palette.length],value:35+(index*7)%66,
   font:family.category==='Gaming'?'JetBrains Mono':family.category==='Motion Titles'?'Space Grotesk':'Inter',soundStyle:family.sound}
 })));
-export const templates: Template[] = [...originalTemplates, ...presetTemplates];
-const byId = new Map(templates.map(template => [template.id,template]));
+export const packTemplates: Template[] = creativePacks.flatMap(pack => [false,true].map(decoration => ({
+ id:`pack-${pack.id}-${decoration?'overlay':'title'}`, title:decoration?`${pack.name} overlay`:pack.name,
+ category:'Creative Packs', description:decoration?`Decorative overlay: ${pack.description}`:pack.description,
+ tags:[pack.name.toLowerCase(),decoration?'overlay':'title','creative pack'],badge:decoration?'OVERLAY':'PACK',pack:pack.id,decoration,
+ defaults:{...defaults,title:pack.title,subtitle:pack.subtitle,accent:pack.color,font:'Space Grotesk'}
+})));
+// Older variants remain addressable for existing collection saves and links.
+const usedTitles = new Set(originalTemplates.map(t=>t.title.toLowerCase()));
+const uniquePresetLayouts = presetFamilies.map(family => {
+ const candidate=presetTemplates.find(t=>t.family===family.id && !usedTitles.has(t.title.toLowerCase()))!;
+ usedTitles.add(candidate.title.toLowerCase());return candidate;
+});
+export const templates: Template[] = [...originalTemplates, ...uniquePresetLayouts, ...packTemplates];
+const byId = new Map([...originalTemplates,...presetTemplates,...packTemplates].map(template => [template.id,template]));
 export function getTemplate(id:string) { return byId.get(id); }
 export const themes = [{name:'Leaf',color:'#b5ff4d'},{name:'Neon',color:'#54e5ff'},{name:'Noir',color:'#e9e8e1'},{name:'YouTube',color:'#f04f42'},{name:'Blurple',color:'#9294ff'},{name:'Gold',color:'#e9c667'}];

@@ -1,13 +1,14 @@
 {
   "name": "leafmotion-studio",
-  "version": "0.3.0-dev",
+  "version": "0.4.0-dev",
   "description": "",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:studio": "node tests/studio-browser.cjs"
   },
   "license": "ISC",
   "dependencies": {
@@ -47,5 +48,8 @@
     "zundo": "^2.3.0",
     "zustand": "^5.1.0"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
 }

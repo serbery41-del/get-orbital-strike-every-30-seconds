@@ -33,28 +33,27 @@ test('cross-origin and non-JSON state changes are rejected',async()=>{
 });
 test('720p WebM export contains alpha', {skip:process.env.TEST_RENDER!=='1', timeout:120000},async()=>{
  const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {join}=await import('node:path');const {tmpdir}=await import('node:os');const {execFile}=await import('node:child_process');const {promisify}=await import('node:util');
- const r=await post('/api/render',{templateId:'preset-mission-quest-complete',params,format:'webm',resolution:720,fps:24,ratio:'16:9',includeSfx:true});assert.equal(r.status,200);const {id}=await r.json();
+ const r=await post('/api/render',{templateId:'pack-orbit-title',params,format:'webm',resolution:720,fps:24,ratio:'16:9',includeSfx:true});assert.equal(r.status,200);const {id}=await r.json();
  let state;for(let i=0;i<300;i++){await new Promise(r=>setTimeout(r,300));state=await (await fetch(base+'/api/render?id='+id)).json();if(state.status!=='rendering')break;}
  assert.equal(state.status,'done',JSON.stringify(state));const result=await fetch(base+'/api/render?id='+id+'&download=1');assert.equal(result.status,200);const video=Buffer.from(await result.arrayBuffer());assert.ok(video.length>1000);
  const dir=await mkdtemp(join(tmpdir(),'leaf-test-'));try{const file=join(dir,'video.webm');await writeFile(file,video);const ffmpeg=process.env.TEST_FFMPEG||'ffmpeg';const {stdout}=await promisify(execFile)(ffmpeg,['-v','error','-c:v','libvpx-vp9','-i',file,'-ss','1','-frames:v','1','-vf','alphaextract','-f','rawvideo','-pix_fmt','gray','pipe:1'],{encoding:'buffer',maxBuffer:2_000_000});assert.ok(stdout.includes(0),'transparent pixels missing');assert.ok(stdout.includes(255),'opaque pixels missing');}finally{await rm(dir,{recursive:true,force:true})}
 });
 
-test('200 new presets have unique IDs, ten per layout, with deterministic nonempty previews', {timeout:120000},async()=>{
+test('catalog has one preset per old layout and 20 distinct two-asset packs', {timeout:120000},async()=>{
  const response=await fetch(base+'/api/templates');assert.equal(response.status,200);const data=await response.json();
- assert.equal(data.count,213);assert.equal(new Set(data.templates.map(t=>t.id)).size,213);
- const presets=data.templates.filter(t=>t.family);assert.equal(presets.length,200);
- const families=new Map();for(const t of presets)families.set(t.family,(families.get(t.family)||0)+1);
- assert.equal(families.size,20);for(const count of families.values())assert.equal(count,10);
- const visible=new Set();
- for(const template of presets){
-  const editor=await fetch(base+'/editor/'+encodeURIComponent(template.id));assert.equal(editor.status,200,template.id+' editor did not open');
+ assert.equal(data.count,73);assert.equal(new Set(data.templates.map(t=>t.id)).size,73);assert.equal(new Set(data.templates.map(t=>t.title.toLowerCase())).size,73);
+ const presets=data.templates.filter(t=>t.family);assert.equal(presets.length,20);assert.equal(new Set(presets.map(t=>t.family)).size,20);
+ const packs=data.templates.filter(t=>t.pack);assert.equal(packs.length,40);const groups=new Map();for(const t of packs)groups.set(t.pack,[...(groups.get(t.pack)||[]),t]);
+ assert.equal(groups.size,20);for(const pair of groups.values()){assert.equal(pair.length,2);assert.deepEqual(pair.map(t=>t.decoration).sort(),[false,true]);}
+ const sharp=(await import('sharp')).default;const visible=new Set();for(const template of data.templates){
+  assert.equal((await fetch(base+'/editor/'+encodeURIComponent(template.id))).status,200,template.id);
   const query=base+'/api/templates?preview='+encodeURIComponent(template.id)+'&frame=45';const first=await (await fetch(query)).text();
-  assert.ok(first.includes('<svg')&&first.includes('<text'),template.id+' has no visible content');
-  assert.ok(first.includes('opacity="1"'),template.id+' is not visible by frame 45');
-  visible.add(first);
+  assert.ok(first.includes('<svg')&&first.length>400,template.id+' has no visible content');assert.ok(first.includes('opacity="1"'),template.id+' is not visible by frame 45');visible.add(first);if(template.pack){const {data:raw,info}=await sharp(Buffer.from(first)).resize(120,68).ensureAlpha().raw().toBuffer({resolveWithObject:true});let count=0;for(let i=3;i<raw.length;i+=info.channels)if(raw[i]>0)count++;assert.ok(count>5,template.id+' has no rendered pixels');}
  }
- assert.equal(visible.size,200,'preset previews should differ');
- const first=await (await fetch(base+'/api/templates?preview='+presets[0].id+'&frame=45')).text();
- const again=await (await fetch(base+'/api/templates?preview='+presets[0].id+'&frame=45')).text();assert.equal(first,again);
- assert.equal((await fetch(base+'/api/templates?preview='+presets[0].id+'&frame=120')).status,400);
+ assert.equal(visible.size,data.count,'previews should differ');
+ const first=await (await fetch(base+'/api/templates?preview=pack-orbit-title&frame=45')).text();const again=await (await fetch(base+'/api/templates?preview=pack-orbit-title&frame=45')).text();assert.equal(first,again);
+ assert.equal((await fetch(base+'/api/templates?preview=pack-orbit-title&frame=120')).status,400);
+ // Old saved links are still addressable even though duplicate-layout presets are hidden.
+ assert.equal((await fetch(base+'/editor/preset-mission-level-up')).status,200);
+ assert.equal((await fetch(base+'/studio')).status,200);
 });

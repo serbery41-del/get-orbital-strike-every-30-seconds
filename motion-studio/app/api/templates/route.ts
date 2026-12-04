@@ -11,5 +11,5 @@ export function GET(request:Request){
   if(!Number.isInteger(requested)||requested<0||requested>119)return NextResponse.json({error:'Frame must be between 0 and 119'},{status:400});
   return new Response(templateSvg(template.id,template.defaults,requested),{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'}});
  }
- return NextResponse.json({count:templates.length,templates:templates.map(({id,title,category,family})=>({id,title,category,family:family||null}))});
+ return NextResponse.json({count:templates.length,templates:templates.map(({id,title,category,family,pack,decoration})=>({id,title,category,family:family||null,pack:pack||null,decoration:!!decoration}))});
 }
