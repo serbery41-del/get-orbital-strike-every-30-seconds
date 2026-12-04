@@ -1,0 +1,25 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "sqlite"
+  url = "file:../data/studio.sqlite"
+}
+model Collection {
+  id Int @id @default(autoincrement())
+  name String
+  slug String @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  variants Variant[]
+  @@map("collections")
+}
+model Variant {
+  id Int @id @default(autoincrement())
+  collectionId Int @map("collection_id")
+  templateId String @map("template_id")
+  name String
+  params String
+  createdAt DateTime @default(now()) @map("created_at")
+  collection Collection @relation(fields:[collectionId], references:[id])
+  @@map("variants")
+}

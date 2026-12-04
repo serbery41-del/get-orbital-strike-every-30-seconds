@@ -1,0 +1,6 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { ArrowUpRight, Leaf, Menu } from 'lucide-react';
+import { useState } from 'react';
+export function Header(){const path=usePathname();const [open,setOpen]=useState(false); return <header className="header"><div className="header-inner"><Link href="/" className="brand"><span className="brand-icon"><Leaf size={19} strokeWidth={2.6}/></span><span>leafmotion<span className="brand-dot">.</span></span></Link><nav className={open?'nav open':'nav'} aria-label="Main navigation"><Link className={path==='/discover'?'active':''} href="/discover" onClick={()=>setOpen(false)}>Discover</Link><Link className={path.startsWith('/collections')?'active':''} href="/collections" onClick={()=>setOpen(false)}>Collections</Link><Link className={path==='/pricing'?'active':''} href="/pricing" onClick={()=>setOpen(false)}>Pricing</Link></nav><div className="header-actions"><span className="header-note"><span className="status-dot"/> MADE FOR CREATORS</span><Link href="/discover" className="button button-light nav-cta">Start creating <ArrowUpRight size={15}/></Link><button className="menu-toggle icon-button" onClick={()=>setOpen(!open)} aria-label="Toggle menu"><Menu size={20}/></button></div></div></header>}
