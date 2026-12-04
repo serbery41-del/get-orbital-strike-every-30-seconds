@@ -42,6 +42,14 @@ for project in PROJECTS:
                 summary = subprocess.run(['javap', '-public', '-classpath', str(jar_path), clazz],
                                          check=True, text=True, capture_output=True).stdout
                 print('::notice title=VexBot manager API::' + summary[-14000:].replace('%', '%25').replace('\n', '%0A'))
+            for clazz, names in [('vexbot.nick.NickManager', ('apply', 'stop')), ('vexbot.nick.TeamSkinManager', ('warm', 'onServerTick', 'applyTexture')), ('vexbot.nick.SkinStorage', ('getTexture',))]:
+                listing = subprocess.run(['javap', '-c', '-p', '-classpath', str(jar_path), clazz], check=True, text=True, capture_output=True).stdout
+                for method in names:
+                    pos = listing.find(' ' + method + '(')
+                    if pos >= 0:
+                        end = listing.find('\n  ', listing.find('\n    ', pos) + 1)
+                        text = listing[pos:end if end >= 0 else None][:10000]
+                        print('::notice title=' + clazz + '.' + method + ' bytecode::' + text.replace('%', '%25').replace('\n', '%0A'))
             for name in ('spawnBot', 'despawnBot', 'hunt'):
                 marker = ' ' + name + '('
                 pos = detail.stdout.find(marker)
