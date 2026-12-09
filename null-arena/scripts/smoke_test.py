@@ -333,7 +333,7 @@ def main():
             command('execute if entity @a[name=' + two + ',x=8,y=100,z=0,distance=..6] run say TEST_NULL_PEARL_DEPLOYED', 'TEST_NULL_PEARL_DEPLOYED')
             command('execute if entity @a[name=NullHelper,x=8,y=100,z=0,distance=..2] run say TEST_OWNER_NOT_TELEPORTED', 'TEST_OWNER_NOT_TELEPORTED')
             command('execute as NullTester run null pearl cancel', 'Cancelled 0 queued and 0 flying NULL pearls')
-            command('execute as NullHelper run null pearl fire', 'Pearl cannon is cooling down')
+            command('execute as NullHelper run null pearl fire', 'Pearl launch failed; see player message')
             command('execute if entity @a[name=' + one + ',team=null] if entity @a[name=' + two + ',team=null] run say TEST_NULL_TEAM', '[Server] TEST_NULL_TEAM')
             # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
             time.sleep(5)
@@ -371,6 +371,11 @@ def main():
             command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
             expect('Guard ' + one + ' removed for ', 30)
             client_expect('death.attack.outOfWorld')
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                if 'multiplayer.player.left' in line and one in line: break
+            else: raise TimeoutError('Observer did not receive the guard leave announcement')
             # The other squad is still targeting the freshly popped, low-health
             # client. Protect the observer while testing replacement and ranks.
             command('gamemode creative NullTester', 'Set NullTester')

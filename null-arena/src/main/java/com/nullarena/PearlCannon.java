@@ -50,7 +50,9 @@ public final class PearlCannon {
         return stack.isOf(Items.FISHING_ROD) && data != null && data.copyNbt().getBoolean("null_arena_pearl_rod", false);
     }
     static int fire(ServerCommandSource source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
-        return fire(source.getPlayerOrThrow()) ? 1 : 0;
+        if (fire(source.getPlayerOrThrow())) return 1;
+        source.sendError(Text.literal("Pearl launch failed; see player message."));
+        return 0;
     }
     static boolean fire(ServerPlayerEntity owner) {
         ServerWorld world = owner.getEntityWorld();
