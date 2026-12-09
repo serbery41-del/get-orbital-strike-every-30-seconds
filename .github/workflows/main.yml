@@ -99,7 +99,13 @@ jobs:
           distribution: temurin
       - name: Build separate Null Arena mod
         working-directory: null-arena
-        run: ./gradlew build
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build 2>&1 | tee /tmp/null-arena-release-build.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/null-arena-release-build.log").read_text()[-4000:]; print("::error title=Null Arena release build diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
       - name: Publish experimental prototype
         env:
           GH_TOKEN: ${{ github.token }}
