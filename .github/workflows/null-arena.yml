@@ -45,5 +45,6 @@ jobs:
           python3 scripts/smoke_test.py 2>&1 | tee /tmp/null-arena-test.log || {
             python3 -c 'import pathlib; text=pathlib.Path("/tmp/null-arena-test.log").read_text()[-3000:]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             python3 -c 'import pathlib; lines=pathlib.Path("/tmp/null-arena-test.log").read_text().splitlines(); text="\n".join(x for x in lines if "Exception" in x or "Caused by:" in x or "Probe " in x or "vexbot." in x)[-3000:]; print("::error title=VexBot diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            python3 -c 'import pathlib; lines=pathlib.Path("/tmp/null-arena-test.log").read_text().splitlines(); text="\n".join(x[:500] for x in lines if "left the game" in x or "multiplayer.player.left" in x or "death.attack.outOfWorld" in x or "Totem popped" in x or "removed for" in x)[-3000:]; print("::error title=Guard departure diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }

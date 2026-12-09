@@ -370,15 +370,17 @@ def main():
             time.sleep(2)
             command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
             expect('Guard ' + one + ' removed for ', 30)
+            # Protect the observer from the other squad before waiting on packets.
+            command('gamemode creative NullTester', 'Set NullTester')
             client_expect('death.attack.outOfWorld')
-            deadline = time.monotonic() + 30
+            deadline = time.monotonic() + 20
             while time.monotonic() < deadline:
-                line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                try: line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                except queue.Empty: break
                 if 'multiplayer.player.left' in line and one in line: break
             else: raise TimeoutError('Observer did not receive the guard leave announcement')
-            # The other squad is still targeting the freshly popped, low-health
-            # client. Protect the observer while testing replacement and ranks.
-            command('gamemode creative NullTester', 'Set NullTester')
+            if 'multiplayer.player.left' not in line or one not in line:
+                raise TimeoutError('Observer did not receive the guard leave announcement')
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             time.sleep(2)
