@@ -1,0 +1,76 @@
+package dev.sessionmanager.ui;
+
+import dev.sessionmanager.SessionManagerClient;
+import dev.sessionmanager.config.TokenConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import java.util.concurrent.CompletableFuture;
+
+public final class TokenScreen extends Screen {
+    private final Screen parent;
+    private EditBox access, refresh;
+    private String accessValue = "", refreshValue = "";
+    private String status = SessionManagerClient.notice;
+    private boolean busy;
+    public TokenScreen(Screen parent) { super(Component.literal("Session Token Manager")); this.parent = parent; }
+    @Override protected void init() {
+        int x = width / 2 - 150, y = Math.max(25, height / 2 - 100);
+        access = new EditBox(font, x, y + 28, 300, 20, Component.literal("Access Token"));
+        refresh = new EditBox(font, x, y + 65, 300, 20, Component.literal("Refresh Token"));
+        access.setMaxLength(32767); refresh.setMaxLength(32767);
+        access.setValue(accessValue); refresh.setValue(refreshValue);
+        access.setResponder(value -> { accessValue = value; SessionManagerClient.invalidatePending(); });
+        refresh.setResponder(value -> { refreshValue = value; SessionManagerClient.invalidatePending(); });
+        addRenderableWidget(access); addRenderableWidget(refresh);
+        addRenderableWidget(Button.builder(Component.literal("Save"), b -> run(() -> {
+            SessionManagerClient.config.save(current()); SessionManagerClient.invalidatePending();
+            status = "Saved. Restart to apply this session.";
+        })).bounds(x, y + 92, 72, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Load"), b -> run(() -> {
+            populate(SessionManagerClient.config.load()); status = "Loaded saved tokens.";
+        })).bounds(x + 76, y + 92, 72, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Clear"), b -> run(() -> {
+            SessionManagerClient.config.clear(); SessionManagerClient.invalidatePending(); populate(new TokenConfig("", ""));
+            status = "Saved config deleted. Export copies are not deleted.";
+        })).bounds(x + 152, y + 92, 72, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Test"), b -> test()).bounds(x + 228, y + 92, 72, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Export JSON"), b -> run(() -> {
+            SessionManagerClient.config.exportFile(current()); status = "Exported to mods-config/session_export.json";
+        })).bounds(x, y + 116, 98, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Import JSON"), b -> run(() -> {
+            populate(SessionManagerClient.config.importFile()); status = "Imported. Save to use on next start.";
+        })).bounds(x + 101, y + 116, 98, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(x + 202, y + 116, 98, 20).build());
+    }
+    private TokenConfig current() { return new TokenConfig(access.getValue(), refresh.getValue()); }
+    private void populate(TokenConfig config) { access.setValue(config.accessToken()); refresh.setValue(config.refreshToken()); SessionManagerClient.invalidatePending(); }
+    private interface Operation { void run() throws Exception; }
+    private void run(Operation operation) {
+        try { operation.run(); } catch (Exception e) { status = "Operation failed. Check file and permissions."; }
+    }
+    private void test() {
+        if (busy) return;
+        String token = access.getValue().trim();
+        busy = true; status = "Checking Minecraft Services...";
+        CompletableFuture.supplyAsync(() -> {
+            try { return "Valid profile: " + SessionManagerClient.PROFILES.verify(token).name() + ". " + SessionManagerClient.expiryWarning(token); }
+            catch (Exception e) { return e.getMessage() == null ? "Verification failed." : e.getMessage(); }
+        }).thenAccept(result -> Minecraft.getInstance().execute(() -> {
+            busy = false; status = result; SessionManagerClient.notifyUser(Minecraft.getInstance(), result);
+        }));
+    }
+    @Override public void onClose() { minecraft.setScreenAndShow(parent); }
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int x = width / 2 - 150, y = Math.max(25, height / 2 - 100);
+        graphics.text(font, title, x, y, 0xFFFFFFFF, true);
+        graphics.text(font, Component.literal("Access Token (Minecraft)"), x, y + 17, 0xFFFFFFFF, true);
+        graphics.text(font, Component.literal("Refresh Token (optional, not used)"), x, y + 54, 0xFFFFFFFF, true);
+        graphics.text(font, Component.literal(status), x, y + 143, 0xFFFFCC66, true);
+        graphics.text(font, Component.literal("Tokens visible and unencrypted; keep private."), x, y + 155, 0xFFFFCC66, true);
+    }
+}
