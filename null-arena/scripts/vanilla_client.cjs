@@ -31,6 +31,7 @@ function move(packet) {
 client.on('rel_entity_move', move);
 client.on('entity_move_look', move);
 client.on('system_chat', packet => console.log('VANILLA_SYSTEM_CHAT', JSON.stringify(packet)));
+client.on('profileless_chat', packet => console.log('VANILLA_PROFILELESS_CHAT', JSON.stringify(packet)));
 client.on('disconnect', packet => console.log('VANILLA_DISCONNECT', JSON.stringify(packet)));
 client.on('error', error => { console.error(error); process.exitCode = 1; });
 client.on('end', () => process.exit());

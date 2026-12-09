@@ -18,6 +18,12 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 - Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
 
+### New in 0.9.0-dev
+
+- Guards call their own squad to defend them from player attackers; newly recruited guards receive an active defense order. Orders expire after 15 seconds or when their target dies, disconnects, becomes a spectator, changes dimension, or moves over 48 blocks from the owner. VexBot controls pathfinding and can still pursue independently.
+- New usernames show the rank (`NULL_C_`, `NULL_G_`, or `NULL_S_`) with a random suffix, while old `NG` roster entries remain valid. Ranks are still cosmetic.
+- Vanilla joins remain silent while vanilla leave messages are broadcast normally.
+
 ### New in 0.8.0-dev
 
 - `/null help` lists the command groups and the landmark warning.

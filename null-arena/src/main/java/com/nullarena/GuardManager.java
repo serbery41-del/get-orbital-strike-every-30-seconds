@@ -31,6 +31,7 @@ public final class GuardManager {
     private static final int GLOBAL_LIMIT = 300;
     private static final int SPAWNS_PER_TICK = 4;
     private static final long PENDING_TIMEOUT = 20 * 60;
+    private static final double TARGET_RANGE_SQUARED = 48.0 * 48.0;
     private static final Map<UUID, Squad> squads = new LinkedHashMap<>();
     private static final Map<String, Guard> guards = new LinkedHashMap<>();
     private static long now;
@@ -135,18 +136,37 @@ public final class GuardManager {
             target(squads.get(player.getUuid()), target);
         }
         if (victim instanceof ServerPlayerEntity player && attacker instanceof ServerPlayerEntity target) {
-            target(squads.get(player.getUuid()), target);
+            Guard attackedGuard = owned(player);
+            // Defend a squad member as well as the owner. The target helper
+            // excludes the owner, all other guards, and spectators.
+            target(attackedGuard != null ? attackedGuard.squad : squads.get(player.getUuid()), target);
         }
     }
     private static void target(Squad squad, ServerPlayerEntity target) {
         Guard targetGuard = owned(target);
         if (squad == null || squad.retiring || squad.owner.equals(target.getUuid())
             || targetGuard != null || target.isSpectator()) return;
+        MinecraftServer server = target.getEntityWorld().getServer();
+        ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
+        if (!validTarget(owner, target)) return;
         squad.target = target.getUuid(); squad.targetUntil = now + 20 * 15;
         LOG.info("Guard squad for {} targeting {}", squad.owner, target.getGameProfile().name());
         for (Guard guard : new ArrayList<>(squad.members.values())) {
             if (verified(target.getEntityWorld().getServer(), guard) != null)
                 VexBotAdapter.attack(guard.name, target.getGameProfile().name());
+        }
+    }
+
+    private static boolean validTarget(ServerPlayerEntity owner, ServerPlayerEntity target) {
+        return owner != null && owner.isAlive() && target != null && target.isAlive() && !target.isSpectator()
+            && owner.getEntityWorld() == target.getEntityWorld()
+            && owner.squaredDistanceTo(target) <= TARGET_RANGE_SQUARED;
+    }
+    private static void resumeFollowing(MinecraftServer server, Squad squad, ServerPlayerEntity owner) {
+        squad.target = null; squad.targetUntil = 0;
+        for (Guard guard : squad.members.values()) {
+            if (!guard.dead && verified(server, guard) != null)
+                VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
         }
     }
 
@@ -209,9 +229,9 @@ public final class GuardManager {
                 if (squad.members.isEmpty()) squads.remove(squad.owner);
                 continue;
             }
-            if (squad.target != null && now >= squad.targetUntil) {
-                squad.target = null;
-                for (Guard guard : squad.members.values()) if (verified(server, guard) != null) VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
+            if (squad.target != null) {
+                ServerPlayerEntity target = server.getPlayerManager().getPlayer(squad.target);
+                if (now >= squad.targetUntil || !validTarget(owner, target)) resumeFollowing(server, squad, owner);
             }
             if (squad.members.size() > config.count()) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
@@ -240,6 +260,9 @@ public final class GuardManager {
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
         if (owner != null) {
             VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), guard.squad.formation);
+            ServerPlayerEntity target = guard.squad.target == null ? null : server.getPlayerManager().getPlayer(guard.squad.target);
+            if (now < guard.squad.targetUntil && validTarget(owner, target))
+                VexBotAdapter.attack(guard.name, target.getGameProfile().name());
             LOG.info("Guard {} ready for {} ({})", guard.name, owner.getGameProfile().name(), guard.rank);
         }
     }
@@ -253,10 +276,13 @@ public final class GuardManager {
             BlockPos pos = base.add(x, 0, z);
             if (!world.isChunkLoaded(pos) || !world.getBlockState(pos).isAir() || !world.getBlockState(pos.up()).isAir()
                 || !world.getBlockState(pos.down()).isSolidBlock(world, pos.down())) continue;
-            String name = "NG" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-            if (server.getPlayerManager().getPlayer(name) != null || VexBotAdapter.isBot(server, name)) continue;
             NullEquipment.Rank rank = desired >= 3 && squad.recruited == 0 ? NullEquipment.Rank.COMMANDER
                 : desired >= 3 && squad.recruited == 1 ? NullEquipment.Rank.GENERAL : NullEquipment.Rank.SOLDIER;
+            String role = rank == NullEquipment.Rank.COMMANDER ? "C" : rank == NullEquipment.Rank.GENERAL ? "G" : "S";
+            // Valid Minecraft usernames, capped at 15 characters, with a role and unique suffix.
+            String name = "NULL_" + role + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+            if (guards.containsKey(name) || journal.reserved(name)
+                || server.getPlayerManager().getPlayer(name) != null || VexBotAdapter.isBot(server, name)) continue;
             Guard guard = new Guard(name, squad, rank);
             if (!journal.reserve(name)) return false;
             squad.members.put(name, guard); guards.put(name, guard);
@@ -310,10 +336,8 @@ public final class GuardManager {
     public static String ceasefire(ServerPlayerEntity owner) {
         Squad squad = squads.get(owner.getUuid());
         if (squad == null || squad.retiring) return "No active NULL squad.";
-        squad.target = null; squad.targetUntil = 0;
         MinecraftServer server = owner.getEntityWorld().getServer();
-        for (Guard guard : squad.members.values()) if (verified(server, guard) != null && !guard.dead)
-            VexBotAdapter.follow(guard.name, owner.getGameProfile().name(), squad.formation);
+        resumeFollowing(server, squad, owner);
         return "NULL squad stopped its current attack and is following you.";
     }
     public static String roster(ServerPlayerEntity owner, int page) {

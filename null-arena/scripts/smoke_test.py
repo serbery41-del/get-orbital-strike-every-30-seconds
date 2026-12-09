@@ -217,7 +217,7 @@ def main():
                     line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
                     if 'VANILLA_SYSTEM_CHAT' in line and 'multiplayer.player.joined' in line:
                         raise AssertionError('Join announcement reached the observer: ' + line)
-                    if 'VANILLA_SYSTEM_CHAT' in line and 'NULL_JOIN_BARRIER' in line:
+                    if ('VANILLA_SYSTEM_CHAT' in line or 'VANILLA_PROFILELESS_CHAT' in line) and 'NULL_JOIN_BARRIER' in line:
                         break
                 else:
                     raise TimeoutError('Observer did not receive the join barrier')
@@ -262,7 +262,7 @@ def main():
             command('null count 1', 'applied 1')
             command('null guards enabled true', 'Null guards enabled')
             command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
-            one = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            one = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester', 60).group(1)
             command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
             # A stored totem keeps this same VexBot alive; hands are not required.
             command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
@@ -291,7 +291,7 @@ def main():
             else: raise TimeoutError('Second vanilla client did not connect')
             command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
             command('item replace entity NullHelper weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
-            two = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullHelper', 60).group(1)
+            two = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             command('execute as NullTester run null guards roster', 'Your NULL roster 1/1: ' + one)
@@ -321,6 +321,15 @@ def main():
             # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
             time.sleep(5)
             command('damage ' + one + ' 1 minecraft:player_attack by ' + two, 'Target is invulnerable')
+            # A guard reports an attack on itself to its squad, then gives up
+            # pursuit when the attacker moves far from the owner.
+            command('damage ' + one + ' 1 minecraft:player_attack by NullHelper', 'Guard squad for ')
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': NullHelper')
+            command('tp NullHelper 100.5 100 0.5', 'Teleported NullHelper')
+            time.sleep(1)
+            command('nullguardprobe target ' + one, 'VexBot target ' + one + ': none')
+            command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
+            command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
             # Owner damage requests both real splash potions, not direct effects.
             command('damage NullTester 17 minecraft:generic', 'Applied 17.0 damage to NullTester')
             expect('threw turtle master for NullTester', 30)
@@ -349,7 +358,7 @@ def main():
             command('gamemode creative NullTester', 'Set NullTester')
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
-            replacement = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester', 60).group(1)
+            replacement = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester', 60).group(1)
             assert replacement != one
             command('kill ' + replacement, 'Guard ' + replacement + ' died; it will not be replaced')
             expect('Removed dead guard ' + replacement, 30)
@@ -370,9 +379,10 @@ def main():
             command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
             ranked = {}
             for _ in range(3):
-                match = expect_match(r'Guard (NG[0-9a-f]{12}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
+                match = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
                 ranked[match.group(2)] = match.group(1)
             assert set(ranked) == {'SOLDIER', 'GENERAL', 'COMMANDER'}, ranked
+            assert ranked['SOLDIER'].startswith('NULL_S_') and ranked['GENERAL'].startswith('NULL_G_') and ranked['COMMANDER'].startswith('NULL_C_'), ranked
             for rank, material in [('SOLDIER', 'netherite'), ('GENERAL', 'redstone'), ('COMMANDER', 'quartz')]:
                 command('data get entity ' + ranked[rank] + ' equipment.chest', 'minecraft:' + material)
             command('execute as NullTester run null guards status', 'Your NULL squad: 3 active/pending, 0 lost')
