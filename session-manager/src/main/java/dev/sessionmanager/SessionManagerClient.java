@@ -36,6 +36,9 @@ public final class SessionManagerClient implements ClientModInitializer {
     public static String notice = "Tokens are stored unencrypted. Never share them.";
     private static final AtomicInteger revision = new AtomicInteger();
     private static boolean started;
+    private static String activeToken;
+    private static boolean expiryWarned;
+    private static long nextExpiryCheck;
     public static void invalidatePending() { revision.incrementAndGet(); }
     @Override public void onInitializeClient() {
         config = new ConfigManager(net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir());
@@ -44,11 +47,16 @@ public final class SessionManagerClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!started) { started = true; autoLogin(client); }
             while (key.consumeClick()) if (client.gui.screen() == null) client.setScreenAndShow(new TokenScreen(null));
+            if (activeToken != null && !expiryWarned && System.currentTimeMillis() >= nextExpiryCheck) {
+                nextExpiryCheck = System.currentTimeMillis() + 30_000;
+                String warning = expiryWarning(activeToken);
+                if (!warning.isEmpty()) { expiryWarned = true; notifyUser(client, warning); }
+            }
         });
     }
     public static void notifyUser(Minecraft client, String message) {
         notice = message;
-        if (client.player != null) client.player.displayClientMessage(Component.literal("[Session] " + message), false);
+        if (client.player != null) client.player.sendSystemMessage(Component.literal("[Session] " + message));
     }
     private static void autoLogin(Minecraft client) {
         int expected = revision.get();
@@ -66,7 +74,10 @@ public final class SessionManagerClient implements ClientModInitializer {
                     }
                     try {
                         apply(client, profile, saved.accessToken());
-                        notifyUser(client, "Validated and applied " + profile.name() + ". " + expiryWarning(saved.accessToken()));
+                        activeToken = saved.accessToken();
+                        String warning = expiryWarning(activeToken);
+                        expiryWarned = !warning.isEmpty();
+                        notifyUser(client, "Validated and applied " + profile.name() + ". " + warning);
                     } catch (RuntimeException e) { notifyUser(client, "Could not apply the session; restart with your launcher."); }
                 });
             } catch (Exception e) {

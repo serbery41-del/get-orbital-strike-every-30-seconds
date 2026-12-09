@@ -16,6 +16,6 @@ public abstract class MultiplayerScreenMixin extends Screen {
     @Inject(method = "init", at = @At("TAIL"))
     private void sessionmanager$addButton(CallbackInfo info) {
         addRenderableWidget(Button.builder(Component.literal("Session Tokens"), b ->
-            minecraft.setScreenAndShow(new TokenScreen(this))).bounds(width - 110, 5, 105, 20).build());
+            minecraft.setScreenAndShow(new TokenScreen(this))).bounds(5, 5, 105, 20).build());
     }
 }
