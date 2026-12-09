@@ -45,8 +45,8 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/instrument-client-smoke.py
-          LIBGL_ALWAYS_SOFTWARE=1 timeout 360 xvfb-run -a -s '-screen 0 1024x768x24' ./gradlew runClient --no-daemon 2>&1 | tee /tmp/session-client.log || {
-            python3 -c 'import pathlib; text=pathlib.Path("/tmp/session-client.log").read_text()[-6500:]; print("::error title=Client smoke diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+          LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null timeout 240 xvfb-run -a -s '-screen 0 1024x768x24' ./gradlew runClient --no-daemon 2>&1 | tee /tmp/session-client.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/session-client.log").read_text()[-3500:]; print("::error title=Client smoke diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }
           grep -q SESSION_MANAGER_CLIENT_SMOKE_OK /tmp/session-client.log

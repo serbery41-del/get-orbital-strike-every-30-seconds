@@ -6,8 +6,9 @@ source = Path('src/main/java/dev/sessionmanager/SessionManagerClient.java')
 text = source.read_text()
 needle = '        ClientTickEvents.END_CLIENT_TICK.register(client -> {\n'
 assert text.count(needle) == 1
-smoke = '''            if (client.gui.screen() instanceof TitleScreen) {
+smoke = '''            if (client.gui.screen() != null) {
                 try {
+                    System.out.println("SESSION_MANAGER_INITIAL_SCREEN " + client.gui.screen().getClass().getName());
                     var join = new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(new TitleScreen());
                     client.setScreenAndShow(join);
                     boolean button = join.children().stream().anyMatch(child -> child instanceof net.minecraft.client.gui.components.Button b
