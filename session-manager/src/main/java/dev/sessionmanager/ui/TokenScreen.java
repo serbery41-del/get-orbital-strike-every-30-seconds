@@ -28,7 +28,7 @@ public final class TokenScreen extends Screen {
         addRenderableWidget(access); addRenderableWidget(refresh);
         addRenderableWidget(Button.builder(Component.literal("Save"), b -> run(() -> {
             SessionManagerClient.config.save(current()); SessionManagerClient.invalidatePending();
-            status = "Saved. Restart to apply this session.";
+            status = "Saved. Select Apply Now to switch accounts.";
         })).bounds(x, y + 92, 98, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Load"), b -> run(() -> {
             populate(SessionManagerClient.config.load()); status = "Loaded saved tokens.";
@@ -44,7 +44,8 @@ public final class TokenScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Import JSON"), b -> run(() -> {
             populate(SessionManagerClient.config.importFile()); status = "Imported. Save to use on next start.";
         })).bounds(x + 202, y + 116, 98, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(x, y + 140, 300, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Apply Now"), b -> applyNow()).bounds(x, y + 140, 148, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(x + 152, y + 140, 148, 20).build());
     }
     private TokenConfig current() { return new TokenConfig(access.getValue(), refresh.getValue()); }
     private void populate(TokenConfig config) { access.setValue(config.accessToken()); refresh.setValue(config.refreshToken()); SessionManagerClient.invalidatePending(); }
@@ -65,7 +66,17 @@ public final class TokenScreen extends Screen {
             status = result; SessionManagerClient.notifyUser(Minecraft.getInstance(), result);
         }));
     }
-    @Override public void onClose() { minecraft.setScreenAndShow(parent); }
+    private void applyNow() {
+        if (busy) return;
+        busy = true; status = "Checking and applying account...";
+        SessionManagerClient.applyNow(minecraft, this, access.getValue().trim(), message -> {
+            busy = false; status = message;
+        });
+    }
+    @Override public void onClose() {
+        SessionManagerClient.invalidatePending();
+        minecraft.setScreenAndShow(parent);
+    }
     @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         int x = width / 2 - 150, y = Math.max(20, height / 2 - 110);

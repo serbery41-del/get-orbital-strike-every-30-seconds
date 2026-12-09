@@ -1,6 +1,7 @@
 package dev.sessionmanager.mixin;
 
 import com.mojang.authlib.minecraft.UserApiService;
+import com.mojang.realmsclient.gui.RealmsDataFetcher;
 import com.mojang.authlib.yggdrasil.ProfileResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -20,6 +21,7 @@ public interface MinecraftAccessor {
     @Mutable @Accessor("profileFuture") void sessionmanager$setProfileFuture(CompletableFuture<ProfileResult> profile);
     @Mutable @Accessor("profileKeyPairManager") void sessionmanager$setProfileKeyPairManager(ProfileKeyPairManager keys);
     @Mutable @Accessor("reportingContext") void sessionmanager$setReportingContext(ReportingContext context);
+    @Mutable @Accessor("realmsDataFetcher") void sessionmanager$setRealmsDataFetcher(RealmsDataFetcher fetcher);
     @Mutable @Accessor("playerSocialManager") void sessionmanager$setPlayerSocialManager(PlayerSocialManager manager);
     @Accessor("remoteFriendListUpdateHandler") RemoteFriendListUpdateHandler sessionmanager$getFriendsHandler();
     @Mutable @Accessor("remoteFriendListUpdateHandler") void sessionmanager$setFriendsHandler(RemoteFriendListUpdateHandler handler);

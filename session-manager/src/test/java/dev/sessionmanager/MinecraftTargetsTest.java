@@ -16,6 +16,11 @@ class MinecraftTargetsTest {
         assertEquals("net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler", Minecraft.class.getDeclaredField("remoteFriendListUpdateHandler").getType().getName());
         assertEquals("net.minecraft.client.multiplayer.ProfileKeyPairManager", Minecraft.class.getDeclaredField("profileKeyPairManager").getType().getName());
         assertEquals("net.minecraft.client.multiplayer.chat.report.ReportingContext", Minecraft.class.getDeclaredField("reportingContext").getType().getName());
+        assertEquals("com.mojang.realmsclient.gui.RealmsDataFetcher", Minecraft.class.getDeclaredField("realmsDataFetcher").getType().getName());
+        assertNotNull(net.minecraft.client.resources.SplashManager.class.getDeclaredField("user"));
+        assertNotNull(com.mojang.realmsclient.RealmsAvailability.class.getDeclaredField("future"));
+        assertNotNull(com.mojang.realmsclient.client.RealmsClient.class.getDeclaredField("realmsClientInstance"));
+        assertNotNull(com.mojang.realmsclient.client.RealmsClient.class.getDeclaredConstructor(String.class, String.class, Minecraft.class));
         assertNotNull(JoinMultiplayerScreen.class.getDeclaredMethod("init"));
     }
 }
