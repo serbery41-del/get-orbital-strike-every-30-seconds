@@ -262,15 +262,19 @@ def main():
             command('null count 1', 'applied 1')
             command('null guards enabled true', 'Null guards enabled')
             command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
-            one = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester', 60).group(1)
+            one = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullTester', 60).group(1)
             command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
             # A stored totem keeps this same VexBot alive; hands are not required.
             command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
             command('item replace entity NullTester weapon.offhand with minecraft:air', 'Replaced')
             time.sleep(2)
             command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
-            command('item replace entity NullTester weapon.offhand from entity NullTester inventory.9', 'Replaced')
+            # Putting away the last totem no longer retires an existing squad.
             command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            time.sleep(2)
+            command('null botcheck ' + one, 'VexBot identity ' + one + ': true')
+            command('execute as NullTester run null guards status', 'Your NULL squad: 1 active/pending, 0 lost')
+            command('item replace entity NullTester weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
             command('data get entity ' + one, 'minecraft:netherite_chestplate')
             command('data get entity ' + one, 'minecraft:shield')
             helper = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port), 'NullHelper'],
@@ -291,7 +295,7 @@ def main():
             else: raise TimeoutError('Second vanilla client did not connect')
             command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
             command('item replace entity NullHelper weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
-            two = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullHelper', 60).group(1)
+            two = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullHelper', 60).group(1)
             assert one != two
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             command('execute as NullTester run null guards roster', 'Your NULL roster 1/1: ' + one)
@@ -306,16 +310,29 @@ def main():
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': LINE')
             command('execute as NullTester run null guards formation column', 'NULL squad formation: column')
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
-            # Owner-specific in-flight status and cancel: another owner's flight is untouched.
-            command('execute as NullHelper run null pearl arc low', 'Your pearl arc: low')
-            command('execute as NullHelper run null pearl status', 'arc low')
-            command('execute as NullTester run null pearl status', 'arc high')
-            command('execute as NullHelper run null pearl fire', 'Pearl cannon fired in your facing direction')
-            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
-            command('execute as NullTester run null pearl cancel', 'Cancelled 0 of your pearl flights')
-            command('execute as NullHelper run null pearl status', 'Your pearl: active 1')
-            command('execute as NullHelper run null pearl cancel', 'Cancelled 1 of your pearl flights')
-            command('execute as NullHelper run null pearl status', 'Your pearl: active 0')
+            # All profiles are retained but no player is listed in the vanilla Tab overlay.
+            command('say NULL_TAB_BARRIER', '[Server] NULL_TAB_BARRIER')
+            client_expect('NULL_TAB_BARRIER')
+            bot.stdin.write('tab-check\n'); bot.stdin.flush()
+            tab = None
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
+                line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                match = re.search(r'VANILLA_TAB_CHECK (\d+) (\d+)', line)
+                if match: tab = tuple(map(int, match.groups())); break
+            assert tab and tab[0] >= 2 and tab[1] == 0, tab
+            # The helper's squad is deployed by its own descending pearl; the owner is not teleported.
+            server.stdin.write('fill -10 128 -10 16 135 10 minecraft:air\n'); server.stdin.flush()
+            expect_match(r'Successfully filled|No blocks were filled')
+            command('tp ' + two + ' -9.5 100 0.5', 'Teleported ' + two)
+            command('tp NullHelper 8.5 100 0.5 0 90', 'Teleported NullHelper')
+            command('execute as NullHelper run null pearl fire', 'NULL pearl strike queued for NullHelper')
+            expect('NULL pearl launched for guard ' + two, 15)
+            expect('NULL pearl landed for guard ' + two, 15)
+            time.sleep(1)
+            command('execute if entity @a[name=' + two + ',x=8,y=100,z=0,distance=..6] run say TEST_NULL_PEARL_DEPLOYED', 'TEST_NULL_PEARL_DEPLOYED')
+            command('execute if entity @a[name=NullHelper,x=8,y=100,z=0,distance=..2] run say TEST_OWNER_NOT_TELEPORTED', 'TEST_OWNER_NOT_TELEPORTED')
+            command('execute as NullTester run null pearl cancel', 'Cancelled 0 queued and 0 flying NULL pearls')
             command('execute as NullHelper run null pearl fire', 'Pearl cannon is cooling down')
             command('execute if entity @a[name=' + one + ',team=null] if entity @a[name=' + two + ',team=null] run say TEST_NULL_TEAM', '[Server] TEST_NULL_TEAM')
             # Wait out spawn invulnerability so it cannot masquerade as friendly-fire protection.
@@ -347,18 +364,24 @@ def main():
             command('execute as NullTester run null guards ceasefire', 'NULL squad stopped its current attack')
             command('nullguardprobe target ' + one, 'VexBot target ' + one + ': none')
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
-            # A spare in the backpack must not prevent retirement on pop, but rearms after cleanup.
+            # A spare must not immediately rearm a popped squad.
             command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
             # A lethal hit pops only the first owner's marked totem.
             time.sleep(2)
             command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
             expect('Guard ' + one + ' removed for ', 30)
+            client_expect('death.attack.outOfWorld')
             # The other squad is still targeting the freshly popped, low-health
             # client. Protect the observer while testing replacement and ranks.
             command('gamemode creative NullTester', 'Set NullTester')
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
-            replacement = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester', 60).group(1)
+            time.sleep(2)
+            command('null status', 'active/pending 1 (global maximum 300)')
+            command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
+            time.sleep(1)
+            command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
+            replacement = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullTester', 60).group(1)
             assert replacement != one
             command('kill ' + replacement, 'Guard ' + replacement + ' died; it will not be replaced')
             expect('Removed dead guard ' + replacement, 30)
@@ -379,10 +402,10 @@ def main():
             command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
             ranked = {}
             for _ in range(3):
-                match = expect_match(r'Guard (NULL_[CGS]_[0-9a-f]{8}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
+                match = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullTester \((SOLDIER|GENERAL|COMMANDER)\)', 60)
                 ranked[match.group(2)] = match.group(1)
             assert set(ranked) == {'SOLDIER', 'GENERAL', 'COMMANDER'}, ranked
-            assert ranked['SOLDIER'].startswith('NULL_S_') and ranked['GENERAL'].startswith('NULL_G_') and ranked['COMMANDER'].startswith('NULL_C_'), ranked
+            assert ranked['COMMANDER'] == '_________' and ranked['GENERAL'] in {'____D____', '____C____', '____B____', '____A____'}, ranked
             for rank, material in [('SOLDIER', 'netherite'), ('GENERAL', 'redstone'), ('COMMANDER', 'quartz')]:
                 command('data get entity ' + ranked[rank] + ' equipment.chest', 'minecraft:' + material)
             command('execute as NullTester run null guards status', 'Your NULL squad: 3 active/pending, 0 lost')
@@ -427,21 +450,6 @@ def main():
             helper_expect('VANILLA_ANVIL_FALLING', 30)
             command('execute as NullTester run null anvil status', 'cooldown ')
             helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
-            # Fire a real owned pearl toward an overhead obstruction and observe the teleport.
-            while not client_lines.empty(): client_lines.get_nowait()
-            command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
-            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
-            command('fill -1 125 1 1 125 35 minecraft:obsidian', 'Successfully filled')
-            command('clear NullTester minecraft:fishing_rod', 'Removed')
-            command('execute as NullTester run null pearl rod', 'Gave Pearl Cannon Rod')
-            time.sleep(2)
-            bot.stdin.write('pearl\n'); bot.stdin.flush()
-            expect('Pearl cannon fired for NullTester', 15)
-            client_expect('VANILLA_PEARL_VISIBLE', 15)
-            command('execute as NullTester run null pearl fire', 'Pearl cannon is cooling down')
-            client_expect('VANILLA_TELEPORT_CONFIRMED', 15)
-            command('execute unless entity @e[type=minecraft:ender_pearl] run say TEST_PEARL_IMPACT', 'TEST_PEARL_IMPACT')
-            command('null botcheck NullTester', 'VexBot identity NullTester: false')
             command('execute as NullTester run null totem', 'Gave Totem of Null')
             command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')

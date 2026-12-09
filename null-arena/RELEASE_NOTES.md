@@ -18,6 +18,14 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 - Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
 
+### New in 0.10.0-dev
+
+- Tab list entries are hidden for everyone, while player profiles remain available to the client. Join announcements remain silent and leave announcements remain normal.
+- Your active guards stay when you put away the marked totem. When it actually pops, verified guards are removed after simulated “fell out of the world” announcements; a spare totem cannot immediately rearm the squad. Remove all carried marked totems and reacquire one to rearm.
+- NULL-inspired commander, general and randomized soldier names replace role-prefix names for newly recruited guards; legacy roster entries remain supported.
+- The marked pearl rod aims at a block and launches real guard-owned ender pearls from overhead to deploy up to 64 current guards. This is a bounded simulation, not a physical redstone cannon. Projectiles can hit obstacles, cause vanilla pearl damage and land unsafely; VexBot may return guards to the holder. `/null pearl arc` is removed because the new orbital deployment no longer fires a personal travel pearl.
+- Test on a disposable server. See README for limits, recovery and destructive landmark warning.
+
 ### New in 0.9.0-dev
 
 - Guards call their own squad to defend them from player attackers; newly recruited guards receive an active defense order. Orders expire after 15 seconds or when their target dies, disconnects, becomes a spectator, changes dimension, or moves over 48 blocks from the owner. VexBot controls pathfinding and can still pursue independently.

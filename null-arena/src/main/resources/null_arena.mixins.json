@@ -2,6 +2,6 @@
   "required": true,
   "package": "com.nullarena.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["FallingBlockEntityInvoker", "DeathProtectorMixin"],
+  "mixins": ["FallingBlockEntityInvoker", "DeathProtectorMixin", "HideTabEntriesMixin", "OrbitalPearlMixin"],
   "injectors": { "defaultRequire": 1 }
 }

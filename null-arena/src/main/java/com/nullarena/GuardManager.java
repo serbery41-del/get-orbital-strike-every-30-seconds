@@ -34,6 +34,8 @@ public final class GuardManager {
     private static final double TARGET_RANGE_SQUARED = 48.0 * 48.0;
     private static final Map<UUID, Squad> squads = new LinkedHashMap<>();
     private static final Map<String, Guard> guards = new LinkedHashMap<>();
+    // A spare marked totem must not immediately recreate a squad after its totem pops.
+    private static final java.util.Set<UUID> poppedOwners = new java.util.HashSet<>();
     private static long now;
     private static GuardJournal journal;
 
@@ -42,6 +44,7 @@ public final class GuardManager {
         final UUID owner;
         final Map<String, Guard> members = new LinkedHashMap<>();
         boolean retiring;
+        boolean voidRetirement;
         int losses; // Deaths/disconnects are not replaced during this squad activation.
         int recruited;
         UUID target;
@@ -55,7 +58,7 @@ public final class GuardManager {
         final long requestedAt;
         final NullEquipment.Rank rank;
         UUID uuid; // Assigned only after VexBot has actually logged in.
-        boolean dead;
+        boolean dead, voidAnnounced;
         Guard(String name, Squad squad, NullEquipment.Rank rank) { this.name = name; this.squad = squad; this.rank = rank; this.requestedAt = now; }
     }
 
@@ -76,7 +79,8 @@ public final class GuardManager {
     private static ServerPlayerEntity verified(MinecraftServer server, Guard guard) {
         if (guard.uuid == null) return null;
         ServerPlayerEntity player = VexBotAdapter.resolveBot(server, guard.name);
-        return player != null && guard.uuid.equals(player.getUuid()) && VexBotAdapter.isBot(server, guard.name) ? player : null;
+        return player != null && guard.uuid.equals(player.getUuid()) && VexBotAdapter.isBot(server, guard.name)
+            && player.getCommandTags().contains(GuardJournal.tag(guard.name)) ? player : null;
     }
     static void removeFromTeam(MinecraftServer server, String name, UUID uuid) {
         // Do not change a real replacement player's team if a name has been reused.
@@ -106,7 +110,8 @@ public final class GuardManager {
     /** Called from the death-protection mixin only after the marked stack was consumed. */
     public static void popped(ServerPlayerEntity owner) {
         Squad squad = squads.get(owner.getUuid());
-        if (squad != null) { retire(squad); LOG.info("Totem popped for {}; retiring their guards", owner.getGameProfile().name()); }
+        poppedOwners.add(owner.getUuid());
+        if (squad != null) { squad.voidRetirement = true; retire(squad); LOG.info("Totem popped for {}; retiring their guards", owner.getGameProfile().name()); }
     }
     public static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         Entity attacker = source.getAttacker();
@@ -213,21 +218,32 @@ public final class GuardManager {
         }
         for (ServerPlayerEntity player : List.copyOf(server.getPlayerManager().getPlayerList())) {
             if (VexBotAdapter.isBot(server, player.getGameProfile().name())) continue;
-            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive() && hasTotem(player);
+            boolean carrying = hasTotem(player);
+            if (!carrying) poppedOwners.remove(player.getUuid());
+            boolean active = journal != null && journal.healthy() && config.enabled() && !player.isSpectator() && player.isAlive();
             Squad existing = squads.get(player.getUuid());
-            if (existing == null && active) squads.put(player.getUuid(), new Squad(player.getUuid()));
+            if (existing == null && active && carrying && !poppedOwners.contains(player.getUuid())) squads.put(player.getUuid(), new Squad(player.getUuid()));
             else if (existing != null && !active) retire(existing);
         }
+        poppedOwners.removeIf(id -> server.getPlayerManager().getPlayer(id) == null);
         int budget = SPAWNS_PER_TICK;
         int removalBudget = 8;
         for (Squad squad : new ArrayList<>(squads.values())) {
             ServerPlayerEntity owner = server.getPlayerManager().getPlayer(squad.owner);
-            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive() || !hasTotem(owner)) retire(squad);
+            if (owner == null || journal == null || !journal.healthy() || !config.enabled() || owner.isSpectator() || !owner.isAlive()) retire(squad);
             if (squad.retiring) {
                 for (Guard guard : new ArrayList<>(squad.members.values())) {
-                    if (removalBudget > 0 && verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) {
-                        removalBudget--;
-                        LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(server, guard);
+                    ServerPlayerEntity bot = verified(server, guard);
+                    if (removalBudget > 0 && bot != null) {
+                        // This is a simulated void death, followed by VexBot logout. Do not damage a real player.
+                        if (squad.voidRetirement && !guard.dead && !guard.voidAnnounced) {
+                            guard.voidAnnounced = true;
+                            server.getPlayerManager().broadcast(net.minecraft.text.Text.translatable("death.attack.outOfWorld", bot.getDisplayName()), false);
+                        }
+                        if (VexBotAdapter.despawnBot(server, guard.name)) {
+                            removalBudget--;
+                            LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(server, guard);
+                        }
                     }
                 }
                 if (squad.members.isEmpty()) squads.remove(squad.owner);
@@ -282,11 +298,15 @@ public final class GuardManager {
                 || !world.getBlockState(pos.down()).isSolidBlock(world, pos.down())) continue;
             NullEquipment.Rank rank = desired >= 3 && squad.recruited == 0 ? NullEquipment.Rank.COMMANDER
                 : desired >= 3 && squad.recruited == 1 ? NullEquipment.Rank.GENERAL : NullEquipment.Rank.SOLDIER;
-            String role = rank == NullEquipment.Rank.COMMANDER ? "C" : rank == NullEquipment.Rank.GENERAL ? "G" : "S";
-            // Valid Minecraft usernames, capped at 15 characters, with a role and unique suffix.
-            String name = "NULL_" + role + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-            if (guards.containsKey(name) || journal.reserved(name)
-                || server.getPlayerManager().getPlayer(name) != null || VexBotAdapter.isBot(server, name)) continue;
+            String name = null;
+            for (int attempt = 0; attempt < 12; attempt++) {
+                String candidate = GuardNames.candidate(rank, attempt);
+                if (!guards.containsKey(candidate) && !journal.reserved(candidate)
+                    && server.getPlayerManager().getPlayer(candidate) == null && !VexBotAdapter.isBot(server, candidate)) {
+                    name = candidate; break;
+                }
+            }
+            if (name == null) continue;
             Guard guard = new Guard(name, squad, rank);
             if (!journal.reserve(name)) return false;
             squad.members.put(name, guard); guards.put(name, guard);
@@ -299,6 +319,31 @@ public final class GuardManager {
         }
         return false;
     }
+    record DeploymentGuard(String name, UUID uuid) { }
+    static List<DeploymentGuard> deploymentGuards(ServerPlayerEntity owner, int limit) {
+        Squad squad = squads.get(owner.getUuid());
+        if (squad == null || squad.retiring) return List.of();
+        MinecraftServer server = owner.getEntityWorld().getServer();
+        List<DeploymentGuard> result = new ArrayList<>();
+        for (Guard guard : squad.members.values()) {
+            ServerPlayerEntity bot = verified(server, guard);
+            if (!guard.dead && bot != null && bot.isAlive() && bot.getEntityWorld() == owner.getEntityWorld()) {
+                result.add(new DeploymentGuard(guard.name, guard.uuid));
+                if (result.size() == limit) break;
+            }
+        }
+        return result;
+    }
+    static ServerPlayerEntity deploymentBot(MinecraftServer server, UUID ownerId, DeploymentGuard requested, ServerWorld world) {
+        Squad squad = squads.get(ownerId);
+        ServerPlayerEntity owner = server.getPlayerManager().getPlayer(ownerId);
+        if (squad == null || squad.retiring || owner == null || !owner.isAlive() || owner.isSpectator() || owner.getEntityWorld() != world) return null;
+        Guard guard = squad.members.get(requested.name());
+        if (guard == null || guard.dead || !requested.uuid().equals(guard.uuid)) return null;
+        ServerPlayerEntity bot = verified(server, guard);
+        return bot != null && bot.isAlive() && bot.getEntityWorld() == world ? bot : null;
+    }
+
     private static void rescue(MinecraftServer server, ServerPlayerEntity owner, Squad squad) {
         if (owner.getHealth() > owner.getMaxHealth() * 0.65f) return;
         ServerPlayerEntity nearest = null;
@@ -369,6 +414,6 @@ public final class GuardManager {
         for (Guard guard : new ArrayList<>(guards.values())) {
             if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) forget(server, guard);
         }
-        guards.clear(); squads.clear(); now = 0; journal = null;
+        guards.clear(); squads.clear(); poppedOwners.clear(); now = 0; journal = null;
     }
 }

@@ -34,7 +34,7 @@ final class GuardJournal {
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) { properties.load(reader); }
         try {
             for (String name : properties.stringPropertyNames()) {
-                if (!name.matches("(?:NG[0-9a-f]{12}|NULL_[CGS]_[0-9a-f]{8})")) throw new IllegalArgumentException("Invalid guard name");
+                if (!GuardNames.validJournalName(name)) throw new IllegalArgumentException("Invalid guard name");
                 String uuid = properties.getProperty(name);
                 roster.put(name, uuid.equals("pending") ? null : UUID.fromString(uuid));
             }

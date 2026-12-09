@@ -17,6 +17,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.FallingBlockEntity;
@@ -263,7 +264,7 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                         context.getSource().sendFeedback(() -> Text.literal(
-                            "Gave Totem of Null. Keep it in your inventory to summon guards."), false);
+                            "Gave Totem of Null. Carry it to summon guards; they stay if you put it away."), false);
                         return 1;
                     }))
                 .then(CommandManager.literal("botcheck")
@@ -283,9 +284,6 @@ public final class NullArenaMod implements ModInitializer {
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .then(CommandManager.literal("fire").executes(context -> PearlCannon.fire(context.getSource())))
                     .then(CommandManager.literal("status").executes(context -> PearlCannon.status(context.getSource())))
-                    .then(CommandManager.literal("arc")
-                        .then(CommandManager.literal("high").executes(c -> PearlCannon.arc(c.getSource(), false)))
-                        .then(CommandManager.literal("low").executes(c -> PearlCannon.arc(c.getSource(), true))))
                     .then(CommandManager.literal("cancel").executes(context -> PearlCannon.cancel(context.getSource())))
                     .then(CommandManager.literal("rod").executes(context -> {
                         ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
@@ -293,7 +291,7 @@ public final class NullArenaMod implements ModInitializer {
                             context.getSource().sendError(Text.literal("Inventory is full."));
                             return 0;
                         }
-                        context.getSource().sendFeedback(() -> Text.literal("Gave Pearl Cannon Rod. Face a direction and right-click to launch."), false);
+                        context.getSource().sendFeedback(() -> Text.literal("Gave NULL Orbital Pearl Rod. Aim at a block and right-click to deploy your guards."), false);
                         return 1;
                     })))
                 .then(CommandManager.literal("anvil")
@@ -356,6 +354,7 @@ public final class NullArenaMod implements ModInitializer {
             }
             return true;
         });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> PearlCannon.entityLoad(entity));
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(GuardManager::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(GuardManager::afterDamage);
         ServerLivingEntityEvents.AFTER_DEATH.register(GuardManager::afterDeath);

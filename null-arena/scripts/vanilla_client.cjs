@@ -6,6 +6,12 @@ let watchingPearl = false;
 const fallingId = require('../../scripts/node_modules/minecraft-data')('1.21.11').entitiesByName.falling_block.id;
 const client = mc.createClient({host: '127.0.0.1', port: Number(process.argv[2]), username: process.argv[3] || 'NullTester', version: '1.21.11', auth: 'offline'});
 let falling = new Set();
+const playerListings = new Map();
+client.on('player_info', packet => {
+  if (packet.action && packet.action.update_listed) {
+    for (const entry of packet.data) playerListings.set(entry.uuid, !!entry.listed);
+  }
+});
 let movementReported = false;
 let watchingStrike = false;
 client.on('ping', packet => client.write('pong', {id: packet.id}));
@@ -42,5 +48,9 @@ readline.createInterface({input: process.stdin}).on('line', line => {
   }
   if (line === 'watch-strike') { falling.clear(); movementReported = false; watchingStrike = true; console.log('VANILLA_STRIKE_WATCHING'); }
   if (line === 'pearl') { watchingPearl = true; client.write('use_item', {hand: 0, sequence: 2, rotation: {x: 0, y: 0}}); }
+  if (line === 'tab-check') {
+    const listed = [...playerListings.values()].filter(Boolean).length;
+    console.log('VANILLA_TAB_CHECK', playerListings.size, listed);
+  }
   if (line === 'exit') client.end();
 });
