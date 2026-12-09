@@ -27,7 +27,8 @@ public final class ProfileService {
             HttpRequest request = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(12))
                 .header("Authorization", "Bearer " + token).header("Accept", "application/json").GET().build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() == 401 || response.statusCode() == 403) throw new Failure("Token rejected or expired; update it.");
+            if (response.statusCode() == 401) throw new Failure("Token rejected or expired; update it.");
+            if (response.statusCode() == 403) throw new Failure("Minecraft Services refused this token (HTTP 403).");
             if (response.statusCode() != 200) throw new Failure("Minecraft Services returned HTTP " + response.statusCode() + ".");
             JsonObject obj = JsonParser.parseString(response.body()).getAsJsonObject();
             String id = obj.get("id").getAsString();
