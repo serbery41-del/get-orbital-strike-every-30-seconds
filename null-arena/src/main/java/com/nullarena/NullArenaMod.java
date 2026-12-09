@@ -349,9 +349,10 @@ public final class NullArenaMod implements ModInitializer {
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
+                // Hide vanilla join announcements only; leave and all other
+                // game messages follow the server's normal broadcast behavior.
                 return !keyName.equals("multiplayer.player.joined")
-                    && !keyName.equals("multiplayer.player.joined.renamed")
-                    && !keyName.equals("multiplayer.player.left");
+                    && !keyName.equals("multiplayer.player.joined.renamed");
             }
             return true;
         });

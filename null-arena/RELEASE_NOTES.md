@@ -16,6 +16,8 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 ### Available features
 
+- Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
+
 ### New in 0.8.0-dev
 
 - `/null help` lists the command groups and the landmark warning.

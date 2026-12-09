@@ -6,7 +6,7 @@ This is a separate mod from Orbital TNT Cannon Survival, with its own build and 
 
 `/null anvil rod` (operator level 2) gives a marked vanilla fishing rod. Aim at a block within 128 blocks and right-click to enqueue 45 vanilla falling anvils in three rotating rings, six spawns per tick globally. Anvils spawn 50 blocks above the target (limited by build height), fall under vanilla gravity, can hurt entities, and can alter terrain. The target area needs loaded chunks and open spawn positions; blocked/unloaded positions are skipped. It does not yet use a cast-and-reel bobber or Orbital+ rod linking. Normal fishing rods are unaffected. The cooldown is 30 seconds and queue limit four. This is not yet gameplay-tested.
 
-Vanilla translated join/leave broadcasts are suppressed. Console logs remain intact; messages separately emitted by other mods may not be suppressed.
+Vanilla translated join announcements are suppressed (including renamed-player joins); leave announcements remain normal. Console logs remain intact; messages separately emitted by other mods may not be suppressed.
 
 ### Structure prototypes
 

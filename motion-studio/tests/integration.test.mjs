@@ -22,6 +22,9 @@ test('collections can be renamed, variants duplicated and moved, then deleted',a
 });
 test('in-flight video export can be cancelled',async()=>{
  const r=await post('/api/render',{templateId:ids[0],params,format:'webm',resolution:1080,fps:60,ratio:'16:9',includeSfx:true});assert.equal(r.status,200);const job=await r.json();
+ // Wait for actual frame writes, so cancellation exercises FFmpeg pipe backpressure.
+ let before;for(let i=0;i<100;i++){await new Promise(r=>setTimeout(r,100));before=await (await fetch(base+'/api/render?id='+job.id)).json();if(before.message.startsWith('Rendering frame')||before.status!=='rendering')break;}
+ assert.equal(before.status,'rendering',JSON.stringify(before));assert.match(before.message,/^Rendering frame/);
  const cancel=await fetch(base+'/api/render?id='+job.id,{method:'DELETE'});assert.equal(cancel.status,200);
  let state;for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,250));state=await (await fetch(base+'/api/render?id='+job.id)).json();if(state.status!=='rendering')break;}
  assert.equal(state.status,'cancelled',JSON.stringify(state));

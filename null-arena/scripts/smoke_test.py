@@ -174,6 +174,69 @@ def main():
                     client_lines.put(line)
             threading.Thread(target=collect_client, daemon=True).start()
             client_expect('VANILLA_CLIENT_READY', 60)
+            # Observe both announcements from another vanilla client. A chat
+            # barrier proves the observer processed messages after the join;
+            # checking the console alone would not test what players see.
+            while not client_lines.empty():
+                client_lines.get_nowait()
+            probe = subprocess.Popen(['node', str(ROOT / 'scripts/vanilla_client.cjs'), str(port), 'NullJoinProbe'],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, bufsize=1)
+            probe_lines = queue.Queue()
+            def collect_probe():
+                for line in probe.stdout:
+                    print('JOIN PROBE:', line, end='', flush=True)
+                    probe_lines.put(line)
+            threading.Thread(target=collect_probe, daemon=True).start()
+            try:
+                deadline = time.monotonic() + 60
+                while time.monotonic() < deadline:
+                    try:
+                        if 'VANILLA_CLIENT_READY' in probe_lines.get(timeout=1):
+                            break
+                    except queue.Empty:
+                        if probe.poll() is not None:
+                            raise RuntimeError('Join probe exited before connecting')
+                else:
+                    raise TimeoutError('Join probe did not connect')
+                # Wait for the initial position packet, sent after login has
+                # progressed to an active player, before sending the barrier.
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    try:
+                        if 'VANILLA_TELEPORT_CONFIRMED' in probe_lines.get(timeout=1):
+                            break
+                    except queue.Empty:
+                        if probe.poll() is not None:
+                            raise RuntimeError('Join probe exited before spawn')
+                else:
+                    raise TimeoutError('Join probe did not receive its position')
+                command('execute if entity @a[name=NullJoinProbe] run say NULL_JOIN_BARRIER', '[Server] NULL_JOIN_BARRIER')
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                    if 'VANILLA_SYSTEM_CHAT' in line and 'multiplayer.player.joined' in line:
+                        raise AssertionError('Join announcement reached the observer: ' + line)
+                    if 'VANILLA_SYSTEM_CHAT' in line and 'NULL_JOIN_BARRIER' in line:
+                        break
+                else:
+                    raise TimeoutError('Observer did not receive the join barrier')
+                probe.stdin.write('exit\n'); probe.stdin.flush()
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline:
+                    line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
+                    if 'VANILLA_SYSTEM_CHAT' in line and 'multiplayer.player.left' in line and 'NullJoinProbe' in line:
+                        break
+                else:
+                    raise TimeoutError('Observer did not receive the vanilla leave announcement')
+                probe.wait(timeout=15)
+                print('Verified silent vanilla join and normal leave announcement.', flush=True)
+            finally:
+                if probe.poll() is None:
+                    probe.terminate()
+                    try: probe.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        probe.kill(); probe.wait(timeout=10)
             # Verify public spawn/identity/despawn methods against the real pinned VexBot.
             command('gamemode spectator NullTester', 'Set NullTester')
             command('fill -10 99 -10 10 99 10 minecraft:obsidian', 'Successfully filled')
