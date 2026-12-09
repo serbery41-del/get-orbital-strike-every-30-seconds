@@ -36,6 +36,8 @@ public final class GuardManager {
     private static final Map<String, Guard> guards = new LinkedHashMap<>();
     // A spare marked totem must not immediately recreate a squad after its totem pops.
     private static final java.util.Set<UUID> poppedOwners = new java.util.HashSet<>();
+    private static String voidRemovalInProgress;
+    private static boolean voidLeaveObserved;
     private static long now;
     private static GuardJournal journal;
 
@@ -106,6 +108,15 @@ public final class GuardManager {
         }
     }
     private static void retire(Squad squad) { squad.retiring = true; squad.target = null; }
+
+    /** Detect a native leave message during VexBot removal to avoid a duplicate fallback. */
+    static void observeLeave(net.minecraft.text.Text message) {
+        if (voidRemovalInProgress == null || !(message.getContent() instanceof net.minecraft.text.TranslatableTextContent translated)
+            || !translated.getKey().equals("multiplayer.player.left") || translated.getArgs().length == 0) return;
+        Object arg = translated.getArgs()[0];
+        String name = arg instanceof net.minecraft.text.Text text ? text.getString() : String.valueOf(arg);
+        if (name.equals(voidRemovalInProgress)) voidLeaveObserved = true;
+    }
 
     /** Called from the death-protection mixin only after the marked stack was consumed. */
     public static void popped(ServerPlayerEntity owner) {
@@ -240,7 +251,17 @@ public final class GuardManager {
                             guard.voidAnnounced = true;
                             server.getPlayerManager().broadcast(net.minecraft.text.Text.translatable("death.attack.outOfWorld", bot.getDisplayName()), false);
                         }
-                        if (VexBotAdapter.despawnBot(server, guard.name)) {
+                        boolean removed;
+                        boolean nativeLeave = false;
+                        if (squad.voidRetirement && !guard.dead) {
+                            voidRemovalInProgress = guard.name; voidLeaveObserved = false;
+                            try { removed = VexBotAdapter.despawnBot(server, guard.name); nativeLeave = voidLeaveObserved; }
+                            finally { voidRemovalInProgress = null; voidLeaveObserved = false; }
+                        } else removed = VexBotAdapter.despawnBot(server, guard.name);
+                        if (removed) {
+                            // VexBot's API can remove fake players without a vanilla leave broadcast.
+                            if (squad.voidRetirement && !guard.dead && !nativeLeave)
+                                server.getPlayerManager().broadcast(net.minecraft.text.Text.translatable("multiplayer.player.left", net.minecraft.text.Text.literal(guard.name)).formatted(net.minecraft.util.Formatting.YELLOW), false);
                             removalBudget--;
                             LOG.info("Guard {} removed for {}", guard.name, squad.owner); forget(server, guard);
                         }
@@ -414,6 +435,6 @@ public final class GuardManager {
         for (Guard guard : new ArrayList<>(guards.values())) {
             if (verified(server, guard) != null && VexBotAdapter.despawnBot(server, guard.name)) forget(server, guard);
         }
-        guards.clear(); squads.clear(); poppedOwners.clear(); now = 0; journal = null;
+        guards.clear(); squads.clear(); poppedOwners.clear(); voidRemovalInProgress = null; voidLeaveObserved = false; now = 0; journal = null;
     }
 }

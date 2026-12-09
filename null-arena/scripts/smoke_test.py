@@ -372,15 +372,17 @@ def main():
             expect('Guard ' + one + ' removed for ', 30)
             # Protect the observer from the other squad before waiting on packets.
             command('gamemode creative NullTester', 'Set NullTester')
-            client_expect('death.attack.outOfWorld')
-            deadline = time.monotonic() + 20
+            command('say NULL_VOID_BARRIER', '[Server] NULL_VOID_BARRIER')
+            departure = []
+            deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
                 try: line = client_lines.get(timeout=max(0.01, deadline - time.monotonic()))
-                except queue.Empty: break
-                if 'multiplayer.player.left' in line and one in line: break
-            else: raise TimeoutError('Observer did not receive the guard leave announcement')
-            if 'multiplayer.player.left' not in line or one not in line:
-                raise TimeoutError('Observer did not receive the guard leave announcement')
+                except queue.Empty: raise TimeoutError('Observer did not receive void barrier')
+                if one in line and 'death.attack.outOfWorld' in line: departure.append('void')
+                if one in line and 'multiplayer.player.left' in line: departure.append('left')
+                if 'NULL_VOID_BARRIER' in line: break
+            else: raise TimeoutError('Observer did not receive void barrier')
+            assert departure == ['void', 'left'], departure
             command('null botcheck ' + one, 'VexBot identity ' + one + ': false')
             command('null botcheck ' + two, 'VexBot identity ' + two + ': true')
             time.sleep(2)

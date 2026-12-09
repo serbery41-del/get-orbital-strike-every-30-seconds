@@ -345,6 +345,7 @@ public final class NullArenaMod implements ModInitializer {
                         .executes(c -> VexBotProbe.despawn(c.getSource(), StringArgumentType.getString(c, "name")))))));
         }
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
+            GuardManager.observeLeave(message);
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
                 // Hide vanilla join announcements only; leave and all other
