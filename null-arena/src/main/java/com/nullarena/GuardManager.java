@@ -117,7 +117,14 @@ public final class GuardManager {
             if (pending != null && pending.uuid == null
                 && VexBotAdapter.isBot(player.getEntityWorld().getServer(), pending.name)) return false;
         }
-        if (guard == null) return true;
+        if (guard == null) {
+            // A hit directed at a squad member is a threat even if the guard's
+            // shield subsequently blocks it. Ignore zero-damage requests.
+            Guard attackedGuard = owned(victim);
+            if (amount > 0 && attackedGuard != null && attacker instanceof ServerPlayerEntity player)
+                target(attackedGuard.squad, player);
+            return true;
+        }
         // VexBot can auto-target; a guard may damage only its squad's explicitly chosen target.
         return victim.getUuid().equals(guard.squad.target) && now < guard.squad.targetUntil;
     }
@@ -136,10 +143,7 @@ public final class GuardManager {
             target(squads.get(player.getUuid()), target);
         }
         if (victim instanceof ServerPlayerEntity player && attacker instanceof ServerPlayerEntity target) {
-            Guard attackedGuard = owned(player);
-            // Defend a squad member as well as the owner. The target helper
-            // excludes the owner, all other guards, and spectators.
-            target(attackedGuard != null ? attackedGuard.squad : squads.get(player.getUuid()), target);
+            target(squads.get(player.getUuid()), target);
         }
     }
     private static void target(Squad squad, ServerPlayerEntity target) {
