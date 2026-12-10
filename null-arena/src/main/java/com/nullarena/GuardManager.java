@@ -98,6 +98,8 @@ public final class GuardManager {
         final NullEquipment.Rank rank;
         UUID uuid; // Assigned only after VexBot has actually logged in.
         Vec3d holdPos;
+        double lastX, lastZ;
+        boolean hasLastPos;
         long nextTeleportBlockLog;
         boolean dead, voidAnnounced;
         Guard(String name, Squad squad, NullEquipment.Rank rank) {
@@ -585,13 +587,21 @@ public final class GuardManager {
             if (guard.dead) continue;
             ServerPlayerEntity bot = verified(server, guard);
             if (bot == null || !bot.isAlive()) continue;
+            double movedThisTick = guard.hasLastPos
+                ? Math.hypot(bot.getX() - guard.lastX, bot.getZ() - guard.lastZ) : 0.0;
+            if (movedThisTick > 2.0) movedThisTick = 0.0;
+
             if (bot.getEntityWorld() != owner.getEntityWorld()) {
                 if (PortalClusterManager.tickCrossDimensionGuard(server, owner, bot, guard.name, now)) {
                     refreshOrdersAfterTransit(server, owner, guard);
                 }
+                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
-            if (squad.target != null && now < squad.targetUntil) continue;
+            if (squad.target != null && now < squad.targetUntil) {
+                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
+                continue;
+            }
 
             // Commander always walks beside the owner unless the squad is explicitly holding ground.
             if (guard.rank == NullEquipment.Rank.COMMANDER && !holding) {
@@ -600,13 +610,18 @@ public final class GuardManager {
                 double dz = sidePos.z - bot.getZ();
                 double dist = Math.hypot(dx, dz);
                 if (dist > 0.5 && dist <= 96.0) {
-                    double speed = dist > 3.2 || owner.isSprinting() ? 0.28 : dist > 1.2 ? 0.21 : dist * 0.14;
-                    walkBotToward(bot, sidePos, speed);
+                    double desired = dist > 3.2 || owner.isSprinting() ? 0.27 : dist > 1.2 ? 0.21 : dist * 0.14;
+                    double budget = dist <= 8.0 ? Math.max(0.08, desired - movedThisTick)
+                        : Math.max(0.0, desired - movedThisTick);
+                    if (budget > 0.02) {
+                        walkBotToward(bot, sidePos, budget);
+                    }
                 }
                 if (dist <= 1.35) {
                     bot.setYaw(owner.getYaw());
                     bot.setHeadYaw(owner.getYaw());
                 }
+                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
 
@@ -614,8 +629,10 @@ public final class GuardManager {
                 if (guard.holdPos == null) guard.holdPos = bot.getEntityPos();
                 double d = Math.hypot(guard.holdPos.x - bot.getX(), guard.holdPos.z - bot.getZ());
                 if (d > 1.5 && d <= 48.0) {
-                    walkBotToward(bot, guard.holdPos, 0.22);
+                    double budget = Math.max(0.0, 0.22 - movedThisTick);
+                    if (budget > 0.02) walkBotToward(bot, guard.holdPos, budget);
                 }
+                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
             guard.holdPos = null;
@@ -626,16 +643,20 @@ public final class GuardManager {
                 nonCommanderIdx++;
                 double dist = Math.hypot(slot.x - bot.getX(), slot.z - bot.getZ());
                 if (dist > 0.7 && dist <= 64.0) {
-                    walkBotToward(bot, slot, dist > 3.5 ? 0.27 : 0.20);
+                    double desired = dist > 3.5 ? 0.26 : 0.20;
+                    double budget = Math.max(0.05, desired - movedThisTick);
+                    walkBotToward(bot, slot, budget);
                 }
+                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
 
             // If VexBot's catch-up teleport was blocked at long distance, keep the guard marching back on foot.
             double ownerHoriz = Math.hypot(owner.getX() - bot.getX(), owner.getZ() - bot.getZ());
-            if (ownerHoriz > 18.0 && ownerHoriz <= 112.0 && bot.getVelocity().horizontalLengthSquared() < 0.0025) {
-                walkBotToward(bot, owner.getEntityPos(), 0.26);
+            if (ownerHoriz > 18.0 && ownerHoriz <= 112.0 && movedThisTick < 0.05) {
+                walkBotToward(bot, owner.getEntityPos(), 0.25);
             }
+            guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
         }
     }
 
