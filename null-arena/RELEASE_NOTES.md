@@ -17,6 +17,17 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 ### Available features
 
 - Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
+- Both `/null ...` and `/nullarena ...` command prefixes are supported.
+
+### New in 0.12.0-dev
+
+- **Anti-infighting & friendly-fire elimination**: Multi-layer protection (`ServerPlayerEntity.attack` cancellation, `Entity.isTeammate` sweep-attack immunity, friendly knockback suppression, and active VexBot target policing) prevents NULL guards from hitting, sweeping, knocking back, or locking onto each other, their owner, or allies.
+- **Spoke-style massive portal clusters & portal waves**: Default portal clusters now erupt in staggered multi-ring arrays of up to **10 Nether portals** (configurable from `1` to `24` via `/null portals cluster [count]`, plus `/null portals wave` to deploy your entire active squad out through surrounding portals at once), automatically bridging minor terrain slopes and restoring every block on `/null portals clear`.
+- **Potions & End Stone in kits and guard loadouts**: `/null kit <soldier|general|commander>` and spawned NULL guards now carry **End Stone (`64x`–`128x`)** plus combat potions (**Splash Healing II**, **Strength II**, **Swiftness II**, **Long Fire Resistance**, **Splash Regeneration II**, and **Turtle Master II** for Generals/Commanders), and guards actively buff and self-heal in combat.
+- **Disciplined forward-facing rear march & persistent right-flank Commander**: Out of combat, guards march neatly in formation behind you facing forward in your direction of travel instead of staring at you, while the **Commander (`_________`) always walks beside you on your right** even when switching formations (`default`, `ranks`, `line`, `column`, `circle`, `wedge`, `shieldwall`, `hold`).
+- **Wither death sound on Totem of NULL pop**: Popping a Totem of NULL now plays the vanilla **Wither death sound** (`entity.wither.death`) with soul-fire & void smoke effects as your guards vanish.
+- **Dream & Yearn Horn of NULL**: `/null horn` (`/null horn dream` or `/null horn yearn`) grants a Horn of NULL bound to the real vanilla **Dream** or **Yearn** goat horn instrument and plays its authentic horn blast when focusing enemies or rallying your squad.
+- **One-step Totem recharge & squad dismiss**: Added `/null totem reset` to recharge spent Totems of NULL in your inventory/hands (and clear post-pop locks) and `/null guards dismiss` to cleanly retire an active squad.
 
 ### New in 0.11.0-dev
 

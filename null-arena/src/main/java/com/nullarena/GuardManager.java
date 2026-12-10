@@ -1263,6 +1263,9 @@ public final class GuardManager {
         if (!FORMATIONS.contains(value)) return "Unknown formation.";
         squad.formation = value;
         MinecraftServer server = owner.getEntityWorld().getServer();
+        ServerPlayerEntity activeTarget = (squad.target != null && now < squad.targetUntil)
+            ? server.getPlayerManager().getPlayer(squad.target) : null;
+        boolean keepCombat = validTarget(server, squad, owner, activeTarget);
         for (Guard guard : squad.members.values()) {
             ServerPlayerEntity bot = verified(server, guard);
             if ("HOLD".equals(value) && guard.rank != NullEquipment.Rank.COMMANDER && bot != null) {
@@ -1270,8 +1273,11 @@ public final class GuardManager {
             } else {
                 guard.holdPos = null;
             }
-            if (squad.target == null && bot != null && !guard.dead) {
+            if (bot != null && !guard.dead) {
                 applyFollow(guard, owner);
+                if (keepCombat) {
+                    VexBotAdapter.attack(guard.name, activeTarget.getGameProfile().name());
+                }
             }
         }
         return "NULL squad formation: " + value.toLowerCase(Locale.ROOT) + ".";

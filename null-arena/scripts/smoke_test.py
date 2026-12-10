@@ -337,6 +337,7 @@ def main():
             command('effect give NullHelper minecraft:resistance 300 3 true', 'Applied effect')
             command('effect give NullHelper minecraft:regeneration 300 3 true', 'Applied effect')
             command('tp NullHelper 24.5 100 0.5 0 90', 'Teleported NullHelper')
+            command('execute as NullTester run null guards ceasefire', 'NULL squad stopped its current attack')
             command('item replace entity NullHelper weapon.offhand with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
             two = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullHelper', 60).group(1)
             assert one != two
@@ -607,6 +608,9 @@ def main():
             command('execute as NullTester run null anvil status', 'cooldown ')
             helper.stdin.write('exit\n'); helper.stdin.flush(); helper.wait(timeout=10)
             command('execute as NullTester run null totem', 'Gave Totem of Null')
+            command('execute as NullTester run nullarena totem reset', 'already charged')
+            command('execute as NullTester run nullarena portals wave', 'Unleashed NULL portal wave')
+            command('execute as NullTester run nullarena portals clear', 'Cleared 1 NULL portal cluster(s)')
             command('data get entity NullTester Inventory', 'minecraft:vanishing_curse')
             command('clear NullTester minecraft:totem_of_undying 0', 'Found 1 matching item(s)')
             bot.stdin.write('exit\n'); bot.stdin.flush()

@@ -46,4 +46,14 @@ abstract class DeathProtectorMixin {
             ci.cancel();
         }
     }
+
+    @Inject(method = "takeKnockback(DDD)V", at = @At("HEAD"), cancellable = true, require = 0)
+    private void nullArena$blockFriendlyKnockback(double strength, double x, double z, CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        LivingEntity attacker = self.getAttacker();
+        if (attacker != null && GuardManager.areProtectedTeammates(self, attacker)) {
+            self.setAttacker(null);
+            ci.cancel();
+        }
+    }
 }

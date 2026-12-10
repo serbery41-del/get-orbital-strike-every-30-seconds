@@ -79,21 +79,22 @@ final class NullEquipment {
         bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS, base));
         bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS, base));
 
-        // Stock the guard's tactical inventory with End Stone and combat potions (idempotent across re-equips).
+        // Stock the guard's tactical inventory with End Stone and combat potions in main inventory slots (9..18)
+        // while keeping hotbar slots 1..8 empty so VexBot never swaps off its weapon or wedges drinking in combat.
         var inv = bot.getInventory();
-        for (int slot = 1; slot <= 8; slot++) {
+        for (int slot = 1; slot <= 18; slot++) {
             inv.setStack(slot, ItemStack.EMPTY);
         }
-        inv.setStack(1, new ItemStack(Items.END_STONE, 64));
-        inv.setStack(2, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
-        inv.setStack(3, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
-        inv.setStack(4, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_STRENGTH));
-        inv.setStack(5, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_SWIFTNESS));
-        inv.setStack(6, PotionContentsComponent.createStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
-        inv.setStack(7, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_REGENERATION));
+        inv.setStack(9, new ItemStack(Items.END_STONE, 64));
+        inv.setStack(10, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        inv.setStack(11, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        inv.setStack(12, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_STRENGTH));
+        inv.setStack(13, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_SWIFTNESS));
+        inv.setStack(14, PotionContentsComponent.createStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
+        inv.setStack(15, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_REGENERATION));
         if (rank != Rank.SOLDIER) {
-            inv.setStack(8, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_TURTLE_MASTER));
-            inv.setStack(9, new ItemStack(Items.END_STONE, 64));
+            inv.setStack(16, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_TURTLE_MASTER));
+            inv.setStack(17, new ItemStack(Items.END_STONE, 64));
         }
     }
 

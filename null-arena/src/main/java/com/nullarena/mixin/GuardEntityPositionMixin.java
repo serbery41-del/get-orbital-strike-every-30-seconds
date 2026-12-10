@@ -33,7 +33,7 @@ abstract class GuardEntityPositionMixin {
         }
     }
 
-    @Inject(method = "isInSameTeam(Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), cancellable = true, require = 0)
+    @Inject(method = "isTeammate(Lnet/minecraft/entity/Entity;)Z", at = @At("HEAD"), cancellable = true, require = 0)
     private void nullArena$protectNullTeammates(Entity other, CallbackInfoReturnable<Boolean> cir) {
         if (GuardManager.areProtectedTeammates((Entity) (Object) this, other)) {
             cir.setReturnValue(true);
