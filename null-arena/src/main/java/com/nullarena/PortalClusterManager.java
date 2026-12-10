@@ -159,15 +159,6 @@ public final class PortalClusterManager {
             Vec3d beside = findSafeStandNear(ownerWorld, destPortal, 3);
             if (beside != null) return beside;
         }
-        boolean standardPair = (botWorld.getRegistryKey().equals(World.OVERWORLD) && ownerWorld.getRegistryKey().equals(World.NETHER))
-            || (botWorld.getRegistryKey().equals(World.NETHER) && ownerWorld.getRegistryKey().equals(World.OVERWORLD));
-        if (standardPair && Blocks.NETHER_PORTAL instanceof NetherPortalBlock portalBlock) {
-            TeleportTarget vanilla = portalBlock.createTeleportTarget(botWorld, bot, sourcePortal);
-            if (vanilla != null && vanilla.world() == ownerWorld
-                    && vanilla.position().squaredDistanceTo(owner.getEntityPos()) <= 96.0 * 96.0) {
-                return vanilla.position();
-            }
-        }
         return findSafeStandNear(ownerWorld, owner.getBlockPos(), 4);
     }
 
