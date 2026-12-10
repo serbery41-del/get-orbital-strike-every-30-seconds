@@ -431,9 +431,9 @@ def main():
             command('nullguardprobe formation ' + one, 'VexBot formation ' + one + ': COLUMN')
             # A spare must not immediately rearm a popped squad.
             command('item replace entity NullTester inventory.9 from entity NullTester weapon.offhand', 'Replaced')
-            # A lethal hit pops only the first owner's marked totem.
+            # A lethal hit pops only the first owner's marked totem and plays the Wither death sound.
             time.sleep(2)
-            command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester')
+            command('damage NullTester 100 minecraft:generic', 'Totem popped for NullTester (wither death sound)')
             expect('Guard ' + one + ' removed for ', 30)
             # Protect the observer from the other squad before waiting on packets.
             command('gamemode creative NullTester', 'Set NullTester')
@@ -467,12 +467,20 @@ def main():
             command('execute as NullTester run null guards status', 'No active NULL squad')
             command('null botcheck ' + replacement, 'VexBot identity ' + replacement + ': false')
             command('null status', 'active/pending 1 (global maximum 300)')
+            # /null totem reset recharges spent totems; /null guards dismiss retires the re-summoned squad cleanly.
+            command('execute as NullTester run null totem reset', 'Recharged 1 Totem(s) of Null')
+            recharged_guard = expect_match(r'Guard ([A-Za-z0-9_]{1,16}) ready for NullTester', 60).group(1)
+            command('execute as NullTester run null guards dismiss', 'Dismissing your active NULL squad')
+            expect('Guard ' + recharged_guard + ' removed for ', 30)
             command('item replace entity NullTester inventory.9 with minecraft:air', 'Replaced')
             command('null guards enabled false', 'Null guards disabled')
             expect('Guard ' + two + ' removed for ', 30)
             command('null botcheck ' + two, 'VexBot identity ' + two + ': false')
-            # A three-guard squad gets one commander, one general and a soldier.
-            command('tp NullTester 0.5 100 0.5 0 90', 'Teleported NullTester')
+            # A three-guard squad gets one commander, one general and a soldier stocked with end stone and potions.
+            while not client_lines.empty():
+                client_lines.get_nowait()
+            command('tp NullTester 0.5 100 0.5 0 0', 'Teleported NullTester')
+            client_expect('VANILLA_TELEPORT_CONFIRMED 0.5 100 0.5')
             command('null guards count 3', 'applied 3')
             command('null guards enabled true', 'Null guards enabled')
             command('item replace entity NullTester inventory.9 with minecraft:totem_of_undying[minecraft:custom_data={null_arena_totem:true}]', 'Replaced')
@@ -484,8 +492,31 @@ def main():
             assert ranked['COMMANDER'] == '_________' and ranked['GENERAL'] in {'____D____', '____C____', '____B____', '____A____'}, ranked
             for rank, material in [('SOLDIER', 'netherite'), ('GENERAL', 'redstone'), ('COMMANDER', 'quartz')]:
                 command('data get entity ' + ranked[rank] + ' equipment.chest', 'minecraft:' + material)
+            command('data get entity _________ Inventory', 'minecraft:end_stone')
+            command('data get entity _________ Inventory', 'minecraft:splash_potion')
+            command('data get entity _________ Inventory', 'minecraft:potion')
             command('execute as NullTester run null guards status', 'Your NULL squad: 3 active/pending, 0 lost')
-            # Verify guards traverse owner portals into the Nether, then form a 3-portal cluster when owner is attacked.
+            # Verify non-commander guards march neatly behind NullTester facing forward (yaw ~0, not 180 staring back),
+            # and Commander stays on NullTester's right even after switching formations.
+            time.sleep(3.0)
+            server.stdin.write('data get entity ' + ranked['SOLDIER'] + ' Pos\n'); server.stdin.flush()
+            s_pos = expect_match(r'has the following entity data: \[([-\d.]+)d,\s*([-\d.]+)d,\s*([-\d.]+)d\]')
+            assert float(s_pos.group(3)) < -0.8, ('Expected soldier behind owner (+Z facing), got z=', s_pos.group(3))
+            server.stdin.write('data get entity ' + ranked['SOLDIER'] + ' Rotation\n'); server.stdin.flush()
+            s_rot = expect_match(r'has the following entity data: \[([-\d.]+)f,\s*([-\d.]+)f\]')
+            s_yaw = ((float(s_rot.group(1)) + 180.0) % 360.0) - 180.0
+            assert abs(s_yaw) < 35.0, ('Expected soldier looking forward (~0 deg), got yaw=', s_yaw)
+            command('execute as NullTester run null guards formation circle', 'NULL squad formation: circle')
+            time.sleep(2.5)
+            server.stdin.write('data get entity _________ Pos\n'); server.stdin.flush()
+            c_pos = expect_match(r'has the following entity data: \[([-\d.]+)d,\s*([-\d.]+)d,\s*([-\d.]+)d\]')
+            cx, cz = float(c_pos.group(1)), float(c_pos.group(3))
+            assert cx < 0.0 and ((cx - 0.5) ** 2 + (cz - 0.5) ** 2) ** 0.5 < 3.6, ('Expected Commander still on right in circle formation:', cx, cz)
+            command('execute as NullTester run null guards formation ranks', 'NULL squad formation: ranks')
+            # Verify guards never target each other (anti-infighting).
+            for gname in ranked.values():
+                command('nullguardprobe target ' + gname, 'VexBot target ' + gname + ': none')
+            # Verify guards traverse owner portals into the Nether, then form a Spoke-style multi-portal cluster when owner is attacked.
             command('execute in minecraft:the_nether run forceload add -16 -16 16 32', 'Marked')
             command('execute in minecraft:the_nether run fill -6 69 4 6 69 18 minecraft:obsidian', 'Successfully filled')
             server.stdin.write('execute in minecraft:the_nether run fill -6 70 4 6 75 18 minecraft:air\n'); server.stdin.flush()
@@ -512,16 +543,23 @@ def main():
             expect_match(r'Removed|has no effects')
             command('effect give NullTester minecraft:instant_health 1 10 true', 'Applied effect')
             command('tp NullHelper 3.5 100 0.5 0 90', 'Teleported NullHelper')
-            command('damage NullTester 2 minecraft:player_attack by NullHelper', 'Created NULL portal cluster (3 portals) for NullTester')
+            print('TEST COMMAND: damage NullTester 2 minecraft:player_attack by NullHelper', flush=True)
+            server.stdin.write('damage NullTester 2 minecraft:player_attack by NullHelper\n'); server.stdin.flush()
+            cluster_match = expect_match(r'Created NULL portal cluster \((\d+) portals\) for NullTester', 20)
+            cluster_count = int(cluster_match.group(1))
+            assert cluster_count >= 6, ('Expected Spoke-style multi-portal cluster (>=6 portals), got:', cluster_count)
             command('nullguardprobe target _________', 'VexBot target _________: NullHelper')
-            command('execute in minecraft:overworld if entity @a[name=_________,x=0.5,y=100,z=0.5,distance=..16] run say TEST_CLUSTER_REINFORCED', 'TEST_CLUSTER_REINFORCED')
+            command('execute in minecraft:overworld if entity @a[name=_________,x=0.5,y=100,z=0.5,distance=..22] run say TEST_CLUSTER_REINFORCED', 'TEST_CLUSTER_REINFORCED')
             # Keep the second vanilla client as a close spectator for the anvil strike.
             command('gamemode spectator NullHelper', 'Set NullHelper')
             command('tp NullHelper 0.5 145 0.5 0 0', 'Teleported NullHelper')
             command('execute as NullTester run null guards ceasefire', 'NULL squad stopped its current attack')
-            command('execute as NullTester run null portals status', 'NULL portals: 1 cluster(s) (3 active portals)')
+            command('execute as NullTester run null portals status', f'NULL portals: 1 cluster(s) ({cluster_count} active portals)')
             command('execute as NullTester run null portals clear', 'Cleared 1 NULL portal cluster(s)')
-            command('execute as NullTester run null horn', 'Gave Horn of NULL')
+            command('execute as NullTester run null horn', 'Gave Horn of NULL (Dream)')
+            command('data get entity NullTester Inventory', 'minecraft:dream_goat_horn')
+            command('execute as NullTester run null horn yearn', 'Gave Horn of NULL (Yearn)')
+            command('data get entity NullTester Inventory', 'minecraft:yearn_goat_horn')
             command('gamemode creative NullTester', 'Set NullTester')
             command('null guards enabled false', 'Null guards disabled')
             time.sleep(3)
@@ -530,6 +568,8 @@ def main():
             command('execute as NullTester run null kit commander', 'Gave NULL commander kit')
             command('data get entity NullTester Inventory', 'minecraft:quartz')
             command('data get entity NullTester Inventory', 'minecraft:shield')
+            command('data get entity NullTester Inventory', 'minecraft:end_stone')
+            command('data get entity NullTester Inventory', 'minecraft:splash_potion')
             # Combat and totem knockback may have moved the observer away from the strike.
             while not client_lines.empty():
                 client_lines.get_nowait()

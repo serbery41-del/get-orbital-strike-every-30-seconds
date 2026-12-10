@@ -10,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.NetherPortalBlock;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -26,15 +27,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Manages NULL portal traversal and reinforcement portal clusters on the server thread.
- * Never overwrites block entities or non-replaceable terrain.
+ * Manages NULL portal traversal and Spoke-style multi-portal reinforcement clusters on the server thread.
+ * Never overwrites block entities or non-replaceable terrain, and restores every block on clear.
  */
 public final class PortalClusterManager {
     private static final Logger LOG = LoggerFactory.getLogger("null_arena_portals");
-    private static final int MAX_CLUSTERS_PER_OWNER = 2;
-    private static final int MAX_GLOBAL_CLUSTERS = 8;
+    public static final int DEFAULT_CLUSTER_PORTALS = 10;
+    public static final int MAX_CLUSTER_PORTALS = 24;
+    private static final int MAX_CLUSTERS_PER_OWNER = 3;
+    private static final int MAX_GLOBAL_CLUSTERS = 10;
     private static final long AUTO_COOLDOWN_TICKS = 20L * 30;
-    private static final long MANUAL_COOLDOWN_TICKS = 20L * 10;
+    private static final long MANUAL_COOLDOWN_TICKS = 20L * 8;
 
     private record PortalFrame(
         BlockPos base,
@@ -60,12 +63,17 @@ public final class PortalClusterManager {
     private static final Map<UUID, Long> autoCooldowns = new HashMap<>();
     private static final Map<UUID, Long> manualCooldowns = new HashMap<>();
     private static final Map<UUID, Boolean> autoCluster = new HashMap<>();
+    private static final Map<UUID, Integer> preferredCount = new HashMap<>();
     private static final Map<String, Long> portalWalkStart = new HashMap<>();
 
     private PortalClusterManager() { }
 
     public static boolean isAutoEnabled(UUID owner) {
         return autoCluster.getOrDefault(owner, true);
+    }
+
+    public static int desiredCount(UUID owner) {
+        return preferredCount.getOrDefault(owner, DEFAULT_CLUSTER_PORTALS);
     }
 
     public static String setAuto(ServerPlayerEntity owner, boolean enabled) {
@@ -138,6 +146,8 @@ public final class PortalClusterManager {
             moved.setPortalCooldown(60);
             ownerWorld.playSound(null, BlockPos.ofFloored(arrival),
                 SoundEvents.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.7f, 1.0f);
+            ownerWorld.spawnParticles(
+                ParticleTypes.PORTAL, arrival.x, arrival.y + 1.0, arrival.z, 24, 0.35, 0.8, 0.35, 0.25);
             LOG.info("Guard {} travelled through portal into {} for {}",
                 guardName, ownerWorld.getRegistryKey().getValue(), owner.getGameProfile().name());
             return true;
@@ -148,7 +158,7 @@ public final class PortalClusterManager {
     private static Vec3d resolveArrivalPosition(
             ServerPlayerEntity owner, ServerWorld ownerWorld, ServerWorld botWorld,
             ServerPlayerEntity bot, BlockPos sourcePortal) {
-        Cluster nearbyCluster = findNearbyIntactCluster(owner.getUuid(), ownerWorld, owner.getBlockPos(), 24.0);
+        Cluster nearbyCluster = findNearbyIntactCluster(owner.getUuid(), ownerWorld, owner.getBlockPos(), 28.0);
         if (nearbyCluster != null && !nearbyCluster.portals().isEmpty()) {
             PortalFrame frame = nearbyCluster.portals().get(
                 Math.floorMod(bot.getUuid().hashCode(), nearbyCluster.portals().size()));
@@ -162,16 +172,16 @@ public final class PortalClusterManager {
         return findSafeStandNear(ownerWorld, owner.getBlockPos(), 4);
     }
 
-    /** Called when an active squad owner is attacked by an entity; forms a portal cluster and channels distant/cross-world guards. */
+    /** Called when an active squad owner is attacked by an entity; forms a Spoke-style portal cluster and channels reinforcements. */
     static int onOwnerAttacked(ServerPlayerEntity owner, List<ServerPlayerEntity> reinforceCandidates, long now) {
         UUID id = owner.getUuid();
         ServerWorld world = owner.getEntityWorld();
         if (!world.getRegistryKey().equals(World.OVERWORLD) && !world.getRegistryKey().equals(World.NETHER)) {
             return 0;
         }
-        Cluster cluster = findNearbyIntactCluster(id, world, owner.getBlockPos(), 20.0);
+        Cluster cluster = findNearbyIntactCluster(id, world, owner.getBlockPos(), 24.0);
         if (cluster == null && isAutoEnabled(id) && now >= autoCooldowns.getOrDefault(id, 0L)) {
-            cluster = buildCluster(owner, 3, now);
+            cluster = buildCluster(owner, desiredCount(id), now);
             if (cluster != null) {
                 autoCooldowns.put(id, now + AUTO_COOLDOWN_TICKS);
             }
@@ -180,7 +190,7 @@ public final class PortalClusterManager {
         return channelGuardsThroughCluster(owner, cluster, reinforceCandidates);
     }
 
-    public static String manualCluster(ServerPlayerEntity owner, long now) {
+    public static String manualCluster(ServerPlayerEntity owner, int requestedCount, long now) {
         if (owner.isSpectator() || !owner.isAlive()) return "Cannot create a portal cluster while dead or in spectator mode.";
         ServerWorld world = owner.getEntityWorld();
         if (!world.getRegistryKey().equals(World.OVERWORLD) && !world.getRegistryKey().equals(World.NETHER)) {
@@ -191,7 +201,9 @@ public final class PortalClusterManager {
             long sec = (until - now + 19) / 20;
             return "Portal cluster is cooling down (" + sec + "s).";
         }
-        Cluster cluster = buildCluster(owner, 3, now);
+        int clamped = Math.max(1, Math.min(MAX_CLUSTER_PORTALS, requestedCount));
+        preferredCount.put(owner.getUuid(), clamped);
+        Cluster cluster = buildCluster(owner, clamped, now);
         if (cluster == null) {
             return "No clear, safe ground nearby to form a NULL portal cluster.";
         }
@@ -202,6 +214,37 @@ public final class PortalClusterManager {
             + arrived + " guard(s) deployed through the cluster.";
     }
 
+    public static String manualCluster(ServerPlayerEntity owner, long now) {
+        return manualCluster(owner, desiredCount(owner.getUuid()), now);
+    }
+
+    /** Spoke-style portal army wave: surrounds the area with portals and marches the entire active squad out of them. */
+    public static String portalWave(ServerPlayerEntity owner, long now) {
+        if (owner.isSpectator() || !owner.isAlive()) return "Cannot trigger a portal wave while dead or in spectator mode.";
+        ServerWorld world = owner.getEntityWorld();
+        if (!world.getRegistryKey().equals(World.OVERWORLD) && !world.getRegistryKey().equals(World.NETHER)) {
+            return "NULL portal waves can only be formed in the Overworld or Nether.";
+        }
+        long until = manualCooldowns.getOrDefault(owner.getUuid(), 0L);
+        if (until > now) {
+            long sec = (until - now + 19) / 20;
+            return "Portal cluster is cooling down (" + sec + "s).";
+        }
+        int desired = Math.max(DEFAULT_CLUSTER_PORTALS, desiredCount(owner.getUuid()));
+        Cluster cluster = findNearbyIntactCluster(owner.getUuid(), world, owner.getBlockPos(), 20.0);
+        if (cluster == null || cluster.portals().size() < Math.min(6, desired)) {
+            cluster = buildCluster(owner, desired, now);
+        }
+        if (cluster == null) {
+            return "No clear, safe ground nearby to form a NULL portal wave.";
+        }
+        manualCooldowns.put(owner.getUuid(), now + MANUAL_COOLDOWN_TICKS);
+        List<ServerPlayerEntity> allActive = GuardManager.distantOrCrossWorldGuards(owner, 0.0);
+        int arrived = channelGuardsThroughCluster(owner, cluster, allActive);
+        return "Unleashed NULL portal wave (" + cluster.portals().size() + " portals); "
+            + arrived + " guard(s) emerged around you.";
+    }
+
     public static String status(ServerPlayerEntity owner, long now) {
         List<Cluster> list = clusters.getOrDefault(owner.getUuid(), List.of());
         int intactPortals = 0;
@@ -209,7 +252,8 @@ public final class PortalClusterManager {
             for (PortalFrame f : c.portals()) if (f.intact(c.world())) intactPortals++;
         }
         long cd = (Math.max(0L, autoCooldowns.getOrDefault(owner.getUuid(), 0L) - now) + 19) / 20;
-        return "NULL portals: " + list.size() + " cluster(s) (" + intactPortals + " active portals), auto-cluster "
+        return "NULL portals: " + list.size() + " cluster(s) (" + intactPortals + " active portals), target size "
+            + desiredCount(owner.getUuid()) + ", auto-cluster "
             + (isAutoEnabled(owner.getUuid()) ? "on" : "off") + ", combat cooldown " + cd + "s.";
     }
 
@@ -237,6 +281,10 @@ public final class PortalClusterManager {
             if (moved != null) {
                 moved.setPortalCooldown(60);
                 portalWalkStart.remove(moved.getGameProfile().name());
+                cluster.world().spawnParticles(
+                    ParticleTypes.PORTAL,
+                    portal.emergePos().x, portal.emergePos().y + 1.1, portal.emergePos().z,
+                    20, 0.35, 0.85, 0.35, 0.22);
                 count++;
                 LOG.info("Guard {} reinforced {} through portal cluster at {}",
                     moved.getGameProfile().name(), owner.getGameProfile().name(), portal.base().toShortString());
@@ -244,7 +292,7 @@ public final class PortalClusterManager {
         }
         if (count > 0) {
             cluster.world().playSound(null, cluster.center(),
-                SoundEvents.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.8f, 1.0f);
+                SoundEvents.BLOCK_PORTAL_TRAVEL, SoundCategory.PLAYERS, 0.9f, 1.0f);
         }
         return count;
     }
@@ -262,17 +310,26 @@ public final class PortalClusterManager {
         }
 
         List<PortalFrame> built = new ArrayList<>();
-        double baseAngle = Math.toRadians(owner.getYaw());
-        double[] angles = { baseAngle, baseAngle + (2.0 * Math.PI / 3.0), baseAngle + (4.0 * Math.PI / 3.0),
-            baseAngle + (Math.PI / 3.0), baseAngle + Math.PI };
-        for (double angle : angles) {
-            if (built.size() >= desiredPortals) break;
-            PortalFrame placed = tryPlaceAlongRay(world, origin, angle, built);
-            if (placed != null) built.add(placed);
+        // Yaw=0 looks +Z (south), yaw=90 looks -X (west): forward vector is (-sin(yaw), cos(yaw)).
+        double forwardAngle = Math.atan2(Math.cos(Math.toRadians(owner.getYaw())), -Math.sin(Math.toRadians(owner.getYaw())));
+        int[][] ringBands = { { 6, 9, 8 }, { 10, 14, 12 }, { 15, 20, 16 } };
+        for (int bandIdx = 0; bandIdx < ringBands.length && built.size() < desiredPortals; bandIdx++) {
+            int rMin = ringBands[bandIdx][0];
+            int rMax = ringBands[bandIdx][1];
+            int rays = ringBands[bandIdx][2];
+            double phase = bandIdx * (Math.PI / rays);
+            for (int step = 0; step < rays && built.size() < desiredPortals; step++) {
+                // Alternate left/right from forward facing so portals fan out dramatically in front first, then surround.
+                int signedStep = (step == 0) ? 0 : ((step % 2 == 1) ? (step + 1) / 2 : -(step / 2));
+                double angle = forwardAngle + phase + signedStep * (2.0 * Math.PI / rays);
+                PortalFrame placed = tryPlaceAlongRay(world, origin, angle, rMin, rMax, built);
+                if (placed != null) built.add(placed);
+            }
         }
         if (built.isEmpty()) return null;
 
-        world.playSound(null, origin, SoundEvents.BLOCK_PORTAL_TRIGGER, SoundCategory.BLOCKS, 0.9f, 1.0f);
+        world.playSound(null, origin, SoundEvents.BLOCK_PORTAL_TRIGGER, SoundCategory.BLOCKS, 1.1f, 0.95f);
+        world.playSound(null, origin, SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, SoundCategory.BLOCKS, 1.0f, 0.75f);
         Cluster cluster = new Cluster(owner.getUuid(), world, origin, built, now);
         mine.add(cluster);
         LOG.info("Created NULL portal cluster ({} portals) for {} at {}",
@@ -281,7 +338,7 @@ public final class PortalClusterManager {
     }
 
     private static PortalFrame tryPlaceAlongRay(
-            ServerWorld world, BlockPos ownerPos, double angle, List<PortalFrame> existing) {
+            ServerWorld world, BlockPos ownerPos, double angle, int rMin, int rMax, List<PortalFrame> existing) {
         double cos = Math.cos(angle);
         double sin = Math.sin(angle);
         boolean xAligned = Math.abs(cos) >= Math.abs(sin);
@@ -290,10 +347,11 @@ public final class PortalClusterManager {
             ? (cos > 0 ? Direction.WEST : Direction.EAST)
             : (sin > 0 ? Direction.NORTH : Direction.SOUTH);
 
-        for (int radius = 6; radius <= 11; radius++) {
+        int[] dyOrder = { 0, 1, -1, 2, -2, 3, -3, 4, -4 };
+        for (int radius = rMin; radius <= rMax; radius++) {
             int cx = ownerPos.getX() + (int) Math.round(cos * radius);
             int cz = ownerPos.getZ() + (int) Math.round(sin * radius);
-            for (int dy : new int[]{ 0, 1, -1, 2, -2 }) {
+            for (int dy : dyOrder) {
                 BlockPos base = new BlockPos(cx, ownerPos.getY() + dy, cz)
                     .offset(widthDir.getOpposite(), 1);
                 if (!farEnoughFromExisting(base, existing)) continue;
@@ -306,19 +364,46 @@ public final class PortalClusterManager {
 
     private static boolean farEnoughFromExisting(BlockPos candidate, List<PortalFrame> existing) {
         for (PortalFrame other : existing) {
-            if (other.base().getSquaredDistance(candidate) < 25.0) return false;
+            if (other.base().getSquaredDistance(candidate) < 20.0) return false;
         }
         return true;
     }
 
     private static PortalFrame tryBuildFrame(
             ServerWorld world, BlockPos base, Direction widthDir, Direction frontDir) {
-        List<BlockPos> framePositions = new ArrayList<>(14);
+        List<BlockPos> framePositions = new ArrayList<>(18);
         List<BlockPos> portalPositions = new ArrayList<>(6);
+        int directSolidFloors = 0;
         for (int w = 0; w < 4; w++) {
             BlockPos floor = base.offset(widthDir, w).down();
-            if (!world.isChunkLoaded(floor) || !world.getBlockState(floor).isSolidBlock(world, floor)) {
-                return null;
+            if (!world.isChunkLoaded(floor)) return null;
+            if (world.getBlockState(floor).isSolidBlock(world, floor)) {
+                directSolidFloors++;
+            } else {
+                // Bridge 1-2 block natural slope dips with removable obsidian foundation.
+                boolean bridged = false;
+                List<BlockPos> pillar = new ArrayList<>(2);
+                for (int depth = 1; depth <= 2; depth++) {
+                    BlockPos stepDown = base.offset(widthDir, w).down(depth);
+                    if (!world.isChunkLoaded(stepDown) || world.isOutOfHeightLimit(stepDown)
+                            || world.getBlockEntity(stepDown) != null) {
+                        return null;
+                    }
+                    BlockState st = world.getBlockState(stepDown);
+                    if (st.isSolidBlock(world, stepDown)) {
+                        bridged = true;
+                        break;
+                    }
+                    if (!st.isAir() && !st.isReplaceable()) return null;
+                    pillar.add(stepDown);
+                }
+                if (!bridged) {
+                    BlockPos belowTwo = base.offset(widthDir, w).down(3);
+                    if (!world.isChunkLoaded(belowTwo) || !world.getBlockState(belowTwo).isSolidBlock(world, belowTwo)) {
+                        return null;
+                    }
+                }
+                framePositions.addAll(pillar);
             }
             for (int h = 0; h < 5; h++) {
                 BlockPos pos = base.offset(widthDir, w).up(h);
@@ -332,13 +417,23 @@ public final class PortalClusterManager {
                 else portalPositions.add(pos);
             }
         }
+        if (directSolidFloors < 2) return null;
+
         // Verify step-out space in front of the portal so emerging guards do not suffocate.
         BlockPos emergeBlock = base.offset(widthDir, 1).offset(frontDir, 1);
         BlockPos emergeFloor = emergeBlock.down();
-        if (!world.isChunkLoaded(emergeBlock) || !world.getBlockState(emergeFloor).isSolidBlock(world, emergeFloor)
-                || !isPassable(world, emergeBlock) || !isPassable(world, emergeBlock.up())) {
+        if (!world.isChunkLoaded(emergeBlock) || !isPassable(world, emergeBlock) || !isPassable(world, emergeBlock.up())) {
             return null;
         }
+        if (!world.getBlockState(emergeFloor).isSolidBlock(world, emergeFloor)) {
+            BlockPos belowFloor = emergeFloor.down();
+            if (!world.isChunkLoaded(belowFloor) || !world.getBlockState(belowFloor).isSolidBlock(world, belowFloor)
+                    || !isPassable(world, emergeFloor) || world.getBlockEntity(emergeFloor) != null) {
+                return null;
+            }
+            framePositions.add(emergeFloor);
+        }
+
         BlockPos cornerA = base;
         BlockPos cornerB = base.offset(widthDir, 3).up(4);
         Box box = new Box(
@@ -357,6 +452,8 @@ public final class PortalClusterManager {
         for (BlockPos pos : portalPositions) {
             world.setBlockState(pos, portal, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
         }
+        Vec3d center = Vec3d.ofCenter(base.offset(widthDir, 1).up(2));
+        world.spawnParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z, 18, 0.5, 1.1, 0.5, 0.08);
         Vec3d emergePos = new Vec3d(
             emergeBlock.getX() + 0.5 + widthDir.getOffsetX() * 0.5,
             emergeBlock.getY(),
@@ -464,6 +561,7 @@ public final class PortalClusterManager {
         autoCooldowns.clear();
         manualCooldowns.clear();
         autoCluster.clear();
+        preferredCount.clear();
         portalWalkStart.clear();
     }
 }

@@ -1,13 +1,18 @@
 package com.nullarena;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.block.entity.BannerPatterns;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.BannerPatternsComponent;
+import net.minecraft.component.type.InstrumentComponent;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.component.type.NbtComponent;
+import net.minecraft.component.type.PotionContentsComponent;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.Instrument;
+import net.minecraft.item.Instruments;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -16,7 +21,9 @@ import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterials;
 import net.minecraft.item.equipment.trim.ArmorTrimPatterns;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.potion.Potions;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
@@ -28,6 +35,18 @@ final class NullEquipment {
 
     enum Rank { SOLDIER, GENERAL, COMMANDER }
     enum WeaponStyle { SWORD, AXE, MACE }
+    enum HornVariant {
+        DREAM(Instruments.DREAM_GOAT_HORN, "dream"),
+        YEARN(Instruments.YEARN_GOAT_HORN, "yearn");
+
+        final RegistryKey<Instrument> key;
+        final String id;
+        HornVariant(RegistryKey<Instrument> key, String id) {
+            this.key = key;
+            this.id = id;
+        }
+    }
+
     enum TrimStyle {
         DEFAULT(null),
         NETHERITE(ArmorTrimMaterials.NETHERITE),
@@ -59,6 +78,23 @@ final class NullEquipment {
         bot.equipStack(EquipmentSlot.CHEST, armor(bot, Items.NETHERITE_CHESTPLATE, chest));
         bot.equipStack(EquipmentSlot.LEGS, armor(bot, Items.NETHERITE_LEGGINGS, base));
         bot.equipStack(EquipmentSlot.FEET, armor(bot, Items.NETHERITE_BOOTS, base));
+
+        // Stock the guard's tactical inventory with End Stone and combat potions (idempotent across re-equips).
+        var inv = bot.getInventory();
+        for (int slot = 1; slot <= 8; slot++) {
+            inv.setStack(slot, ItemStack.EMPTY);
+        }
+        inv.setStack(1, new ItemStack(Items.END_STONE, 64));
+        inv.setStack(2, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        inv.setStack(3, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        inv.setStack(4, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_STRENGTH));
+        inv.setStack(5, PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_SWIFTNESS));
+        inv.setStack(6, PotionContentsComponent.createStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
+        inv.setStack(7, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_REGENERATION));
+        if (rank != Rank.SOLDIER) {
+            inv.setStack(8, PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_TURTLE_MASTER));
+            inv.setStack(9, new ItemStack(Items.END_STONE, 64));
+        }
     }
 
     static void equipWeapon(ServerPlayerEntity bot, WeaponStyle style) {
@@ -66,19 +102,48 @@ final class NullEquipment {
     }
 
     static List<ItemStack> kit(ServerPlayerEntity player, Rank rank) {
-        RegistryKey<ArmorTrimMaterial> chest = rank == Rank.COMMANDER ? ArmorTrimMaterials.QUARTZ
-            : rank == Rank.GENERAL ? ArmorTrimMaterials.REDSTONE : ArmorTrimMaterials.NETHERITE;
-        return List.of(armor(player, Items.NETHERITE_HELMET, ArmorTrimMaterials.NETHERITE),
-            armor(player, Items.NETHERITE_CHESTPLATE, chest),
-            armor(player, Items.NETHERITE_LEGGINGS, ArmorTrimMaterials.NETHERITE),
-            armor(player, Items.NETHERITE_BOOTS, ArmorTrimMaterials.NETHERITE),
-            shield(player), weapon(player, WeaponStyle.SWORD));
+        return kit(player, rank, WeaponStyle.SWORD, TrimStyle.DEFAULT);
     }
 
-    static ItemStack makeHorn() {
+    static List<ItemStack> kit(ServerPlayerEntity player, Rank rank, WeaponStyle weaponStyle, TrimStyle trim) {
+        RegistryKey<ArmorTrimMaterial> base = trim == null || trim == TrimStyle.DEFAULT
+            ? ArmorTrimMaterials.NETHERITE : trim.material;
+        RegistryKey<ArmorTrimMaterial> chest = (trim == null || trim == TrimStyle.DEFAULT)
+            ? (rank == Rank.COMMANDER ? ArmorTrimMaterials.QUARTZ
+                : rank == Rank.GENERAL ? ArmorTrimMaterials.REDSTONE : ArmorTrimMaterials.NETHERITE)
+            : trim.material;
+        List<ItemStack> items = new ArrayList<>();
+        items.add(armor(player, Items.NETHERITE_HELMET, base));
+        items.add(armor(player, Items.NETHERITE_CHESTPLATE, chest));
+        items.add(armor(player, Items.NETHERITE_LEGGINGS, base));
+        items.add(armor(player, Items.NETHERITE_BOOTS, base));
+        items.add(shield(player));
+        items.add(weapon(player, weaponStyle == null ? WeaponStyle.SWORD : weaponStyle));
+        items.add(new ItemStack(Items.END_STONE, 64));
+        if (rank != Rank.SOLDIER) {
+            items.add(new ItemStack(Items.END_STONE, 64));
+        }
+        items.add(PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        items.add(PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING));
+        items.add(PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_STRENGTH));
+        items.add(PotionContentsComponent.createStack(Items.POTION, Potions.STRONG_SWIFTNESS));
+        items.add(PotionContentsComponent.createStack(Items.POTION, Potions.LONG_FIRE_RESISTANCE));
+        items.add(PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_REGENERATION));
+        if (rank != Rank.SOLDIER) {
+            items.add(PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_TURTLE_MASTER));
+        }
+        return items;
+    }
+
+    static ItemStack makeHorn(ServerPlayerEntity player, HornVariant variant) {
+        HornVariant chosen = variant == null ? HornVariant.DREAM : variant;
+        RegistryEntry<Instrument> entry = player.getEntityWorld()
+            .getRegistryManager().getEntryOrThrow(chosen.key);
         ItemStack horn = new ItemStack(Items.GOAT_HORN);
+        horn.set(DataComponentTypes.INSTRUMENT, new InstrumentComponent(entry));
         NbtCompound marker = new NbtCompound();
         marker.putBoolean("null_arena_horn", true);
+        marker.putString("null_arena_horn_variant", chosen.id);
         horn.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
         horn.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Horn of NULL"));
         horn.set(DataComponentTypes.LORE, new LoreComponent(List.of(
@@ -91,6 +156,20 @@ final class NullEquipment {
         NbtComponent data = stack.get(DataComponentTypes.CUSTOM_DATA);
         return stack.isOf(Items.GOAT_HORN) && data != null
             && data.copyNbt().getBoolean("null_arena_horn", false);
+    }
+
+    static RegistryEntry<Instrument> resolveHornInstrument(ServerPlayerEntity player, ItemStack stack) {
+        var registries = player.getEntityWorld().getRegistryManager();
+        InstrumentComponent comp = stack.get(DataComponentTypes.INSTRUMENT);
+        if (comp != null) {
+            var opt = comp.getInstrument(registries);
+            if (opt.isPresent()) return opt.get();
+        }
+        NbtComponent data = stack.get(DataComponentTypes.CUSTOM_DATA);
+        String variant = data == null ? "dream" : data.copyNbt().getString("null_arena_horn_variant", "dream");
+        RegistryKey<Instrument> key = "yearn".equalsIgnoreCase(variant)
+            ? Instruments.YEARN_GOAT_HORN : Instruments.DREAM_GOAT_HORN;
+        return registries.getEntryOrThrow(key);
     }
 
     private static ItemStack armor(ServerPlayerEntity bot, Item item, RegistryKey<ArmorTrimMaterial> material) {

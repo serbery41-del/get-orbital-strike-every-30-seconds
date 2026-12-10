@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -22,12 +23,17 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.entity.projectile.thrown.SplashPotionEntity;
+import net.minecraft.item.Instrument;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.potion.Potions;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.TeleportCommand;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -52,7 +58,7 @@ public final class GuardManager {
     private static final double GUARD_TARGET_RANGE_SQ = 24.0 * 24.0;
     private static final double MAX_OWNER_ENGAGEMENT_SQ = 160.0 * 160.0;
     private static final List<String> FORMATIONS = List.of(
-        "NONE", "LINE", "COLUMN", "CIRCLE", "WEDGE", "SHIELDWALL", "HOLD");
+        "NONE", "RANKS", "LINE", "COLUMN", "CIRCLE", "WEDGE", "SHIELDWALL", "HOLD");
 
     public enum Stance { ESCORT, AGGRESSIVE, PASSIVE, HOLD }
 
@@ -60,7 +66,7 @@ public final class GuardManager {
         Stance stance = Stance.ESCORT;
         NullEquipment.WeaponStyle weapon = NullEquipment.WeaponStyle.SWORD;
         NullEquipment.TrimStyle trim = NullEquipment.TrimStyle.DEFAULT;
-        boolean commanderLeft = false;
+        boolean commanderLeft = false; // Default false = Commander always walks on your right.
         double spacing = 2.4;
         String spacingLabel = "normal";
         final Set<String> allies = new LinkedHashSet<>();
@@ -68,13 +74,13 @@ public final class GuardManager {
     }
 
     private static final Map<UUID, Squad> squads = new LinkedHashMap<>();
-    private static final Map<String, Guard> guards = new LinkedHashMap<>();
+    private static final Map<String, Guard> guards = new ConcurrentHashMap<>();
     private static final Map<UUID, OwnerProfile> profiles = new HashMap<>();
     // A spare marked totem must not immediately recreate a squad after its totem pops.
     private static final Set<UUID> poppedOwners = new HashSet<>();
     private static String voidRemovalInProgress;
     private static boolean voidLeaveObserved;
-    private static int authorizedTeleportDepth;
+    private static final ThreadLocal<Integer> authorizedTeleportDepth = ThreadLocal.withInitial(() -> 0);
     private static long now;
     private static GuardJournal journal;
 
@@ -88,7 +94,7 @@ public final class GuardManager {
         int losses; // Deaths/disconnects are not replaced during this squad activation.
         int recruited;
         UUID target;
-        String formation; // null retains VexBot's default follow behavior.
+        String formation; // null uses neat forward-facing rear ranks.
         long targetUntil, ceasefireUntil, nextHeal, nextTurtle;
         Squad(UUID owner) { this.owner = owner; }
     }
@@ -102,7 +108,10 @@ public final class GuardManager {
         Vec3d holdPos;
         double lastX, lastZ;
         boolean hasLastPos;
+        float desiredYaw;
+        boolean hasDesiredYaw;
         long nextTeleportBlockLog;
+        long nextCombatBuff, nextSelfHeal, nextFireRes;
         boolean dead, voidAnnounced;
         Guard(String name, Squad squad, NullEquipment.Rank rank) {
             this.name = name; this.squad = squad; this.rank = rank; this.requestedAt = now;
@@ -116,25 +125,144 @@ public final class GuardManager {
     private static final StackWalker CLASS_WALKER =
         StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
-    public static void beginAuthorizedTeleport() { authorizedTeleportDepth++; }
-    public static void endAuthorizedTeleport() { if (authorizedTeleportDepth > 0) authorizedTeleportDepth--; }
+    public static void beginAuthorizedTeleport() {
+        authorizedTeleportDepth.set(authorizedTeleportDepth.get() + 1);
+    }
+
+    public static void endAuthorizedTeleport() {
+        int depth = authorizedTeleportDepth.get();
+        if (depth > 0) authorizedTeleportDepth.set(depth - 1);
+    }
 
     public static <T> T supplyAuthorizedTeleport(Supplier<T> action) {
-        authorizedTeleportDepth++;
+        beginAuthorizedTeleport();
         try { return action.get(); }
-        finally { authorizedTeleportDepth--; }
+        finally { endAuthorizedTeleport(); }
     }
 
     public static void runAuthorizedTeleport(Runnable action) {
-        authorizedTeleportDepth++;
+        beginAuthorizedTeleport();
         try { action.run(); }
-        finally { authorizedTeleportDepth--; }
+        finally { endAuthorizedTeleport(); }
+    }
+
+    /** Suppress VexBot's constant look-at-owner gaze whenever a NULL guard is marching out of combat. */
+    public static boolean shouldSuppressFollowGaze(ServerPlayerEntity player) {
+        if (guards.isEmpty() || player == null) return false;
+        Guard guard = resolveAnyGuard(player);
+        if (guard == null || guard.dead || guard.squad.retiring) return false;
+        return !(guard.squad.target != null && now < guard.squad.targetUntil);
+    }
+
+    /** Treat all NULL guards, their squad owner, and squad allies as protected teammates (prevents sweep hits). */
+    public static boolean areProtectedTeammates(Entity a, Entity b) {
+        if (guards.isEmpty() || a == null || b == null || a == b) return false;
+        Guard ga = resolveAnyGuard(a);
+        Guard gb = resolveAnyGuard(b);
+        if (ga != null && gb != null) return true;
+        if (ga != null) return isProtectedByGuard(ga, b);
+        if (gb != null) return isProtectedByGuard(gb, a);
+        return false;
+    }
+
+    private static boolean isProtectedByGuard(Guard guard, Entity other) {
+        if (guard.squad.owner.equals(other.getUuid())) return true;
+        if (other instanceof ServerPlayerEntity otherPlayer && otherPlayer.getEntityWorld() != null) {
+            MinecraftServer server = otherPlayer.getEntityWorld().getServer();
+            ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
+            if (owner != null && isAlly(server, owner, profile(guard.squad.owner), otherPlayer)) return true;
+        }
+        return false;
+    }
+
+    /** Cancel any melee attack by a NULL guard against fellow guards, its owner, allies, or non-targets. */
+    public static boolean shouldBlockAttack(ServerPlayerEntity attacker, Entity target) {
+        if (guards.isEmpty() || attacker == null || target == null) return false;
+        Guard guard = resolveAnyGuard(attacker);
+        if (guard == null) return false;
+        if (resolveAnyGuard(target) != null || isProtectedByGuard(guard, target)) {
+            repairGuardOrders(attacker, guard);
+            return true;
+        }
+        if (guard.squad.target == null || now >= guard.squad.targetUntil
+                || !target.getUuid().equals(guard.squad.target)) {
+            repairGuardOrders(attacker, guard);
+            return true;
+        }
+        return false;
+    }
+
+    /** Suppress phantom/friendly sword swings when a guard is out of combat or VexBot targeted a friendly. */
+    public static boolean shouldSuppressFriendlySwing(ServerPlayerEntity attacker) {
+        if (guards.isEmpty() || attacker == null) return false;
+        Guard guard = resolveAnyGuard(attacker);
+        if (guard == null || guard.dead || guard.squad.retiring) return false;
+        String vexTarget = VexBotAdapter.attackTarget(guard.name);
+        if (guard.squad.target == null || now >= guard.squad.targetUntil) {
+            if (!"none".equals(vexTarget)) repairGuardOrders(attacker, guard);
+            return true;
+        }
+        if (guards.containsKey(vexTarget)) {
+            repairGuardOrders(attacker, guard);
+            return true;
+        }
+        MinecraftServer server = attacker.getEntityWorld().getServer();
+        ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
+        if (owner != null && owner.getGameProfile().name().equalsIgnoreCase(vexTarget)) {
+            repairGuardOrders(attacker, guard);
+            return true;
+        }
+        return false;
+    }
+
+    private static void repairGuardOrders(ServerPlayerEntity bot, Guard guard) {
+        if (bot.getAttacker() != null
+                && (resolveAnyGuard(bot.getAttacker()) != null || isProtectedByGuard(guard, bot.getAttacker()))) {
+            bot.setAttacker(null);
+        }
+        MinecraftServer server = bot.getEntityWorld().getServer();
+        ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
+        if (guard.squad.target != null && now < guard.squad.targetUntil) {
+            ServerPlayerEntity target = server.getPlayerManager().getPlayer(guard.squad.target);
+            if (validTarget(server, guard.squad, owner, target)) {
+                VexBotAdapter.attack(guard.name, target.getGameProfile().name());
+                return;
+            }
+        }
+        if (owner != null) {
+            applyFollow(guard, owner);
+        }
+    }
+
+    /** Align non-combat guard yaw/headYaw/bodyYaw right before EntityTrackerEntry sends rotation packets. */
+    public static void onBotEntityTickTail(ServerPlayerEntity player) {
+        if (guards.isEmpty() || player == null) return;
+        Guard guard = resolveAnyGuard(player);
+        if (guard == null || guard.dead || guard.squad.retiring) return;
+        if (player.getAttacker() != null
+                && (resolveAnyGuard(player.getAttacker()) != null || isProtectedByGuard(guard, player.getAttacker()))) {
+            player.setAttacker(null);
+        }
+        if (guard.squad.target != null && now < guard.squad.targetUntil) return;
+        if (!guard.hasDesiredYaw) return;
+        float nextYaw = stepAngle(player.getYaw(), guard.desiredYaw, 38.0f);
+        player.setYaw(nextYaw);
+        player.setHeadYaw(nextYaw);
+        player.setBodyYaw(nextYaw);
+        player.setPitch(0.0f);
+    }
+
+    private static float stepAngle(float current, float target, float maxDelta) {
+        float diff = MathHelper.wrapDegrees(target - current);
+        if (diff > maxDelta) diff = maxDelta;
+        if (diff < -maxDelta) diff = -maxDelta;
+        return current + diff;
     }
 
     /** Block VexBot's random catch-up teleports while allowing pearls, portals, and operator /tp. */
     public static boolean shouldBlockTeleport(
             ServerPlayerEntity player, ServerWorld destWorld, double destX, double destY, double destZ) {
-        if (guards.isEmpty() || authorizedTeleportDepth > 0 || player == null || player.age < 1
+        if (guards.isEmpty() || authorizedTeleportDepth.get() > 0 || player == null || player.age < 1
                 || player.getGameProfile() == null) {
             return false;
         }
@@ -143,9 +271,6 @@ public final class GuardManager {
         boolean crossWorld = destWorld != null && destWorld != player.getEntityWorld();
         if (!crossWorld && player.squaredDistanceTo(destX, destY, destZ) <= 16.0) return false;
 
-        // Check whether an operator /tp command or thrown ender pearl initiated this teleport.
-        // Note: player itself is a VexBot subclass, so vexbot.* frames appear ABOVE TeleportCommand
-        // when TeleportCommand invokes overridden Entity/ServerPlayerEntity methods on the bot.
         boolean authorizedCaller = CLASS_WALKER.walk(stream -> {
             boolean seenTpCommand = false;
             boolean vexBotBelowTp = false;
@@ -215,10 +340,61 @@ public final class GuardManager {
             Text.literal("NULL squad charge spent (pop still banishes active guards)").formatted(Formatting.DARK_GRAY))));
     }
 
+    private static void unspendTotem(ItemStack stack) {
+        NbtCompound nbt = stack.getOrDefault(DataComponentTypes.CUSTOM_DATA, NbtComponent.DEFAULT).copyNbt();
+        nbt.remove("null_arena_totem_used");
+        nbt.remove("null_arena_totem_id");
+        stack.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(nbt));
+        stack.remove(DataComponentTypes.LORE);
+    }
+
+    /** Recharge spent Totems of NULL in the player's hands/inventory and clear any post-pop lock. */
+    public static String resetTotems(ServerPlayerEntity player) {
+        poppedOwners.remove(player.getUuid());
+        int recharged = 0;
+        int alreadyReady = 0;
+        ItemStack offhand = player.getOffHandStack();
+        if (isNullTotem(offhand)) {
+            if (isSpentNullTotem(offhand)) { unspendTotem(offhand); recharged++; }
+            else alreadyReady++;
+        }
+        for (int i = 0; i < 36; i++) {
+            ItemStack slot = player.getInventory().getStack(i);
+            if (isNullTotem(slot)) {
+                if (isSpentNullTotem(slot)) { unspendTotem(slot); recharged++; }
+                else alreadyReady++;
+            }
+        }
+        if (recharged > 0) {
+            return "Recharged " + recharged + " Totem(s) of Null; ready to summon a fresh squad.";
+        }
+        if (alreadyReady > 0) {
+            return "Your Totem of Null is already charged (post-pop lock cleared).";
+        }
+        return "Cleared post-pop lock; run /null totem to receive a fresh Totem of Null.";
+    }
+
+    public static String dismissSquad(ServerPlayerEntity owner) {
+        Squad squad = squads.get(owner.getUuid());
+        if (squad == null || squad.retiring) return "No active NULL squad.";
+        int active = squad.members.size();
+        retire(squad);
+        return "Dismissing your active NULL squad (" + active + " guard(s)).";
+    }
+
     private static Guard owned(Entity entity) {
         if (!(entity instanceof ServerPlayerEntity player) || player.getGameProfile() == null) return null;
         Guard guard = guards.get(player.getGameProfile().name());
         return guard != null && guard.uuid != null && guard.uuid.equals(player.getUuid()) ? guard : null;
+    }
+
+    private static Guard resolveAnyGuard(Entity entity) {
+        if (!(entity instanceof ServerPlayerEntity player) || player.getGameProfile() == null) return null;
+        Guard guard = guards.get(player.getGameProfile().name());
+        if (guard == null) return null;
+        if (guard.uuid != null) return guard.uuid.equals(player.getUuid()) ? guard : null;
+        return player.getEntityWorld() != null
+            && VexBotAdapter.isBot(player.getEntityWorld().getServer(), guard.name) ? guard : null;
     }
 
     private static ServerPlayerEntity verified(MinecraftServer server, Guard guard) {
@@ -270,12 +446,22 @@ public final class GuardManager {
 
     /** Called from the death-protection mixin only after the marked stack was consumed. */
     public static void popped(ServerPlayerEntity owner) {
+        ServerWorld world = owner.getEntityWorld();
+        world.playSound(
+            null, owner.getX(), owner.getY(), owner.getZ(),
+            SoundEvents.ENTITY_WITHER_DEATH, SoundCategory.PLAYERS, 1.5f, 0.95f);
+        world.spawnParticles(
+            ParticleTypes.SOUL_FIRE_FLAME,
+            owner.getX(), owner.getY() + 1.0, owner.getZ(),
+            42, 0.85, 0.95, 0.85, 0.06);
         Squad squad = squads.get(owner.getUuid());
         poppedOwners.add(owner.getUuid());
         if (squad != null) {
             squad.voidRetirement = true;
             retire(squad);
-            LOG.info("Totem popped for {}; retiring their guards", owner.getGameProfile().name());
+            LOG.info("Totem popped for {} (wither death sound); retiring their guards", owner.getGameProfile().name());
+        } else {
+            LOG.info("Totem popped for {} (wither death sound)", owner.getGameProfile().name());
         }
     }
 
@@ -295,41 +481,46 @@ public final class GuardManager {
 
     public static boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
         Entity attacker = source.getAttacker();
-        Guard guard = owned(attacker);
-        if (guard != null && owned(victim) != null) return false;
-        if (guard == null && attacker instanceof ServerPlayerEntity player) {
-            Guard pending = guards.get(player.getGameProfile().name());
-            if (pending != null && pending.uuid == null
-                    && VexBotAdapter.isBot(player.getEntityWorld().getServer(), pending.name)) {
+        Guard guard = resolveAnyGuard(attacker);
+        if (guard != null) {
+            if (resolveAnyGuard(victim) != null || isProtectedByGuard(guard, victim)) {
+                if (attacker instanceof ServerPlayerEntity bot) repairGuardOrders(bot, guard);
                 return false;
             }
-        }
-        if (guard == null) {
-            Guard attackedGuard = owned(victim);
-            if (amount > 0 && attackedGuard != null && attacker instanceof ServerPlayerEntity player) {
-                attackedGuard.squad.ceasefireUntil = 0;
-                target(attackedGuard.squad, player);
-            } else if (amount > 0 && victim instanceof ServerPlayerEntity ownerPlayer && owned(ownerPlayer) == null) {
-                Squad ownerSquad = squads.get(ownerPlayer.getUuid());
-                if (ownerSquad != null && !ownerSquad.retiring && attacker instanceof LivingEntity) {
-                    MinecraftServer server = ownerPlayer.getEntityWorld().getServer();
-                    if (attacker instanceof ServerPlayerEntity attackerPlayer) {
-                        if (!isAlly(server, ownerPlayer, profile(ownerPlayer.getUuid()), attackerPlayer)) {
-                            ownerSquad.ceasefireUntil = 0;
-                            PortalClusterManager.onOwnerAttacked(
-                                ownerPlayer, distantOrCrossWorldGuards(ownerPlayer, 10.0), now);
-                            target(ownerSquad, attackerPlayer);
-                        }
-                    } else {
-                        PortalClusterManager.onOwnerAttacked(
-                            ownerPlayer, distantOrCrossWorldGuards(ownerPlayer, 10.0), now);
-                    }
-                }
+            if (guard.uuid == null) return false;
+            // VexBot can auto-target; a guard may damage only its squad's explicitly chosen target.
+            if (!victim.getUuid().equals(guard.squad.target) || now >= guard.squad.targetUntil) {
+                if (attacker instanceof ServerPlayerEntity bot) repairGuardOrders(bot, guard);
+                return false;
             }
             return true;
         }
-        // VexBot can auto-target; a guard may damage only its squad's explicitly chosen target.
-        return victim.getUuid().equals(guard.squad.target) && now < guard.squad.targetUntil;
+        Guard attackedGuard = resolveAnyGuard(victim);
+        if (amount > 0 && attackedGuard != null && attacker instanceof ServerPlayerEntity player) {
+            MinecraftServer server = player.getEntityWorld().getServer();
+            ServerPlayerEntity owner = server.getPlayerManager().getPlayer(attackedGuard.squad.owner);
+            if (owner == null || !isAlly(server, owner, profile(attackedGuard.squad.owner), player)) {
+                attackedGuard.squad.ceasefireUntil = 0;
+                target(attackedGuard.squad, player);
+            }
+        } else if (amount > 0 && victim instanceof ServerPlayerEntity ownerPlayer && resolveAnyGuard(ownerPlayer) == null) {
+            Squad ownerSquad = squads.get(ownerPlayer.getUuid());
+            if (ownerSquad != null && !ownerSquad.retiring && attacker instanceof LivingEntity) {
+                MinecraftServer server = ownerPlayer.getEntityWorld().getServer();
+                if (attacker instanceof ServerPlayerEntity attackerPlayer) {
+                    if (!isAlly(server, ownerPlayer, profile(ownerPlayer.getUuid()), attackerPlayer)) {
+                        ownerSquad.ceasefireUntil = 0;
+                        PortalClusterManager.onOwnerAttacked(
+                            ownerPlayer, distantOrCrossWorldGuards(ownerPlayer, 10.0), now);
+                        target(ownerSquad, attackerPlayer);
+                    }
+                } else {
+                    PortalClusterManager.onOwnerAttacked(
+                        ownerPlayer, distantOrCrossWorldGuards(ownerPlayer, 10.0), now);
+                }
+            }
+        }
+        return true;
     }
 
     public static void afterDeath(LivingEntity victim, DamageSource source) {
@@ -407,7 +598,7 @@ public final class GuardManager {
     private static String vexBotFormationFor(String squadFormation) {
         if (squadFormation == null) return null;
         return switch (squadFormation) {
-            case "NONE", "HOLD" -> "NONE";
+            case "NONE", "HOLD", "RANKS" -> "NONE";
             case "LINE", "WEDGE", "SHIELDWALL" -> "LINE";
             case "COLUMN" -> "COLUMN";
             case "CIRCLE" -> "CIRCLE";
@@ -508,6 +699,10 @@ public final class GuardManager {
                     if (removalBudget > 0 && bot != null) {
                         if (squad.voidRetirement && !guard.dead && !guard.voidAnnounced) {
                             guard.voidAnnounced = true;
+                            bot.getEntityWorld().spawnParticles(
+                                ParticleTypes.LARGE_SMOKE,
+                                bot.getX(), bot.getY() + 1.0, bot.getZ(),
+                                20, 0.35, 0.7, 0.35, 0.04);
                             server.getPlayerManager().broadcast(
                                 Text.translatable("death.attack.outOfWorld", bot.getDisplayName()), false);
                         }
@@ -598,21 +793,78 @@ public final class GuardManager {
         }
     }
 
+    private static void policeVexBotTarget(
+            ServerPlayerEntity owner, Guard guard, ServerPlayerEntity bot,
+            boolean inCombat, ServerPlayerEntity activeTarget) {
+        if (bot.getAttacker() != null
+                && (resolveAnyGuard(bot.getAttacker()) != null || isProtectedByGuard(guard, bot.getAttacker()))) {
+            bot.setAttacker(null);
+        }
+        String vexTarget = VexBotAdapter.attackTarget(guard.name);
+        if (!inCombat || activeTarget == null || bot.getEntityWorld() != activeTarget.getEntityWorld()) {
+            if (!"none".equals(vexTarget)) {
+                applyFollow(guard, owner);
+            }
+            return;
+        }
+        String expectedName = activeTarget.getGameProfile().name();
+        if (!expectedName.equalsIgnoreCase(vexTarget)) {
+            VexBotAdapter.attack(guard.name, expectedName);
+        }
+    }
+
+    private static void tickGuardPotions(ServerPlayerEntity bot, Guard guard, boolean inCombat) {
+        if ((bot.isOnFire() || bot.isInLava())
+                && !bot.hasStatusEffect(StatusEffects.FIRE_RESISTANCE)
+                && now >= guard.nextFireRes) {
+            guard.nextFireRes = now + 20 * 45;
+            bot.addStatusEffect(new StatusEffectInstance(StatusEffects.FIRE_RESISTANCE, 20 * 60, 0));
+            bot.getEntityWorld().playSound(
+                null, bot.getBlockPos(), SoundEvents.ENTITY_GENERIC_DRINK.value(), SoundCategory.PLAYERS, 0.7f, 1.0f);
+        }
+        if (!inCombat) return;
+        if (now >= guard.nextCombatBuff) {
+            guard.nextCombatBuff = now + 20 * 16;
+            if (!bot.hasStatusEffect(StatusEffects.STRENGTH)) {
+                bot.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 20 * 14, 0));
+            }
+            if (!bot.hasStatusEffect(StatusEffects.SPEED)) {
+                bot.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 20 * 14, 0));
+            }
+            bot.getEntityWorld().playSound(
+                null, bot.getBlockPos(), SoundEvents.ENTITY_GENERIC_DRINK.value(), SoundCategory.PLAYERS, 0.65f, 1.05f);
+        }
+        if (bot.getHealth() <= bot.getMaxHealth() * 0.5f && now >= guard.nextSelfHeal) {
+            guard.nextSelfHeal = now + 20 * 12;
+            ItemStack healStack = PotionContentsComponent.createStack(Items.SPLASH_POTION, Potions.STRONG_HEALING);
+            SplashPotionEntity splash = new SplashPotionEntity(bot.getEntityWorld(), bot, healStack);
+            splash.setVelocity(0.0, -0.35, 0.0, 0.5f, 0.0f);
+            bot.getEntityWorld().spawnEntity(splash);
+        }
+    }
+
     private static void tickPositioningAndPortals(MinecraftServer server, ServerPlayerEntity owner, Squad squad) {
         OwnerProfile ownerProfile = profile(squad.owner);
-        boolean holding = ownerProfile.stance == Stance.HOLD || "HOLD".equals(squad.formation);
+        boolean stanceHolding = ownerProfile.stance == Stance.HOLD;
+        boolean formationHolding = stanceHolding || "HOLD".equals(squad.formation);
+        boolean inCombat = squad.target != null && now < squad.targetUntil;
+
         int nonCommanderIdx = 0;
         List<Guard> nonCommanders = new ArrayList<>();
         for (Guard g : squad.members.values()) {
             if (!g.dead && g.rank != NullEquipment.Rank.COMMANDER) nonCommanders.add(g);
         }
+
+        ServerPlayerEntity activeTarget = inCombat && squad.target != null
+            ? server.getPlayerManager().getPlayer(squad.target) : null;
+
         for (Guard guard : squad.members.values()) {
             if (guard.dead) continue;
             ServerPlayerEntity bot = verified(server, guard);
             if (bot == null || !bot.isAlive()) continue;
-            double movedThisTick = guard.hasLastPos
-                ? Math.hypot(bot.getX() - guard.lastX, bot.getZ() - guard.lastZ) : 0.0;
-            if (movedThisTick > 2.0) movedThisTick = 0.0;
+
+            policeVexBotTarget(owner, guard, bot, inCombat, activeTarget);
+            tickGuardPotions(bot, guard, inCombat);
 
             if (bot.getEntityWorld() != owner.getEntityWorld()) {
                 if (PortalClusterManager.tickCrossDimensionGuard(server, owner, bot, guard.name, now)) {
@@ -621,107 +873,214 @@ public final class GuardManager {
                 guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
-            if (squad.target != null && now < squad.targetUntil) {
+            if (inCombat) {
+                guard.hasDesiredYaw = false;
                 guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
 
-            // Commander always walks beside the owner unless the squad is explicitly holding ground.
-            if (guard.rank == NullEquipment.Rank.COMMANDER && !holding) {
+            // Commander ALWAYS walks beside the owner on their right (or chosen side), regardless of formation!
+            if (guard.rank == NullEquipment.Rank.COMMANDER && !stanceHolding) {
                 Vec3d sidePos = computeCommanderSidePos(owner, ownerProfile);
-                double dx = sidePos.x - bot.getX();
-                double dz = sidePos.z - bot.getZ();
-                double dist = Math.hypot(dx, dz);
-                if (dist > 0.5 && dist <= 96.0) {
-                    double desired = dist > 3.2 || owner.isSprinting() ? 0.27 : dist > 1.2 ? 0.21 : dist * 0.14;
-                    double budget = dist <= 8.0 ? Math.max(0.08, desired - movedThisTick)
-                        : Math.max(0.0, desired - movedThisTick);
-                    if (budget > 0.02) {
-                        walkBotToward(bot, sidePos, budget);
-                    }
-                }
-                if (dist <= 1.35) {
-                    bot.setYaw(owner.getYaw());
-                    bot.setHeadYaw(owner.getYaw());
-                }
+                stepGuardToSlot(bot, guard, sidePos, owner.getYaw(), owner.isSprinting());
                 guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
 
-            if (holding) {
+            if (formationHolding) {
                 if (guard.holdPos == null) guard.holdPos = bot.getEntityPos();
-                double d = Math.hypot(guard.holdPos.x - bot.getX(), guard.holdPos.z - bot.getZ());
-                if (d > 1.5 && d <= 48.0) {
-                    double budget = Math.max(0.0, 0.22 - movedThisTick);
-                    if (budget > 0.02) walkBotToward(bot, guard.holdPos, budget);
-                }
+                stepGuardToSlot(bot, guard, guard.holdPos, owner.getYaw(), false);
                 guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
                 continue;
             }
             guard.holdPos = null;
 
-            if ("WEDGE".equals(squad.formation) || "SHIELDWALL".equals(squad.formation)) {
-                Vec3d slot = computeCustomFormationSlot(
-                    owner, squad.formation, nonCommanderIdx, Math.max(1, nonCommanders.size()), ownerProfile.spacing);
-                nonCommanderIdx++;
-                double dist = Math.hypot(slot.x - bot.getX(), slot.z - bot.getZ());
-                if (dist > 0.7 && dist <= 64.0) {
-                    double desired = dist > 3.5 ? 0.26 : 0.20;
-                    double budget = Math.max(0.05, desired - movedThisTick);
-                    walkBotToward(bot, slot, budget);
-                }
-                guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
-                continue;
-            }
-
-            // If VexBot's catch-up teleport was blocked at long distance, keep the guard marching back on foot.
-            double ownerHoriz = Math.hypot(owner.getX() - bot.getX(), owner.getZ() - bot.getZ());
-            if (ownerHoriz > 18.0 && ownerHoriz <= 112.0 && movedThisTick < 0.05) {
-                walkBotToward(bot, owner.getEntityPos(), 0.25);
-            }
+            // All non-commander guards march neatly in formation behind/around the owner facing forward/outward.
+            FormationSlot slot = computeSquadSlot(
+                owner, squad.formation, nonCommanderIdx, Math.max(1, nonCommanders.size()), ownerProfile.spacing);
+            nonCommanderIdx++;
+            stepGuardToSlot(bot, guard, slot.pos(), slot.yaw(), owner.isSprinting());
             guard.lastX = bot.getX(); guard.lastZ = bot.getZ(); guard.hasLastPos = true;
         }
+    }
+
+    private record FormationSlot(Vec3d pos, float yaw) { }
+
+    /**
+     * Smoothly guides a guard into its exact formation slot at 1x vanilla foot speed while neutralizing
+     * VexBot's tendency to crowd the owner or stare backward at the owner's face.
+     */
+    private static void stepGuardToSlot(
+            ServerPlayerEntity bot, Guard guard, Vec3d slotPos, float slotYaw, boolean ownerSprinting) {
+        double startX = guard.hasLastPos ? guard.lastX : bot.getX();
+        double startZ = guard.hasLastPos ? guard.lastZ : bot.getZ();
+        if (Math.hypot(bot.getX() - startX, bot.getZ() - startZ) > 2.5) {
+            startX = bot.getX();
+            startZ = bot.getZ();
+        }
+        double dxFromStart = slotPos.x - startX;
+        double dzFromStart = slotPos.z - startZ;
+        double distFromStart = Math.hypot(dxFromStart, dzFromStart);
+
+        if (distFromStart <= 20.0) {
+            ServerWorld world = bot.getEntityWorld();
+            BlockPos targetBp = BlockPos.ofFloored(slotPos);
+            boolean slotClear = !world.isChunkLoaded(targetBp) || isWalkable(world, targetBp)
+                || isWalkable(world, targetBp.up());
+            if (slotClear && distFromStart > 0.04) {
+                double maxStep = (ownerSprinting || distFromStart > 2.6)
+                    ? 0.28 : (distFromStart > 0.85 ? 0.215 : distFromStart * 0.45);
+                double step = Math.min(distFromStart, maxStep);
+                double idealX = startX + (dxFromStart / distFromStart) * step;
+                double idealZ = startZ + (dzFromStart / distFromStart) * step;
+                double corrX = idealX - bot.getX();
+                double corrZ = idealZ - bot.getZ();
+                double corrMag = Math.hypot(corrX, corrZ);
+                if (corrMag > 0.48) {
+                    corrX = (corrX / corrMag) * 0.48;
+                    corrZ = (corrZ / corrMag) * 0.48;
+                }
+                if (corrMag > 0.015) {
+                    bot.setSprinting(step >= 0.25);
+                    bot.move(MovementType.SELF, new Vec3d(corrX, 0.0, corrZ));
+                    if (bot.horizontalCollision && bot.isOnGround()) {
+                        bot.jump();
+                    }
+                } else {
+                    bot.setSprinting(false);
+                }
+            } else if (distFromStart <= 0.08) {
+                bot.setSprinting(false);
+            }
+            float marchYaw = distFromStart > 1.75 ? yawToward(startX, startZ, slotPos.x, slotPos.z) : slotYaw;
+            applyForwardGaze(bot, guard, marchYaw);
+            return;
+        }
+
+        // Long-distance foot walk-back (>20m): supplement VexBot if blocked or idle, never exceeding 1x sprint.
+        double movedThisTick = Math.hypot(bot.getX() - startX, bot.getZ() - startZ);
+        if (distFromStart <= 112.0 && movedThisTick < 0.08) {
+            walkBotToward(bot, slotPos, 0.26);
+        }
+        float travelYaw = yawToward(bot.getX(), bot.getZ(), slotPos.x, slotPos.z);
+        applyForwardGaze(bot, guard, travelYaw);
+    }
+
+    private static void applyForwardGaze(ServerPlayerEntity bot, Guard guard, float yaw) {
+        guard.desiredYaw = yaw;
+        guard.hasDesiredYaw = true;
+        float smooth = stepAngle(bot.getYaw(), yaw, 38.0f);
+        bot.setYaw(smooth);
+        bot.setHeadYaw(smooth);
+        bot.setBodyYaw(smooth);
+        bot.setPitch(0.0f);
+    }
+
+    private static float yawToward(double fromX, double fromZ, double toX, double toZ) {
+        return (float) (MathHelper.atan2(toZ - fromZ, toX - fromX) * (180.0 / Math.PI)) - 90.0f;
     }
 
     private static Vec3d computeCommanderSidePos(ServerPlayerEntity owner, OwnerProfile ownerProfile) {
         ServerWorld world = owner.getEntityWorld();
         double rad = Math.toRadians(owner.getYaw());
-        double sign = ownerProfile.commanderLeft ? -1.0 : 1.0;
-        double offset = Math.max(1.6, Math.min(2.5, ownerProfile.spacing * 0.8));
-        for (double side : new double[]{ sign, -sign }) {
-            double rx = -Math.cos(rad) * side * offset;
-            double rz = -Math.sin(rad) * side * offset;
-            Vec3d candidate = new Vec3d(owner.getX() + rx, owner.getY(), owner.getZ() + rz);
-            BlockPos bp = BlockPos.ofFloored(candidate);
-            if (world.isChunkLoaded(bp) && isWalkable(world, bp)) return candidate;
-        }
-        return owner.getEntityPos();
-    }
-
-    private static Vec3d computeCustomFormationSlot(
-            ServerPlayerEntity owner, String formation, int index, int total, double spacing) {
-        double rad = Math.toRadians(owner.getYaw());
         double fwdX = -Math.sin(rad);
         double fwdZ = Math.cos(rad);
         double rightX = -Math.cos(rad);
         double rightZ = -Math.sin(rad);
+        double sign = ownerProfile.commanderLeft ? -1.0 : 1.0;
+        double offset = Math.max(1.75, Math.min(2.4, ownerProfile.spacing * 0.82));
+        for (double side : new double[]{ sign, -sign }) {
+            double cx = owner.getX() + rightX * side * offset - fwdX * 0.15;
+            double cz = owner.getZ() + rightZ * side * offset - fwdZ * 0.15;
+            Vec3d candidate = new Vec3d(cx, owner.getY(), cz);
+            BlockPos bp = BlockPos.ofFloored(candidate);
+            if (world.isChunkLoaded(bp) && (isWalkable(world, bp) || isWalkable(world, bp.up()))) {
+                return candidate;
+            }
+        }
+        return new Vec3d(owner.getX() - fwdX * 1.8, owner.getY(), owner.getZ() - fwdZ * 1.8);
+    }
+
+    private static FormationSlot computeSquadSlot(
+            ServerPlayerEntity owner, String formation, int index, int total, double spacing) {
+        float ownerYaw = owner.getYaw();
+        double rad = Math.toRadians(ownerYaw);
+        double fwdX = -Math.sin(rad);
+        double fwdZ = Math.cos(rad);
+        double rightX = -Math.cos(rad);
+        double rightZ = -Math.sin(rad);
+
         if ("SHIELDWALL".equals(formation)) {
             double centered = index - (total - 1) / 2.0;
-            double forward = 2.6;
-            double lateral = centered * (spacing * 0.65);
-            return new Vec3d(
+            double forward = 2.8;
+            double lateral = centered * (spacing * 0.68);
+            Vec3d pos = new Vec3d(
                 owner.getX() + fwdX * forward + rightX * lateral,
                 owner.getY(),
                 owner.getZ() + fwdZ * forward + rightZ * lateral);
+            return new FormationSlot(pos, ownerYaw);
         }
-        int row = (index / 2) + 1;
-        double side = (index % 2 == 0) ? 1.0 : -1.0;
-        double back = -row * (spacing * 0.9);
-        double lateral = row * (spacing * 0.85) * side;
-        return new Vec3d(
+        if ("LINE".equals(formation)) {
+            double centered = index - (total - 1) / 2.0;
+            double back = -2.8;
+            double lateral = centered * (spacing * 0.85);
+            Vec3d pos = new Vec3d(
+                owner.getX() + fwdX * back + rightX * lateral,
+                owner.getY(),
+                owner.getZ() + fwdZ * back + rightZ * lateral);
+            return new FormationSlot(pos, ownerYaw);
+        }
+        if ("COLUMN".equals(formation)) {
+            double back = -(2.6 + index * (spacing * 0.85));
+            Vec3d pos = new Vec3d(
+                owner.getX() + fwdX * back,
+                owner.getY(),
+                owner.getZ() + fwdZ * back);
+            return new FormationSlot(pos, ownerYaw);
+        }
+        if ("WEDGE".equals(formation)) {
+            int row = (index / 2) + 1;
+            double side = (index % 2 == 0) ? 1.0 : -1.0;
+            double back = -(2.0 + row * (spacing * 0.85));
+            double lateral = row * (spacing * 0.85) * side;
+            Vec3d pos = new Vec3d(
+                owner.getX() + fwdX * back + rightX * lateral,
+                owner.getY(),
+                owner.getZ() + fwdZ * back + rightZ * lateral);
+            return new FormationSlot(pos, ownerYaw);
+        }
+        if ("CIRCLE".equals(formation)) {
+            double radius = Math.max(3.3, spacing * 1.45 + total * 0.1);
+            double baseAngle = Math.atan2(fwdZ, fwdX);
+            double angle = baseAngle + (2.0 * Math.PI * index) / Math.max(1, total);
+            Vec3d pos = new Vec3d(
+                owner.getX() + Math.cos(angle) * radius,
+                owner.getY(),
+                owner.getZ() + Math.sin(angle) * radius);
+            float outwardYaw = yawToward(owner.getX(), owner.getZ(), pos.x, pos.z);
+            return new FormationSlot(pos, outwardYaw);
+        }
+
+        // Default / RANKS / NONE: crisp 3-abreast marching ranks behind the owner, facing forward.
+        int cols = 3;
+        int row = index / cols;
+        int col = index % cols;
+        int inThisRow = Math.min(cols, total - row * cols);
+        double lateralFactor;
+        if (inThisRow == 1) {
+            lateralFactor = 0.0;
+        } else if (inThisRow == 2) {
+            lateralFactor = (col == 0) ? -0.55 : 0.55;
+        } else {
+            lateralFactor = (col == 0) ? 0.0 : (col == 1 ? -0.95 : 0.95);
+        }
+        double back = -(2.6 + row * (spacing * 0.95));
+        double lateral = lateralFactor * spacing;
+        Vec3d pos = new Vec3d(
             owner.getX() + fwdX * back + rightX * lateral,
             owner.getY(),
             owner.getZ() + fwdZ * back + rightZ * lateral);
+        return new FormationSlot(pos, ownerYaw);
     }
 
     private static boolean isWalkable(ServerWorld world, BlockPos pos) {
@@ -740,6 +1099,7 @@ public final class GuardManager {
         float desiredYaw = (float) (MathHelper.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
         bot.setYaw(desiredYaw);
         bot.setHeadYaw(desiredYaw);
+        bot.setBodyYaw(desiredYaw);
         bot.setSprinting(step >= 0.25);
         bot.move(MovementType.SELF, new Vec3d((dx / horiz) * step, 0.0, (dz / horiz) * step));
         if (bot.horizontalCollision && bot.isOnGround()) {
@@ -767,6 +1127,11 @@ public final class GuardManager {
         scoreboard.addScoreHolderToTeam(guard.name, team);
         ServerPlayerEntity owner = server.getPlayerManager().getPlayer(guard.squad.owner);
         if (owner != null) {
+            guard.desiredYaw = owner.getYaw();
+            guard.hasDesiredYaw = true;
+            bot.setYaw(owner.getYaw());
+            bot.setHeadYaw(owner.getYaw());
+            bot.setBodyYaw(owner.getYaw());
             applyFollow(guard, owner);
             ServerPlayerEntity target = guard.squad.target == null
                 ? null : server.getPlayerManager().getPlayer(guard.squad.target);
@@ -900,8 +1265,11 @@ public final class GuardManager {
         MinecraftServer server = owner.getEntityWorld().getServer();
         for (Guard guard : squad.members.values()) {
             ServerPlayerEntity bot = verified(server, guard);
-            if ("HOLD".equals(value) && bot != null) guard.holdPos = bot.getEntityPos();
-            else guard.holdPos = null;
+            if ("HOLD".equals(value) && guard.rank != NullEquipment.Rank.COMMANDER && bot != null) {
+                guard.holdPos = bot.getEntityPos();
+            } else {
+                guard.holdPos = null;
+            }
             if (squad.target == null && bot != null && !guard.dead) {
                 applyFollow(guard, owner);
             }
@@ -1001,7 +1369,7 @@ public final class GuardManager {
         if (squad == null || squad.retiring) return "No active NULL squad.";
         OwnerProfile p = profile(owner.getUuid());
         if (p.stance == Stance.HOLD) p.stance = Stance.ESCORT;
-        if ("HOLD".equals(squad.formation)) squad.formation = "LINE";
+        if ("HOLD".equals(squad.formation)) squad.formation = "RANKS";
         MinecraftServer server = owner.getEntityWorld().getServer();
         for (Guard g : squad.members.values()) g.holdPos = null;
         resumeFollowing(server, squad, owner);
@@ -1013,32 +1381,39 @@ public final class GuardManager {
                 if (!g.dead && verified(server, g) != null) applyFollow(g, owner);
             }
         }
-        owner.getEntityWorld().playSound(
-            null, owner.getBlockPos(), SoundEvents.ENTITY_RAVAGER_ROAR, SoundCategory.PLAYERS, 0.8f, 0.85f);
         return "NULL squad rallied to your side"
             + (portalled > 0 ? " (" + portalled + " reinforced via portal cluster)." : ".");
     }
 
-    public static boolean useHorn(ServerPlayerEntity owner) {
+    /** Blow the Horn of NULL using its authentic Dream or Yearn goat-horn sound. */
+    public static boolean useHorn(ServerPlayerEntity owner, ItemStack heldStack) {
         if (owner.isSpectator() || !owner.isAlive()) return false;
         OwnerProfile p = profile(owner.getUuid());
-        if (now < p.hornCooldownUntil) {
+        if (now < p.hornCooldownUntil || owner.getItemCooldownManager().isCoolingDown(heldStack)) {
             owner.sendMessage(Text.literal("Horn of NULL is cooling down."), true);
             return false;
         }
         p.hornCooldownUntil = now + 60;
+        owner.getItemCooldownManager().set(heldStack, 60);
+
+        RegistryEntry<Instrument> entry = NullEquipment.resolveHornInstrument(owner, heldStack);
+        Instrument instrument = entry.value();
+        ServerWorld world = owner.getEntityWorld();
+        world.playSoundFromEntity(
+            null, owner, instrument.soundEvent(), SoundCategory.RECORDS,
+            Math.max(2.0f, instrument.range() / 16.0f), 1.0f, world.getRandom().nextLong());
+        String keyId = entry.getKey().map(k -> k.getValue().getPath()).orElse("dream_goat_horn");
+        LOG.info("Horn of NULL ({}) blown by {}", keyId, owner.getGameProfile().name());
+
         Squad squad = squads.get(owner.getUuid());
         if (squad == null || squad.retiring) {
             owner.sendMessage(Text.literal("No active NULL squad."), true);
-            return false;
+            return true;
         }
         if (!owner.isSneaking()) {
             ServerPlayerEntity aimed = findAimedEnemy(owner, p, 64.0);
             if (aimed != null) {
-                String msg = focus(owner, aimed.getGameProfile().name());
-                owner.getEntityWorld().playSound(
-                    null, owner.getBlockPos(), SoundEvents.ENTITY_RAVAGER_ROAR, SoundCategory.PLAYERS, 0.9f, 1.15f);
-                owner.sendMessage(Text.literal(msg), true);
+                owner.sendMessage(Text.literal(focus(owner, aimed.getGameProfile().name())), true);
                 return true;
             }
         }
@@ -1066,6 +1441,14 @@ public final class GuardManager {
             }
         }
         return best;
+    }
+
+    public static NullEquipment.WeaponStyle ownerWeapon(ServerPlayerEntity owner) {
+        return profile(owner.getUuid()).weapon;
+    }
+
+    public static NullEquipment.TrimStyle ownerTrim(ServerPlayerEntity owner) {
+        return profile(owner.getUuid()).trim;
     }
 
     public static String setCustomWeapon(ServerPlayerEntity owner, NullEquipment.WeaponStyle weapon) {
@@ -1169,7 +1552,7 @@ public final class GuardManager {
             }
         }
         guards.clear(); squads.clear(); profiles.clear(); poppedOwners.clear();
-        voidRemovalInProgress = null; voidLeaveObserved = false; authorizedTeleportDepth = 0;
+        voidRemovalInProgress = null; voidLeaveObserved = false; authorizedTeleportDepth.set(0);
         now = 0; journal = null;
         PortalClusterManager.stop();
     }
