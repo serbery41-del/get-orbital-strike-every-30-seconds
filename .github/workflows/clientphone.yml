@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build & Test Relay Server
+      - name: Build, Test & Package Relay Server
         working-directory: clientphone/relay
         shell: bash
         run: |
@@ -42,6 +42,8 @@ jobs:
             python3 -c 'import pathlib; text=pathlib.Path("/tmp/relay-build.log").read_text()[-5000:]; print("::error title=ClientPhone Relay Build::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
             exit 1
           }
+          tar -czf /tmp/clientphone-relay-1.0.0.tar.gz \
+            package.json package-lock.json tsconfig.json Dockerfile render.yaml README.md src test dist
 
       - name: Build & Test ClientPhone Fabric 26.2 Mod
         working-directory: clientphone
@@ -62,5 +64,28 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: clientphone-26.2
-          path: clientphone/build/libs/clientphone-*.jar
+          path: |
+            clientphone/build/libs/clientphone-*.jar
+            !clientphone/build/libs/*-sources.jar
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/9862a7b7-mod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="clientphone-v1.0.0-mc26.2"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              "clientphone/build/libs/clientphone-1.0.0+26.2.jar" \
+              "/tmp/clientphone-relay-1.0.0.tar.gz" \
+              --clobber
+          else
+            gh release create "$tag" \
+              "clientphone/build/libs/clientphone-1.0.0+26.2.jar" \
+              "/tmp/clientphone-relay-1.0.0.tar.gz" \
+              --target "$GITHUB_SHA" \
+              --title "ClientPhone 1.0.0+26.2 (Minecraft 26.2)" \
+              --notes-file clientphone/RELEASE_NOTES.md
+          fi
