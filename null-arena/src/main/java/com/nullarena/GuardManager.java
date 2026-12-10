@@ -22,12 +22,14 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.MovementType;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
 import net.minecraft.entity.projectile.thrown.SplashPotionEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.potion.Potions;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.command.TeleportCommand;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
@@ -111,6 +113,9 @@ public final class GuardManager {
         return profiles.computeIfAbsent(owner, k -> new OwnerProfile());
     }
 
+    private static final StackWalker CLASS_WALKER =
+        StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
+
     public static void beginAuthorizedTeleport() { authorizedTeleportDepth++; }
     public static void endAuthorizedTeleport() { if (authorizedTeleportDepth > 0) authorizedTeleportDepth--; }
 
@@ -126,7 +131,7 @@ public final class GuardManager {
         finally { authorizedTeleportDepth--; }
     }
 
-    /** Block VexBot's random catch-up teleports while allowing pearls, portals, and commands. */
+    /** Block VexBot's random catch-up teleports while allowing pearls, portals, and operator /tp. */
     public static boolean shouldBlockTeleport(
             ServerPlayerEntity player, ServerWorld destWorld, double destX, double destY, double destZ) {
         if (guards.isEmpty() || authorizedTeleportDepth > 0 || player == null || player.age < 1
@@ -138,16 +143,34 @@ public final class GuardManager {
         boolean crossWorld = destWorld != null && destWorld != player.getEntityWorld();
         if (!crossWorld && player.squaredDistanceTo(destX, destY, destZ) <= 16.0) return false;
 
-        boolean fromVexBot = StackWalker.getInstance().walk(
-            stream -> stream.anyMatch(frame -> frame.getClassName().startsWith("vexbot.")));
-        if (fromVexBot) {
-            if (now >= guard.nextTeleportBlockLog) {
-                guard.nextTeleportBlockLog = now + 200;
-                LOG.info("Blocked random VexBot teleport for guard {}", guard.name);
+        // Check whether an operator /tp command or thrown ender pearl initiated this teleport.
+        // Note: player itself is a VexBot subclass, so vexbot.* frames appear ABOVE TeleportCommand
+        // when TeleportCommand invokes overridden Entity/ServerPlayerEntity methods on the bot.
+        boolean authorizedCaller = CLASS_WALKER.walk(stream -> {
+            boolean seenTpCommand = false;
+            boolean vexBotBelowTp = false;
+            var it = stream.iterator();
+            while (it.hasNext()) {
+                StackWalker.StackFrame frame = it.next();
+                Class<?> decl = frame.getDeclaringClass();
+                if (decl == EnderPearlEntity.class) return true;
+                if (decl == TeleportCommand.class) {
+                    seenTpCommand = true;
+                    continue;
+                }
+                if (seenTpCommand && decl.getName().startsWith("vexbot.")) {
+                    vexBotBelowTp = true;
+                }
             }
-            return true;
+            return seenTpCommand && !vexBotBelowTp;
+        });
+        if (authorizedCaller) return false;
+
+        if (now >= guard.nextTeleportBlockLog) {
+            guard.nextTeleportBlockLog = now + 200;
+            LOG.info("Blocked random VexBot teleport for guard {}", guard.name);
         }
-        return false;
+        return true;
     }
 
     public static boolean isNullTotem(ItemStack stack) {
