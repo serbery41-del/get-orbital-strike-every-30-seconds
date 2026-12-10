@@ -1,0 +1,66 @@
+name: Build ClientPhone (Minecraft 26.2)
+
+on:
+  push:
+    paths:
+      - 'clientphone/**'
+      - '.github/workflows/clientphone.yml'
+  pull_request:
+    paths:
+      - 'clientphone/**'
+      - '.github/workflows/clientphone.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Temurin JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Set up Node.js 22 for Relay
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build & Test Relay Server
+        working-directory: clientphone/relay
+        shell: bash
+        run: |
+          set -o pipefail
+          (npm install && npm test) 2>&1 | tee /tmp/relay-build.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/relay-build.log").read_text()[-5000:]; print("::error title=ClientPhone Relay Build::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
+
+      - name: Build & Test ClientPhone Fabric 26.2 Mod
+        working-directory: clientphone
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x ./gradlew
+          ./gradlew build --no-daemon 2>&1 | tee /tmp/clientphone-build.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/clientphone-build.log").read_text()[-6500:]; print("::error title=ClientPhone Gradle Build::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
+          jar tf build/libs/clientphone-1.0.0+26.2.jar | grep -q "META-INF/jars/concentus-" || {
+            echo "::error title=Missing Jar-in-Jar::Concentus was not bundled inside META-INF/jars/"
+            exit 1
+          }
+
+      - name: Upload Built Mod JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: clientphone-26.2
+          path: clientphone/build/libs/clientphone-*.jar
+          if-no-files-found: error

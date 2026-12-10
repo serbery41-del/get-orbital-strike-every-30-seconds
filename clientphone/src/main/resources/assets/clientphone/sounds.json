@@ -1,0 +1,56 @@
+{
+  "ringtone_classic": {
+    "sounds": [
+      {
+        "name": "clientphone:ringtone_classic",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.ringtone"
+  },
+  "ringtone_synth": {
+    "sounds": [
+      {
+        "name": "clientphone:ringtone_synth",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.ringtone"
+  },
+  "ringtone_marimba": {
+    "sounds": [
+      {
+        "name": "clientphone:ringtone_marimba",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.ringtone"
+  },
+  "notification_ping": {
+    "sounds": [
+      {
+        "name": "clientphone:notification_ping",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.notification"
+  },
+  "camera_shutter": {
+    "sounds": [
+      {
+        "name": "clientphone:camera_shutter",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.camera_shutter"
+  },
+  "call_end": {
+    "sounds": [
+      {
+        "name": "clientphone:call_end",
+        "stream": false
+      }
+    ],
+    "subtitle": "subtitles.clientphone.call_end"
+  }
+}

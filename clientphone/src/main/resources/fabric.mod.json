@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "clientphone",
+  "version": "${version}",
+  "name": "ClientPhone",
+  "description": "100% client-side in-game smartphone with Simple Voice Chat group calls, Concentus Opus fallback, FaceTime POV/selfie streaming, DMs, group chats, and Ed25519 cracked/premium Friend Codes.",
+  "authors": [
+    "ClientPhone Team"
+  ],
+  "contact": {
+    "sources": "https://github.com/serbery41-del/mod"
+  },
+  "license": "MIT",
+  "icon": "assets/clientphone/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.clientphone.ClientPhoneMod"
+    ],
+    "voicechat": [
+      "dev.clientphone.voice.ClientPhoneVoicechatPlugin"
+    ],
+    "modmenu": [
+      "dev.clientphone.config.ClientPhoneModMenuIntegration"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": ">=0.161.0+26.2",
+    "voicechat": ">=2.6.0"
+  },
+  "suggests": {
+    "modmenu": ">=20.0.0",
+    "yet_another_config_lib_v3": "*",
+    "cloth-config": "*"
+  }
+}
