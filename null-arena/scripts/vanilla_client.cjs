@@ -15,6 +15,7 @@ client.on('player_info', packet => {
 let movementReported = false;
 let watchingStrike = false;
 client.on('ping', packet => client.write('pong', {id: packet.id}));
+client.on('chunk_batch_finished', () => client.write('chunk_batch_received', {chunksPerTick: 25.0}));
 client.on('login', () => console.log('VANILLA_CLIENT_READY'));
 client.on('position', packet => {
   client.write('teleport_confirm', {teleportId: packet.teleportId});
