@@ -1,33 +1,35 @@
 package com.nullarena;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.io.IOException;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.nullarena.mixin.FallingBlockEntityInvoker;
 import com.nullarena.integration.VexBotAdapter;
+import com.nullarena.mixin.FallingBlockEntityInvoker;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.NbtComponent;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.item.Items;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.FallingBlockEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -39,7 +41,7 @@ import net.minecraft.util.math.Vec3d;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Development slice: an independent, manually targeted anvil cannon. */
+/** Server-side Null Arena controller: NULL guards, commander escort, portals, orbital pearls, and structures. */
 public final class NullArenaMod implements ModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("null_arena");
     private static final int LIMIT_PER_TICK = 6;
@@ -77,7 +79,8 @@ public final class NullArenaMod implements ModInitializer {
         marker.putBoolean("null_arena_totem", true);
         totem.set(DataComponentTypes.CUSTOM_DATA, NbtComponent.of(marker));
         totem.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Totem of Null"));
-        totem.addEnchantment(player.getEntityWorld().getRegistryManager().getEntryOrThrow(Enchantments.VANISHING_CURSE), 1);
+        totem.addEnchantment(
+            player.getEntityWorld().getRegistryManager().getEntryOrThrow(Enchantments.VANISHING_CURSE), 1);
         return totem;
     }
 
@@ -87,49 +90,68 @@ public final class NullArenaMod implements ModInitializer {
             && data.copyNbt().getBoolean("null_arena_anvil_rod", false);
     }
 
-    private static int giveKit(net.minecraft.server.command.ServerCommandSource source, NullEquipment.Rank rank)
+    private static int giveKit(ServerCommandSource source, NullEquipment.Rank rank)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         int empty = 0;
         for (int i = 0; i < 36; i++) if (player.getInventory().getStack(i).isEmpty()) empty++;
         if (empty < 6) { source.sendError(Text.literal("NULL kit needs six empty inventory slots.")); return 0; }
         for (ItemStack item : NullEquipment.kit(player, rank)) player.getInventory().insertStack(item);
-        source.sendFeedback(() -> Text.literal("Gave NULL " + rank.name().toLowerCase(java.util.Locale.ROOT) + " kit."), false);
+        source.sendFeedback(() -> Text.literal("Gave NULL " + rank.name().toLowerCase(Locale.ROOT) + " kit."), false);
         return 1;
     }
-    private static int anvilStatus(net.minecraft.server.command.ServerCommandSource source)
+
+    private static int anvilStatus(ServerCommandSource source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         long queued = strikes.stream().filter(strike -> strike.owner.equals(player.getUuid())).count();
         long seconds = (Math.max(0, cooldowns.getOrDefault(player.getUuid(), 0L) - ticks) + 19) / 20;
-        source.sendFeedback(() -> Text.literal("Your anvil strikes: " + queued + " queued, cooldown " + seconds + " seconds."), false);
+        source.sendFeedback(() -> Text.literal(
+            "Your anvil strikes: " + queued + " queued, cooldown " + seconds + " seconds."), false);
         return 1;
     }
-    private static int anvilCancel(net.minecraft.server.command.ServerCommandSource source)
+
+    private static int anvilCancel(ServerCommandSource source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayerEntity player = source.getPlayerOrThrow();
         int before = strikes.size();
         strikes.removeIf(strike -> strike.owner.equals(player.getUuid()));
         int cancelled = before - strikes.size();
-        source.sendFeedback(() -> Text.literal("Cancelled " + cancelled + " queued anvil strikes; already spawned anvils remain and cooldown is unchanged."), false);
+        source.sendFeedback(() -> Text.literal("Cancelled " + cancelled
+            + " queued anvil strikes; already spawned anvils remain and cooldown is unchanged."), false);
         return cancelled;
     }
 
-    private static int guardFormation(net.minecraft.server.command.ServerCommandSource source, String formation)
+    private static int guardFormation(ServerCommandSource source, String formation)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         String message = GuardManager.formation(source.getPlayerOrThrow(), formation);
         source.sendFeedback(() -> Text.literal(message), false);
         return message.startsWith("No active") ? 0 : 1;
     }
 
+    private static int sendPlayerFeedback(ServerCommandSource source, String message) {
+        source.sendFeedback(() -> Text.literal(message), false);
+        return message.startsWith("No active") || message.startsWith("Cannot")
+            || message.startsWith("Target") || message.startsWith("Invalid") ? 0 : 1;
+    }
+
     @Override
     public void onInitialize() {
         UseItemCallback.EVENT.register((user, world, hand) -> {
-            if (PearlCannon.isRod(user.getStackInHand(hand))) {
-                if (!(world instanceof ServerWorld) || !(user instanceof ServerPlayerEntity player)) return ActionResult.PASS;
+            ItemStack held = user.getStackInHand(hand);
+            if (NullEquipment.isHorn(held)) {
+                if (!(world instanceof ServerWorld) || !(user instanceof ServerPlayerEntity player)) {
+                    return ActionResult.PASS;
+                }
+                return GuardManager.useHorn(player) ? ActionResult.SUCCESS : ActionResult.FAIL;
+            }
+            if (PearlCannon.isRod(held)) {
+                if (!(world instanceof ServerWorld) || !(user instanceof ServerPlayerEntity player)) {
+                    return ActionResult.PASS;
+                }
                 return PearlCannon.fire(player) ? ActionResult.SUCCESS : ActionResult.FAIL;
             }
-            if (!isAnvilRod(user.getStackInHand(hand))) return ActionResult.PASS;
+            if (!isAnvilRod(held)) return ActionResult.PASS;
             if (!(world instanceof ServerWorld serverWorld) || !(user instanceof ServerPlayerEntity player)) {
                 return ActionResult.PASS;
             }
@@ -155,15 +177,19 @@ public final class NullArenaMod implements ModInitializer {
                 return ActionResult.FAIL;
             }
             strikes.addLast(new Strike(serverWorld, target, y, player.getUuid()));
-            LOGGER.info("Anvil strike queued at {} {} {} with spawn height {} for {}", target.x, target.y, target.z, y, player.getGameProfile().name());
+            LOGGER.info("Anvil strike queued at {} {} {} with spawn height {} for {}",
+                target.x, target.y, target.z, y, player.getGameProfile().name());
             cooldowns.put(player.getUuid(), ticks + COOLDOWN);
             player.sendMessage(Text.literal("Anvil cannon firing: up to 45 falling anvils."), true);
             return ActionResult.SUCCESS;
         });
+
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
             CommandManager.literal("null")
                 .then(CommandManager.literal("help").executes(context -> {
-                    context.getSource().sendFeedback(() -> Text.literal("NULL commands: /null totem, /null guards, /null kit, /null pearl, /null anvil and /null landmark. Landmark spawn is destructive; back up first."), false);
+                    context.getSource().sendFeedback(() -> Text.literal(
+                        "NULL commands: /null totem, /null horn, /null guards, /null custom, /null portals, "
+                        + "/null kit, /null pearl, /null anvil and /null landmark. Landmark spawn is destructive; back up first."), false);
                     return 1;
                 }))
                 .then(CommandManager.literal("status").executes(context -> {
@@ -195,21 +221,64 @@ public final class NullArenaMod implements ModInitializer {
                         return 1;
                     }))
                     .then(CommandManager.literal("roster")
-                        .executes(c -> { String result = GuardManager.roster(c.getSource().getPlayerOrThrow(), 1); c.getSource().sendFeedback(() -> Text.literal(result), false); return 1; })
+                        .executes(c -> {
+                            String result = GuardManager.roster(c.getSource().getPlayerOrThrow(), 1);
+                            c.getSource().sendFeedback(() -> Text.literal(result), false);
+                            return 1;
+                        })
                         .then(CommandManager.argument("page", IntegerArgumentType.integer(1)).executes(c -> {
-                            String result = GuardManager.roster(c.getSource().getPlayerOrThrow(), IntegerArgumentType.getInteger(c, "page"));
-                            c.getSource().sendFeedback(() -> Text.literal(result), false); return 1;
+                            String result = GuardManager.roster(
+                                c.getSource().getPlayerOrThrow(), IntegerArgumentType.getInteger(c, "page"));
+                            c.getSource().sendFeedback(() -> Text.literal(result), false);
+                            return 1;
                         })))
-                    .then(CommandManager.literal("ceasefire").executes(context -> {
-                        String message = GuardManager.ceasefire(context.getSource().getPlayerOrThrow());
-                        context.getSource().sendFeedback(() -> Text.literal(message), false);
-                        return message.startsWith("No active") ? 0 : 1;
-                    }))
+                    .then(CommandManager.literal("ceasefire").executes(context ->
+                        sendPlayerFeedback(context.getSource(), GuardManager.ceasefire(context.getSource().getPlayerOrThrow()))))
+                    .then(CommandManager.literal("rally").executes(context ->
+                        sendPlayerFeedback(context.getSource(), GuardManager.rally(context.getSource().getPlayerOrThrow()))))
+                    .then(CommandManager.literal("focus")
+                        .then(CommandManager.argument("target", StringArgumentType.word()).executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.focus(
+                                c.getSource().getPlayerOrThrow(), StringArgumentType.getString(c, "target"))))))
+                    .then(CommandManager.literal("stance")
+                        .then(CommandManager.literal("escort").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.stance(c.getSource().getPlayerOrThrow(), GuardManager.Stance.ESCORT))))
+                        .then(CommandManager.literal("aggressive").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.stance(c.getSource().getPlayerOrThrow(), GuardManager.Stance.AGGRESSIVE))))
+                        .then(CommandManager.literal("passive").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.stance(c.getSource().getPlayerOrThrow(), GuardManager.Stance.PASSIVE))))
+                        .then(CommandManager.literal("hold").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.stance(c.getSource().getPlayerOrThrow(), GuardManager.Stance.HOLD)))))
+                    .then(CommandManager.literal("ally")
+                        .then(CommandManager.literal("add")
+                            .then(CommandManager.argument("name", StringArgumentType.word()).executes(c ->
+                                sendPlayerFeedback(c.getSource(), GuardManager.addAlly(
+                                    c.getSource().getPlayerOrThrow(), StringArgumentType.getString(c, "name"))))))
+                        .then(CommandManager.literal("remove")
+                            .then(CommandManager.argument("name", StringArgumentType.word()).executes(c ->
+                                sendPlayerFeedback(c.getSource(), GuardManager.removeAlly(
+                                    c.getSource().getPlayerOrThrow(), StringArgumentType.getString(c, "name"))))))
+                        .then(CommandManager.literal("list").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.listAllies(c.getSource().getPlayerOrThrow()))))
+                        .then(CommandManager.literal("clear").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.clearAllies(c.getSource().getPlayerOrThrow())))))
                     .then(CommandManager.literal("formation")
+                        .executes(c -> sendPlayerFeedback(
+                            c.getSource(), GuardManager.formationInfo(c.getSource().getPlayerOrThrow())))
                         .then(CommandManager.literal("line").executes(c -> guardFormation(c.getSource(), "LINE")))
                         .then(CommandManager.literal("column").executes(c -> guardFormation(c.getSource(), "COLUMN")))
                         .then(CommandManager.literal("circle").executes(c -> guardFormation(c.getSource(), "CIRCLE")))
-                        .then(CommandManager.literal("none").executes(c -> guardFormation(c.getSource(), "NONE"))))
+                        .then(CommandManager.literal("wedge").executes(c -> guardFormation(c.getSource(), "WEDGE")))
+                        .then(CommandManager.literal("shieldwall").executes(c -> guardFormation(c.getSource(), "SHIELDWALL")))
+                        .then(CommandManager.literal("hold").executes(c -> guardFormation(c.getSource(), "HOLD")))
+                        .then(CommandManager.literal("none").executes(c -> guardFormation(c.getSource(), "NONE")))
+                        .then(CommandManager.literal("spacing")
+                            .then(CommandManager.literal("tight").executes(c ->
+                                sendPlayerFeedback(c.getSource(), GuardManager.formationSpacing(c.getSource().getPlayerOrThrow(), "tight"))))
+                            .then(CommandManager.literal("normal").executes(c ->
+                                sendPlayerFeedback(c.getSource(), GuardManager.formationSpacing(c.getSource().getPlayerOrThrow(), "normal"))))
+                            .then(CommandManager.literal("wide").executes(c ->
+                                sendPlayerFeedback(c.getSource(), GuardManager.formationSpacing(c.getSource().getPlayerOrThrow(), "wide"))))))
                     .then(CommandManager.literal("count").then(CommandManager.argument("number", StringArgumentType.word())
                         .executes(context -> {
                             String requested = StringArgumentType.getString(context, "number");
@@ -237,6 +306,69 @@ public final class NullArenaMod implements ModInitializer {
                                 return 0;
                             }
                         }))))
+                .then(CommandManager.literal("custom")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .executes(c -> sendPlayerFeedback(c.getSource(), GuardManager.customStatus(c.getSource().getPlayerOrThrow())))
+                    .then(CommandManager.literal("status").executes(c ->
+                        sendPlayerFeedback(c.getSource(), GuardManager.customStatus(c.getSource().getPlayerOrThrow()))))
+                    .then(CommandManager.literal("weapon")
+                        .then(CommandManager.literal("sword").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomWeapon(c.getSource().getPlayerOrThrow(), NullEquipment.WeaponStyle.SWORD))))
+                        .then(CommandManager.literal("axe").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomWeapon(c.getSource().getPlayerOrThrow(), NullEquipment.WeaponStyle.AXE))))
+                        .then(CommandManager.literal("mace").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomWeapon(c.getSource().getPlayerOrThrow(), NullEquipment.WeaponStyle.MACE)))))
+                    .then(CommandManager.literal("trim")
+                        .then(CommandManager.literal("default").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.DEFAULT))))
+                        .then(CommandManager.literal("netherite").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.NETHERITE))))
+                        .then(CommandManager.literal("quartz").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.QUARTZ))))
+                        .then(CommandManager.literal("redstone").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.REDSTONE))))
+                        .then(CommandManager.literal("amethyst").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.AMETHYST))))
+                        .then(CommandManager.literal("diamond").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.DIAMOND))))
+                        .then(CommandManager.literal("emerald").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.EMERALD))))
+                        .then(CommandManager.literal("lapis").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCustomTrim(c.getSource().getPlayerOrThrow(), NullEquipment.TrimStyle.LAPIS)))))
+                    .then(CommandManager.literal("commander")
+                        .then(CommandManager.literal("right").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCommanderSide(c.getSource().getPlayerOrThrow(), false))))
+                        .then(CommandManager.literal("left").executes(c ->
+                            sendPlayerFeedback(c.getSource(), GuardManager.setCommanderSide(c.getSource().getPlayerOrThrow(), true))))))
+                .then(CommandManager.literal("portals")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .executes(c -> sendPlayerFeedback(c.getSource(),
+                        PortalClusterManager.status(c.getSource().getPlayerOrThrow(), GuardManager.currentTick())))
+                    .then(CommandManager.literal("status").executes(c ->
+                        sendPlayerFeedback(c.getSource(),
+                            PortalClusterManager.status(c.getSource().getPlayerOrThrow(), GuardManager.currentTick()))))
+                    .then(CommandManager.literal("cluster").executes(c ->
+                        sendPlayerFeedback(c.getSource(),
+                            PortalClusterManager.manualCluster(c.getSource().getPlayerOrThrow(), GuardManager.currentTick()))))
+                    .then(CommandManager.literal("auto")
+                        .then(CommandManager.argument("value", BoolArgumentType.bool()).executes(c ->
+                            sendPlayerFeedback(c.getSource(),
+                                PortalClusterManager.setAuto(c.getSource().getPlayerOrThrow(), BoolArgumentType.getBool(c, "value"))))))
+                    .then(CommandManager.literal("clear").executes(c ->
+                        sendPlayerFeedback(c.getSource(),
+                            PortalClusterManager.clear(c.getSource().getPlayerOrThrow())))))
+                .then(CommandManager.literal("horn")
+                    .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                    .executes(context -> {
+                        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+                        if (!player.getInventory().insertStack(NullEquipment.makeHorn())) {
+                            context.getSource().sendError(Text.literal("Inventory is full."));
+                            return 0;
+                        }
+                        context.getSource().sendFeedback(() -> Text.literal(
+                            "Gave Horn of NULL. Right-click a hostile player to focus, or use in the air to rally."), false);
+                        return 1;
+                    }))
                 .then(CommandManager.literal("reload")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
                     .executes(context -> {
@@ -264,7 +396,7 @@ public final class NullArenaMod implements ModInitializer {
                             return 0;
                         }
                         context.getSource().sendFeedback(() -> Text.literal(
-                            "Gave Totem of Null. Carry it to summon guards; they stay if you put it away."), false);
+                            "Gave Totem of Null (single squad charge). Carry it to summon guards; they stay if you put it away."), false);
                         return 1;
                     }))
                 .then(CommandManager.literal("botcheck")
@@ -291,7 +423,8 @@ public final class NullArenaMod implements ModInitializer {
                             context.getSource().sendError(Text.literal("Inventory is full."));
                             return 0;
                         }
-                        context.getSource().sendFeedback(() -> Text.literal("Gave NULL Orbital Pearl Rod. Aim at a block and right-click to deploy your guards."), false);
+                        context.getSource().sendFeedback(() -> Text.literal(
+                            "Gave NULL Orbital Pearl Rod. Aim at a block and right-click to deploy your guards."), false);
                         return 1;
                     })))
                 .then(CommandManager.literal("anvil")
@@ -300,19 +433,19 @@ public final class NullArenaMod implements ModInitializer {
                     .then(CommandManager.literal("status").executes(c -> anvilStatus(c.getSource())))
                     .then(CommandManager.literal("cancel").executes(c -> anvilCancel(c.getSource())))
                     .then(CommandManager.literal("rod").executes(context -> {
-                    ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
-                    if (!player.getInventory().insertStack(makeRod())) {
-                        context.getSource().sendError(Text.literal("Inventory is full."));
-                        return 0;
-                    }
-                    context.getSource().sendFeedback(() -> Text.literal("Aim at a block and right-click the Anvil Cannon Rod."), false);
-                    return 1;
-                })))
+                        ServerPlayerEntity player = context.getSource().getPlayerOrThrow();
+                        if (!player.getInventory().insertStack(makeRod())) {
+                            context.getSource().sendError(Text.literal("Inventory is full."));
+                            return 0;
+                        }
+                        context.getSource().sendFeedback(() -> Text.literal("Aim at a block and right-click the Anvil Cannon Rod."), false);
+                        return 1;
+                    })))
                 .then(CommandManager.literal("landmark")
                     .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
-                    .then(CommandManager.literal("spawn")
-                    .executes(context -> CapitalBuilder.start(context.getSource())))
+                    .then(CommandManager.literal("spawn").executes(context -> CapitalBuilder.start(context.getSource())))
                     .then(CommandManager.literal("cancel").executes(context -> CapitalBuilder.cancel(context.getSource()))))));
+
         if (Boolean.getBoolean("nullarena.testmode")) {
             CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) -> dispatcher.register(
                 CommandManager.literal("nullguardprobe")
@@ -344,12 +477,11 @@ public final class NullArenaMod implements ModInitializer {
                     .then(CommandManager.literal("despawn").then(CommandManager.argument("name", StringArgumentType.word())
                         .executes(c -> VexBotProbe.despawn(c.getSource(), StringArgumentType.getString(c, "name")))))));
         }
+
         ServerMessageEvents.ALLOW_GAME_MESSAGE.register((server, message, overlay) -> {
             GuardManager.observeLeave(message);
             if (message.getContent() instanceof TranslatableTextContent translated) {
                 String keyName = translated.getKey();
-                // Hide vanilla join announcements only; leave and all other
-                // game messages follow the server's normal broadcast behavior.
                 return !keyName.equals("multiplayer.player.joined")
                     && !keyName.equals("multiplayer.player.joined.renamed");
             }
@@ -359,7 +491,9 @@ public final class NullArenaMod implements ModInitializer {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(GuardManager::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(GuardManager::afterDamage);
         ServerLivingEntityEvents.AFTER_DEATH.register(GuardManager::afterDeath);
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> { PearlCannon.stop(); GuardManager.stop(server); NullSkins.stop(); });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            PearlCannon.stop(); GuardManager.stop(server); NullSkins.stop();
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             GuardManager.tick(server, config);
             PearlCannon.tick(server);
@@ -384,12 +518,13 @@ public final class NullArenaMod implements ModInitializer {
                 LOGGER.error("Cannot load Null Arena settings; keeping defaults: {}", error.getMessage());
             }
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> { strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); CapitalBuilder.stop(); VexBotProbe.stop(); ticks = 0; });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            strikes.clear(); cooldowns.clear(); StructureBuilder.stop(); CapitalBuilder.stop(); VexBotProbe.stop(); ticks = 0;
+        });
     }
 
     private static void spawnNext(Strike strike) {
         int index = strike.index++;
-        // Three staggered rings: 8 + 15 + 22 = 45, all at least 2 blocks apart.
         int ring = index < 8 ? 0 : index < 23 ? 1 : 2;
         int first = ring == 0 ? 0 : ring == 1 ? 8 : 23;
         int count = ring == 0 ? 8 : ring == 1 ? 15 : 22;
@@ -398,7 +533,6 @@ public final class NullArenaMod implements ModInitializer {
         int x = (int) Math.floor(strike.target.x + radius * Math.cos(angle));
         int z = (int) Math.floor(strike.target.z + radius * Math.sin(angle));
         BlockPos pos = new BlockPos(x, strike.y, z);
-        // Never force-load or carve out an occupied block when spawning the projectile.
         if (!strike.world.isChunkLoaded(pos) || !strike.world.getBlockState(pos).isAir()) return;
         FallingBlockEntity anvil = FallingBlockEntityInvoker.nullArena$create(strike.world,
             x + 0.5, strike.y, z + 0.5, Blocks.ANVIL.getDefaultState());

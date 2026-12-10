@@ -18,6 +18,20 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 - Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
 
+### New in 0.11.0-dev
+
+- **No random teleports to owner**: VexBot catch-up teleports are blocked so guards walk back on foot instead of snapping onto you; orbital pearl deployments, portal transit, and vanilla `/tp` commands remain allowed.
+- **10-block proximity auto-attack**: Guards automatically attack non-allied survival/adventure players within 10 blocks (`18m` in `aggressive` stance, off in `passive` stance or during ceasefire), sparing the owner, all NULL guards, scoreboard teammates, and custom allies (`/null guards ally add|remove|list|clear`).
+- **Single-use per Totem of NULL**: Each Totem of NULL activates a squad only once (`null_arena_totem_used`); once that squad is retired or wiped out, a fresh Totem of NULL is required. Popping a spent marked totem still banishes any currently active squad into the void.
+- **Commander escort (`_________`)**: Every squad begins with a Commander who continuously walks right beside you (`right` or `left` via `/null custom commander <right|left>`).
+- **Portals & combat reinforcement portal clusters**: Guards follow the totem holder through portals across dimensions, and when the owner is attacked while guards are distant or cross-dimension, a bounded non-destructive 3-portal cluster forms nearby to channel reinforcements (`/null portals status|cluster|auto|clear`).
+- **Formation command improvements**: `/null guards formation` status readout, new `wedge`, `shieldwall`, and `hold` formations, and `/null guards formation spacing <tight|normal|wide>`.
+- **Custom NULL features & fixes**:
+  - **Horn of NULL** (`/null horn`) + `/null guards focus <player>` and `/null guards rally`.
+  - **Custom Arsenal & Trim Hot-Swap** (`/null custom weapon <sword|axe|mace>`, `/null custom trim <default|netherite|quartz|redstone|amethyst|diamond|emerald|lapis>`, `/null custom status`).
+  - **Squad Stances & Ally Roster** (`/null guards stance <escort|aggressive|passive|hold>`, `/null guards ally ...`).
+  - **Fixes**: Guard-relative 24m target validation for long-range orbital pearl drops, shield-blocked hit retaliation, and a 10-second truce window on `/null guards ceasefire`.
+
 ### New in 0.10.0-dev
 
 - Tab list entries are hidden for everyone, while player profiles remain available to the client. Join announcements remain silent and leave announcements remain normal.

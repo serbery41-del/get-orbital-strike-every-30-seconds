@@ -20,14 +20,25 @@ Vanilla translated join announcements are suppressed (including renamed-player j
 
 Vanilla clients receive all player profiles but each is marked unlisted: **Tab has no player entries for anyone on the server**, while player models and chat should remain available. Other mods may alter this behavior. The mod does not hide server-list player counts, command completions, social lists, or the Tab overlay itself; removing the mod and reconnecting restores ordinary entries.
 
-### New controls
+### New in 0.11.0-dev — Tactical Escort, Portals & Custom NULL Features
 
-- `/null help` lists the main command groups and warns about the destructive landmark.
-- `/null guards roster [page]` lists up to ten members of your own squad per page, with rank and pending/lost state. It does not expose other owners' rosters.
-- `/null guards formation none` resets your current squad to VexBot's default follow formation.
-- `/null anvil status` shows your queued strikes and remaining cooldown. `/null anvil cancel` removes your queued, not-yet-spawned portions only: anvils already spawned still fall, and the cooldown is unchanged. Because strikes normally finish queuing in under a second, cancellation must be quick.
-
-These player commands require operator level 2 (except `/null help`).
+- **No random teleports to owner**: VexBot's automatic catch-up teleports are intercepted and blocked (`GuardTeleportMixin` + `GuardEntityPositionMixin`). Distant guards march back on foot instead of snapping onto you, while intentional orbital pearl deployments, portal transit, and vanilla `/tp` commands work normally.
+- **Commander escort (`_________`)**: Every squad activation recruits a Commander first (even with `count 1`), and your Commander continuously walks right beside you (`right` flank by default, or `left` via `/null custom commander left`) matching your heading when alongside you.
+- **10-block proximity auto-attack**: Guards automatically engage non-allied survival/adventure players who enter within **10 blocks** of any guard (`18 blocks` in `aggressive` stance, disabled in `passive` stance or during `/null guards ceasefire` truce). The owner, all NULL guards, players on the owner's scoreboard team, and custom allies (`/null guards ally add|remove|list|clear`) are spared.
+- **Single-use Totem of NULL**: Each marked Totem of NULL carries a single squad-activation charge (`null_arena_totem_used`). Putting it away still keeps the current squad alive and popping it still triggers void retirement (`fell out of the world` + leave), but once that squad is gone or wiped out, that spent totem cannot activate another squad — a fresh Totem of NULL is required.
+- **Owner portal traversal & combat reinforcement portal clusters**:
+  - Guards track portals built or used by the totem holder and walk through them across dimensions to stay with you.
+  - When you are attacked while guards are distant or in another dimension, a **3-portal obsidian + Nether portal cluster** forms safely around you (non-destructively in air/replaceable blocks only) and channels your guards through the portals into battle.
+  - Manage clusters with `/null portals` (`status`, `cluster`, `auto <true|false>`, `clear`).
+- **Formation improvements**:
+  - `/null guards formation` (no arguments) displays your active formation, spacing, and Commander escort side.
+  - Added `wedge`, `shieldwall`, and `hold` formations alongside `line`, `column`, `circle`, and `none`.
+  - Added `/null guards formation spacing <tight|normal|wide>` (`1.6m`, `2.4m`, `3.8m`).
+- **Custom NULL features & fixes**:
+  1. **Custom NULL Arsenal & Trim Hot-Swap**: `/null custom weapon <sword|axe|mace>` (Sharpness III / Unbreaking III Netherite Sword or Axe, or Density III / Wind Burst I / Unbreaking III Mace) and `/null custom trim <default|netherite|quartz|redstone|amethyst|diamond|emerald|lapis>` immediately re-equip your active squad and persist for new recruits.
+  2. **Horn of NULL & Tactical Orders**: `/null horn` gives a marked Goat Horn — right-click while aiming at an enemy within 64m to focus-target them (`/null guards focus <player>`), or blow in the air / while sneaking to rally your squad to your side (`/null guards rally`, pulling distant/cross-dimension guards via portal cluster).
+  3. **Squad Stances & Custom Allies**: `/null guards stance <escort|aggressive|passive|hold>` and `/null guards ally <add|remove|list|clear>` for fine-grained control beyond scoreboard teams.
+  4. **Fixes**: Guard-relative 24m target validation keeps guards deployed up to 128m via Orbital Pearl Rod fighting at the target zone; shield-blocked hits on owners or guards now immediately trigger squad defense; `/null guards ceasefire` grants a 10-second truce so proximity aggro does not instantly re-engage.
 
 ### Five extra controls
 
