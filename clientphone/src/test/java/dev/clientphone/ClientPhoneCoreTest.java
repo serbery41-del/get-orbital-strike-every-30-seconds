@@ -15,6 +15,7 @@ import io.github.jaredmdobson.concentus.OpusEncoder;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -154,5 +155,6 @@ class ClientPhoneCoreTest {
     void minecraft26_2UnobfuscatedTargetsExist() throws Exception {
         assertNotNull(Screen.class.getMethod("extractRenderState", GuiGraphicsExtractor.class, int.class, int.class, float.class));
         assertNotNull(Screenshot.class.getMethod("takeScreenshot", RenderTarget.class, Consumer.class));
+        assertNotNull(ClientLevel.class.getMethod("getDefaultClockTime"));
     }
 }

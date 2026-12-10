@@ -1705,10 +1705,9 @@ public final class PhoneScreen extends Screen {
     private String computeClockString() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
-            long ticks = mc.level.getDayTime() % 24_000L;
-            if (ticks < 0) ticks += 24_000L;
-            int hours = (int) ((ticks / 1000L + 6) % 24);
-            int minutes = (int) ((ticks % 1000L) * 60 / 1000L);
+            long ticks = Math.floorMod(mc.level.getDefaultClockTime() + 6_000L, 24_000L);
+            int hours = (int) (ticks / 1_000L);
+            int minutes = (int) ((ticks % 1_000L) * 60L / 1_000L);
             return String.format(Locale.ROOT, "%02d:%02d", hours, minutes);
         }
         return LocalTime.now().format(REAL_CLOCK_FMT);
