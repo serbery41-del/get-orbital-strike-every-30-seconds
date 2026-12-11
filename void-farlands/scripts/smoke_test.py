@@ -77,7 +77,10 @@ def main():
             cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
-            cmd('execute in voidfarlands:under_end if entity @a[name=VoidTester,y=179,dy=4] run say TRANSITION_OK','TRANSITION_OK')
+            time.sleep(0.5)
+            cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say TRANSITION_OK','TRANSITION_OK')
+            position=cmd('data get entity VoidTester Pos','has the following entity data')
+            assert re.search(r'180\.0+d',position),position
             health=cmd('data get entity VoidTester Health','has the following entity data')
             match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=12,health
             cmd('execute in voidfarlands:under_end if block 0 179 0 minecraft:end_stone run say PLATFORM_OK','PLATFORM_OK')
