@@ -73,8 +73,12 @@ def main():
                 cmd(f'execute in voidfarlands:under_end run place structure voidfarlands:{name} {64+i*64} 80 64','Generated structure')
             cmd('loot give VoidTester loot voidfarlands:chests/farlands','Dropped')
             cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
+            cmd('execute in minecraft:the_end run tp VoidTester 0 90 0','Teleported VoidTester')
+            time.sleep(1) # Complete the vanilla dimension-change immunity/ack before simulating a fall.
             cmd('gamemode survival VoidTester','Set VoidTester')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
+            expect(q,'END_VOID_TICK VoidTester tick=1 accepted=true')
+            expect(q,'END_VOID_TICK VoidTester tick=2 accepted=true')
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
             time.sleep(0.5)
             cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say TRANSITION_OK','TRANSITION_OK')

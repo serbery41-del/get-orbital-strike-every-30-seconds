@@ -112,7 +112,9 @@ public final class VoidFarlands implements ModInitializer {
         // Vanilla doesn't normally hurt at y=-1. Apply real void damage on each of two ticks.
         // Four health per tick matches a vanilla void hit; fragile players may die normally.
         p.invulnerableTime=0;
-        p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F);
+        float before=p.getHealth();
+        boolean accepted=p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F);
+        LOG.info("END_VOID_TICK {} tick={} accepted={} healthBefore={} healthAfter={}",p.getName().getString(),ticks,accepted,before,p.getHealth());
         if (!p.isAlive() || ticks<2) return;
         BlockPos arrival=arrival(target,p.blockPosition().getX(),p.blockPosition().getZ());
         cooldown.put(uuid,now+CONFIG.transitionCooldownTicks);
