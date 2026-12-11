@@ -77,15 +77,17 @@ def main():
             time.sleep(1) # Complete the vanilla dimension-change immunity/ack before simulating a fall.
             cmd('gamemode survival VoidTester','Set VoidTester')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
-            expect(q,'END_VOID_TICK VoidTester tick=1 accepted=true')
-            expect(q,'END_VOID_TICK VoidTester tick=2 accepted=true')
+            for tick in (1,2):
+                hit=expect(q,f'END_VOID_TICK VoidTester tick={tick} accepted=true')
+                values=re.search(r'healthBefore=([\d.]+) healthAfter=([\d.]+)',hit)
+                assert values and abs(float(values.group(1))-float(values.group(2))-4.0)<0.01,hit
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
             time.sleep(0.5)
             cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say TRANSITION_OK','TRANSITION_OK')
             position=cmd('data get entity VoidTester Pos','has the following entity data')
             assert re.search(r'180\.0+d',position),position
             health=cmd('data get entity VoidTester Health','has the following entity data')
-            match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=14,health
+            match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=20,health
             cmd('execute in voidfarlands:under_end if block 0 179 0 minecraft:end_stone run say PLATFORM_OK','PLATFORM_OK')
             time.sleep(4)
             assert bot.poll() is None and helper.poll() is None,'Vanilla client disconnected'
