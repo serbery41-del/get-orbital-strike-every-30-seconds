@@ -11,6 +11,7 @@ import json
 import hashlib
 from pathlib import Path
 from nbt_templates import load
+from generate_loot import generate as generate_loot
 
 PROJECT=Path(__file__).resolve().parents[1]
 ROOT=PROJECT/'src/main/resources/data/voidfarlands/structure'
@@ -82,17 +83,50 @@ class Structure:
                     if (x-cx)**2+(z-cz)**2 <= radius*radius:
                         self.put(x,y,z,'end_stone' if y<top else 'end_stone_bricks')
     def save(self,name):
+        # Every bridge also has a modest supply chest; source schematics had none.
+        if name.startswith('ruined_bridge'):
+            self.box(2,5,2,4,5,4,'obsidian');self.box(2,6,2,4,8,4,'air');self.put(3,6,3,'chest')
         palette=sorted(set(self.blocks.values())); indices={s:i for i,s in enumerate(palette)}; blocks=[]
         for pos,b in sorted(self.blocks.items()):
             entry={'pos':(9,(3,pos)), 'state':(3,indices[b])}
             if b.split('[')[0]=='chest':
-                entry['nbt']=(10,{'id':(8,'minecraft:chest'),'LootTable':(8,'voidfarlands:chests/'+('farlands' if name.startswith('farlands') else 'void_vault'))})
+                entry['nbt']=(10,{'id':(8,'minecraft:chest'),'LootTable':(8,'voidfarlands:chests/'+name.removesuffix('_fractured').removesuffix('_arcane'))})
             blocks.append(entry)
         doc={'DataVersion':(3,4671),'size':(9,(3,self.size)), 'palette':(9,(10,[state(b) for b in palette])), 'blocks':(9,(10,blocks)), 'entities':(9,(10,[]))}
         ROOT.mkdir(parents=True,exist_ok=True)
         (ROOT/(name+'.nbt')).write_bytes(gzip.compress(b'\x0a\x00\x00'+payload(10,doc),mtime=0))
         print(name,self.size,len(blocks),'template cells')
+        if not name.endswith(('_fractured','_arcane')):
+            self.variants(name)
         return {'size':self.size,'cells':len(blocks),'solid':sum(not b.startswith('air') for b in self.blocks.values()),'palette':len(palette)}
+
+    def variants(self,name):
+        import copy
+        # Geometry changes, not just palette swaps: broken roofs/wings vs. arcane galleries.
+        for variant in ('fractured','arcane'):
+            s=copy.deepcopy(self)
+            w,h,d=s.size
+            if variant=='fractured':
+                for (x,y,z),block in list(s.blocks.items()):
+                    if block.startswith('chest'): continue
+                    # A diagonal upper collapse removes a coherent corner/roof section.
+                    if y>h//2 and x>w//2 and z>d//2 and x+z>w//2+d//2+4:
+                        s.blocks[x,y,z]='air'
+                for x in range(2,min(w-2,9)):
+                    s.put(x,2,2,'crying_obsidian' if x%3==0 else 'cracked_polished_blackstone_bricks')
+            else:
+                # Interior/terrace shrine with six columns, an open nave and luminous lintels.
+                floor=6 if not name.startswith('farlands') else 3
+                for x in (2,w-3):
+                    for z in (2,d//2,d-3):
+                        s.box(x,floor,z,x,min(floor+5,h-2),z,'purpur_pillar' if not name.startswith('farlands') else 'polished_basalt')
+                        s.put(x,min(floor+6,h-1),z,'sea_lantern')
+                for z in range(3,d-3):
+                    s.put(w//2,floor-1,z,'amethyst_block')
+                # An alternate entrance/aisle opens through the side wall.
+                s.box(0,floor, d//2-1,min(4,w-1),floor+2,d//2+1,'air')
+            s.save(name+'_'+variant)
+
 
 def generate():
     manifest=json.loads((UPSTREAM/'manifest.json').read_text())
@@ -170,6 +204,7 @@ def generate():
     s.box(8,20,8,14,20,13,'purpur_slab[type=bottom]')
     s.box(10,5,8,12,5,10,'obsidian');s.box(10,6,8,12,8,10,'air');s.put(11,6,9,'chest')
     report['loot_vault']=s.save('loot_vault')
+    generate_loot()
     (ROOT.parent/'structure_manifest.json').write_text(json.dumps(report,indent=2)+'\n')
 
 if __name__=='__main__': generate()

@@ -1,1 +1,12 @@
-{"required":true,"package":"com.voidfarlands.mixin","compatibilityLevel":"JAVA_21","mixins":["TabListMixin"],"injectors":{"defaultRequire":1}}
+{
+  "required": true,
+  "package": "com.voidfarlands.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TabListMixin",
+    "PearlVoidMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

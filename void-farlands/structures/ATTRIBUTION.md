@@ -1,4 +1,4 @@
-# Structure asset provenance — Void Farlands 1.0.2
+# Structure asset provenance — Void Farlands 1.1.0
 
 These are adaptations of actual online NBT structure schematics, not a claim that
 our earlier procedural structures came from a community builder.
@@ -11,6 +11,10 @@ original NBT templates in `upstream/`. Individual file URLs and SHA-256 hashes
 are recorded in `upstream/manifest.json`.
 
 ## Adaptations (2026)
+
+Version 1.1.0 adds fractured and arcane geometry variants to every family: coherent
+upper-wing/roof collapse, new columns, shrine aisles and alternate entrances.
+All derivatives retain the upstream LGPL-3.0 asset license.
 
 - `outposts/end/watchtower.nbt` → dark Nether roof watchtower/monolith with a
   layered foundation, blackstone/basalt palette, broken crown and new loot.

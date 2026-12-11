@@ -62,6 +62,8 @@ public final class VoidFarlands implements ModInitializer {
 
     @Override public void onInitialize() {
         CONFIG = ModConfig.load();
+        PearlReturn.init();
+        RuinEncounters.init();
         ServerChunkEvents.CHUNK_GENERATE.register((world,chunk) -> {
             enqueueRoof(world,chunk);
         });
@@ -117,7 +119,7 @@ public final class VoidFarlands implements ModInitializer {
         RandomSource random=RandomSource.create(world.getSeed() ^ ((long)x*341873128712L) ^ ((long)z*132897987541L));
         // Roll before queueing: ordinary chunks consume no queue entries or attachment writes.
         if (random.nextInt(CONFIG.structureChance)!=0 || pending.size()>=CONFIG.maxPendingRoofStructures) return;
-        pending.addLast(new RoofJob(world,x,z,random.nextInt(5)==0 ? "farlands_monolith" : "farlands_spire"));
+        pending.addLast(new RoofJob(world,x,z,(random.nextBoolean() ? "farlands_monolith" : "farlands_spire")+new String[]{"","_fractured","_arcane"}[random.nextInt(3)]));
     }
     private boolean placeRoofLayer(RoofJob job) {
         if (!gate(job.level,job.x,job.z)) return false;
@@ -137,7 +139,11 @@ public final class VoidFarlands implements ModInitializer {
         // Imported roof block states include authored stairs/walls. No redstone, liquids or spawners.
         // Keep their explicit shapes rather than reconciling thousands of neighbors.
         template.get().placeInWorld(job.level,origin,origin,settings,job.level.random,2 | 16);
-        return ++job.layer<template.get().getSize().getY();
+        if(++job.layer<template.get().getSize().getY()) return true;
+        // Persist the completed roof bounding box so defenders can be discovered after reload.
+        chunk.setAttached(RuinEncounters.ROOF_HEIGHT,template.get().getSize().getY());
+        RuinEncounters.discoverRoof(job.level,chunk);
+        return false;
     }
     public static boolean place(ServerLevel world,String name,BlockPos pos) {
         var template=world.getStructureManager().get(id(name));

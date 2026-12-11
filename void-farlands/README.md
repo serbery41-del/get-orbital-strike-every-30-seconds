@@ -2,6 +2,31 @@
 
 One **server-only** mod: unstable Nether roof farlands, the Under-End, and invisible-player stealth. Vanilla 1.21.11 clients can join. No custom blocks, items, entities, packet types, resource pack, or client installation for this mod.
 
+## 1.1.0 exploration update
+
+- **Pearl return:** in `voidfarlands:under_end`, throw a normal ender pearl into empty void. When the owned projectile falls below Y=0, it is consumed/intercepted and you return to the **normal End obsidian platform at X=100, Y=49, Z=0**. The floor is rebuilt at Y=48 and three blocks of headroom are cleared. Destination chunks load asynchronously. Throwing onto a block still behaves like an ordinary pearl; other dimensions are unchanged. No client mod needed.
+- **Broader, restrained loot:** eight themed tables with **83 common possible items per table**, plus separately weighted iron tools, food, books, occasional gems and rare gear. Pearls have low weight and stacks of only 1–2. One rare roll per chest, overwhelmingly empty: no Elytra, bulk diamond stacks or full Netherite sets. Each structure family now references its own table. Unopened old chests use compatibility aliases; opened inventories are untouched.
+- **18 geometry variants:** intact, fractured and arcane layouts for each of six families, plus native random rotation in the Under-End. Different roof/wing collapses, columns, side entrances and shrine aisles—not only color swaps. All Under-End families share one mutually exclusive placement grid instead of four overlapping grids.
+- **Defenders:** discovered naturally generated ruins spawn 2 vanilla sentinels on player approach (within 64 blocks). Shulkers defend Under-End ruins; skeletons/blazes defend completed Nether roof ruins. Persistent per-structure markers prevent respawning loot farms. Peaceful difficulty is respected. At most one new encounter per tick and **32 tagged defenders loaded server-wide** by default. No perpetual spawners. Discovery only inspects loaded chunks; manual `/place template` builds are not automatically registered as encounters.
+- **Extra feature — Void Compass / cartographer caches:** rare cartographer supply bundles include maps/compasses. Right-click any compass in the Under-End to bind it to the nearest **already discovered, loaded** ruin within 512 blocks. It never forces unexplored terrain generation.
+- **Extra feature — Reality Surges:** one in four encounters adds a third Rift Sentinel. Defeat the group with at least one player-attributed kill to reveal a small bonus chest. Surge rewards are deliberately modest. Rewards require the encounter to stay loaded; unfinished surge tracking does not survive a restart, but killed guards do not respawn.
+
+New config defaults (existing config files automatically inherit missing fields):
+
+```json
+{
+  "pearlReturnEnabled": true,
+  "defendersEnabled": true,
+  "ruinCompassEnabled": true,
+  "realitySurgesEnabled": true,
+  "defendersPerStructure": 2,
+  "maxLoadedDefenders": 32,
+  "realitySurgeChance": 4
+}
+```
+
+All spaced void-hit behavior and 1.0.1 lag fixes remain. Replace the old JAR, restart, and explore new chunks for the new layouts. Old naturally generated Under-End structures can receive defenders on first discovery; old roof structures without completed-template metadata are not retrofitted. The game remains server-only and vanilla-client compatible.
+
 ## 1.0.2 architecture and void pacing update
 
 - Replaced all six old procedural builds with **adaptations of real online Repurposed Structures NBT schematics**, pinned to its Minecraft 1.21.11 source. Four-column pyramid sanctuary, framed-window archive vault, two-span ruined bridge, basalt shrine/obelisk, balcony watchtower and suspended pillar monument. Sources, SHA-256 hashes, modifications and LGPL-3.0 asset notices are in [`structures/ATTRIBUTION.md`](structures/ATTRIBUTION.md).
@@ -40,7 +65,7 @@ For slower servers use `roofLayersPerTick: 1`, `roofBudgetMillis: 1.0`; `anomali
 ## Install
 
 - Minecraft **1.21.11**, Java **21**, Fabric Loader **0.18.1+** (tested with 0.19.5).
-- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.0.2+1.21.11.jar` in the **server's** `mods/` folder.
+- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.1.0+1.21.11.jar` in the **server's** `mods/` folder.
 - Optional: Simple Voice Chat for Fabric 1.21.11 on the server enables the deeper-voice integration. Speaking/listening players must install Simple Voice Chat on their clients, as usual. Vanilla players can still join, but do not have voice chat. This mod does not bundle SVC or require it to start. Set SVC `force_voice_chat=false` to keep vanilla access.
 - Back up your world first. Restart after installation/config changes. Keep the mod/datapack installed while players are in the custom dimension.
 
@@ -69,7 +94,7 @@ Existing chunks are not retroactively decorated. Disabling the config/rule stops
 
 The “600 blocks below” relationship is **conceptual**, not two physically stacked dimensions. Minecraft dimensions have independent coordinate systems; as requested, transition triggers at **End Y < 0**, not Y=-600. A falling, non-spectator player receives 4 health points of genuine void damage on each of **two hits spaced 20 server ticks apart**, then (once destination chunks are ready) travels to a safe 9x9 obsidian/end-stone platform at Under-End Y=180. Low-health players can die from those hits. Fall distance and velocity are reset; a short void-only damage cooldown (default 60 ticks) prevents follow-up void hits without granting combat invulnerability. Creative mode retains its normal damage immunity.
 
-No automatic return loop: use ordinary server teleport commands to return (e.g. `/execute in minecraft:the_end run tp <player> 0 70 0`). `underEndEnabled` disables the transition; it does not remove the dimension.
+To return, throw a pearl into the Under-End void; administrators can also use ordinary teleport commands. `underEndEnabled` disables the transition; it does not remove the dimension.
 
 ## Invisible-player stealth
 
@@ -84,7 +109,7 @@ cd void-farlands
 ./gradlew build
 ```
 
-Loom 1.14 remaps official Mojang mappings for 1.21.11 (Mojmap `ServerPlayer.teleportTo` = Yarn `ServerPlayerEntity.teleportTo`). `scripts/generate_structures.py` runs before resource processing: a dependency-free deterministic NBT writer produces six real multi-block templates using only vanilla palettes, adapted from the pinned online NBT sources. Gson is supplied by Minecraft. Formations is not needed or redistributed.
+Loom 1.14 remaps official Mojang mappings for 1.21.11 (Mojmap `ServerPlayer.teleportTo` = Yarn `ServerPlayerEntity.teleportTo`). `scripts/generate_structures.py` runs before resource processing: a dependency-free deterministic NBT writer produces eighteen real multi-block templates using only vanilla palettes, adapted from the pinned online NBT sources. Gson is supplied by Minecraft. Formations is not needed or redistributed.
 
 Tests include strict gate combinations and +/-distance boundaries, constant-duration DSP frequency validation, and a disposable Fabric server with vanilla protocol clients testing actual login, Tab visibility, gated positive/negative roof placement, custom loot, Jigsaw/template placement and spaced-hit damaged dimension travel, followed by a restart with optional SVC installed. This does not claim a human microphone/listening test.
 

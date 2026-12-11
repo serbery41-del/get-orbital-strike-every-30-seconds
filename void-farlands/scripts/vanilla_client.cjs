@@ -17,6 +17,7 @@ client.on('disconnect',p=>console.log('VANILLA_DISCONNECT',JSON.stringify(p)));
 client.on('error',e=>{ console.error(e); process.exitCode=1; });
 client.on('end',()=>process.exit());
 readline.createInterface({input:process.stdin}).on('line',line=>{
+  if(line==='use' || line==='pearl') client.write('use_item',{hand:0,sequence:2,rotation:{x:0,y:90}});
   if(line==='tab-check') console.log('VANILLA_TAB_CHECK',listed.size,[...listed.values()].filter(Boolean).length);
   if(line==='exit') client.end();
 });

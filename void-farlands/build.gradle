@@ -20,10 +20,11 @@ dependencies {
 }
 tasks.register('generateStructures', Exec) {
     commandLine 'python3', 'scripts/generate_structures.py'
-    inputs.files('scripts/generate_structures.py', 'scripts/nbt_templates.py')
+    inputs.files('scripts/generate_structures.py', 'scripts/nbt_templates.py', 'scripts/generate_loot.py')
     inputs.dir('structures/upstream')
     outputs.dir('src/main/resources/data/voidfarlands/structure')
     outputs.file('src/main/resources/data/voidfarlands/structure_manifest.json')
+    outputs.dir('src/main/resources/data/voidfarlands/loot_table/chests')
 }
 processResources {
     dependsOn generateStructures

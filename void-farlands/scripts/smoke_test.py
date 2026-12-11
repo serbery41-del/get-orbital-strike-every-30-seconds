@@ -14,8 +14,8 @@ def main():
         (path/'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nallow-flight=true\npause-when-empty-seconds=-1\n')
         (path/'mods').mkdir(); (path/'config').mkdir()
         # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
-        (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False}))
-        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.2+1.21.11.jar',path/'mods')
+        (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False,'realitySurgeChance':1}))
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.1.0+1.21.11.jar',path/'mods')
         download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
         processes=[]
         def launch(args):
@@ -33,7 +33,7 @@ def main():
                     if server.poll() is not None: raise RuntimeError('Server exited waiting for '+text)
                     continue
                 if text in line: return line
-                if any(error in line for error in ('That position is not loaded','Failed to place','Unknown or incomplete command','Incorrect argument')): raise AssertionError(line)
+                if any(error in line for error in ('Couldn\'t parse', 'Failed to parse','That position is not loaded','Failed to place','Unknown or incomplete command','Incorrect argument')): raise AssertionError(line)
             raise TimeoutError('Missing output: '+text)
         server,q=launch(['java','-Dvoidfarlands.diagnostics=true','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
         def cmd(s,text):
@@ -107,6 +107,31 @@ def main():
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 spaced void hits')
             cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say COLD_ARRIVAL_OK','COLD_ARRIVAL_OK')
             cmd('execute in voidfarlands:under_end if block 8192 179 8192 minecraft:end_stone run say COLD_PLATFORM_OK','COLD_PLATFORM_OK')
+            # Use a real vanilla use-item packet to throw an owned pearl through cleared void.
+            cmd('gamemode creative VoidTester','Set VoidTester')
+            cmd('execute in voidfarlands:under_end run forceload add 8300 8300','Marked')
+            time.sleep(1)
+            server.stdin.write('execute in voidfarlands:under_end run fill 8300 0 8300 8300 15 8300 air\n');server.stdin.flush()
+            cmd('execute in voidfarlands:under_end run tp VoidTester 8300.5 4 8300.5 0 90','Teleported VoidTester')
+            expect(bq,'VANILLA_TELEPORT_CONFIRMED 8300.5 4 8300.5')
+            cmd('item replace entity VoidTester weapon.mainhand with minecraft:ender_pearl 2','Replaced')
+            bot.stdin.write('pearl\n');bot.stdin.flush()
+            expect(q,'PEARL_RETURN VoidTester to normal End platform')
+            cmd('execute as VoidTester at @s if dimension minecraft:the_end run say PEARL_DIMENSION_OK','PEARL_DIMENSION_OK')
+            cmd('execute in minecraft:the_end if block 100 48 0 minecraft:obsidian run say PEARL_PLATFORM_OK','PEARL_PLATFORM_OK')
+            # Discover actual native worldgen, not only manual /place command geometry.
+            located=cmd('execute in voidfarlands:under_end run locate structure voidfarlands:void_sanctum','is at [')
+            coordinates=re.search(r'\[(-?\d+), ~, (-?\d+)\]',located);assert coordinates,located
+            rx,rz=map(int,coordinates.groups())
+            cmd(f'execute in voidfarlands:under_end run tp VoidTester {rx+8} 90 {rz+8}','Teleported VoidTester')
+            expect(q,'RUIN_DEFENDERS count=3 surge=true')
+            cmd('item replace entity VoidTester weapon.mainhand with minecraft:compass','Replaced')
+            time.sleep(0.5);bot.stdin.write('use\n');bot.stdin.flush()
+            expect(q,'RUIN_COMPASS ')
+            for name in ['farlands_monolith','farlands_spire','void_sanctum','ruined_bridge','suspended_monolith','loot_vault','cartographer_cache','reality_surge']:
+                cmd('loot give VoidTester loot voidfarlands:chests/'+name,'Dropped')
+            cmd(f'execute in voidfarlands:under_end positioned {rx+8} 90 {rz+8} as @e[tag=voidfarlands_guard,distance=..80] run damage @s 100 minecraft:player_attack by VoidTester','Applied')
+            expect(q,'REALITY_SURGE_REWARD ')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
             # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
             req=urllib.request.Request('https://api.modrinth.com/v2/project/simple-voice-chat/version',headers={'User-Agent':'VoidFarlands-CI/1.0'})
@@ -114,7 +139,7 @@ def main():
             version=next(v for v in versions if '1.21.11' in v['game_versions'] and 'fabric' in v['loaders'] and v['version_type']=='release')
             file=next(f for f in version['files'] if f.get('primary'))
             download(file['url'],path/'mods/voicechat.jar')
-            (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':False,'structureChance':1,'anomaliesEnabled':False}))
+            (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':False,'structureChance':1,'anomaliesEnabled':False,'realitySurgeChance':1}))
             server,q=launch(['java','-Dvoidfarlands.diagnostics=true','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
             waiting={'Simple Voice Chat deep invisible voice integration loaded','Done ('}
             deadline=time.monotonic()+180

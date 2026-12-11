@@ -11,6 +11,28 @@
         },
         "projection": "rigid"
       }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "voidfarlands:ruined_bridge_fractured",
+        "processors": {
+          "processors": []
+        },
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "voidfarlands:ruined_bridge_arcane",
+        "processors": {
+          "processors": []
+        },
+        "projection": "rigid"
+      }
     }
   ]
 }
