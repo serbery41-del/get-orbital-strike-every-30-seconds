@@ -1,0 +1,62 @@
+{
+  "farlands_monolith": {
+    "size": [
+      15,
+      36,
+      15
+    ],
+    "cells": 2620,
+    "solid": 1500,
+    "palette": 55
+  },
+  "farlands_spire": {
+    "size": [
+      15,
+      35,
+      15
+    ],
+    "cells": 2202,
+    "solid": 1693,
+    "palette": 24
+  },
+  "void_sanctum": {
+    "size": [
+      31,
+      27,
+      31
+    ],
+    "cells": 7850,
+    "solid": 6787,
+    "palette": 35
+  },
+  "ruined_bridge": {
+    "size": [
+      18,
+      18,
+      39
+    ],
+    "cells": 1482,
+    "solid": 1400,
+    "palette": 13
+  },
+  "suspended_monolith": {
+    "size": [
+      23,
+      30,
+      23
+    ],
+    "cells": 2720,
+    "solid": 2716,
+    "palette": 26
+  },
+  "loot_vault": {
+    "size": [
+      23,
+      21,
+      23
+    ],
+    "cells": 3911,
+    "solid": 3267,
+    "palette": 30
+  }
+}

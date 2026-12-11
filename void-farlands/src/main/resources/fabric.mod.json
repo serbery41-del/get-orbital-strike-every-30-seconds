@@ -5,7 +5,10 @@
   "name": "Void Farlands",
   "description": "Unstable Nether roof farlands, the Under-End, and invisible voices. Server only; vanilla clients welcome.",
   "environment": "server",
-  "license": "MIT",
+  "license": [
+    "MIT",
+    "LGPL-3.0-only"
+  ],
   "entrypoints": {
     "main": [
       "com.voidfarlands.VoidFarlands"

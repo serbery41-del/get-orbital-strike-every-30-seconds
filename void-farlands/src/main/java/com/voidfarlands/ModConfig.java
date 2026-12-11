@@ -15,6 +15,7 @@ public final class ModConfig {
     public boolean invisibleVoiceEnabled = true;
     public double invisibleVoicePitch = 0.72;
     public int transitionCooldownTicks = 60;
+    public int voidDamageIntervalTicks = 20;
     public int structureChance = 9;
     public int roofLayersPerTick = 2;
     public double roofBudgetMillis = 2.0;
@@ -27,6 +28,7 @@ public final class ModConfig {
                 ModConfig c = gson.fromJson(Files.readString(path), ModConfig.class);
                 if (c == null) throw new IllegalArgumentException("Empty configuration");
                 c.invisibleVoicePitch = Double.isFinite(c.invisibleVoicePitch) ? Math.clamp(c.invisibleVoicePitch, 0.5, 1.0) : 0.72;
+                c.voidDamageIntervalTicks = Math.clamp(c.voidDamageIntervalTicks,2,200);
                 c.structureChance = Math.clamp(c.structureChance, 1, 1000);
                 c.transitionCooldownTicks = Math.clamp(c.transitionCooldownTicks, 20, 1200);
                 c.roofLayersPerTick = Math.clamp(c.roofLayersPerTick,1,8);

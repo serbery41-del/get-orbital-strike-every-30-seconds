@@ -3,6 +3,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoreTest {
+    @Test void voidHitsAreSpacedAndDoNotRepeat() {
+        for(int interval:new int[]{2,20,40,200}) {
+            java.util.List<Integer> hits=new java.util.ArrayList<>();
+            for(int tick=1;tick<500;tick++) if(VoidHitSchedule.shouldHit(tick,interval)) hits.add(tick);
+            assertEquals(java.util.List.of(1,interval+1),hits);
+        }
+    }
     @Test void lookupPreservesCrossfade() {
         for(int i=0;i<100_000;i++) {
             double phase=i/100_000.0;

@@ -46,6 +46,7 @@ public final class VoidFarlands implements ModInitializer {
     private final ArrayDeque<RoofJob> pending = new ArrayDeque<>();
     private final Map<UUID,Arrival> arrivals = new HashMap<>();
     private int platformsThisTick;
+    private UUID applyingVoidHit;
     private final Set<UUID> invisibleScratch=new HashSet<>();
     private static final class RoofJob {
         final ServerLevel level;
@@ -70,7 +71,10 @@ public final class VoidFarlands implements ModInitializer {
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity,source,amount) -> {
             if (!(entity instanceof ServerPlayer p) || !source.is(DamageTypes.FELL_OUT_OF_WORLD)) return true;
-            return !arrivals.containsKey(p.getUUID()) && cooldown.getOrDefault(p.getUUID(),0L) <= p.level().getGameTime();
+            if (p.getUUID().equals(applyingVoidHit)) return true;
+            // Suppress vanilla void hits BETWEEN the two scheduled hits, not combat damage.
+            return !falling.containsKey(p.getUUID()) && !arrivals.containsKey(p.getUUID())
+                && cooldown.getOrDefault(p.getUUID(),0L) <= p.level().getGameTime();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             pending.clear(); listedState.clear(); falling.clear(); cooldown.clear(); arrivals.clear(); INVISIBLE=Set.of();
@@ -130,7 +134,8 @@ public final class VoidFarlands implements ModInitializer {
         var settings=new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true)
             .setBoundingBox(new BoundingBox(job.x,y,job.z,job.x+14,y,job.z+14));
         BlockPos origin=new BlockPos(job.x,128,job.z);
-        // All roof palettes are inert full cubes/chests: no neighbor-shape reconciliation needed.
+        // Imported roof block states include authored stairs/walls. No redstone, liquids or spawners.
+        // Keep their explicit shapes rather than reconciling thousands of neighbors.
         template.get().placeInWorld(job.level,origin,origin,settings,job.level.random,2 | 16);
         return ++job.layer<template.get().getSize().getY();
     }
@@ -148,13 +153,21 @@ public final class VoidFarlands implements ModInitializer {
         if (target==null) { LOG.error("Under-End dimension is unavailable; check datapacks"); return; }
         Arrival request=arrivals.get(uuid);
         if (request==null) {
-            int ticks=falling.merge(uuid,1,Integer::sum);
+            int elapsed=falling.merge(uuid,1,Integer::sum);
+            if (!VoidHitSchedule.shouldHit(elapsed,CONFIG.voidDamageIntervalTicks)) {
+                holdFall(p); return;
+            }
+            int hit=elapsed==1 ? 1 : 2;
             p.invulnerableTime=0;
             float before=p.getHealth();
-            boolean accepted=p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F);
+            boolean accepted;
+            applyingVoidHit=uuid;
+            try { accepted=p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F); }
+            finally { applyingVoidHit=null; }
             if (Boolean.getBoolean("voidfarlands.diagnostics"))
-                LOG.info("END_VOID_TICK {} tick={} accepted={} healthBefore={} healthAfter={}",p.getName().getString(),ticks,accepted,before,p.getHealth());
-            if (!p.isAlive() || ticks<2) return;
+                LOG.info("END_VOID_TICK {} tick={} accepted={} healthBefore={} healthAfter={} elapsedTicks={}",p.getName().getString(),hit,accepted,before,p.getHealth(),elapsed);
+            if (!p.isAlive()) return;
+            if (hit<2) { holdFall(p); return; }
             BlockPos pos=new BlockPos(Math.clamp(p.blockPosition().getX(),-29_999_968,29_999_968),180,
                 Math.clamp(p.blockPosition().getZ(),-29_999_968,29_999_968));
             if (Boolean.getBoolean("voidfarlands.diagnostics"))
@@ -174,8 +187,7 @@ public final class VoidFarlands implements ModInitializer {
         }
         if (!request.ready().isDone() || platformsThisTick>=1 || !arrivalChunksLoaded(target,request.pos())) {
             // Hold below the End while generation completes, with no additional void hits.
-            if (p.tickCount%10==0 || p.getY() < -8)
-                p.teleportTo(p.level(),p.getX(),-1,p.getZ(),Set.of(),p.getYRot(),p.getXRot(),true);
+            holdFall(p);
             return;
         }
         platformsThisTick++;
@@ -186,8 +198,13 @@ public final class VoidFarlands implements ModInitializer {
         p.stopRiding(); p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
         p.teleportTo(target,arrival.getX()+0.5,arrival.getY(),arrival.getZ()+0.5,Set.of(),p.getYRot(),p.getXRot(),true);
         p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
-        LOG.debug("UNDER_END_TRANSITION {} after 2 void ticks (conceptual offset -600)",p.getName().getString());
-        if (Boolean.getBoolean("voidfarlands.diagnostics")) LOG.info("UNDER_END_TRANSITION {} after 2 void ticks",p.getName().getString());
+        LOG.debug("UNDER_END_TRANSITION {} after 2 spaced void hits (conceptual offset -600)",p.getName().getString());
+        if (Boolean.getBoolean("voidfarlands.diagnostics")) LOG.info("UNDER_END_TRANSITION {} after 2 spaced void hits",p.getName().getString());
+    }
+    private static void holdFall(ServerPlayer p) {
+        p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
+        if (p.tickCount%10==0 || p.getY() < -8)
+            p.teleportTo(p.level(),p.getX(),-1,p.getZ(),Set.of(),p.getYRot(),p.getXRot(),true);
     }
     private static boolean arrivalChunksLoaded(ServerLevel world,BlockPos pos) {
         for(int cx=(pos.getX()-4)>>4;cx<=((pos.getX()+4)>>4);cx++)

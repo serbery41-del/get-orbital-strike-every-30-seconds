@@ -15,7 +15,7 @@ def main():
         (path/'mods').mkdir(); (path/'config').mkdir()
         # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
         (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False}))
-        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.1+1.21.11.jar',path/'mods')
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.2+1.21.11.jar',path/'mods')
         download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
         processes=[]
         def launch(args):
@@ -77,11 +77,14 @@ def main():
             time.sleep(1) # Complete the vanilla dimension-change immunity/ack before simulating a fall.
             cmd('gamemode survival VoidTester','Set VoidTester')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
+            elapsed=[]
             for tick in (1,2):
                 hit=expect(q,f'END_VOID_TICK VoidTester tick={tick} accepted=true')
                 values=re.search(r'healthBefore=([\d.]+) healthAfter=([\d.]+)',hit)
                 assert values and abs(float(values.group(1))-float(values.group(2))-4.0)<0.01,hit
-            expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
+                elapsed.append(int(re.search(r'elapsedTicks=(\d+)',hit).group(1)))
+            assert elapsed[1]-elapsed[0]==20,elapsed
+            expect(q,'UNDER_END_TRANSITION VoidTester after 2 spaced void hits')
             time.sleep(0.5)
             cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say TRANSITION_OK','TRANSITION_OK')
             position=cmd('data get entity VoidTester Pos','has the following entity data')
@@ -101,7 +104,7 @@ def main():
             for tick in (1,2):
                 expect(q,f'END_VOID_TICK VoidTester tick={tick} accepted=true')
             expect(q,'UNDER_END_DESTINATION cold=true')
-            expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
+            expect(q,'UNDER_END_TRANSITION VoidTester after 2 spaced void hits')
             cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say COLD_ARRIVAL_OK','COLD_ARRIVAL_OK')
             cmd('execute in voidfarlands:under_end if block 8192 179 8192 minecraft:end_stone run say COLD_PLATFORM_OK','COLD_PLATFORM_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
@@ -127,7 +130,7 @@ def main():
             time.sleep(3)
             cmd('execute in minecraft:the_nether if block 12500772 128 4 minecraft:air run say CONFIG_DISABLED_OK','CONFIG_DISABLED_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
-            print('REAL_SERVER_TESTS_PASSED: vanilla login, optional SVC, tab hide/restore, gated +/-12.5M roof, loot, Jigsaw/templates, 2-tick damaged transition.',flush=True)
+            print('REAL_SERVER_TESTS_PASSED: vanilla login, optional SVC, tab hide/restore, gated +/-12.5M roof, loot, Jigsaw/templates, spaced void-hit transition.',flush=True)
         finally:
             for p in reversed(processes):
                 if p.poll() is None: p.kill(); p.wait()
