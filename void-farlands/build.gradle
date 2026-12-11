@@ -1,0 +1,53 @@
+plugins { id 'net.fabricmc.fabric-loom-remap' version '1.14.10' }
+version = project.mod_version
+group = 'com.voidfarlands'
+base { archivesName = 'void-farlands' }
+repositories {
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    mavenCentral()
+    maven { url = 'https://maven.maxhenkel.de/repository/public' }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation 'net.fabricmc.fabric-api:fabric-api:0.139.4+1.21.11'
+    // Minecraft already provides Gson. No client classes, custom registries or Formations dependency.
+    implementation 'com.google.code.gson:gson:2.11.0'
+    compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.register('generateStructures', Exec) {
+    commandLine 'python3', 'scripts/generate_structures.py'
+    inputs.files('scripts/generate_structures.py', 'scripts/nbt_templates.py', 'scripts/generate_loot.py', 'scripts/generate_capital_loot.py')
+    inputs.dir('structures/upstream')
+    outputs.dir('src/main/resources/data/voidfarlands/structure')
+    outputs.file('src/main/resources/data/voidfarlands/structure_manifest.json')
+    outputs.dir('src/main/resources/data/voidfarlands/loot_table/chests')
+}
+processResources {
+    dependsOn generateStructures
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+java { withSourcesJar(); sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+test { useJUnitPlatform() }
+tasks.named('sourcesJar') { dependsOn generateStructures }
+jar { from('LICENSE') { rename { 'LICENSE_voidfarlands' } } }
+
+// Keep template provenance, source schematics and LGPL/GPL notices available offline in
+// both distributions. The imported assets remain LGPL-3.0; original Java code stays MIT.
+jar { from('structures') { into 'META-INF/voidfarlands-structures'; exclude 'capital/original.litematic' } }
+tasks.named('sourcesJar') { from('structures') { into 'structures' }; from('scripts') { into 'scripts'; exclude '__pycache__/**' } }
+
+tasks.register('testStructures', Exec) {
+    dependsOn generateStructures
+    commandLine 'python3', 'scripts/test_structures.py'
+}
+tasks.named('check') { dependsOn testStructures }
+
+// Capital is preconverted offline: validate every bounded chunk stream on each build.
+tasks.register('testCapital', Exec) { commandLine 'python3', 'scripts/test_capital.py' }
+tasks.named('check') { dependsOn testCapital }

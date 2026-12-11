@@ -1,0 +1,52 @@
+name: Build session manager
+on:
+  push:
+    paths: ['session-manager/**', '.github/workflows/session-manager.yml']
+  pull_request:
+    paths: ['session-manager/**', '.github/workflows/session-manager.yml']
+  workflow_dispatch:
+    inputs:
+      client_smoke:
+        description: Launch a disposable client using a fake token
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: temurin
+      - name: Build and test
+        working-directory: session-manager
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew build 2>&1 | tee /tmp/session-build.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/session-build.log").read_text()[-6000:]; print("::error title=Session Manager build::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: session-manager-26.2
+          path: session-manager/build/libs/session-manager-*.jar
+          if-no-files-found: error
+      - name: Install headless display
+        if: github.event_name == 'workflow_dispatch' && inputs.client_smoke
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb libgl1-mesa-dri
+      - name: Launch disposable client with a fake session
+        if: github.event_name == 'workflow_dispatch' && inputs.client_smoke
+        working-directory: session-manager
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 scripts/instrument-client-smoke.py
+          LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null timeout 240 xvfb-run -a -s '-screen 0 1024x768x24' ./gradlew runClient --no-daemon 2>&1 | tee /tmp/session-client.log || {
+            python3 -c 'import pathlib; text=pathlib.Path("/tmp/session-client.log").read_text()[-3500:]; print("::error title=Client smoke diagnostic::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+            exit 1
+          }
+          grep -q SESSION_MANAGER_CLIENT_SMOKE_OK /tmp/session-client.log

@@ -1,0 +1,84 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+group = project.maven_group
+version = project.mod_version
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Henkelmax'
+        url = 'https://maven.maxhenkel.de/repository/public'
+    }
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup 'maven.modrinth'
+        }
+    }
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/'
+    }
+}
+
+// Minecraft 26.2 ships unobfuscated: no mappings block, no remapJar, and standard Gradle
+// configurations (`implementation` / `compileOnly`) plus Loom `include(...)` for Jar-in-Jar.
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Simple Voice Chat API + 26.2 client classes for Mode A private group call sync
+    implementation "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+    compileOnly "maven.modrinth:simple-voice-chat:${project.voicechat_mod_version}"
+    compileOnly "de.maxhenkel.configbuilder:configbuilder:${project.configbuilder_version}"
+
+    // Pure-Java Opus codec bundled Jar-in-Jar for Mode B non-SVC relay voice fallback
+    include(implementation("io.github.jaredmdobson:concentus:${project.concentus_version}"))
+
+    // Optional Mod Menu config screen integration
+    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+
+    // Unit & integration tests (Ed25519 identity, Opus codec roundtrip, storage, protocol)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.encoding = 'UTF-8'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+}
+
+jar {
+    inputs.property 'archivesName', project.base.archivesName
+    from('LICENSE') {
+        into ''
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}
+
+test {
+    useJUnitPlatform()
+}
