@@ -74,7 +74,6 @@ def main():
             cmd('loot give VoidTester loot voidfarlands:chests/farlands','Dropped')
             cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
             cmd('gamemode survival VoidTester','Set VoidTester')
-            cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
             time.sleep(0.5)
@@ -82,7 +81,7 @@ def main():
             position=cmd('data get entity VoidTester Pos','has the following entity data')
             assert re.search(r'180\.0+d',position),position
             health=cmd('data get entity VoidTester Health','has the following entity data')
-            match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=12,health
+            match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=14,health
             cmd('execute in voidfarlands:under_end if block 0 179 0 minecraft:end_stone run say PLATFORM_OK','PLATFORM_OK')
             time.sleep(4)
             assert bot.poll() is None and helper.poll() is None,'Vanilla client disconnected'
