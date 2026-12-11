@@ -10,6 +10,7 @@ class ArchitectureTests(unittest.TestCase):
         for path in files:
             with self.subTest(template=path.name):
                 d=load(path);self.assertFalse(d['entities']);self.assertGreater(len(d['blocks']),1000)
+                self.assertTrue(any('nbt' in b for b in d['blocks']),path.name)
                 palette=d['palette'];self.assertGreater(len(palette),5)
                 names={entry['Name'] for entry in palette}
                 self.assertTrue(all(n.startswith('minecraft:') for n in names))

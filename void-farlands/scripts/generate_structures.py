@@ -125,6 +125,9 @@ class Structure:
                     s.put(w//2,floor-1,z,'amethyst_block')
                 # An alternate entrance/aisle opens through the side wall.
                 s.box(0,floor, d//2-1,min(4,w-1),floor+2,d//2+1,'air')
+            # Preserve authored chest positions if an alternate aisle crosses them.
+            for pos,block in self.blocks.items():
+                if block.startswith('chest'): s.blocks[pos]=block
             s.save(name+'_'+variant)
 
 

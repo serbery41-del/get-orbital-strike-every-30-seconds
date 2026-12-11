@@ -7,7 +7,7 @@ def download(url,path):
 def main():
     with tempfile.TemporaryDirectory(prefix='voidfarlands-') as d:
         path=pathlib.Path(d)
-        download('https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar',path/'installer.jar')
+        download('https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.0.2/fabric-installer-1.0.2.jar',path/'installer.jar')
         subprocess.run(['java','-jar','installer.jar','server','-mcversion','1.21.11','-loader','0.19.5','-downloadMinecraft'],cwd=path,check=True,timeout=240)
         (path/'eula.txt').write_text('eula=true\n')
         with socket.socket() as s: s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
