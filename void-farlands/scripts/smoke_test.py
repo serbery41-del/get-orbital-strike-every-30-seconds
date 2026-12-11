@@ -15,7 +15,7 @@ def main():
         (path/'mods').mkdir(); (path/'config').mkdir()
         # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
         (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False,'realitySurgeChance':1}))
-        shutil.copy2(ROOT/'build/libs/void-farlands-1.2.0+1.21.11.jar',path/'mods')
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.2.1+1.21.11.jar',path/'mods')
         download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
         processes=[]
         def launch(args):
@@ -157,6 +157,12 @@ def main():
             cmd(f'execute in voidfarlands:under_end run forceload add {hx} {hz}','Marked')
             wait_capital_loaded(hx,hy,hz)
             cmd(f'execute in voidfarlands:under_end if block {hx} {hy} {hz} {block} run say CAPITAL_HEIGHT_OK','CAPITAL_HEIGHT_OK')
+            cmd('execute in voidfarlands:under_end run forceload add 20069 299855','Marked')
+            wait_capital_loaded(20069,142,299855)
+            cmd('execute in voidfarlands:under_end if block 20069 142 299855 minecraft:hopper run say CAPITAL_REDSTONE_OK','CAPITAL_REDSTONE_OK')
+            cmd('execute in voidfarlands:under_end run data get block 20069 142 299855 id','minecraft:hopper')
+            bot.stdin.write('mod-chat-check\n');bot.stdin.flush()
+            expect(bq,'VANILLA_MOD_CHAT_CHECK 0')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
             # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
             req=urllib.request.Request('https://api.modrinth.com/v2/project/simple-voice-chat/version',headers={'User-Agent':'VoidFarlands-CI/1.0'})

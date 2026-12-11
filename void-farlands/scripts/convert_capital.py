@@ -6,7 +6,7 @@ Usage: python convert_capital.py [original.litematic]
 """
 import gzip,struct,json,hashlib,tempfile,shutil,sys,math
 from pathlib import Path
-import numpy as np
+from capital_rules import is_redstone
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'src/main/resources/assets/voidfarlands/capital'
 SOURCE=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'structures/capital/original.litematic'
@@ -34,6 +34,7 @@ def metadata(f):
 
 def themed(entry):
     name=entry['Name'].removeprefix('minecraft:');p=entry.get('Properties',{}).copy();new=name
+    if is_redstone(name):return {'Name':entry['Name'],**({'Properties':p} if p else {})}
     terrain={'stone','andesite','granite','diorite','tuff','calcite','dripstone_block','dirt','grass_block','coarse_dirt','rooted_dirt','dirt_path','mud','clay','gravel','sand','sandstone','smooth_red_sandstone','podzol','moss_block','pale_moss_block','snow_block','powder_snow','soul_sand','netherrack','magma_block','raw_copper_block','raw_gold_block','raw_iron_block','gold_block','copper_block','redstone_block','lapis_block'}
     hazards={'water','lava','bubble_column','fire','end_portal','end_portal_frame','tnt','spawner','trial_spawner','vault','dispenser','dropper','hopper','piston','sticky_piston','piston_head','observer','comparator','repeater','redstone_wire','tripwire','tripwire_hook','powered_rail','rail','lever','target','note_block','bee_nest','infested_stone','infested_deepslate','infested_stone_bricks'}
     foliage={'azalea','flowering_azalea','short_grass','tall_grass','large_fern','bush','dead_bush','sugar_cane','bamboo','cave_vines','cave_vines_plant','vine','hanging_roots','mangrove_roots','muddy_mangrove_roots','kelp','kelp_plant','seagrass','tall_seagrass','big_dripleaf','big_dripleaf_stem','small_dripleaf','pointed_dripstone','sea_pickle','lilac','peony','pitcher_plant','spore_blossom','leaf_litter','moss_carpet','pale_moss_carpet','firefly_bush','cactus','cactus_flower','pumpkin','brown_mushroom','red_mushroom'}
@@ -76,6 +77,7 @@ def themed(entry):
     return {'Name':'minecraft:'+new,**({'Properties':p} if p else {})}
 
 def convert(raw):
+    import numpy as np
     with open(raw,'rb') as f:doc=metadata(f)
     assert doc['Version']==7 and len(doc['Regions'])==1
     r=next(iter(doc['Regions'].values()));X,Y,Z=(abs(r['Size'][k]) for k in ('x','y','z'));assert (X,Y,Z)==(1094,384,1098)
@@ -89,6 +91,8 @@ def convert(raw):
     def block(name,**props):return code({'Name':'minecraft:'+name,**({'Properties':props} if props else {})})
     mapping=np.array([code(themed(e)) for e in sourcepal],dtype=np.uint16)
     air=block('air');end=block('end_stone');bricks=block('end_stone_bricks');purpur=block('purpur_block');obsidian=block('obsidian');lamp=block('sea_lantern');dark=block('polished_blackstone_bricks');chest=block('chest',facing='north',type='single',waterlogged='false');ladder=block('ladder',facing='east',waterlogged='false')
+    protected_codes=np.array([is_redstone(e['Name']) for e in palette],dtype=bool)
+    # Overlay-generated palette entries were added above; original machinery is restored LAST.
     yy=np.arange(Y,dtype=np.uint64)[:,None,None]
     def decode(xs,zs):
         valid=(xs[None,:]>=0)&(xs[None,:]<X)&(zs[:,None]>=0)&(zs[:,None]<Z)
@@ -99,11 +103,12 @@ def convert(raw):
         return result
     OUT.mkdir(parents=True,exist_ok=True)
     rooms=[(x,z) for z in range(64,1025,160) for x in range(64,1025,160)]
-    stats={};hashes={};count=0;height_probe=None
+    stats={};hashes={};count=0;height_probe=None;redstone_before={};redstone_after={};redstone_probes=[]
     for cz in range(MINZ>>4,(MINZ+Z-1>>4)+1):
       for cx in range(MINX>>4,(MINX+X-1>>4)+1):
         sx=(cx<<4)-MINX;sz=(cz<<4)-MINZ
         halo=decode(np.arange(sx-1,sx+17),np.arange(sz-1,sz+17));a=halo[:,1:-1,1:-1].copy()
+        original=a.copy();protected=protected_codes[original]
         # Dress existing natural cave walls. Halo prevents seams on chunk boundaries.
         empty=halo==air;near=empty[:,1:-1,:-2]|empty[:,1:-1,2:]|empty[:,:-2,1:-1]|empty[:,2:,1:-1]
         near[1:]|=empty[:-1,1:-1,1:-1];near[:-1]|=empty[1:,1:-1,1:-1]
@@ -132,6 +137,13 @@ def convert(raw):
         box(543,41,61,545,44,67,air);box(543,129,61,545,131,67,air)
         box(540,128,60,548,128,68,obsidian);box(543,128,63,545,128,65,air)
         for x,z in [(541,61),(547,61),(541,67),(547,67)]:box(x,133,z,x,133,z,lamp)
+        # Retain machinery even where new dungeon rooms/entrance/corridors intersect it.
+        a[protected]=original[protected]
+        for result,total in [(original,redstone_before),(a,redstone_after)]:
+            values,amounts=np.unique(result[protected],return_counts=True)
+            for k,v in zip(values,amounts):total[str(int(k))]=total.get(str(int(k)),0)+int(v)
+        if len(redstone_probes)<32 and np.any(protected):
+            py,pz,px=map(int,np.argwhere(protected)[0]);redstone_probes.append([(cx<<4)+px,py,(cz<<4)+pz,int(a[py,pz,px])])
         # FFFF is outside footprint: NEVER replace neighboring terrain with air.
         xs=np.arange(sx,sx+16);zs=np.arange(sz,sz+16)
         valid=(xs[None,:]>=0)&(xs[None,:]<X)&(zs[:,None]>=0)&(zs[:,None]<Z)
@@ -147,7 +159,8 @@ def convert(raw):
         for k,v in zip(unique,counts):stats[str(int(k))]=stats.get(str(int(k)),0)+int(v)
         count+=1
       print('row',cz,'chunks',count,flush=True)
-    manifest=dict(height_probe=height_probe,format=1,source_sha256=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),source_author=doc['Metadata']['Author'],source_name=doc['Metadata']['Name'],size=[X,Y,Z],min=[MINX,0,MINZ],center=[20000,300000],chunk_count=count,palette=palette,counts=stats,sha256=hashes,dungeon_chests=[[MINX+x,40,MINZ+z+4] for x,z in rooms],entrance=[MINX+543,130,MINZ+64])
+    assert redstone_before==redstone_after
+    manifest=dict(redstone_counts=redstone_before,redstone_probes=redstone_probes,height_probe=height_probe,format=1,source_sha256=hashlib.sha256(SOURCE.read_bytes()).hexdigest(),source_author=doc['Metadata']['Author'],source_name=doc['Metadata']['Name'],size=[X,Y,Z],min=[MINX,0,MINZ],center=[20000,300000],chunk_count=count,palette=palette,counts=stats,sha256=hashes,dungeon_chests=[[MINX+x,40,MINZ+z+4] for x,z in rooms],entrance=[MINX+543,130,MINZ+64])
     (OUT/'manifest.json').write_text(json.dumps(manifest,separators=(',',':'))+'\n')
     print('Capital exported:',count,'chunks;',len(palette),'states; bytes:',sum(p.stat().st_size for p in OUT.iterdir()))
 if __name__=='__main__':

@@ -34,6 +34,10 @@ public final class CapitalFeature extends Feature<NoneFeatureConfiguration> {
     public static boolean contains(int x,int z) {
         return x>=MIN_X && x<MIN_X+WIDTH && z>=MIN_Z && z<MIN_Z+DEPTH;
     }
+    public static boolean isDungeonChest(int x,int y,int z) {
+        int rx=x-MIN_X-64,rz=z-MIN_Z-68;
+        return y==40 && rx>=0 && rx<=960 && rz>=0 && rz<=960 && rx%160==0 && rz%160==0;
+    }
     private static InputStream resource(String name) throws IOException {
         InputStream input=CapitalFeature.class.getResourceAsStream(ASSETS+name);
         if(input==null) throw new FileNotFoundException("Missing capital asset: "+name);
@@ -82,11 +86,16 @@ public final class CapitalFeature extends Feature<NoneFeatureConfiguration> {
                     if(old.hasBlockEntity()) chunk.removeBlockEntity(pos);
                     chunk.setBlockState(pos,desired,2|16);changed++;
                 }
-                if(desired.is(Blocks.CHEST)) {
-                    var chest=new ChestBlockEntity(pos.immutable(),desired);
-                    chest.setLootTable(ResourceKey.create(Registries.LOOT_TABLE,VoidFarlands.id("chests/capital_pvp")),
-                        region.getSeed()^pos.asLong()^0x4e554c4c434150L);
-                    chunk.setBlockEntity(chest);chests++;
+                // ProtoChunk writes do not create ticking block entities. Instantiate machinery,
+                // but never import original inventories/commands or assign loot to source containers.
+                if(desired.hasBlockEntity() && desired.getBlock() instanceof EntityBlock block) {
+                    var entity=block.newBlockEntity(pos.immutable(),desired);
+                    if(entity instanceof ChestBlockEntity chest && isDungeonChest(pos.getX(),pos.getY(),pos.getZ())) {
+                        chest.setLootTable(ResourceKey.create(Registries.LOOT_TABLE,VoidFarlands.id("chests/capital_pvp")),
+                            region.getSeed()^pos.asLong()^0x4e554c4c434150L);
+                        chests++;
+                    }
+                    if(entity!=null) chunk.setBlockEntity(entity);
                 }
             }
             if(data.read()!=-1) throw new IOException("Trailing capital chunk data");

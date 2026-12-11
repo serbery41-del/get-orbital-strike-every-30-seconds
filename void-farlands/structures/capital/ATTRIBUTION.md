@@ -14,8 +14,11 @@ The original supplied file is included in the source distribution, not the runti
 
 Adaptations: End/purpur/obsidian palette; stone/ore removal; dressed cave surfaces;
 49 connected dungeon chambers; lit corridors and a surface ladder entrance; finite
-PvP loot chests. Original entities, inventories, signs, commands, spawners, portals,
-redstone machinery and liquids are not imported. Geometry is retained at full size.
+PvP loot chests. As of 1.2.1 original redstone/machinery IDs and authored states
+are preserved, including where dungeon overlays would intersect them. Machinery
+block entities and empty original containers are created; original inventories,
+scheduled ticks and entities are not copied. Original signs, commands, spawners,
+portals and liquids are not imported. Geometry is retained at full size.
 
 Reproduce offline with Python 3 + NumPy:
 

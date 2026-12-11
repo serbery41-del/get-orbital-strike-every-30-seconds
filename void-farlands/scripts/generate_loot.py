@@ -3,6 +3,7 @@
 Common rolls never include precious gear; one separately weighted rare roll per chest.
 """
 import json
+from generate_capital_loot import generate as generate_capital_loot
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]/'src/main/resources/data/voidfarlands/loot_table/chests'
 COMMON='iron_ingot copper_ingot gold_nugget iron_nugget coal charcoal lapis_lazuli redstone quartz amethyst_shard flint leather string feather bone gunpowder glowstone_dust slime_ball ink_sac glow_ink_sac paper book glass_bottle stick torch soul_torch lantern soul_lantern arrow spectral_arrow cooked_beef cooked_porkchop cooked_chicken baked_potato bread carrot golden_carrot honey_bottle dried_kelp apple wheat pumpkin_seeds melon_seeds beetroot_seeds oak_sapling spruce_sapling birch_sapling bamboo sugar_cane cactus kelp brown_mushroom red_mushroom cobblestone deepslate tuff calcite blackstone basalt obsidian crying_obsidian end_stone purpur_block prismarine_shard prismarine_crystals sea_lantern iron_chain ladder scaffolding chest barrel compass map clock spyglass shears brush bucket lead name_tag experience_bottle firework_rocket ender_pearl'.split()
@@ -15,6 +16,7 @@ def item(name,weight=5,count=True):
     return e
 
 def generate():
+    generate_capital_loot()
     ROOT.mkdir(parents=True,exist_ok=True)
     themes={
       'farlands_monolith':{'arrow','spectral_arrow','iron_ingot','cooked_beef','torch','flint'},

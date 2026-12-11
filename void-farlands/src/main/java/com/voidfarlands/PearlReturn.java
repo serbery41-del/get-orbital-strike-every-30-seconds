@@ -5,7 +5,6 @@ import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.event.lifecycle.v1.*;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
 import net.minecraft.world.level.Level;
@@ -30,7 +29,7 @@ public final class PearlReturn {
                 ServerPlayer p=server.getPlayerList().getPlayer(entry.getKey());
                 if(p==null || !p.isAlive() || !p.level().dimension().equals(VoidFarlands.UNDER_END) || end==null) { iterator.remove(); continue; }
                 if(request.ready().isCompletedExceptionally() || server.getTickCount()-request.started()>600) {
-                    iterator.remove();p.displayClientMessage(Component.literal("The return rift failed to stabilize. Try another pearl."),false);continue;
+                    iterator.remove();continue;
                 }
                 if(!request.ready().isDone() || end.getChunkSource().getChunkNow(6,-1)==null || end.getChunkSource().getChunkNow(6,0)==null) continue;
                 // Vanilla End arrival platform: five-by-five obsidian floor at Y=48.
@@ -45,7 +44,6 @@ public final class PearlReturn {
                 p.stopRiding();p.fallDistance=0;p.setDeltaMovement(Vec3.ZERO);
                 p.teleportTo(end,100.5,49,0.5,Set.of(),90,0,true);
                 p.fallDistance=0;p.setDeltaMovement(Vec3.ZERO);
-                p.displayClientMessage(Component.literal("The pearl tears open a path back to the End."),false);
                 iterator.remove();
                 if(Boolean.getBoolean("voidfarlands.diagnostics")) VoidFarlands.LOG.info("PEARL_RETURN {} to normal End platform",p.getName().getString());
                 break; // At most one platform/transfer per tick; no blocking chunk requests.
@@ -61,7 +59,6 @@ public final class PearlReturn {
             var a=end.getChunkSource().getChunkFuture(6,-1,ChunkStatus.FULL,true);
             var b=end.getChunkSource().getChunkFuture(6,0,ChunkStatus.FULL,true);
             pending.put(p.getUUID(),new Request(CompletableFuture.allOf(a,b),server.getTickCount()));
-            p.displayClientMessage(Component.literal("Your pearl opens a return rift..."),true);
         }
         pearl.discard(); // A thrown pearl is consumed normally; no duplicate impact teleport.
         return true;

@@ -2,6 +2,32 @@
 
 One **server-only** mod: unstable Nether roof farlands, the Under-End, and invisible-player stealth. Vanilla 1.21.11 clients can join. No custom blocks, items, entities, packet types, resource pack, or client installation for this mod.
 
+## 1.2.1 — redstone preservation, stronger PvP loot, silent gameplay
+
+- Capital redstone/machinery blocks now retain **their original IDs and block states**:
+  wires, repeaters, comparators, pistons, hoppers, dispensers/droppers, lamps, redstone
+  torches/blocks/ores, rails, levers, buttons, pressure plates, doors/trapdoors and related
+  components. Dungeon overlays also leave these original positions intact.
+- Original containers are retained **empty**, not filled with dungeon loot or copied source
+  inventories. Machinery block entities are created normally. Source entities, commands,
+  inventories, scheduled ticks and portal/spawner data are still not imported; this is not
+  a saved running-world simulation. Live machinery can add normal redstone/ticking load.
+- The **49 dedicated dungeon chests** now favor enchanted diamond armor/weapons and include
+  diamond spears, diamond axes, breeze rods, wind charges and splash combat potions.
+- Each dedicated chest has one independent **2.5% (1 in 40)** chance of **one enchanted
+  golden apple**, separate from its normal food, potion and gear rolls. This is a chance
+  per chest, not a guaranteed quota across the city. No Netherite sets or Elytra added.
+- Removed all custom chat **and action-bar announcements** for pearl return, compass use
+  and reality surges. Those mechanics still work silently; compass binding still updates
+  the item. Server-console diagnostics remain available. Vanilla player chat, commands,
+  advancements and death messages are not globally disabled.
+
+**Upgrade:** existing city blocks are not automatically repasted, because that would
+undo mining/building and refill containers. The redstone restoration affects **new city
+chunks**. Unopened dedicated chests using the loot table get the improved drops; chests
+whose inventories were already generated stay unchanged. Back up before any manual
+region regeneration. The location remains X=20,000, Z=300,000 in the Under-End.
+
 ## 1.2.0 — one-of-a-kind Null Capital
 
 The supplied **Null Capital Creds: URG, UBL & UR** schematic (embedded author **Nevrend**)
@@ -11,14 +37,14 @@ There is no random-spawn copy or structure pool entry: this is the only natural 
 - Full-size **1,094 × 1,098 × 384** source geometry retained, not a miniature replacement.
 - Bounds: X **19,453–20,546**, Z **299,451–300,548**, Y **0–383**.
 - End stone, purpur, obsidian, dark masonry, purple glazing and End lighting replace ordinary
-  terrain and building materials. Ordinary stone/deepslate/ores are removed from the import.
+  terrain and building materials. Ordinary stone/deepslate/ores are replaced, except redstone ores preserved in 1.2.1.
 - Existing caves have dressed End-stone-brick surfaces. **49 new connected dungeon chambers**
   sit within the underground layer, linked by enclosed, lit corridors with solid floors.
 - Dungeon defenders reuse the existing one-time sentinel encounters and server-wide mob cap;
   no imported spawners or entity swarms are enabled.
 - Each chamber contains one finite PvP chest: golden apples, food, arrows, pearls, XP,
   Strength/Swiftness/Healing/Fire Resistance/Regeneration potions, shields and moderately
-  enchanted iron/diamond gear. No enchanted golden apples, Elytra or Netherite sets.
+  enchanted iron/diamond gear. Enchanted golden apples are a separate 2.5% roll as of 1.2.1; no Elytra or Netherite sets.
 - Surface dungeon entrance: **X=19,996, Y=130, Z=299,515**. A ladder connects it to the
   dungeon corridor level around Y=41. Example admin visit:
 
@@ -26,8 +52,8 @@ There is no random-spawn copy or structure pool entry: this is the only natural 
   /execute in voidfarlands:under_end run tp @s 19996.5 130 299515.5
   ```
 
-- Imported entities, inventories, signs, spawners, portals, redstone machinery and liquids
-  are stripped. Source credits are preserved in `structures/capital/ATTRIBUTION.md` and
+- Imported entities, inventories, signs, spawners, portals and liquids
+  are stripped; original redstone machinery is preserved as of 1.2.1. Source credits are preserved in `structures/capital/ATTRIBUTION.md` and
   both distributions; the original user-supplied Litematic is included in the sources JAR.
 - Under-End build height is expanded to **384** to retain the tallest original towers.
   Existing islands and arrival platforms stay at their previous heights.
@@ -59,7 +85,7 @@ The fixed location is Under-End only; other dimensions are untouched.
 - **18 geometry variants:** intact, fractured and arcane layouts for each of six families, plus native random rotation in the Under-End. Different roof/wing collapses, columns, side entrances and shrine aisles—not only color swaps. All Under-End families share one mutually exclusive placement grid instead of four overlapping grids.
 - **Defenders:** discovered naturally generated ruins spawn 2 vanilla sentinels on player approach (within 64 blocks). Shulkers defend Under-End ruins; skeletons/blazes defend completed Nether roof ruins. Persistent per-structure markers prevent respawning loot farms. Peaceful difficulty is respected. At most one new encounter per tick and **32 tagged defenders loaded server-wide** by default. No perpetual spawners. Discovery only inspects loaded chunks; manual `/place template` builds are not automatically registered as encounters.
 - **Extra feature — Void Compass / cartographer caches:** rare cartographer supply bundles include maps/compasses. Right-click any compass in the Under-End to bind it to the nearest **already discovered, loaded** ruin within 512 blocks. It never forces unexplored terrain generation.
-- **Extra feature — Reality Surges:** one in four encounters adds a third Rift Sentinel. Defeat the group with at least one player-attributed kill to reveal a small bonus chest. Surge rewards are deliberately modest. Rewards require the encounter to stay loaded; unfinished surge tracking does not survive a restart, but killed guards do not respawn.
+- **Extra feature — Reality Surges:** one in four encounters adds a third Rift Sentinel. Defeat the group with at least one player-attributed kill to reveal a small bonus chest. Surge rewards are deliberately modest. Announcements are removed in 1.2.1. Rewards require the encounter to stay loaded; unfinished surge tracking does not survive a restart, but killed guards do not respawn.
 
 New config defaults (existing config files automatically inherit missing fields):
 
@@ -115,7 +141,7 @@ For slower servers use `roofLayersPerTick: 1`, `roofBudgetMillis: 1.0`; `anomali
 ## Install
 
 - Minecraft **1.21.11**, Java **21**, Fabric Loader **0.18.1+** (tested with 0.19.5).
-- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.2.0+1.21.11.jar` in the **server's** `mods/` folder.
+- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.2.1+1.21.11.jar` in the **server's** `mods/` folder.
 - Optional: Simple Voice Chat for Fabric 1.21.11 on the server enables the deeper-voice integration. Speaking/listening players must install Simple Voice Chat on their clients, as usual. Vanilla players can still join, but do not have voice chat. This mod does not bundle SVC or require it to start. Set SVC `force_voice_chat=false` to keep vanilla access.
 - Back up your world first. Restart after installation/config changes. Keep the mod/datapack installed while players are in the custom dimension.
 

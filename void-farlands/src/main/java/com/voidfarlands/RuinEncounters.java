@@ -93,10 +93,8 @@ public final class RuinEncounters {
                 double d=e.center().distSqr(p.blockPosition());
                 if(d<distance) { distance=d;nearest=e; }
             }
-            if(nearest==null) p.displayClientMessage(Component.literal("No loaded ruin within 512 blocks. Explore farther."),true);
-            else {
+            if(nearest!=null) {
                 p.getItemInHand(hand).set(DataComponents.LODESTONE_TRACKER,new LodestoneTracker(Optional.of(GlobalPos.of(world.dimension(),nearest.center())),false));
-                p.displayClientMessage(Component.literal("Void Compass: ruin at "+nearest.center().getX()+", "+nearest.center().getZ()+" ("+(int)Math.sqrt(distance)+" blocks)"),true);
                 if(Boolean.getBoolean("voidfarlands.diagnostics")) VoidFarlands.LOG.info("RUIN_COMPASS {}",nearest.key);
             }
             return InteractionResult.SUCCESS;
@@ -160,8 +158,6 @@ public final class RuinEncounters {
         var updated=new ArrayList<>(done==null?List.<String>of():done);updated.add(e.key);anchor.setAttached(GUARDED,List.copyOf(updated));
         if(surge) {
             e.reward=positions.getFirst();
-            for(var p:e.world.players()) if(p.blockPosition().distSqr(e.center())<64*64)
-                p.displayClientMessage(Component.literal("Reality surge! Defeat the Rift Sentinels to reveal their cache."),false);
         }
         if(Boolean.getBoolean("voidfarlands.diagnostics")) VoidFarlands.LOG.info("RUIN_DEFENDERS count={} surge={} key={}",e.guards.size(),surge,e.key);
         return true;
