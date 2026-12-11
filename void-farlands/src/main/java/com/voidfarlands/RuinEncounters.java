@@ -44,7 +44,7 @@ public final class RuinEncounters {
     private RuinEncounters() {}
     public static void init() {
         ServerChunkEvents.CHUNK_LOAD.register((world,chunk)->{
-            if(world.dimension().equals(VoidFarlands.UNDER_END)) {
+            if(world.dimension().equals(VoidFarlands.UNDER_END) && !(VoidFarlands.CONFIG.capitalEnabled && CapitalFeature.containsChunk(chunk.getPos().x,chunk.getPos().z))) {
                 var registry=world.registryAccess().lookupOrThrow(Registries.STRUCTURE);
                 chunk.getAllStarts().forEach((structure,start)->{
                     var id=registry.getKey(structure);

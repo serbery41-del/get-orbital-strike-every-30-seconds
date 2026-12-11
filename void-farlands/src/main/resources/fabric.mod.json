@@ -7,7 +7,8 @@
   "environment": "server",
   "license": [
     "MIT",
-    "LGPL-3.0-only"
+    "LGPL-3.0-only",
+    "LicenseRef-UserProvided-NullCapital"
   ],
   "entrypoints": {
     "main": [

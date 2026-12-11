@@ -15,7 +15,7 @@ def main():
         (path/'mods').mkdir(); (path/'config').mkdir()
         # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
         (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False,'realitySurgeChance':1}))
-        shutil.copy2(ROOT/'build/libs/void-farlands-1.1.0+1.21.11.jar',path/'mods')
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.2.0+1.21.11.jar',path/'mods')
         download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
         processes=[]
         def launch(args):
@@ -132,6 +132,22 @@ def main():
                 cmd('loot give VoidTester loot voidfarlands:chests/'+name,'Dropped')
             cmd(f'execute in voidfarlands:under_end positioned {rx+8} 90 {rz+8} as @e[tag=voidfarlands_guard,distance=..80] run damage @s 100 minecraft:player_attack by VoidTester','Applied')
             expect(q,'REALITY_SURGE_REWARD ')
+            # Fixed capital is native chunk worldgen, not a /place or one-shot runtime paste.
+            cmd('execute in voidfarlands:under_end run forceload add 19984 299504 20015 299535','Marked')
+            expect(q,'CAPITAL_CHUNK 1249,18719',120)
+            time.sleep(2)
+            cmd('execute in voidfarlands:under_end if block 19997 39 299515 minecraft:purpur_block run say CAPITAL_FLOOR_OK','CAPITAL_FLOOR_OK')
+            cmd('execute in voidfarlands:under_end if block 19997 40 299519 minecraft:chest run say CAPITAL_CHEST_OK','CAPITAL_CHEST_OK')
+            cmd('execute in voidfarlands:under_end run data get block 19997 40 299519 LootTable','voidfarlands:chests/capital_pvp')
+            cmd('loot give VoidTester loot voidfarlands:chests/capital_pvp','Dropped')
+            # Runtime /place cannot duplicate it in another location or refill an existing chest.
+            cmd('execute in voidfarlands:under_end run setblock 19997 40 299519 minecraft:amethyst_block','Changed')
+            # A real original tower above the old dimension ceiling must survive the full-height import.
+            manifest=json.loads((ROOT/'src/main/resources/assets/voidfarlands/capital/manifest.json').read_text())
+            hx,hy,hz,block=manifest['height_probe']
+            cmd(f'execute in voidfarlands:under_end run forceload add {hx} {hz}','Marked')
+            time.sleep(3)
+            cmd(f'execute in voidfarlands:under_end if block {hx} {hy} {hz} {block} run say CAPITAL_HEIGHT_OK','CAPITAL_HEIGHT_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
             # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
             req=urllib.request.Request('https://api.modrinth.com/v2/project/simple-voice-chat/version',headers={'User-Agent':'VoidFarlands-CI/1.0'})
@@ -150,12 +166,14 @@ def main():
             assert not waiting, 'SVC startup missing '+str(waiting)
             vanilla,vq=launch(['node',str(ROOT/'scripts/vanilla_client.cjs'),str(port),'VoiceVanilla'])
             expect(vq,'VANILLA_CLIENT_READY')
+            time.sleep(2)
+            cmd('execute in voidfarlands:under_end if block 19997 40 299519 minecraft:amethyst_block run say CAPITAL_NO_REGEN_OK','CAPITAL_NO_REGEN_OK')
             cmd('gamerule voidfarlands:unstable_generation true','true')
             cmd('execute in minecraft:the_nether run forceload add 12500768 0','Marked')
             time.sleep(3)
             cmd('execute in minecraft:the_nether if block 12500772 128 4 minecraft:air run say CONFIG_DISABLED_OK','CONFIG_DISABLED_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
-            print('REAL_SERVER_TESTS_PASSED: vanilla login, optional SVC, tab hide/restore, gated +/-12.5M roof, loot, Jigsaw/templates, spaced void-hit transition.',flush=True)
+            print('REAL_SERVER_TESTS_PASSED: vanilla login, optional SVC, tab hide/restore, gated +/-12.5M roof, loot, Jigsaw/templates, spaced void-hit transition, capital worldgen/chest loot/full-height/restart persistence.',flush=True)
         finally:
             for p in reversed(processes):
                 if p.poll() is None: p.kill(); p.wait()

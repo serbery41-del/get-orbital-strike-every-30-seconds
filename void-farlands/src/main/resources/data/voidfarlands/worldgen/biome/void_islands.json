@@ -14,7 +14,9 @@
     [],
     [],
     [],
-    []
+    [
+      "voidfarlands:null_capital"
+    ]
   ],
   "has_precipitation": false,
   "spawn_costs": {},

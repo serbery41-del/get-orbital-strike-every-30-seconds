@@ -62,6 +62,7 @@ public final class VoidFarlands implements ModInitializer {
 
     @Override public void onInitialize() {
         CONFIG = ModConfig.load();
+        CapitalFeature.init();
         PearlReturn.init();
         RuinEncounters.init();
         ServerChunkEvents.CHUNK_GENERATE.register((world,chunk) -> {

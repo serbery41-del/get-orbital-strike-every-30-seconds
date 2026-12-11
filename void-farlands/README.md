@@ -2,6 +2,54 @@
 
 One **server-only** mod: unstable Nether roof farlands, the Under-End, and invisible-player stealth. Vanilla 1.21.11 clients can join. No custom blocks, items, entities, packet types, resource pack, or client installation for this mod.
 
+## 1.2.0 — one-of-a-kind Null Capital
+
+The supplied **Null Capital Creds: URG, UBL & UR** schematic (embedded author **Nevrend**)
+now forms a single fixed landmark in the **Under-End**, centered at **X=20,000, Z=300,000**.
+There is no random-spawn copy or structure pool entry: this is the only natural location.
+
+- Full-size **1,094 × 1,098 × 384** source geometry retained, not a miniature replacement.
+- Bounds: X **19,453–20,546**, Z **299,451–300,548**, Y **0–383**.
+- End stone, purpur, obsidian, dark masonry, purple glazing and End lighting replace ordinary
+  terrain and building materials. Ordinary stone/deepslate/ores are removed from the import.
+- Existing caves have dressed End-stone-brick surfaces. **49 new connected dungeon chambers**
+  sit within the underground layer, linked by enclosed, lit corridors with solid floors.
+- Each chamber contains one finite PvP chest: golden apples, food, arrows, pearls, XP,
+  Strength/Swiftness/Healing/Fire Resistance/Regeneration potions, shields and moderately
+  enchanted iron/diamond gear. No enchanted golden apples, Elytra or Netherite sets.
+- Surface dungeon entrance: **X=19,996, Y=130, Z=299,515**. A ladder connects it to the
+  dungeon corridor level around Y=41. Example admin visit:
+
+  ```mcfunction
+  /execute in voidfarlands:under_end run tp @s 19996.5 130 299515.5
+  ```
+
+- Imported entities, inventories, signs, spawners, portals, redstone machinery and liquids
+  are stripped. Source credits are preserved in `structures/capital/ATTRIBUTION.md` and
+  both distributions; the original user-supplied Litematic is included in the sources JAR.
+- Under-End build height is expanded to **384** to retain the tallest original towers.
+  Existing islands and arrival platforms stay at their previous heights.
+
+### Generation and upgrade safety
+
+Set `"capitalEnabled": false` in `config/voidfarlands.json` to disable future capital
+chunk generation. It defaults to true. No client mod, Litematica or WorldEdit is required.
+
+The capital is **native chunk worldgen**, not an enormous live `/paste`: only the current
+chunk's compressed slice is decoded on its normal worldgen worker. No full schematic is
+loaded into Java memory, no other chunks are force-loaded, and no server-tick mega-paste
+runs. Lighting and saving follow normal Minecraft chunk generation. This is still a very
+large, detailed landmark: generating/exploring the entire city costs more CPU, disk and
+lighting work than sparse ruins. Do not force-load all 4,900 chunks at once.
+
+**New chunks only.** Existing terrain/player builds are never overwritten. If these
+coordinates were already explored, back up the world and use a fresh test world or
+carefully regenerate only the intended unoccupied region with your normal admin tools.
+Ordinary chunk saves prevent regeneration after restart: mined blocks and emptied chests
+stay changed. `/place feature` deliberately cannot paste or refill this landmark.
+There is no automatic loot replenishment or resurrection of destroyed sections.
+The fixed location is Under-End only; other dimensions are untouched.
+
 ## 1.1.0 exploration update
 
 - **Pearl return:** in `voidfarlands:under_end`, throw a normal ender pearl into empty void. When the owned projectile falls below Y=0, it is consumed/intercepted and you return to the **normal End obsidian platform at X=100, Y=49, Z=0**. The floor is rebuilt at Y=48 and three blocks of headroom are cleared. Destination chunks load asynchronously. Throwing onto a block still behaves like an ordinary pearl; other dimensions are unchanged. No client mod needed.
@@ -65,7 +113,7 @@ For slower servers use `roofLayersPerTick: 1`, `roofBudgetMillis: 1.0`; `anomali
 ## Install
 
 - Minecraft **1.21.11**, Java **21**, Fabric Loader **0.18.1+** (tested with 0.19.5).
-- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.1.0+1.21.11.jar` in the **server's** `mods/` folder.
+- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.2.0+1.21.11.jar` in the **server's** `mods/` folder.
 - Optional: Simple Voice Chat for Fabric 1.21.11 on the server enables the deeper-voice integration. Speaking/listening players must install Simple Voice Chat on their clients, as usual. Vanilla players can still join, but do not have voice chat. This mod does not bundle SVC or require it to start. Set SVC `force_voice_chat=false` to keep vanilla access.
 - Back up your world first. Restart after installation/config changes. Keep the mod/datapack installed while players are in the custom dimension.
 

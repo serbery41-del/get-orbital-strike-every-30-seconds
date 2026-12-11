@@ -11,6 +11,7 @@ public final class ModConfig {
     public boolean unstableGenerationEnabled = true;
     public boolean anomaliesEnabled = true;
     public boolean underEndEnabled = true;
+    public boolean capitalEnabled = true;
     public boolean pearlReturnEnabled = true;
     public boolean defendersEnabled = true;
     public boolean ruinCompassEnabled = true;
