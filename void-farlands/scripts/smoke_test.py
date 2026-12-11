@@ -66,8 +66,8 @@ def main():
             cmd('execute in minecraft:the_nether if block 12500516 128 4 minecraft:air run say ROOF_DISABLED_AGAIN_OK','ROOF_DISABLED_AGAIN_OK')
             cmd('execute in voidfarlands:under_end run forceload add 0 0','Marked')
             for i,name in enumerate(['void_sanctum','ruined_bridge','suspended_monolith','loot_vault']):
-                cmd(f'execute in voidfarlands:under_end run place template voidfarlands:{name} 0 {40+i*25} 0','Placed template')
-                cmd(f'execute in voidfarlands:under_end run place structure voidfarlands:{name} {64+i*64} 80 64','Placed structure')
+                cmd(f'execute in voidfarlands:under_end run place template voidfarlands:{name} 0 {40+i*25} 0','Loaded template')
+                cmd(f'execute in voidfarlands:under_end run place structure voidfarlands:{name} {64+i*64} 80 64','Generated structure')
             cmd('loot give VoidTester loot voidfarlands:chests/farlands','Dropped')
             cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
             cmd('gamemode survival VoidTester','Set VoidTester')
