@@ -29,7 +29,9 @@ def main():
             end=time.monotonic()+timeout
             while time.monotonic()<end:
                 try: line=q.get(timeout=1)
-                except queue.Empty: continue
+                except queue.Empty:
+                    if server.poll() is not None: raise RuntimeError('Server exited waiting for '+text)
+                    continue
                 if text in line: return line
             raise TimeoutError('Missing output: '+text)
         server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
