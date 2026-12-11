@@ -14,6 +14,8 @@ There is no random-spawn copy or structure pool entry: this is the only natural 
   terrain and building materials. Ordinary stone/deepslate/ores are removed from the import.
 - Existing caves have dressed End-stone-brick surfaces. **49 new connected dungeon chambers**
   sit within the underground layer, linked by enclosed, lit corridors with solid floors.
+- Dungeon defenders reuse the existing one-time sentinel encounters and server-wide mob cap;
+  no imported spawners or entity swarms are enabled.
 - Each chamber contains one finite PvP chest: golden apples, food, arrows, pearls, XP,
   Strength/Swiftness/Healing/Fire Resistance/Regeneration potions, shields and moderately
   enchanted iron/diamond gear. No enchanted golden apples, Elytra or Netherite sets.

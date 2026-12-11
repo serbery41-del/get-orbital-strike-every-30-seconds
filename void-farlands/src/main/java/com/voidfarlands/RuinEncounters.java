@@ -52,6 +52,15 @@ public final class RuinEncounters {
                         discover(world,chunk,id.toString()+":"+chunk.getPos().toLong(),start.getBoundingBox());
                 });
             }
+            if(world.dimension().equals(VoidFarlands.UNDER_END) && VoidFarlands.CONFIG.capitalEnabled
+                && CapitalFeature.containsChunk(chunk.getPos().x,chunk.getPos().z)) {
+                // One reusable, capped encounter per purpose-built dungeon, not thousands of source mobs.
+                for(int x=64;x<=1024;x+=160) for(int z=64;z<=1024;z+=160) {
+                    int wx=CapitalFeature.MIN_X+x,wz=CapitalFeature.MIN_Z+z;
+                    if((wx>>4)==chunk.getPos().x && (wz>>4)==chunk.getPos().z)
+                        discover(world,chunk,"capital:"+wx+":"+wz,new BoundingBox(wx-6,39,wz-6,wx+6,47,wz+6));
+                }
+            }
             discoverRoof(world,chunk);
         });
         ServerChunkEvents.CHUNK_UNLOAD.register((world,chunk)->{

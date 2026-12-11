@@ -66,7 +66,7 @@ jobs:
           tag=void-farlands-v1.2.0-mc1.21.11
           jar=void-farlands/build/libs/void-farlands-1.2.0+1.21.11.jar
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$jar" "void-farlands/build/libs/void-farlands-1.2.0+1.21.11-sources.jar" "void-farlands/previews/architecture-overview.png" --clobber
+            gh release upload "$tag" "$jar" "void-farlands/build/libs/void-farlands-1.2.0+1.21.11-sources.jar" "void-farlands/previews/architecture-overview.png" "void-farlands/previews/capital-overview.png" --clobber
           else
-            gh release create "$tag" "$jar" "void-farlands/build/libs/void-farlands-1.2.0+1.21.11-sources.jar" "void-farlands/previews/architecture-overview.png" --target "$GITHUB_SHA" --title 'Void Farlands 1.2.0 — Minecraft 1.21.11' --notes-file void-farlands/README.md
+            gh release create "$tag" "$jar" "void-farlands/build/libs/void-farlands-1.2.0+1.21.11-sources.jar" "void-farlands/previews/architecture-overview.png" "void-farlands/previews/capital-overview.png" --target "$GITHUB_SHA" --title 'Void Farlands 1.2.0 — Minecraft 1.21.11' --notes-file void-farlands/README.md
           fi

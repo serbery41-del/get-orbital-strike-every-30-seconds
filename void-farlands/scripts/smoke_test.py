@@ -134,19 +134,28 @@ def main():
             expect(q,'REALITY_SURGE_REWARD ')
             # Fixed capital is native chunk worldgen, not a /place or one-shot runtime paste.
             cmd('execute in voidfarlands:under_end run forceload add 19984 299504 20015 299535','Marked')
-            expect(q,'CAPITAL_CHUNK 1249,18719',120)
-            time.sleep(2)
+            def wait_capital_loaded(x,y,z):
+                deadline=time.monotonic()+90
+                while time.monotonic()<deadline:
+                    server.stdin.write(f'execute in voidfarlands:under_end if loaded {x} {y} {z} run say CAPITAL_READY\n');server.stdin.flush()
+                    try: expect(q,'CAPITAL_READY',1);return
+                    except TimeoutError: pass
+                raise TimeoutError('Capital chunk never reached FULL')
+            # Worker logs may precede the forceload command's confirmation. Test actual readiness.
+            wait_capital_loaded(19997,40,299519)
             cmd('execute in voidfarlands:under_end if block 19997 39 299515 minecraft:purpur_block run say CAPITAL_FLOOR_OK','CAPITAL_FLOOR_OK')
             cmd('execute in voidfarlands:under_end if block 19997 40 299519 minecraft:chest run say CAPITAL_CHEST_OK','CAPITAL_CHEST_OK')
             cmd('execute in voidfarlands:under_end run data get block 19997 40 299519 LootTable','voidfarlands:chests/capital_pvp')
             cmd('loot give VoidTester loot voidfarlands:chests/capital_pvp','Dropped')
+            cmd('execute in voidfarlands:under_end run tp VoidTester 19997 41 299515','Teleported VoidTester')
+            expect(q,'capital:19997:299515')
             # Runtime /place cannot duplicate it in another location or refill an existing chest.
             cmd('execute in voidfarlands:under_end run setblock 19997 40 299519 minecraft:amethyst_block','Changed')
             # A real original tower above the old dimension ceiling must survive the full-height import.
             manifest=json.loads((ROOT/'src/main/resources/assets/voidfarlands/capital/manifest.json').read_text())
             hx,hy,hz,block=manifest['height_probe']
             cmd(f'execute in voidfarlands:under_end run forceload add {hx} {hz}','Marked')
-            time.sleep(3)
+            wait_capital_loaded(hx,hy,hz)
             cmd(f'execute in voidfarlands:under_end if block {hx} {hy} {hz} {block} run say CAPITAL_HEIGHT_OK','CAPITAL_HEIGHT_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
             # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
