@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "voidfarlands:void_sanctum",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 195722,
+    "spacing": 12,
+    "separation": 5
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "voidfarlands:suspended_monolith",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 195724,
+    "spacing": 16,
+    "separation": 5
+  }
+}

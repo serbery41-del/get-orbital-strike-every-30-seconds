@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "voidfarlands",
+  "version": "${version}",
+  "name": "Void Farlands",
+  "description": "Unstable Nether roof farlands, the Under-End, and invisible voices. Server only; vanilla clients welcome.",
+  "environment": "server",
+  "license": "MIT",
+  "entrypoints": {
+    "main": [
+      "com.voidfarlands.VoidFarlands"
+    ],
+    "voicechat": [
+      "com.voidfarlands.InvisibleVoicePlugin"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": ">=0.139.4"
+  },
+  "suggests": {
+    "voicechat": ">=1.21.11-2.6.0"
+  },
+  "mixins": [
+    "voidfarlands.mixins.json"
+  ]
+}

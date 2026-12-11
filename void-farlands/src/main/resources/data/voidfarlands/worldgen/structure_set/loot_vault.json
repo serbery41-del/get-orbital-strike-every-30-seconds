@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "voidfarlands:loot_vault",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 195725,
+    "spacing": 18,
+    "separation": 5
+  }
+}

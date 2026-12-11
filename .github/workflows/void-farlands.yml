@@ -1,0 +1,60 @@
+name: Void Farlands 1.21.11
+on:
+  push:
+    paths: ['void-farlands/**', '.github/workflows/void-farlands.yml']
+  pull_request:
+    paths: ['void-farlands/**', '.github/workflows/void-farlands.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build production mod and test DSP
+        working-directory: void-farlands
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew build --no-daemon 2>&1 | tee /tmp/vf-build.log || {
+            python3 -c 'import pathlib; t=pathlib.Path("/tmp/vf-build.log").read_text()[-10000:]; print("::error::"+t.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))'
+            find build/test-results -name '*.xml' -exec head -c 5000 {} \;
+            exit 1
+          }
+      - name: Install vanilla protocol test client
+        run: npm ci --prefix scripts
+      - name: Real Fabric server and vanilla client integration
+        working-directory: void-farlands
+        run: |
+          set -o pipefail
+          python3 scripts/smoke_test.py 2>&1 | tee /tmp/vf-smoke.log || {
+            python3 -c 'import pathlib; t=pathlib.Path("/tmp/vf-smoke.log").read_text()[-11000:]; print("::error::"+t.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))'
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: void-farlands-1.21.11
+          path: |
+            void-farlands/build/libs/*.jar
+            void-farlands/build/reports/tests/test/**
+      - name: Publish production release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/arena/9862a7b7-mod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=void-farlands-v1.0.0-mc1.21.11
+          jar=void-farlands/build/libs/void-farlands-1.0.0+1.21.11.jar
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$jar" --clobber
+          else
+            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --title 'Void Farlands 1.0.0 — Minecraft 1.21.11' --notes-file void-farlands/README.md
+          fi

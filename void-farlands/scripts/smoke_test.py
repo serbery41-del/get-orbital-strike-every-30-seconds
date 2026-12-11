@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Disposable real 1.21.11 server + two unmodded protocol clients. No mock world APIs."""
+import pathlib, tempfile, subprocess, urllib.request, shutil, socket, threading, queue, time, json, re
+ROOT=pathlib.Path(__file__).resolve().parents[1]
+def download(url,path):
+    with urllib.request.urlopen(url,timeout=90) as r,open(path,'wb') as f: shutil.copyfileobj(r,f)
+def main():
+    with tempfile.TemporaryDirectory(prefix='voidfarlands-') as d:
+        path=pathlib.Path(d)
+        download('https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar',path/'installer.jar')
+        subprocess.run(['java','-jar','installer.jar','server','-mcversion','1.21.11','-loader','0.19.5','-downloadMinecraft'],cwd=path,check=True,timeout=240)
+        (path/'eula.txt').write_text('eula=true\n')
+        with socket.socket() as s: s.bind(('127.0.0.1',0)); port=s.getsockname()[1]
+        (path/'server.properties').write_text(f'online-mode=false\nserver-ip=127.0.0.1\nserver-port={port}\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\nallow-flight=true\npause-when-empty-seconds=-1\n')
+        (path/'mods').mkdir(); (path/'config').mkdir()
+        # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
+        (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False}))
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.0+1.21.11.jar',path/'mods')
+        download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
+        processes=[]
+        def launch(args):
+            p=subprocess.Popen(args,cwd=path,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+            processes.append(p); q=queue.Queue()
+            def collect():
+                for line in p.stdout: print(line,end='',flush=True); q.put(line)
+            threading.Thread(target=collect,daemon=True).start()
+            return p,q
+        def expect(q,text,timeout=90):
+            end=time.monotonic()+timeout
+            while time.monotonic()<end:
+                try: line=q.get(timeout=1)
+                except queue.Empty: continue
+                if text in line: return line
+            raise TimeoutError('Missing output: '+text)
+        server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
+        def cmd(s,text):
+            print('TEST COMMAND:',s,flush=True); server.stdin.write(s+'\n'); server.stdin.flush(); return expect(q,text)
+        try:
+            expect(q,'Done (',180)
+            bot,bq=launch(['node',str(ROOT/'scripts/vanilla_client.cjs'),str(port),'VoidTester'])
+            expect(bq,'VANILLA_CLIENT_READY')
+            helper,hq=launch(['node',str(ROOT/'scripts/vanilla_client.cjs'),str(port),'VoidObserver'])
+            expect(hq,'VANILLA_CLIENT_READY')
+            cmd('gamemode creative VoidTester','Set VoidTester')
+            cmd('effect give VoidTester minecraft:invisibility 60 0 true','Applied effect')
+            time.sleep(1)
+            helper.stdin.write('tab-check\n'); helper.stdin.flush()
+            expect(hq,'VANILLA_TAB_CHECK 2 1')
+            cmd('effect clear VoidTester','Removed')
+            time.sleep(0.5); helper.stdin.write('tab-check\n'); helper.stdin.flush(); expect(hq,'VANILLA_TAB_CHECK 2 2')
+            cmd('execute in minecraft:the_nether run forceload add 12500000 0','Marked')
+            time.sleep(3)
+            cmd('execute in minecraft:the_nether if block 12500004 128 4 minecraft:air run say ROOF_DISABLED_OK','ROOF_DISABLED_OK')
+            cmd('gamerule voidfarlands:unstable_generation true','true')
+            cmd('execute in minecraft:the_nether run forceload add 12500256 0','Marked')
+            time.sleep(4)
+            cmd('execute in minecraft:the_nether if block 12500260 128 4 minecraft:obsidian run say ROOF_ENABLED_OK','ROOF_ENABLED_OK')
+            cmd('execute in minecraft:the_nether run forceload add -12500256 0','Marked')
+            time.sleep(4)
+            cmd('execute in minecraft:the_nether if block -12500252 128 4 minecraft:obsidian run say NEGATIVE_ROOF_OK','NEGATIVE_ROOF_OK')
+            cmd('gamerule voidfarlands:unstable_generation false','false')
+            cmd('execute in minecraft:the_nether run forceload add 12500512 0','Marked')
+            time.sleep(3)
+            cmd('execute in minecraft:the_nether if block 12500516 128 4 minecraft:air run say ROOF_DISABLED_AGAIN_OK','ROOF_DISABLED_AGAIN_OK')
+            cmd('execute in voidfarlands:under_end run forceload add 0 0','Marked')
+            for i,name in enumerate(['void_sanctum','ruined_bridge','suspended_monolith','loot_vault']):
+                cmd(f'execute in voidfarlands:under_end run place template voidfarlands:{name} 0 {40+i*25} 0','Placed template')
+                cmd(f'execute in voidfarlands:under_end run place structure voidfarlands:{name} {64+i*64} 80 64','Placed structure')
+            cmd('loot give VoidTester loot voidfarlands:chests/farlands','Dropped')
+            cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
+            cmd('gamemode survival VoidTester','Set VoidTester')
+            cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
+            cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
+            expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
+            cmd('execute in voidfarlands:under_end if entity @a[name=VoidTester,y=179,dy=4] run say TRANSITION_OK','TRANSITION_OK')
+            health=cmd('data get entity VoidTester Health','has the following entity data')
+            match=re.search(r'data: ([\d.]+)f',health); assert match and 0<float(match.group(1))<=12,health
+            cmd('execute in voidfarlands:under_end if block 0 179 0 minecraft:end_stone run say PLATFORM_OK','PLATFORM_OK')
+            time.sleep(4)
+            assert bot.poll() is None and helper.poll() is None,'Vanilla client disconnected'
+            cmd('stop','Stopping the server'); server.wait(timeout=90)
+            # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
+            req=urllib.request.Request('https://api.modrinth.com/v2/project/simple-voice-chat/version',headers={'User-Agent':'VoidFarlands-CI/1.0'})
+            with urllib.request.urlopen(req,timeout=60) as r: versions=json.load(r)
+            version=next(v for v in versions if '1.21.11' in v['game_versions'] and 'fabric' in v['loaders'] and v['version_type']=='release')
+            file=next(f for f in version['files'] if f.get('primary'))
+            download(file['url'],path/'mods/voicechat.jar')
+            server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
+            expect(q,'Simple Voice Chat deep invisible voice integration loaded',180)
+            expect(q,'Done (',180)
+            vanilla,vq=launch(['node',str(ROOT/'scripts/vanilla_client.cjs'),str(port),'VoiceVanilla'])
+            expect(vq,'VANILLA_CLIENT_READY')
+            cmd('stop','Stopping the server'); server.wait(timeout=90)
+            print('REAL_SERVER_TESTS_PASSED: vanilla login, optional SVC, tab hide/restore, gated +/-12.5M roof, loot, Jigsaw/templates, 2-tick damaged transition.',flush=True)
+        finally:
+            for p in reversed(processes):
+                if p.poll() is None: p.kill(); p.wait()
+if __name__=='__main__': main()
