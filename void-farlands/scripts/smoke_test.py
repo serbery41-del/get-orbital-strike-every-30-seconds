@@ -75,7 +75,6 @@ def main():
             cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
             cmd('gamemode survival VoidTester','Set VoidTester')
             cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
-            cmd('effect clear VoidTester','Removed')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
             cmd('execute in voidfarlands:under_end if entity @a[name=VoidTester,y=179,dy=4] run say TRANSITION_OK','TRANSITION_OK')

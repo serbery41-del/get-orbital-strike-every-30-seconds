@@ -4,7 +4,7 @@
   "step": "surface_structures",
   "spawn_overrides": {},
   "start_pool": "voidfarlands:ruined_bridge",
-  "size": 0,
+  "size": 1,
   "start_height": {
     "absolute": 72
   },
