@@ -32,6 +32,16 @@ jobs:
             find build/test-results -name '*.xml' -exec head -c 5000 {} \;
             exit 1
           }
+      - name: Report voice DSP benchmark
+        working-directory: void-farlands
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib, xml.etree.ElementTree as ET
+          for p in pathlib.Path('build/test-results/test').glob('*.xml'):
+              for output in ET.parse(p).iter('system-out'):
+                  for line in (output.text or '').splitlines():
+                      if 'DSP_BENCHMARK' in line: print('::notice::'+line)
+          PYTHON
       - name: Install vanilla protocol test client
         run: npm ci --prefix scripts
       - name: Real Fabric server and vanilla client integration

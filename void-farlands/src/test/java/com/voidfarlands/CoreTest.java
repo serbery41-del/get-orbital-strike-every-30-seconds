@@ -9,14 +9,31 @@ class CoreTest {
             assertEquals(0.5-0.5*Math.cos(2*Math.PI*phase),DeepVoicePitch.weight(phase),2e-7);
         }
     }
+    @Test void optimizedMatchesOriginalAudio() {
+        var original=new LegacyPitchReference();
+        var optimized=new DeepVoicePitch();
+        var random=new java.util.Random(15);
+        for(int frame=0;frame<100;frame++) {
+            short[] pcm=new short[960];
+            for(int i=0;i<pcm.length;i++) pcm[i]=(short)random.nextInt();
+            short[] before=original.process(pcm,0.72),after=optimized.process(pcm,0.72);
+            for(int i=0;i<pcm.length;i++) assertTrue(Math.abs(before[i]-after[i])<=1);
+        }
+    }
     @Test void voiceFrameBenchmark() {
         short[] input=new short[960];
         for(int i=0;i<input.length;i++) input[i]=(short)(12000*Math.sin(i*0.1));
-        DeepVoicePitch pitch=new DeepVoicePitch();
-        for(int i=0;i<500;i++) pitch.process(input,0.72);
+        var original=new LegacyPitchReference();
+        var optimized=new DeepVoicePitch();
+        for(int i=0;i<2000;i++) { original.process(input,0.72); optimized.process(input,0.72); }
         long start=System.nanoTime();
-        for(int i=0;i<5000;i++) pitch.process(input,0.72);
-        System.out.println("DSP_BENCHMARK optimized 5000 voice frames ns="+(System.nanoTime()-start));
+        for(int i=0;i<10000;i++) original.process(input,0.72);
+        long oldTime=System.nanoTime()-start;
+        start=System.nanoTime();
+        for(int i=0;i<10000;i++) optimized.process(input,0.72);
+        long newTime=System.nanoTime()-start;
+        System.out.println("DSP_BENCHMARK 10000 frames: original_ns="+oldTime+" optimized_ns="+newTime);
+        // Informational, not a flaky wall-clock assertion; native Opus cost is not measured.
     }
     @Test void strictGate() {
         for(int bits=0;bits<16;bits++) {

@@ -157,6 +157,8 @@ public final class VoidFarlands implements ModInitializer {
             if (!p.isAlive() || ticks<2) return;
             BlockPos pos=new BlockPos(Math.clamp(p.blockPosition().getX(),-29_999_968,29_999_968),180,
                 Math.clamp(p.blockPosition().getZ(),-29_999_968,29_999_968));
+            if (Boolean.getBoolean("voidfarlands.diagnostics"))
+                LOG.info("UNDER_END_DESTINATION cold={}",!arrivalChunksLoaded(target,pos));
             List<CompletableFuture<?>> futures=new ArrayList<>(4);
             for(int cx=(pos.getX()-4)>>4;cx<=((pos.getX()+4)>>4);cx++)
                 for(int cz=(pos.getZ()-4)>>4;cz<=((pos.getZ()+4)>>4);cz++)

@@ -91,6 +91,19 @@ def main():
             cmd('execute in voidfarlands:under_end if block 0 179 0 minecraft:end_stone run say PLATFORM_OK','PLATFORM_OK')
             time.sleep(4)
             assert bot.poll() is None and helper.poll() is None,'Vanilla client disconnected'
+            # Destination is deliberately outside every preloaded region: exercise real async generation.
+            cmd('gamemode creative VoidTester','Set VoidTester')
+            cmd('execute in minecraft:the_end run tp VoidTester 8192 90 8192','Teleported VoidTester')
+            cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
+            time.sleep(1.5)
+            cmd('gamemode survival VoidTester','Set VoidTester')
+            cmd('execute in minecraft:the_end run tp VoidTester 8192 -1 8192','Teleported VoidTester')
+            for tick in (1,2):
+                expect(q,f'END_VOID_TICK VoidTester tick={tick} accepted=true')
+            expect(q,'UNDER_END_DESTINATION cold=true')
+            expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
+            cmd('execute as VoidTester at @s if dimension voidfarlands:under_end run say COLD_ARRIVAL_OK','COLD_ARRIVAL_OK')
+            cmd('execute in voidfarlands:under_end if block 8192 179 8192 minecraft:end_stone run say COLD_PLATFORM_OK','COLD_PLATFORM_OK')
             cmd('stop','Stopping the server'); server.wait(timeout=90)
             # Restart the same save with optional SVC installed: no hard dependency; vanilla stays welcome.
             req=urllib.request.Request('https://api.modrinth.com/v2/project/simple-voice-chat/version',headers={'User-Agent':'VoidFarlands-CI/1.0'})
