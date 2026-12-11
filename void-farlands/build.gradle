@@ -3,6 +3,7 @@ version = project.mod_version
 group = 'com.voidfarlands'
 base { archivesName = 'void-farlands' }
 repositories {
+    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
     mavenCentral()
     maven { url = 'https://maven.maxhenkel.de/repository/public' }
 }
