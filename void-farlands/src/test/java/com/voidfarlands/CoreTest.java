@@ -3,6 +3,21 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoreTest {
+    @Test void lookupPreservesCrossfade() {
+        for(int i=0;i<100_000;i++) {
+            double phase=i/100_000.0;
+            assertEquals(0.5-0.5*Math.cos(2*Math.PI*phase),DeepVoicePitch.weight(phase),2e-7);
+        }
+    }
+    @Test void voiceFrameBenchmark() {
+        short[] input=new short[960];
+        for(int i=0;i<input.length;i++) input[i]=(short)(12000*Math.sin(i*0.1));
+        DeepVoicePitch pitch=new DeepVoicePitch();
+        for(int i=0;i<500;i++) pitch.process(input,0.72);
+        long start=System.nanoTime();
+        for(int i=0;i<5000;i++) pitch.process(input,0.72);
+        System.out.println("DSP_BENCHMARK optimized 5000 voice frames ns="+(System.nanoTime()-start));
+    }
     @Test void strictGate() {
         for(int bits=0;bits<16;bits++) {
             assertEquals(bits==15,FarlandsGate.active((bits&1)!=0,(bits&2)!=0,(bits&4)!=0,(bits&8)!=0,12_500_000,0));

@@ -28,7 +28,9 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class VoidFarlands implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("VoidFarlands");
@@ -41,39 +43,56 @@ public final class VoidFarlands implements ModInitializer {
     private final Map<UUID,Boolean> listedState = new HashMap<>();
     private final Map<UUID,Integer> falling = new HashMap<>();
     private final Map<UUID,Long> cooldown = new HashMap<>();
-    private final ArrayDeque<Pending> pending = new ArrayDeque<>();
-    private record Pending(ServerLevel level, LevelChunk chunk) {}
+    private final ArrayDeque<RoofJob> pending = new ArrayDeque<>();
+    private final Map<UUID,Arrival> arrivals = new HashMap<>();
+    private int platformsThisTick;
+    private final Set<UUID> invisibleScratch=new HashSet<>();
+    private static final class RoofJob {
+        final ServerLevel level;
+        final int x,z;
+        final String template;
+        int layer;
+        RoofJob(ServerLevel level,int x,int z,String template) {
+            this.level=level; this.x=x; this.z=z; this.template=template;
+        }
+    }
+    private record Arrival(BlockPos pos,CompletableFuture<?> ready) {}
     public static Identifier id(String path) { return Identifier.fromNamespaceAndPath("voidfarlands",path); }
 
     @Override public void onInitialize() {
         CONFIG = ModConfig.load();
         ServerChunkEvents.CHUNK_GENERATE.register((world,chunk) -> {
-            if (gate(world,chunk.getPos().getMinBlockX(),chunk.getPos().getMinBlockZ())) pending.add(new Pending(world,chunk));
+            enqueueRoof(world,chunk);
         });
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerPlayConnectionEvents.DISCONNECT.register((handler,server) -> {
-            UUID id=handler.player.getUUID(); falling.remove(id); cooldown.remove(id); listedState.remove(id);
+            UUID id=handler.player.getUUID(); falling.remove(id); cooldown.remove(id); listedState.remove(id); arrivals.remove(id);
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity,source,amount) -> {
             if (!(entity instanceof ServerPlayer p) || !source.is(DamageTypes.FELL_OUT_OF_WORLD)) return true;
-            return cooldown.getOrDefault(p.getUUID(),0L) <= p.level().getGameTime();
+            return !arrivals.containsKey(p.getUUID()) && cooldown.getOrDefault(p.getUUID(),0L) <= p.level().getGameTime();
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            pending.clear(); listedState.clear(); falling.clear(); cooldown.clear(); INVISIBLE=Set.of();
+            pending.clear(); listedState.clear(); falling.clear(); cooldown.clear(); arrivals.clear(); INVISIBLE=Set.of();
         });
         LOG.info("Void Farlands ready. Vanilla clients supported. Enable /gamerule voidfarlands:unstable_generation true to activate distant Nether roof content.");
     }
     private static boolean gate(ServerLevel level,long x,long z) {
-        return FarlandsGate.active(CONFIG.requireUnstableGeneration,CONFIG.unstableGenerationEnabled,
-            level.getGameRules().get(UNSTABLE),level.dimension().equals(Level.NETHER),x,z);
+        // Almost all generated chunks are irrelevant: reject before querying game rules.
+        return level.dimension().equals(Level.NETHER) && FarlandsGate.far(x,z)
+            && CONFIG.requireUnstableGeneration && CONFIG.unstableGenerationEnabled
+            && level.getGameRules().get(UNSTABLE);
     }
     private void tick(MinecraftServer server) {
-        // Bounded world-edit budget, always re-check config/rule immediately before placement.
-        for (int i=0;i<2 && !pending.isEmpty();i++) {
-            Pending p=pending.removeFirst();
-            if (p.level.hasChunk(p.chunk.getPos().x,p.chunk.getPos().z)) decorate(p.level,p.chunk);
+        platformsThisTick=0;
+        // A layer contains at most 15*15 blocks. Never place entire towers in one tick.
+        long deadline=System.nanoTime()+(long)(CONFIG.roofBudgetMillis*1_000_000);
+        for (int i=0;i<CONFIG.roofLayersPerTick && !pending.isEmpty() && System.nanoTime()<deadline;i++) {
+            RoofJob job=pending.removeFirst();
+            if (placeRoofLayer(job)) pending.addLast(job);
         }
-        Set<UUID> invisible=new HashSet<>();
+        Set<UUID> invisible=invisibleScratch;
+        invisible.clear();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             UUID uuid=p.getUUID();
             boolean hidden=CONFIG.hideInvisibleFromTab && p.isInvisible();
@@ -82,21 +101,38 @@ public final class VoidFarlands implements ModInitializer {
             if (previous==null || previous!=hidden) {
                 server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,p));
             }
-            if (!p.isAlive() || p.isSpectator()) { falling.remove(uuid); continue; }
+            if (!p.isAlive() || p.isSpectator()) { falling.remove(uuid); arrivals.remove(uuid); continue; }
             transition(server,p);
-            if (CONFIG.anomaliesEnabled && p.getY()>=128 && p.tickCount%100==0 && gate(p.level(),p.blockPosition().getX(),p.blockPosition().getZ())) anomaly(p);
+            if (CONFIG.anomaliesEnabled && p.getY()>=128 && Math.floorMod(p.tickCount+p.getId(),200)==0 && gate(p.level(),p.blockPosition().getX(),p.blockPosition().getZ())) anomaly(p);
         }
-        INVISIBLE=Set.copyOf(invisible);
+        if (!invisible.equals(INVISIBLE)) INVISIBLE=Set.copyOf(invisible);
     }
-    private static void decorate(ServerLevel world,LevelChunk chunk) {
+    private void enqueueRoof(ServerLevel world,LevelChunk chunk) {
         int x=chunk.getPos().getMinBlockX(), z=chunk.getPos().getMinBlockZ();
         if (!gate(world,x,z) || Boolean.TRUE.equals(chunk.getAttached(GENERATED))) return;
-        chunk.setAttached(GENERATED,true);
         RandomSource random=RandomSource.create(world.getSeed() ^ ((long)x*341873128712L) ^ ((long)z*132897987541L));
-        if (random.nextInt(CONFIG.structureChance)!=0) return;
-        String name=random.nextInt(5)==0 ? "farlands_monolith" : "farlands_spire";
-        // Templates are at most 15x15 and anchored at +0, never access an adjacent unloaded chunk.
-        if (place(world,name,new BlockPos(x,128,z))) LOG.debug("Placed {} at {},128,{}",name,x,z);
+        // Roll before queueing: ordinary chunks consume no queue entries or attachment writes.
+        if (random.nextInt(CONFIG.structureChance)!=0 || pending.size()>=CONFIG.maxPendingRoofStructures) return;
+        pending.addLast(new RoofJob(world,x,z,random.nextInt(5)==0 ? "farlands_monolith" : "farlands_spire"));
+    }
+    private boolean placeRoofLayer(RoofJob job) {
+        if (!gate(job.level,job.x,job.z)) return false;
+        // Non-loading lookup: never retain a chunk or synchronously regenerate an unloaded one.
+        LevelChunk chunk=job.level.getChunkSource().getChunkNow(job.x>>4,job.z>>4);
+        if (chunk==null) return false;
+        if (job.layer==0) {
+            if (Boolean.TRUE.equals(chunk.getAttached(GENERATED))) return false;
+            chunk.setAttached(GENERATED,true);
+        }
+        var template=job.level.getStructureManager().get(id(job.template));
+        if (template.isEmpty()) return false;
+        int y=128+job.layer;
+        var settings=new StructurePlaceSettings().setIgnoreEntities(true).setKnownShape(true)
+            .setBoundingBox(new BoundingBox(job.x,y,job.z,job.x+14,y,job.z+14));
+        BlockPos origin=new BlockPos(job.x,128,job.z);
+        // All roof palettes are inert full cubes/chests: no neighbor-shape reconciliation needed.
+        template.get().placeInWorld(job.level,origin,origin,settings,job.level.random,2 | 16);
+        return ++job.layer<template.get().getSize().getY();
     }
     public static boolean place(ServerLevel world,String name,BlockPos pos) {
         var template=world.getStructureManager().get(id(name));
@@ -105,40 +141,75 @@ public final class VoidFarlands implements ModInitializer {
     }
     private void transition(MinecraftServer server,ServerPlayer p) {
         UUID uuid=p.getUUID(); long now=p.level().getGameTime();
-        if (!CONFIG.underEndEnabled || !p.level().dimension().equals(Level.END) || p.getY()>=0 || cooldown.getOrDefault(uuid,0L)>now) { falling.remove(uuid); return; }
+        if (!CONFIG.underEndEnabled || !p.level().dimension().equals(Level.END) || p.getY()>=0 || cooldown.getOrDefault(uuid,0L)>now) {
+            falling.remove(uuid); arrivals.remove(uuid); return;
+        }
         ServerLevel target=server.getLevel(UNDER_END);
         if (target==null) { LOG.error("Under-End dimension is unavailable; check datapacks"); return; }
-        int ticks=falling.merge(uuid,1,Integer::sum);
-        // Vanilla doesn't normally hurt at y=-1. Apply real void damage on each of two ticks.
-        // Four health per tick matches a vanilla void hit; fragile players may die normally.
-        p.invulnerableTime=0;
-        float before=p.getHealth();
-        boolean accepted=p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F);
-        LOG.info("END_VOID_TICK {} tick={} accepted={} healthBefore={} healthAfter={}",p.getName().getString(),ticks,accepted,before,p.getHealth());
-        if (!p.isAlive() || ticks<2) return;
-        BlockPos arrival=arrival(target,p.blockPosition().getX(),p.blockPosition().getZ());
+        Arrival request=arrivals.get(uuid);
+        if (request==null) {
+            int ticks=falling.merge(uuid,1,Integer::sum);
+            p.invulnerableTime=0;
+            float before=p.getHealth();
+            boolean accepted=p.hurtServer(p.level(),p.damageSources().fellOutOfWorld(),4.0F);
+            if (Boolean.getBoolean("voidfarlands.diagnostics"))
+                LOG.info("END_VOID_TICK {} tick={} accepted={} healthBefore={} healthAfter={}",p.getName().getString(),ticks,accepted,before,p.getHealth());
+            if (!p.isAlive() || ticks<2) return;
+            BlockPos pos=new BlockPos(Math.clamp(p.blockPosition().getX(),-29_999_968,29_999_968),180,
+                Math.clamp(p.blockPosition().getZ(),-29_999_968,29_999_968));
+            List<CompletableFuture<?>> futures=new ArrayList<>(4);
+            for(int cx=(pos.getX()-4)>>4;cx<=((pos.getX()+4)>>4);cx++)
+                for(int cz=(pos.getZ()-4)>>4;cz<=((pos.getZ()+4)>>4);cz++)
+                    futures.add(target.getChunkSource().getChunkFuture(cx,cz,ChunkStatus.FULL,true));
+            request=new Arrival(pos,CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)));
+            arrivals.put(uuid,request);
+        }
+        // Generating a destination must not block the server tick. Only poll, never join/get.
+        p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
+        if (request.ready().isCompletedExceptionally()) {
+            LOG.warn("Under-End chunk generation failed for {}; will retry",uuid);
+            arrivals.remove(uuid); return;
+        }
+        if (!request.ready().isDone() || platformsThisTick>=1 || !arrivalChunksLoaded(target,request.pos())) {
+            // Hold below the End while generation completes, with no additional void hits.
+            if (p.tickCount%10==0 || p.getY() < -8)
+                p.teleportTo(p.level(),p.getX(),-1,p.getZ(),Set.of(),p.getYRot(),p.getXRot(),true);
+            return;
+        }
+        platformsThisTick++;
+        BlockPos arrival=arrival(target,request.pos());
+        arrivals.remove(uuid);
         cooldown.put(uuid,now+CONFIG.transitionCooldownTicks);
         falling.remove(uuid);
         p.stopRiding(); p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
         p.teleportTo(target,arrival.getX()+0.5,arrival.getY(),arrival.getZ()+0.5,Set.of(),p.getYRot(),p.getXRot(),true);
         p.fallDistance=0; p.setDeltaMovement(Vec3.ZERO);
-        LOG.info("UNDER_END_TRANSITION {} after {} void ticks (conceptual offset -600)",p.getName().getString(),ticks);
+        LOG.debug("UNDER_END_TRANSITION {} after 2 void ticks (conceptual offset -600)",p.getName().getString());
+        if (Boolean.getBoolean("voidfarlands.diagnostics")) LOG.info("UNDER_END_TRANSITION {} after 2 void ticks",p.getName().getString());
     }
-    private static BlockPos arrival(ServerLevel world,int x,int z) {
-        // Personal 9x9 platform, built only at an empty high-altitude arrival site.
-        x=Math.clamp(x,-29_999_968,29_999_968); z=Math.clamp(z,-29_999_968,29_999_968);
-        BlockPos pos=new BlockPos(x,180,z);
-        // Generate all involved chunks first to avoid recursive worldgen while editing.
-        for(int cx=(x-4)>>4;cx<=((x+4)>>4);cx++) for(int cz=(z-4)>>4;cz<=((z+4)>>4);cz++) world.getChunk(cx,cz);
+    private static boolean arrivalChunksLoaded(ServerLevel world,BlockPos pos) {
+        for(int cx=(pos.getX()-4)>>4;cx<=((pos.getX()+4)>>4);cx++)
+            for(int cz=(pos.getZ()-4)>>4;cz<=((pos.getZ()+4)>>4);cz++)
+                if (world.getChunkSource().getChunkNow(cx,cz)==null) return false;
+        return true;
+    }
+    private static BlockPos arrival(ServerLevel world,BlockPos pos) {
+        // Only already-loaded chunks. Skip unchanged blocks, especially the 324 air cells.
+        BlockPos.MutableBlockPos cursor=new BlockPos.MutableBlockPos();
         for(int dx=-4;dx<=4;dx++) for(int dz=-4;dz<=4;dz++) {
-            world.setBlock(pos.offset(dx,-1,dz),(Math.abs(dx)==4||Math.abs(dz)==4 ? Blocks.OBSIDIAN : Blocks.END_STONE).defaultBlockState(),2);
-            for(int dy=0;dy<4;dy++) world.setBlock(pos.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),2);
+            cursor.setWithOffset(pos,dx,-1,dz);
+            var state=(Math.abs(dx)==4||Math.abs(dz)==4 ? Blocks.OBSIDIAN : Blocks.END_STONE).defaultBlockState();
+            if (world.getBlockState(cursor)!=state) world.setBlock(cursor,state,2 | 16);
+            for(int dy=0;dy<4;dy++) {
+                cursor.setWithOffset(pos,dx,dy,dz);
+                if (!world.getBlockState(cursor).isAir()) world.setBlock(cursor,Blocks.AIR.defaultBlockState(),2 | 16);
+            }
         }
         return pos;
     }
     private static void anomaly(ServerPlayer p) {
         ServerLevel world=p.level(); var r=world.random;
-        world.sendParticles(ParticleTypes.PORTAL,p.getX(),p.getY()+1,p.getZ(),36,1.4,1.2,1.4,0.15);
+        world.sendParticles(ParticleTypes.PORTAL,p.getX(),p.getY()+1,p.getZ(),12,1.4,1.2,1.4,0.15);
         if (r.nextInt(4)!=0) return;
         switch(r.nextInt(3)) {
             case 0 -> p.addEffect(new MobEffectInstance(MobEffects.LEVITATION,30,0));

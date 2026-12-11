@@ -26,6 +26,7 @@ public class TabListMixin {
         if (VoidFarlands.CONFIG==null || !VoidFarlands.CONFIG.hideInvisibleFromTab) return;
         Set<UUID> hidden=new HashSet<>();
         for(ServerPlayer p:players) if(p.isInvisible()) hidden.add(p.getUUID());
+        if(hidden.isEmpty()) return;
         entries=entries.stream().map(e -> hidden.contains(e.profileId()) ? new Entry(e.profileId(),e.profile(),false,e.latency(),e.gameMode(),e.displayName(),e.showHat(),e.listOrder(),e.chatSession()) : e).toList();
     }
 }

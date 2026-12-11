@@ -16,6 +16,9 @@ public final class ModConfig {
     public double invisibleVoicePitch = 0.72;
     public int transitionCooldownTicks = 60;
     public int structureChance = 9;
+    public int roofLayersPerTick = 2;
+    public double roofBudgetMillis = 2.0;
+    public int maxPendingRoofStructures = 256;
     public static ModConfig load() {
         Path path = FabricLoader.getInstance().getConfigDir().resolve("voidfarlands.json");
         Gson gson = new GsonBuilder().setPrettyPrinting().create();
@@ -26,6 +29,9 @@ public final class ModConfig {
                 c.invisibleVoicePitch = Double.isFinite(c.invisibleVoicePitch) ? Math.clamp(c.invisibleVoicePitch, 0.5, 1.0) : 0.72;
                 c.structureChance = Math.clamp(c.structureChance, 1, 1000);
                 c.transitionCooldownTicks = Math.clamp(c.transitionCooldownTicks, 20, 1200);
+                c.roofLayersPerTick = Math.clamp(c.roofLayersPerTick,1,8);
+                c.roofBudgetMillis = Double.isFinite(c.roofBudgetMillis) ? Math.clamp(c.roofBudgetMillis,0.1,5.0) : 2.0;
+                c.maxPendingRoofStructures = Math.clamp(c.maxPendingRoofStructures,8,1024);
                 return c;
             }
             ModConfig c = new ModConfig();

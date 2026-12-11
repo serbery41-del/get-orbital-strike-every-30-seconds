@@ -15,7 +15,7 @@ def main():
         (path/'mods').mkdir(); (path/'config').mkdir()
         # Supported config, not a privileged test-only gameplay path. Guaranteed candidate per chunk.
         (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':True,'structureChance':1,'anomaliesEnabled':False}))
-        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.0+1.21.11.jar',path/'mods')
+        shutil.copy2(ROOT/'build/libs/void-farlands-1.0.1+1.21.11.jar',path/'mods')
         download('https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.139.4+1.21.11/fabric-api-0.139.4+1.21.11.jar',path/'mods/fabric-api.jar')
         processes=[]
         def launch(args):
@@ -35,7 +35,7 @@ def main():
                 if text in line: return line
                 if any(error in line for error in ('That position is not loaded','Failed to place','Unknown or incomplete command','Incorrect argument')): raise AssertionError(line)
             raise TimeoutError('Missing output: '+text)
-        server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
+        server,q=launch(['java','-Dvoidfarlands.diagnostics=true','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
         def cmd(s,text):
             print('TEST COMMAND:',s,flush=True); server.stdin.write(s+'\n'); server.stdin.flush(); return expect(q,text)
         try:
@@ -99,7 +99,7 @@ def main():
             file=next(f for f in version['files'] if f.get('primary'))
             download(file['url'],path/'mods/voicechat.jar')
             (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':False,'structureChance':1,'anomaliesEnabled':False}))
-            server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
+            server,q=launch(['java','-Dvoidfarlands.diagnostics=true','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
             waiting={'Simple Voice Chat deep invisible voice integration loaded','Done ('}
             deadline=time.monotonic()+180
             while waiting and time.monotonic()<deadline:

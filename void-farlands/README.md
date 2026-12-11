@@ -2,10 +2,33 @@
 
 One **server-only** mod: unstable Nether roof farlands, the Under-End, and invisible-player stealth. Vanilla 1.21.11 clients can join. No custom blocks, items, entities, packet types, resource pack, or client installation for this mod.
 
+## 1.0.1 performance update
+
+Replace the old mod JAR (do not keep both) and restart. Existing saves and config files are supported; missing settings use the new defaults. Back up the world first.
+
+- Roof towers are placed one horizontal layer at a time, with a default limit of **2 layers (at most 450 template cells) per tick** and a **2 ms soft scheduling budget**. An individual world operation may exceed that budget; this is not a hard MSPT guarantee.
+- Only successful structure candidates enter a capped queue (**256** by default). Queued work stores coordinates rather than retaining chunk objects. Unloaded chunks are never synchronously regenerated for decorations. Queue overflow/unloading/disabling skips unfinished decoration rather than blocking the server; existing placed blocks remain.
+- Under-End destination chunks are requested asynchronously. After the two damage ticks, players are briefly held safely below the End with further void damage suppressed until arrival chunks are ready. No blocking future waits; at most one platform is prepared per tick, and unchanged platform/air blocks are skipped.
+- Anomaly particles reduced from 36 to 12 per pulse; checks are staggered by player, every 10 seconds instead of every 5.
+- Audio crossfade uses an interpolated lookup table instead of per-sample trigonometry. Voice codecs are reused between utterances and cleaned up after inactivity; failures back off instead of retrying native codec setup every packet.
+- Invisibility snapshots are published only when changed; avoid Tab-packet rewriting when nobody in a packet is invisible. Diagnostic hit logging is off by default.
+
+Optional settings in `config/voidfarlands.json` (old configs need not be deleted):
+
+```json
+{
+  "roofLayersPerTick": 2,
+  "roofBudgetMillis": 2.0,
+  "maxPendingRoofStructures": 256
+}
+```
+
+For slower servers use `roofLayersPerTick: 1`, `roofBudgetMillis: 1.0`; `anomaliesEnabled: false` also reduces effects. These settings cannot eliminate the cost of Minecraft generating brand-new terrain, other mods, or network/client lag. No measured overall TPS improvement is claimed without a profile of your server.
+
 ## Install
 
 - Minecraft **1.21.11**, Java **21**, Fabric Loader **0.18.1+** (tested with 0.19.5).
-- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.0.0+1.21.11.jar` in the **server's** `mods/` folder.
+- Install Fabric API **0.139.4+1.21.11** and `void-farlands-1.0.1+1.21.11.jar` in the **server's** `mods/` folder.
 - Optional: Simple Voice Chat for Fabric 1.21.11 on the server enables the deeper-voice integration. Speaking/listening players must install Simple Voice Chat on their clients, as usual. Vanilla players can still join, but do not have voice chat. This mod does not bundle SVC or require it to start. Set SVC `force_voice_chat=false` to keep vanilla access.
 - Back up your world first. Restart after installation/config changes. Keep the mod/datapack installed while players are in the custom dimension.
 
@@ -32,7 +55,7 @@ Existing chunks are not retroactively decorated. Disabling the config/rule stops
 
 `voidfarlands:under_end` is a real datapack dimension with a dark purple-black End sky, custom biome, vanilla End island noise terrain, and four native Jigsaw structure sets: void sanctums, ruined bridges, suspended monoliths, loot vaults. Separate NBT templates also support `/place template voidfarlands:<name>`. Rare vaults contain enchanted spears, books (including Lunge/Mending), diamonds, pearls and Netherite upgrade templates.
 
-The “600 blocks below” relationship is **conceptual**, not two physically stacked dimensions. Minecraft dimensions have independent coordinate systems; as requested, transition triggers at **End Y < 0**, not Y=-600. A falling, non-spectator player receives 4 health points of genuine void damage on each of **two consecutive server ticks**, then travels to a safe 9x9 obsidian/end-stone platform at Under-End Y=180. Low-health players can die from those hits. Fall distance and velocity are reset; a short void-only damage cooldown (default 60 ticks) prevents follow-up void hits without granting combat invulnerability. Creative mode retains its normal damage immunity.
+The “600 blocks below” relationship is **conceptual**, not two physically stacked dimensions. Minecraft dimensions have independent coordinate systems; as requested, transition triggers at **End Y < 0**, not Y=-600. A falling, non-spectator player receives 4 health points of genuine void damage on each of **two consecutive server ticks**, then (once destination chunks are ready) travels to a safe 9x9 obsidian/end-stone platform at Under-End Y=180. Low-health players can die from those hits. Fall distance and velocity are reset; a short void-only damage cooldown (default 60 ticks) prevents follow-up void hits without granting combat invulnerability. Creative mode retains its normal damage immunity.
 
 No automatic return loop: use ordinary server teleport commands to return (e.g. `/execute in minecraft:the_end run tp <player> 0 70 0`). `underEndEnabled` disables the transition; it does not remove the dimension.
 
