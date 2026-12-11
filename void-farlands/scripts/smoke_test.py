@@ -33,6 +33,7 @@ def main():
                     if server.poll() is not None: raise RuntimeError('Server exited waiting for '+text)
                     continue
                 if text in line: return line
+                if any(error in line for error in ('That position is not loaded','Failed to place','Unknown or incomplete command','Incorrect argument')): raise AssertionError(line)
             raise TimeoutError('Missing output: '+text)
         server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
         def cmd(s,text):
@@ -65,6 +66,8 @@ def main():
             time.sleep(3)
             cmd('execute in minecraft:the_nether if block 12500516 128 4 minecraft:air run say ROOF_DISABLED_AGAIN_OK','ROOF_DISABLED_AGAIN_OK')
             cmd('execute in voidfarlands:under_end run forceload add 0 0','Marked')
+            cmd('execute in voidfarlands:under_end run forceload add 48 48 288 96','Marked')
+            time.sleep(2)
             for i,name in enumerate(['void_sanctum','ruined_bridge','suspended_monolith','loot_vault']):
                 cmd(f'execute in voidfarlands:under_end run place template voidfarlands:{name} 0 {40+i*25} 0','Loaded template')
                 cmd(f'execute in voidfarlands:under_end run place structure voidfarlands:{name} {64+i*64} 80 64','Generated structure')
@@ -72,6 +75,7 @@ def main():
             cmd('loot give VoidTester loot voidfarlands:chests/void_vault','Dropped')
             cmd('gamemode survival VoidTester','Set VoidTester')
             cmd('effect give VoidTester minecraft:instant_health 1 10 true','Applied effect')
+            cmd('effect clear VoidTester','Removed')
             cmd('execute in minecraft:the_end run tp VoidTester 0 -1 0','Teleported VoidTester')
             expect(q,'UNDER_END_TRANSITION VoidTester after 2 void ticks')
             cmd('execute in voidfarlands:under_end if entity @a[name=VoidTester,y=179,dy=4] run say TRANSITION_OK','TRANSITION_OK')
@@ -89,8 +93,13 @@ def main():
             download(file['url'],path/'mods/voicechat.jar')
             (path/'config/voidfarlands.json').write_text(json.dumps({'requireUnstableGeneration':True,'unstableGenerationEnabled':False,'structureChance':1,'anomaliesEnabled':False}))
             server,q=launch(['java','-Xmx2G','-jar','fabric-server-launch.jar','nogui'])
-            expect(q,'Simple Voice Chat deep invisible voice integration loaded',180)
-            expect(q,'Done (',180)
+            waiting={'Simple Voice Chat deep invisible voice integration loaded','Done ('}
+            deadline=time.monotonic()+180
+            while waiting and time.monotonic()<deadline:
+                try: line=q.get(timeout=1)
+                except queue.Empty: continue
+                waiting={text for text in waiting if text not in line}
+            assert not waiting, 'SVC startup missing '+str(waiting)
             vanilla,vq=launch(['node',str(ROOT/'scripts/vanilla_client.cjs'),str(port),'VoiceVanilla'])
             expect(vq,'VANILLA_CLIENT_READY')
             cmd('gamerule voidfarlands:unstable_generation true','true')
