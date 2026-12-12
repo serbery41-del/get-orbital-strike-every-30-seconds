@@ -101,7 +101,7 @@ def build(model,pack,kits):
     # Documented VexBot APIs only; kit definitions are also installed in vexbot_kits/.
     setup=['vexbot settings advancedspawn true','vexbot settings autotarget false']
     for team in ['spoke_team','clown_team']:
-        setup += [f'vexbot team create {team}',f'vexbot team {team} settings targetplayers false',f'vexbot team {team} settings targetbots true',f'vexbot team {team} settings autotarget true',f'vexbot team {team} settings botleaveondeath true',f'vexbot team {team} settings enderpearl true',f'vexbot team {team} settings usebows true',f'vexbot team {team} settings usecobwebs true',f'vexbot team {team} settings elytramace true',f'vexbot team {team} settings pearlcatch true']
+        setup += [f'vexbot team create {team}',f'vexbot team {team} settings targetplayers false',f'vexbot team {team} settings targetbots true',f'vexbot team {team} settings autotarget true',f'vexbot team {team} settings botleaveondeath true',f'vexbot team {team} settings enderpearl true',f'vexbot team {team} settings usebows true',f'vexbot team {team} settings usecobwebs true',f'vexbot team {team} settings elytramace true',f'vexbot team {team} settings pearlcatch true',f'vexbot team {team} settings buildup true']
     setup += ['vexbot team spoke_team targets addteam clown_team','vexbot team clown_team targets addteam spoke_team']
     write('vex/setup',setup)
     cleanup=['schedule clear unstable_war:war/round','schedule clear unstable_war:war/spawn_support']
@@ -124,7 +124,7 @@ def build(model,pack,kits):
         lines=[f'execute unless entity @a[name={b}] if score #running uw_state matches 1.. run schedule function unstable_war:vex/equip_{i} 10t replace',f'execute unless entity @a[name={b}] run return 0',f'tag {b} add uw_bot']
         if i<2:lines += [f'execute as @a[name={b}] if score #{side}Kit uw_state matches {k["id"]} run function unstable_war:kits/{k["slug"]}' for k in kits.values()]
         else:lines += [f'execute as @a[name={b}] run function unstable_war:kits/'+('nullspokearmy' if spoke else 'lawsoliderhq_'+str((i-2)%4+2))]
-        lines += [f'vexbot team join {team} {b}']
+        lines += [f'effect give {b} minecraft:resistance 5 4 true',f'vexbot team join {team} {b}',f'vexbot goto {b} '+('-20 70 0 then attack UW_Clown' if spoke else '20 70 0 then attack UW_Spoke')]
         write('vex/equip_'+str(i),lines)
     write('war/tick',['execute if score #warm uw_state matches 1.. run scoreboard players remove #warm uw_state 1','execute if score #warm uw_state matches 0 unless entity @a[team=spoke_team] run function unstable_war:war/end_round','execute if score #warm uw_state matches 0 unless entity @a[team=clown_team] run function unstable_war:war/end_round'])
     # VexBot teams are independent of vanilla teams: membership tags are used below.

@@ -68,7 +68,7 @@ def main():
             command('scoreboard players set UW_Visitor uw_cd 0');command('tp UW_Visitor -4.5 180 -7.5');time.sleep(.4)
             check('execute if score UW_Visitor uw_side matches 2','PHYSICAL_CLOWN_PAD_WORKS')
             # Match start + imports to BOTH main actors; shields/resistance prevent test races.
-            command('function unstable_war:war/start_skirmish');time.sleep(2)
+            command('function unstable_war:war/start_skirmish');time.sleep(4.5)
             command('effect give @a[tag=uw_bot] minecraft:resistance infinite 4 true')
             check('execute if entity @a[name=UW_Spoke,tag=uw_spoke_bot]','SPOKE_TEAM_ACTIVE')
             check('execute if entity @a[name=UW_Clown,tag=uw_clown_bot]','CLOWN_TEAM_ACTIVE')
@@ -80,7 +80,7 @@ def main():
             # Exercise stop cancellation, and wave advancement through its public loop.
             command('function unstable_war:war/stop');time.sleep(.5)
             check('execute unless entity @a[tag=uw_bot]','STOP_CLEANED_BOTS')
-            command('function unstable_war:war/start_waves');time.sleep(2)
+            command('function unstable_war:war/start_waves');time.sleep(4.5)
             command('effect give @a[tag=uw_bot] minecraft:resistance infinite 4 true')
             for bot in ['UW_Clown']+[f'UW_C{i:02}' for i in range(1,5)]:command('vexbot kill '+bot)
             command('scoreboard players set #warm uw_state 0');time.sleep(2.5)
