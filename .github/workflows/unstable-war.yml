@@ -4,6 +4,11 @@ on:
     paths: ['.github/workflows/unstable-war.yml']
   workflow_dispatch:
     inputs:
+      publish_release:
+        description: Publish the verified world ZIP publicly on GitHub (only with owner approval)
+        required: false
+        default: false
+        type: boolean
       fixture_key:
         description: Ephemeral decryption key, read only from the runner event file and masked before use
         required: true
@@ -13,6 +18,8 @@ permissions:
 jobs:
   verify:
     if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -74,3 +81,20 @@ jobs:
             /tmp/war-results/server-verification.json
             /tmp/war-results/server.log
             /tmp/war-static/exports/static-verification.json
+      - name: Publish public GitHub download after successful verification
+        if: inputs.publish_release && github.ref == 'refs/heads/arena/9862a7b7-mod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PYTHON'
+          import zipfile
+          path='/tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip'
+          with zipfile.ZipFile(path,'a',zipfile.ZIP_DEFLATED) as z:
+              z.write('/tmp/war-results/server-verification.json','Reports/server-verification.json')
+          PYTHON
+          tag=spoke-vs-clown-war-v1.0.0-mc26.2
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" /tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip /tmp/war-results/server-verification.json /tmp/war-static/exports/static-verification.json --clobber
+          else
+            gh release create "$tag" /tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip /tmp/war-results/server-verification.json /tmp/war-static/exports/static-verification.json --target "$GITHUB_SHA" --title 'Spoke vs Clown War — Java 26.2' --notes-file unstable-war/README.md
+          fi
