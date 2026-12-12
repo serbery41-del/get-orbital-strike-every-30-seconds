@@ -1,5 +1,7 @@
 name: Spoke vs Clown War - real 26.2 verification
 on:
+  push:
+    paths: ['.github/workflows/unstable-war.yml']
   workflow_dispatch:
     inputs:
       fixture_key:
@@ -10,6 +12,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
