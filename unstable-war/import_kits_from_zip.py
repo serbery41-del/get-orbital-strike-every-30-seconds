@@ -83,7 +83,7 @@ def normalize_nested(value,path,notes):
 
 def spec(it):
     entries=[]
-    for k,v in it.get('components',{}).items():entries.append(k if k.startswith('!') else k+'='+v.snbt())
+    for k,v in it.get('components',{}).items():entries.append(k if k.startswith('!') else k+'='+v.snbt().replace('\n','\\n').replace('\r','\\r').replace('\t','\\t'))
     return str(it['id'])+('['+','.join(entries)+']' if entries else '')+' '+str(int(it['count']))
 def encode_item(it):
     b=io.BytesIO();n.File(it).write(b)
@@ -119,7 +119,8 @@ def run(archive,out,pack):
                 # Exact replacement: empty slots are explicitly cleared, including the echest.
                 commands=['execute unless entity @s[type=minecraft:player] run return 0']
                 for slot in [slot_name(i) for i in range(41)]+[slot_name(i,True) for i in range(27)]:commands.append('item replace entity @s '+slot+' with '+(spec(slots[slot]) if slot in slots else 'minecraft:air'))
-                folder=functions/'kits';folder.mkdir(exist_ok=True);(folder/(slug+'.mcfunction')).write_text('\n'.join(commands)+'\n')
+                folder=functions/'kits';folder.mkdir(exist_ok=True);assert all('\n' not in c and '\r' not in c for c in commands), 'Multiline function command'
+                (folder/(slug+'.mcfunction')).write_text('\n'.join(commands)+'\n')
                 native={}
                 for k,v in data.items():
                     if k=='ender':native[k]={s:encode_item(slots[slot_name(s,True)]) for s in v}

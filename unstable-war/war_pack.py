@@ -44,7 +44,8 @@ def build(model,pack,kits):
         if group:groups.append(group)
         batches+=len(groups)
         write(job+'/load',[f'forceload add {x} {z}',f'schedule function unstable_war:{job}/wait 1t replace'])
-        write(job+'/wait',[f'execute if loaded {x} 64 {z} run function unstable_war:{job}/step_0',f'execute unless loaded {x} 64 {z} run schedule function unstable_war:{job}/wait 1t replace'])
+        write(job+'/wait',[f'execute if loaded {x} 64 {z} run function unstable_war:{job}/clean',f'execute unless loaded {x} 64 {z} run schedule function unstable_war:{job}/wait 1t replace'])
+        write(job+'/clean',[f'kill @e[type=minecraft:{kind},x={x},y=-64,z={z},dx=15,dy=223,dz=15]' for kind in ['item','end_crystal','tnt','arrow','spectral_arrow','firework_rocket','wind_charge','ender_pearl','experience_orb']]+[f'function unstable_war:{job}/step_0'])
         for i,g in enumerate(groups):write(job+f'/step_{i}',g+[f'schedule function unstable_war:{job}/'+(f'step_{i+1}' if i+1<len(groups) else 'done')+' 1t replace'])
     for i,job in enumerate(jobs):
         cx,cz=map(int,job.split('/c')[1].split('_'));nxt=jobs[i+1]+'/load' if i+1<len(jobs) else 'reset/finish'
