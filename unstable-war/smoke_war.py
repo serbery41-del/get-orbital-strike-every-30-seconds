@@ -88,6 +88,14 @@ def main():
             command('function unstable_war:war/stop');time.sleep(.5)
             # Mutate all three war zones; mark lobby to prove reset excludes it.
             probes=[(-152,91,-64),(152,81,64),(0,69,0),(60,98,-14)]
+            from validate_world import chunks,read_chunk
+            expected={}
+            for chunk in chunks(extract/'Spoke_vs_Clown_War'):
+                matches=[p for p in probes if p[0]//16==int(chunk['xPos']) and p[2]//16==int(chunk['zPos'])]
+                if matches:
+                    blocks,palette=read_chunk(chunk)
+                    for x,y,z in matches:expected[(x,y,z)]=palette[int(blocks[y+64,z%16,x%16])]
+            assert len(expected)==len(probes)
             for x,y,z in probes:command(f'forceload add {x} {z}')
             time.sleep(.5)
             for x,y,z in probes:command(f'setblock {x} {y} {z} minecraft:diamond_block')
@@ -101,11 +109,11 @@ def main():
                 try:wait('FULL_RESET_COMPLETED',5);break
                 except TimeoutError:pass
             else:raise TimeoutError('Public map reset timed out')
-            command('tick sprint stop');command('tick freeze')
+            command('tick sprint stop')
             for x,y,z in probes:
                 command(f'forceload add {x} {z}');time.sleep(.2)
-                block='obsidian' if x==60 else 'reinforced_deepslate'
-                check(f'execute in minecraft:overworld if block {x} {y} {z} minecraft:{block}',f'RESTORED_{x}_{z}')
+                block=expected[(x,y,z)]
+                check(f'execute in minecraft:overworld if block {x} {y} {z} {block}',f'RESTORED_{x}_{z}')
             check('execute if block 20 180 0 minecraft:emerald_block','LOBBY_UNTOUCHED')
             check('execute in minecraft:overworld unless entity @e[type=minecraft:end_crystal,x=-256,y=-64,z=-256,dx=511,dy=223,dz=511]','CRYSTAL_CLEANUP_OK')
             assert not errors,errors[:30]

@@ -57,7 +57,7 @@ def build(model,pack,kits):
     for i,(name,(x,y,z,yaw,pitch)) in enumerate(DESTINATIONS.items(),1):
         request=['execute unless entity @s[type=minecraft:player] run return 0']
         if name!='to_lobby':request+=['execute if score #building uw_state matches 1 run return 0']
-        request += ['tag @s remove uw_combat','tag @s remove uw_pending','scoreboard players set @s uw_menu 0','scoreboard players set @s uw_cd 60',f'scoreboard players set @s uw_dest {i}','tag @s add uw_pending',f'execute in minecraft:overworld run forceload add {x-4} {z-4} {x+4} {z+4}',f'execute in minecraft:overworld if loaded {x} {y} {z} run function unstable_war:tp/arrive_{i}']
+        request += ['tag @s remove uw_combat','tag @s remove uw_pending','scoreboard players set @s uw_menu 0','scoreboard players set @s uw_cd 60',f'scoreboard players set @s uw_dest {i}','tag @s add uw_pending',f'execute in minecraft:overworld run forceload add {x-4} {z-4} {x+4} {z+4}','execute in minecraft:overworld '+''.join(f'if loaded {xx} {y} {zz} ' for xx,zz in [(x-3,z-3),(x+3,z-3),(x-3,z+3),(x+3,z+3)])+f'run function unstable_war:tp/arrive_{i}']
         write('tp/'+name,request)
         arrival=[f'execute in minecraft:overworld run fill {x-3} {y-1} {z-3} {x+3} {y-1} {z+3} minecraft:reinforced_deepslate',f'execute in minecraft:overworld run fill {x-2} {y} {z-2} {x+2} {y+3} {z+2} minecraft:air','effect give @s minecraft:slow_falling 3 0 true','effect give @s minecraft:resistance 3 4 true',f'execute in minecraft:overworld run tp @s {x+.5} {y} {z+.5} {yaw} {pitch}','scoreboard players set @s uw_dest 0','tag @s remove uw_pending','scoreboard players set @s uw_cd 60']
         if name=='to_lobby':arrival+=['tag @s remove uw_deployed']
@@ -69,8 +69,8 @@ def build(model,pack,kits):
     write('load',[f'scoreboard objectives add {obj} {kind}' for obj,kind in [('uw_state','dummy'),('uw_side','dummy'),('uw_kit','dummy'),('uw_cd','dummy'),('uw_dest','dummy'),('uw_restore','dummy'),('uw_deaths','deathCount'),('uw_menu','trigger'),('uw_pick','trigger'),('uw_page','trigger')]]+['scoreboard players add #building uw_state 0','scoreboard players add #running uw_state 0',f'execute unless score #spokeKit uw_state matches 1.. run scoreboard players set #spokeKit uw_state {kits["spoke"]["id"]}',f'execute unless score #clownKit uw_state matches 1.. run scoreboard players set #clownKit uw_state {kits["clownpierce"]["id"]}','vexbot settings advancedspawn true','vexbot settings autotarget false','vexbot settings silent true','vexbot settings stats false','vexbot settings botleaveondeath true','gamerule minecraft:spawn_mobs false','gamerule minecraft:random_tick_speed 0','gamerule minecraft:command_block_output false','setworldspawn 0 180 0','worldborder center 0 0','worldborder set 512'])
     write('player/init',['tag @s add uw_seen','scoreboard players set @s uw_side 1',f'scoreboard players set @s uw_kit {kits["spoke"]["id"]}','scoreboard players set @s uw_deaths 0','function unstable_war:tp/to_lobby','function unstable_war:ui/home'])
     tick=[f'scoreboard players enable {human} {o}' for o in ['uw_menu','uw_pick','uw_page']]
-    tick += [f'execute as {human} unless entity @s[tag=uw_seen] run function unstable_war:player/init','scoreboard players remove @a[scores={uw_cd=1..}] uw_cd 1',f'execute as {human} if score @s uw_deaths matches 1.. run function unstable_war:player/respawn']
-    for i,(name,(x,y,z,yaw,pitch)) in enumerate(DESTINATIONS.items(),1):tick += [f'execute as @a[tag=uw_pending,scores={{uw_dest={i}}}] in minecraft:overworld if loaded {x} {y} {z} run function unstable_war:tp/arrive_{i}']
+    tick += [f'execute as {human} unless entity @s[tag=uw_seen] run function unstable_war:player/init','scoreboard players remove @a[scores={uw_cd=1..}] uw_cd 1',f'execute as {human} if score @s uw_deaths matches 1.. unless entity @s[nbt={{Health:0.0f}}] run function unstable_war:player/respawn']
+    for i,(name,(x,y,z,yaw,pitch)) in enumerate(DESTINATIONS.items(),1):tick += [f'execute as @a[tag=uw_pending,scores={{uw_dest={i}}}] in minecraft:overworld '+''.join(f'if loaded {xx} {y} {zz} ' for xx,zz in [(x-3,z-3),(x+3,z-3),(x-3,z+3),(x+3,z+3)])+f'run function unstable_war:tp/arrive_{i}']
     actions={1:'ui/spoke',2:'ui/clown',3:'ui/kits_0',4:'ui/war',5:'player/deploy',6:'tp/to_arena_center',7:'tp/spectate_war',8:'reset_map',9:'tp/to_lobby',10:'war/start_duel',11:'war/start_skirmish',12:'war/start_waves',13:'war/stop'}
     for code,action in actions.items():tick += [f'execute as {human} if score @s uw_menu matches {code} run function unstable_war:action/{code}'];write('action/'+str(code),['scoreboard players set @s uw_menu 0','scoreboard players set @s uw_cd 60','function unstable_war:'+action])
     for x,z,label,mode in CONTROLS:
@@ -78,7 +78,7 @@ def build(model,pack,kits):
     for x,y,z in [(-144,92,-64),(144,82,64),(0,70,10)]:tick += [f'execute as {human} at @s if score @s uw_cd matches 0 if dimension minecraft:overworld if entity @s[x={x},y={y},z={z},dx=0,dy=1,dz=0] run function unstable_war:action/9']
     for kit in kits.values():
         sid=kit['id'];slug=kit['slug']
-        tick += [f'execute as {human} if score @s uw_pick matches {sid} if entity @s[y=179,dy=9] if dimension minecraft:overworld run function unstable_war:select/{slug}']
+        tick += [f'execute as {human} if score @s uw_pick matches {sid} if entity @s[x=-23,y=179,z=-19,dx=46,dy=9,dz=38] if dimension minecraft:overworld run function unstable_war:select/{slug}']
         select=['execute if score #building uw_state matches 1 run return 0',f'scoreboard players set @s uw_kit {sid}','scoreboard players set @s uw_pick 0','function unstable_war:kits/'+slug]
         if kit['side'] in ['spoke','clown']:select += [f'scoreboard players set @s uw_side {1 if kit["side"]=="spoke" else 2}',f'scoreboard players set #{kit["side"]}Kit uw_state {sid}']
         select += [tell([text('Equipped exact archive kit: '+kit['name'],'green')])];write('select/'+slug,select)
@@ -91,7 +91,7 @@ def build(model,pack,kits):
         write('ui/kits_'+str(page),lines)
         tick += [f'execute as {human} if score @s uw_page matches {page+1} run function unstable_war:ui/kits_{page}']
     tick += ['scoreboard players set @a[scores={uw_page=1..}] uw_page 0','execute if score #running uw_state matches 1.. run function unstable_war:war/tick']
-    write('tick',tick)
+    write('tick',tick+[f'execute if score #running uw_state matches 0 if entity @a[name={bot}] run vexbot kill {bot}' for bot in BOTS])
     write('player/respawn',['scoreboard players set @s uw_deaths 0','function unstable_war:tp/to_lobby'])
     write('ui/home',[tell([text('SPOKE vs CLOWN WAR\n','gold'),text('[SPOKE] ','aqua','/trigger uw_menu set 1'),text('[CLOWN] ','red','/trigger uw_menu set 2'),text('[KITS] ','yellow','/trigger uw_menu set 3'),text('[WAR MODES]','gold','/trigger uw_menu set 4')])])
     for side,i in [('spoke',1),('clown',2)]:write('ui/'+side,[f'scoreboard players set @s uw_side {i}',tell([text('Selected '+side.upper()+'. Choose a real kit; kit selection also sets that side\'s next hero loadout.','green')]),'function unstable_war:ui/kits_0'])
