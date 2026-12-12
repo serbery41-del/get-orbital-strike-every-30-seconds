@@ -60,16 +60,16 @@ def main():
                 command(f'forceload add {x} {z}');time.sleep(.3)
                 check(f'execute if block {x} {y} {z} minecraft:{block}',f'LANDMARK_{x}_{y}_{z}_OK')
                 command(f'forceload remove {x} {z}')
-            command('function unstable_sim:scenario/duel');time.sleep(10)
+            command('function unstable_sim:scenario/duel');time.sleep(3);command('tick freeze')
             check('execute if entity @a[name=US_Wemmbu]','WEMMBU_SPAWNED')
             check('execute if entity @a[name=US_Flame]','FLAME_SPAWNED')
             check('execute if items entity US_Wemmbu hotbar.0 minecraft:mace','WEMMBU_KIT_OK')
             check('execute if items entity US_Flame hotbar.1 minecraft:obsidian','FLAME_KIT_OK')
-            command('function unstable_sim:scenario/waves');time.sleep(16)
+            command('tick unfreeze');command('function unstable_sim:scenario/waves');time.sleep(11);command('tick freeze')
             command('execute store result score #law_count us_sim run execute if entity @a[tag=us_law]')
             command('scoreboard players get #law_count us_sim');count=wait('#law_count has ')
             number=int(re.search(r'has (\d+)',count).group(1));assert 30<=number<=40,count
-            command('function unstable_sim:scenario/stop');time.sleep(2)
+            command('function unstable_sim:scenario/stop');command('tick unfreeze');time.sleep(2)
             if not a.skip_reset:
                 # Change blocks in all zones and empty a crypt chest, then run the PUBLIC entry point.
                 probes=[(0,174,0,'glass'),(100,86,0,'obsidian'),(28,74,10,'sticky_piston'),(-12,45,16,'chest'),(176,67,-15,'beacon'),(-195,75,-110,'packed_ice'),(0,44,173,'netherrack')]

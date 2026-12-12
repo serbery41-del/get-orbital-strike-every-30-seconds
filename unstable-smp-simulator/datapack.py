@@ -78,7 +78,7 @@ def build(model,root):
             write(job+'/done',[f'forceload remove {cx*16} {cz*16}',f'schedule function unstable_sim:{nxt} 1t replace'])
     write('rebuild_all',['execute unless score #building us_sim matches 1 run function unstable_sim:reset/start'])
     capture=[f'execute as @a[gamemode={mode}] run scoreboard players set @s us_restore {i}' for i,mode in enumerate(['survival','creative','adventure','spectator'])]
-    write('reset/start',['function unstable_sim:scenario/stop','scoreboard players set #building us_sim 1']+capture+['gamemode spectator @a','tp @a 0 177 0','kill @e[tag=unstable_sim_preview]','schedule function unstable_sim:build_sector_1 1t replace'])
+    write('reset/start',['data remove storage unstable_sim:state reset_completed','function unstable_sim:scenario/stop','scoreboard players set #building us_sim 1']+capture+['gamemode spectator @a','tp @a 0 177 0','kill @e[tag=unstable_sim_preview]','schedule function unstable_sim:build_sector_1 1t replace'])
     write('reset/finish',['function unstable_sim:lobby/previews','scoreboard players set #building us_sim 0','tp @a 0 176 0']+[f'gamemode {mode} @a[scores={{us_restore={i}}}]' for i,mode in enumerate(['survival','creative','adventure','spectator'])]+['data modify storage unstable_sim:state reset_completed set value 1b'])
     previews=['kill @e[tag=unstable_sim_preview]']
     for x,y,z,kind in model.previews:
@@ -102,7 +102,7 @@ def build(model,root):
 
 def vex(write):
     # Commands follow the publisher's 3.x reference. No nonexistent /vexbot ai or kit aliases.
-    write('vex/init',['vexbot settings advancedspawn true','vexbot settings stats false','vexbot settings silent true','vexbot settings botleaveondeath true','vexbot settings botadvancements false','vexbot settings botspawnmobs false'])
+    write('vex/init',['vexbot settings advancedspawn true','vexbot settings stats false','vexbot settings silent true','vexbot settings autotarget false','vexbot settings botleaveondeath true','vexbot settings botadvancements false','vexbot settings botspawnmobs false'])
     teams=['US_Wemmbu','US_Flame','US_Wraith','US_LawBridge','US_LawSea']
     settings={'US_Wemmbu':{'pearlcatch':True,'elytramace':True,'elytraglide':True,'usecobwebs':True,'enderpearl':True,'retreat':False},'US_Flame':{'usebows':True,'offhand':'totem','usepotions':True,'enderpearl':True,'usecobwebs':False},'US_Wraith':{'riptideanywhere':False,'retreat':True,'usepotions':True,'speednojump':True},'US_LawBridge':{'buildup':True,'chasespread':True,'usebows':True,'bridgemode':'ninja'},'US_LawSea':{'buildup':True,'chasespread':True,'usebows':True,'bridgemode':'ninja'}}
     setup=['function unstable_sim:vex/init']
