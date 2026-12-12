@@ -1,0 +1,58 @@
+name: Unstable SMP simulator 26.2
+on:
+  push:
+    paths: ['unstable-smp-simulator/**', '.github/workflows/unstable-simulator.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Generate full map, standalone datapack, schematic and ZIP
+        working-directory: unstable-smp-simulator
+        run: |
+          pip install -r requirements.txt
+          python generate_unstable_map.py --output .
+          python validate_world.py --output .
+      - name: Real Fabric 26.2 and VexBot test, including public full reset
+        working-directory: unstable-smp-simulator
+        run: |
+          set -o pipefail
+          python smoke_server.py --output . 2>&1 | tee /tmp/unstable-smoke.log || {
+            python - <<'PY'
+          from pathlib import Path
+          text=Path('/tmp/unstable-smoke.log').read_text()
+          bad=[line for line in text.splitlines() if any(k in line for k in ['Failed to load function','Couldn\'t parse','Unknown or incomplete','Incorrect argument','Exception','Traceback','Error'])]
+          report='\n'.join(bad[:40])+'\nTAIL:\n'+text[-18000:]
+          for i in range(0,len(report),3000): print('::error::'+report[i:i+3000].replace('%','%25').replace('\n','%0A').replace('\r','%0D'))
+          PY
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unstable-SMP-26.2-world-and-toolkit
+          path: |
+            unstable-smp-simulator/exports/*.zip
+            unstable-smp-simulator/exports/*.json
+            unstable-smp-simulator/exports/*.png
+      - name: Publish verified world ZIP
+        if: github.ref == 'refs/heads/arena/9862a7b7-mod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=unstable-smp-v1.0.0-mc26.2
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" unstable-smp-simulator/exports/Unstable_SMP_Simulator_26.2.zip unstable-smp-simulator/exports/server-verification.json unstable-smp-simulator/exports/static-verification.json --clobber
+          else
+            gh release create "$tag" unstable-smp-simulator/exports/Unstable_SMP_Simulator_26.2.zip unstable-smp-simulator/exports/server-verification.json unstable-smp-simulator/exports/static-verification.json --target "$GITHUB_SHA" --title 'Unstable SMP original six-zone simulator — Java 26.2' --notes-file unstable-smp-simulator/README.md
+          fi
