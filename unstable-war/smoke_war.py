@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Disposable real Fabric26.2 + VexBot test of the GENERATED bundle, not a mock."""
-import argparse,json,pathlib,queue,shutil,subprocess,tempfile,threading,time,zipfile,sys
+import argparse,json,pathlib,queue,shutil,subprocess,tempfile,threading,time,zipfile,sys,hashlib,os
 from war_model import DESTINATIONS
 from war_pack import BOTS
 from smoke_server import download,mod
@@ -67,6 +67,10 @@ def main():
             command('execute as UW_Visitor run function unstable_war:tp/to_lobby');time.sleep(.4)
             command('scoreboard players set UW_Visitor uw_cd 0');command('tp UW_Visitor -4.5 180 -7.5');time.sleep(.4)
             check('execute if score UW_Visitor uw_side matches 2','PHYSICAL_CLOWN_PAD_WORKS')
+            command('scoreboard players set UW_Visitor uw_cd 0')
+            command('setblock -13 180 -11 minecraft:stone_button[face=floor,facing=north,powered=true]')
+            command('tp UW_Visitor -12.5 180 -10.5');time.sleep(.3)
+            check('execute if score UW_Visitor uw_side matches 1','PHYSICAL_SPOKE_BUTTON_WORKS')
             # Match start + imports to BOTH main actors; shields/resistance prevent test races.
             command('function unstable_war:war/start_skirmish');time.sleep(4.5)
             command('effect give @a[tag=uw_bot] minecraft:resistance infinite 4 true')
@@ -116,9 +120,16 @@ def main():
                 check(f'execute in minecraft:overworld if block {x} {y} {z} {block}',f'RESTORED_{x}_{z}')
             check('execute if block 20 180 0 minecraft:emerald_block','LOBBY_UNTOUCHED')
             check('execute in minecraft:overworld unless entity @e[type=minecraft:end_crystal,x=-256,y=-64,z=-256,dx=511,dy=223,dz=511]','CRYSTAL_CLEANUP_OK')
+            check('execute in minecraft:overworld unless entity @e[type=minecraft:item,x=-256,y=-64,z=-256,dx=511,dy=223,dz=511]','DROPPED_ITEM_CLEANUP_OK')
             assert not errors,errors[:30]
             command('tick unfreeze');command('stop');wait('Stopping the server');server.wait(timeout=120)
             result={'status':'passed','minecraft':'26.2','dependencies':versions,'all_functions_compiled':True,'real_archive_kits':161,'native_vexbot_givekit':True,'exact_components_shulkers_armor_offhand_echest':True,'all_tp_entrypoints_safe':True,'kit_triggers_and_physical_pad':True,'both_teams_and_10_bots':True,'wave_two_and_cleanup':True,'full_reset':True,'lobby_preserved':True,'errors':errors,'limitations':'No in-client visual test; no guarantee of every external custom item power or AI combat maneuver.'}
+            digest=hashlib.sha256()
+            tree=extract/'Spoke_vs_Clown_War/datapacks/unstable_war_26_2'
+            for f in sorted(tree.rglob('*')):
+                if f.is_file():digest.update(f.relative_to(tree).as_posix().encode()+b'\0'+f.read_bytes())
+            result.update({'datapack_sha256':digest.hexdigest(),'source_commit':os.environ.get('GITHUB_SHA'),'source_archive_sha256':hashlib.sha256((extract/'Toolkit/KIts.zip').read_bytes()).hexdigest(),'physical_button':True})
+            print('::notice::WAR_VERIFICATION '+json.dumps(result),flush=True)
             (a.output/'server-verification.json').write_text(json.dumps(result,indent=2)+'\n');print('WAR_REAL_SERVER_VERIFIED',json.dumps(result),flush=True)
         finally:
             (a.output/'server.log').write_text(''.join(log))

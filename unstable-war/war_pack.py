@@ -74,6 +74,8 @@ def build(model,pack,kits):
     actions={1:'ui/spoke',2:'ui/clown',3:'ui/kits_0',4:'ui/war',5:'player/deploy',6:'tp/to_arena_center',7:'tp/spectate_war',8:'reset_map',9:'tp/to_lobby',10:'war/start_duel',11:'war/start_skirmish',12:'war/start_waves',13:'war/stop'}
     for code,action in actions.items():tick += [f'execute as {human} if score @s uw_menu matches {code} run function unstable_war:action/{code}'];write('action/'+str(code),['scoreboard players set @s uw_menu 0','scoreboard players set @s uw_cd 60','function unstable_war:'+action])
     for x,z,label,mode in CONTROLS:
+        nearby=human[:-1]+',distance=..5,limit=1,sort=nearest]'
+        tick += [f'execute in minecraft:overworld positioned {x+2} 180 {z} if block ~ ~ ~ minecraft:stone_button[powered=true] as {nearby} if score @s uw_cd matches 0 run function unstable_war:action/{mode}']
         tick += [f'execute as {human} at @s if score @s uw_cd matches 0 if dimension minecraft:overworld if entity @s[x={x-1},y=180,z={z+2},dx=2,dy=1,dz=2] run function unstable_war:action/{mode}']
     for x,y,z in [(-144,92,-64),(144,82,64),(0,70,10)]:tick += [f'execute as {human} at @s if score @s uw_cd matches 0 if dimension minecraft:overworld if entity @s[x={x},y={y},z={z},dx=0,dy=1,dz=0] run function unstable_war:action/9']
     for kit in kits.values():

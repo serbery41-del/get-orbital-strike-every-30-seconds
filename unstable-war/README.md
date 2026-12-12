@@ -12,7 +12,7 @@ No mod JARs are bundled. Do not use Carpet or HeroBot.
 2. Extract `vexbot_kits/*.json` into the **instance/server root** `vexbot_kits/`, not the
    world's datapacks folder. Restart VexBot/server so its kit cache loads them.
 3. Open the world. The enclosed protected lobby is at **0.5 180 0.5**.
-4. Click the signs or stand on their **gold pads**. Chat menus are clickable. Imported
+4. Click the signs, press their floor buttons, or stand on their **gold pads**. Chat menus are clickable. Imported
    kit names preserve archive spelling, including `clownpeirce` and `SpokeIsHeret`.
 
 **Kit selection replaces inventory, armor, offhand AND ender chest.** Back up your
@@ -57,7 +57,7 @@ stepped launch ramps. East/south: Clown's crimson/blackstone siege bastion, thic
 wide breach gate, staging courtyard and cover. The land between has broken ruins,
 obsidian cover, irregular craters, water/trident trenches, cobweb lanes, accessible mace
 drop towers and three advance routes. Each side has safe deployment and return pads.
-Lobby has protected floor/roof, enclosed glass walls, signs and matching gold trigger pads.
+Lobby has reinforced floor/roof, enclosed glass walls, signs, debounced buttons and matching gold trigger pads.
 
 ## Real kit importer — no guessed stats
 
@@ -123,3 +123,16 @@ See `VERIFICATION.md` and the shipped reports. Static checks are not an in-game 
 A successful real-server report verifies compilation, actual kit item application, native
 VexBot kit loading, both teams, all teleport entrypoints, selectors and full arena reset.
 It does not verify every external mod power, AI tactic or graphical appearance in-client.
+
+### Re-running CI with a supplied archive
+
+The CI fixture is encrypted rather than publishing the supplied archive as plaintext in
+Git. Its ephemeral decryption key is not stored in this repository. For a future run,
+re-encrypt your local `KIts.zip` to `test-fixtures/kits.enc` with `openssl enc
+-aes-256-cbc -salt -pbkdf2 -pass file:YOUR_LOCAL_KEY_FILE`, commit that ciphertext, and
+dispatch the war workflow on your branch with the corresponding `fixture_key`. The
+runner masks the key before use. Local generation needs only the original ZIP, no key.
+
+For a command block use `execute as @p run function unstable_war:tp/to_lobby` (or another
+TP function); console/command-block executors are not players, so bare `@s` is rejected
+instead of teleporting an arbitrary nearest player.

@@ -31,12 +31,15 @@ def main():
             assert all(int(model.a[yy+64,z+256,x+256])==0 for yy in range(y,y+3)),name
     here=Path(__file__).parent
     shutil.copy2(here/'README.md',world/'README-FIRST.txt')
+    from validate_war import validate
+    validate(base,a.kits)
     target=exports/'Spoke_vs_Clown_War_26.2.zip'
     with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for folder,prefix in [(world,'Spoke_vs_Clown_War'),(base/'imported/vexbot_kits','vexbot_kits')]:
             for file in folder.rglob('*'):
                 if file.is_file():z.write(file,Path(prefix)/file.relative_to(folder))
         for name in ['import-report.json','kit-catalogue.json']:z.write(base/'imported'/name,Path('Reports')/name)
+        z.write(exports/'static-verification.json','Reports/static-verification.json')
         for folder in [here,here.parent/'unstable-smp-simulator']:
             for f in folder.glob('*.py'):z.write(f,Path('Toolkit')/folder.name/f.name)
         for f in here.glob('*.md'):z.write(f,Path('Toolkit/unstable-war')/f.name)

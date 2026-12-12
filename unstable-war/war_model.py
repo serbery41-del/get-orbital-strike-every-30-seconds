@@ -59,6 +59,7 @@ class WarMap(Map):
         for x,z,label,mode in CONTROLS:
             self.box(x-2,179,z-2,x+2,179,z+2,'cyan_concrete' if mode in [1,3,5] else 'red_concrete')
             self.put(x,180,z,'oak_sign[rotation=0,waterlogged=false]');self.signs[(x,180,z)]=(label,mode)
+            self.put(x+2,180,z,'stone_button[face=floor,facing=north,powered=false]')
             # Standing on the pad behind the sign performs the same action.
             self.put(x,179,z+3,'gold_block')
         # Dedicated return pads at both bases and center, with warp signs.

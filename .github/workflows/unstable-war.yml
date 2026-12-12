@@ -25,7 +25,9 @@ jobs:
           distribution: temurin
           java-version: '25'
       - name: Install build requirements
-        run: pip install -r unstable-war/requirements.txt
+        run: |
+          pip install -r unstable-war/requirements.txt
+          python unstable-war/test_importer.py
       - name: Decrypt supplied kit fixture without printing it
         run: |
           python - <<'PYTHON'
