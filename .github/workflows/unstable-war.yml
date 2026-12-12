@@ -2,8 +2,8 @@ name: Spoke vs Clown War - real 26.2 verification
 on:
   workflow_dispatch:
     inputs:
-      bundle_tag:
-        description: Private draft release containing the generated test bundle
+      fixture_key:
+        description: Ephemeral decryption key, read only from the runner event file and masked before use
         required: true
         type: string
 permissions:
@@ -23,13 +23,20 @@ jobs:
           java-version: '25'
       - name: Install build requirements
         run: pip install -r unstable-war/requirements.txt
-      - name: Fetch private generated bundle (no publishing of source kits)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUNDLE_TAG: ${{ inputs.bundle_tag }}
+      - name: Decrypt supplied kit fixture without printing it
+        run: |
+          python - <<'PYTHON'
+          import json,os,subprocess
+          key=json.load(open(os.environ['GITHUB_EVENT_PATH']))['inputs']['fixture_key']
+          print('::add-mask::'+key,flush=True)
+          env=dict(os.environ,WAR_KIT_KEY=key)
+          subprocess.run(['openssl','enc','-d','-aes-256-cbc','-pbkdf2','-in','unstable-war/test-fixtures/kits.enc','-out','/tmp/KIts.zip','-pass','env:WAR_KIT_KEY'],env=env,check=True)
+          PYTHON
+      - name: Generate full world and import the actual archive
         run: |
           mkdir -p /tmp/war-bundle
-          gh release download "$BUNDLE_TAG" --pattern 'Spoke_vs_Clown_War_26.2.zip' --dir /tmp/war-bundle
+          python unstable-war/build_war.py --kits /tmp/KIts.zip --output /tmp/war-generated
+          cp /tmp/war-generated/exports/Spoke_vs_Clown_War_26.2.zip /tmp/war-bundle/
       - name: Static full-world reset and source-kit equivalence
         run: |
           python - <<'PY'
