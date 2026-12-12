@@ -77,7 +77,7 @@ def world(model,path):
             maps={k:packed(floor if k=='OCEAN_FLOOR' else surface,9) for k in ['WORLD_SURFACE','OCEAN_FLOOR','MOTION_BLOCKING','MOTION_BLOCKING_NO_LEAVES']}
             root=n.Compound({'DataVersion':n.Int(DATA_VERSION),'xPos':n.Int(cx),'zPos':n.Int(cz),'yPos':n.Int(-4),'Status':n.String('minecraft:full'),'LastUpdate':n.Long(0),'InhabitedTime':n.Long(0),'isLightOn':n.Byte(0),'sections':n.List[n.Compound](sections),'Heightmaps':n.Compound(maps),'block_entities':n.List[n.Compound](block_entities(model,cx,cz)),'block_ticks':n.List[n.Compound](),'fluid_ticks':n.List[n.Compound](),'PostProcessing':n.List[n.List[n.Short]]([n.List[n.Short]() for _ in range(24)]),'structures':n.Compound({'References':n.Compound(),'starts':n.Compound()})})
             key=(cx//32,cz//32)
-            if key not in regions:regions[key]=Region(path/'region'/f'r.{key[0]}.{key[1]}.mca')
+            if key not in regions:regions[key]=Region(path/'dimensions/minecraft/overworld/region'/f'r.{key[0]}.{key[1]}.mca')
             regions[key].add(cx,cz,binary(root))
         if cz%4==0:print('World chunks:',(cz+17)*32,flush=True)
     for r in regions.values():r.save()
@@ -85,8 +85,15 @@ def world(model,path):
         'minecraft:overworld':{'type':'minecraft:overworld','generator':{'type':'minecraft:flat','settings':{'biome':'minecraft:deep_ocean','features':False,'lakes':False,'structure_overrides':[],'layers':[{'block':'minecraft:bedrock','height':1},{'block':'minecraft:stone','height':96},{'block':'minecraft:gravel','height':3},{'block':'minecraft:water','height':27}]}}},
         'minecraft:the_nether':{'type':'minecraft:the_nether','generator':{'type':'minecraft:noise','settings':'minecraft:nether','biome_source':{'type':'minecraft:multi_noise','preset':'minecraft:nether'}}},
         'minecraft:the_end':{'type':'minecraft:the_end','generator':{'type':'minecraft:noise','settings':'minecraft:end','biome_source':{'type':'minecraft:the_end'}}}}
-    data={'DataVersion':DATA_VERSION,'version':19133,'Version':{'Id':DATA_VERSION,'Name':'26.2','Series':'main','Snapshot':False},'LevelName':'Unstable SMP Simulator','GameType':1,'allowCommands':True,'hardcore':False,'Difficulty':2,'initialized':True,'SpawnX':0,'SpawnY':176,'SpawnZ':0,'SpawnAngle':180.0,'Time':0,'DayTime':6000,'LastPlayed':int(time.time()*1000),'WorldGenSettings':{'seed':2622026,'generate_features':False,'bonus_chest':False,'dimensions':dimensions},'DataPacks':{'Enabled':['vanilla','file/unstable_sim_26_2'],'Disabled':[]},'enabled_features':['minecraft:vanilla'],'WasModded':True,'BorderCenterX':0.0,'BorderCenterZ':0.0,'BorderSize':512.0,'clearWeatherTime':0,'raining':False,'thundering':False}
-    n.File({'Data':tag(data)},gzipped=True).save(path/'level.dat')
+    # 26.1+ split metadata and dimension storage. Legacy WorldGenSettings in level.dat
+    # is NOT read by 26.2 and causes "Overworld settings missing" at startup.
+    data=tag({'DataVersion':DATA_VERSION,'version':19133,'Version':{'Id':DATA_VERSION,'Name':'26.2','Series':'main','Snapshot':False},'LevelName':'Unstable SMP Simulator','GameType':1,'allowCommands':True,'difficulty_settings':{'difficulty':'normal','hardcore':False,'locked':False},'initialized':True,'Time':0,'LastPlayed':int(time.time()*1000),'DataPacks':{'Enabled':['vanilla','file/unstable_sim_26_2'],'Disabled':[]},'WasModded':True})
+    data['Time']=n.Long(0)
+    data['spawn']=n.Compound({'pos':n.IntArray([0,176,0]),'pitch':n.Float(0),'yaw':n.Float(180),'dimension':n.String('minecraft:overworld')})
+    n.File({'Data':data},gzipped=True).save(path/'level.dat')
+    saved=path/'data/minecraft';saved.mkdir(parents=True,exist_ok=True)
+    generation=tag({'bonus_chest':False,'seed':2622026,'generate_structures':False,'dimensions':dimensions});generation['seed']=n.Long(2622026)
+    n.File({'data':generation,'DataVersion':n.Int(DATA_VERSION)},gzipped=True).save(saved/'world_gen_settings.dat')
     entities(model,path)
 def entities(model,path):
     regions={}
@@ -99,7 +106,7 @@ def entities(model,path):
     files={}
     for(cx,cz),es in regions.items():
         key=(cx//32,cz//32)
-        if key not in files:files[key]=Region(path/'entities'/f'r.{key[0]}.{key[1]}.mca')
+        if key not in files:files[key]=Region(path/'dimensions/minecraft/overworld/entities'/f'r.{key[0]}.{key[1]}.mca')
         files[key].add(cx,cz,binary(n.Compound({'DataVersion':n.Int(DATA_VERSION),'Position':n.IntArray([cx,cz]),'Entities':n.List[n.Compound](es)})))
     for r in files.values():r.save()
 def schematic(model,path):

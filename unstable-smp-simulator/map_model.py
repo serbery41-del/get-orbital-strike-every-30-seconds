@@ -165,8 +165,17 @@ class Map:
             self.box(x,87,9,x+3,112,12,'obsidian');self.box(x-3,113,5,x+7,113,15,'crying_obsidian')
             self.box(x+1,87,8,x+1,112,8,'ladder[facing=north,waterlogged=false]')
     def outpost(self):
-        self.box(151,36,-85,235,65,85,'stone');self.box(151,66,-85,235,67,85,'quartz_bricks')
+        for z in range(-88,89):
+            for x in range(148,239):
+                if ((x-193)/45)**2+(z/90)**2>1+.045*math.sin(z*.29):continue
+                self.box(x,36,z,x,65,z,'stone_bricks');self.box(x,66,z,x,67,z,'quartz_bricks')
+        for x in (159,226):
+            for z in (-72,72):
+                for y in range(36,68):self.disk(x,y,z,8,'stone_bricks' if y<66 else 'quartz_bricks')
         self.hollow(164,68,-38,218,81,38,'quartz_bricks');self.box(182,68,-39,198,75,-37,'air');self.box(164,68,-6,165,74,6,'air')
+        self.box(173,81,-25,209,81,25,'air')
+        for x in (174,208):
+            for z in (-25,25):self.box(x,68,z,x,80,z,'quartz_pillar[axis=y]')
         self.box(165,73,-37,217,73,-37,'gold_block');self.box(165,73,37,217,73,37,'gold_block')
         for x in (159,226):
             for z in (-72,72):self.tower(x,z,68,23,5,'quartz_bricks')
@@ -186,13 +195,13 @@ class Map:
         for z in range(109,236):
             for x in range(-124,125):
                 r=math.hypot(x,z-173)
-                if r>123:continue
+                if (x/124)**2+((z-173)/64)**2>1+.04*math.sin(x*.27):continue
                 h=68+int(2*math.sin(x*.19)*math.cos(z*.11))
-                self.box(x,36,z,x,h,z,'netherrack' if (x+z)%9<4 else 'blackstone')
+                self.box(x,36,z,x,h,z,'netherrack' if ((x*73428767)^(z*912931))%11<6 else 'blackstone')
                 if r<35:
                     floor=44+int(25*(r/35)**1.7)
                     self.box(x,floor,z,x,95,z,'air')
-                    self.put(x,floor,z,['black_concrete','magma_block','black_stained_glass','netherrack'][(x*13+z*7)%4])
+                    self.put(x,floor,z,['black_concrete','magma_block','black_stained_glass','netherrack'][((x*73856093)^(z*19349663))%4])
                 elif r<42:self.box(x,h+1,z,x,h+1+(int(r)%3),z,'basalt[axis=y]')
         for x,z in [(-65,140),(65,180),(-50,210)]:
             self.box(x,69,z,x+3,96,z+3,'blackstone');self.box(x-2,97,z-2,x+5,97,z+5,'obsidian')
@@ -223,7 +232,7 @@ def kit_items(name):
         'wemmbu':[stack('mace',ench={'density':5,'wind_burst':3,'unbreaking':3}),stack('wind_charge',64),stack('elytra',ench={'unbreaking':3}),stack('firework_rocket',64),stack('cobweb',32),stack('diamond_sword',ench={'sharpness':5})],
         'flame':[stack('netherite_sword',ench={'sharpness':5,'unbreaking':3}),stack('obsidian',64),stack('end_crystal',64),stack('respawn_anchor',32),stack('glowstone',64),stack('crossbow',ench={'multishot':1,'quick_charge':3}),stack('firework_rocket',64,**{'minecraft:fireworks':{'flight_duration':1,'explosions':[{'shape':'large_ball','colors':[16711680],'has_trail':True,'has_twinkle':False}]}})],
         'wraith':[stack('trident',ench={'riptide':3,'unbreaking':3}),stack('diamond_sword',ench={'sharpness':5}),stack('splash_potion',**{'minecraft:potion_contents':{'potion':'minecraft:strong_swiftness'}}),stack('wind_charge',64)],
-        'law':[stack('iron_sword',ench={'sharpness':2}),stack('crossbow',ench={'quick_charge':2}),stack('arrow',64),stack('shield'),stack('cobblestone',64),stack('iron_pickaxe')],
+        'law':[stack('iron_sword',ench={'sharpness':2}),stack('crossbow',ench={'quick_charge':2}),stack('arrow',64),stack('shield'),stack('cobblestone',64),stack('iron_pickaxe'),stack('oak_boat')],
         'crypt':[stack('totem_of_undying') for _ in range(5)]+[stack('wind_charge',64),stack('ender_pearl',16)],
         'sea':[stack('trident',ench={'riptide':3}),stack('potion',**{'minecraft:potion_contents':{'potion':'minecraft:long_water_breathing'}}),stack('cooked_cod',24),stack('ender_pearl',8)]
     }

@@ -121,7 +121,9 @@ previews are restored by the datapack rather than exported as schematic entities
 
 Pinned Java 26.2: DataVersion **4903**, datapack **107.1**, protocol **776** (misode/mcmeta,
 26.2-summary and 26.2-data). Modern component item stacks; no legacy `Count` or `tag`
-item syntax. The generator uses `nbtlib` to write compressed region NBT and `level.dat`.
+item syntax. The generator uses `nbtlib` to write compressed region NBT, native 26.2 `level.dat`,
+`data/minecraft/world_gen_settings.dat`, and dimension-local files under
+`dimensions/minecraft/overworld/`.
 Static validation checks all 1,024 chunks, palette packing, landmarks, inventories,
 schematic volume, chain coverage and per-batch fill/command bounds. Real-server smoke
 verification is provided separately; see `VERIFICATION.md` for actual results and limits.

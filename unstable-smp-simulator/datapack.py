@@ -85,7 +85,7 @@ def build(model,root):
         nbt=tag({'NoGravity':True,'Invulnerable':True,'ShowArms':True,'Tags':['unstable_sim_preview'],'CustomName':{'text':kind.upper(),'color':'aqua'},'CustomNameVisible':True,'equipment':{'chest':stack('iron_chestplate' if kind=='law' else 'netherite_chestplate',ench={'protection':4}),'mainhand':kit_items(kind)[0]}})
         previews.append(f'summon minecraft:armor_stand {x+.5} {y+.1} {z+.5} '+nbt.snbt())
     write('lobby/previews',previews)
-    write('load',['scoreboard objectives add us_sim dummy','scoreboard objectives add us_menu trigger','scoreboard objectives add us_restore dummy','scoreboard players add #building us_sim 0','scoreboard players set #mode us_sim 0','scoreboard players set #cooldown us_sim 0','gamerule minecraft:send_command_feedback false','gamerule minecraft:command_block_output false','gamerule minecraft:advance_time false','gamerule minecraft:advance_weather false','gamerule minecraft:spawn_mobs false','gamerule minecraft:random_tick_speed 0','setworldspawn 0 176 0','function unstable_sim:vex/init'])
+    write('load',['scoreboard objectives add us_sim dummy','scoreboard objectives add us_menu trigger','scoreboard objectives add us_restore dummy','scoreboard players add #building us_sim 0','scoreboard players set #mode us_sim 0','scoreboard players set #cooldown us_sim 0','gamerule minecraft:send_command_feedback false','gamerule minecraft:command_block_output false','gamerule minecraft:advance_time false','gamerule minecraft:advance_weather false','gamerule minecraft:spawn_mobs false','gamerule minecraft:random_tick_speed 0','setworldspawn 0 176 0','worldborder center 0 0','worldborder set 512','time set noon','function unstable_sim:vex/init'])
     tick=['scoreboard players enable @a us_menu','execute if score #cooldown us_sim matches 1.. run scoreboard players remove #cooldown us_sim 1']
     for i,name in [(1,'duel'),(2,'waves'),(3,'chaos'),(4,'reset')]:
         action='rebuild_all' if i==4 else 'scenario/'+name
@@ -121,7 +121,7 @@ def vex(write):
     for mode,modeid in [('duel',1),('waves',2),('chaos',3)]:
         write('scenario/'+mode,['function unstable_sim:scenario/stop','function unstable_sim:vex/setup',f'scoreboard players set #mode us_sim {modeid}','scoreboard players set #recovery us_sim 0','schedule function unstable_sim:scenario/'+mode+'_start 2t replace'])
         lines=['vexbot spawn US_Wemmbu -8 75 12','vexbot spawn US_Flame 8 75 28','schedule function unstable_sim:vex/equip_wemmbu 40t replace','schedule function unstable_sim:vex/equip_flame 40t replace']
-        if mode=='chaos':lines += ['vexbot spawn US_Wraith -55 64 20','schedule function unstable_sim:vex/equip_wraith 40t replace']
+        if mode=='chaos':lines += ['vexbot spawn US_Wraith -90 63 20','schedule function unstable_sim:vex/equip_wraith 40t replace']
         if mode!='duel':
             if mode=='waves':lines += ['vexbot team US_Wemmbu allies add US_Flame']
             lines += ['vexbot team US_LawBridge allies add US_LawSea','scoreboard players set #wave us_sim 0','function unstable_sim:law/next_wave']

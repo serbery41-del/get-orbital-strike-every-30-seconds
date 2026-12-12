@@ -28,7 +28,7 @@ jobs:
         working-directory: unstable-smp-simulator
         run: |
           set -o pipefail
-          python smoke_server.py --output . --dump-template 2>&1 | tee /tmp/unstable-smoke.log || {
+          python smoke_server.py --output . 2>&1 | tee /tmp/unstable-smoke.log || {
             python - <<'PY'
           from pathlib import Path
           text=Path('/tmp/unstable-smoke.log').read_text()

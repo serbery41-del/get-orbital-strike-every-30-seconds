@@ -7,7 +7,7 @@ import numpy as np
 from world_io import DATA_VERSION
 
 def chunks(world):
-    for path in sorted((world/'region').glob('*.mca')):
+    for path in sorted((world/'dimensions/minecraft/overworld/region').glob('*.mca')):
         data=path.read_bytes()
         for i in range(1024):
             off=int.from_bytes(data[i*4:i*4+3],'big');sectors=data[i*4+3]
@@ -33,11 +33,26 @@ def read_chunk(c):
 def validate(base):
     world=base/'saves/Unstable_SMP_Simulator';pack=base/'unstable_sim_26_2';f=pack/'data/unstable_sim/function';m=json.loads((pack/'map_manifest.json').read_text())
     level=n.load(world/'level.dat');assert int(level['Data']['DataVersion'])==4903
-    count=0;chests=0;probes={};non_air=0;water=0
+    gen=n.load(world/'data/minecraft/world_gen_settings.dat');assert 'minecraft:overworld' in gen['data']['dimensions']
+    assert list(level['Data']['spawn']['pos'])==[0,176,0]
+    count=0;chests=0;probes={};non_air=0;water=0;global_palette={s:i for i,s in enumerate(m["palette"])}
     samples=[(0,174,0),(-12,45,16),(100,86,0),(0,44,173),(0,112,-15),(-195,75,-110),(176,67,-15),(28,74,10)]
     for c in chunks(world):
         assert int(c['DataVersion'])==DATA_VERSION;assert str(c['Status'])=='minecraft:full';count+=1
         a,p=read_chunk(c);non_air+=int(np.count_nonzero(a));water+=sum(int(np.count_nonzero(a==i)) for i,s in enumerate(p) if s.startswith('minecraft:water'))
+        cx,cz=int(c['xPos']),int(c['zPos'])
+        restored=np.full((272,16,16),65535,dtype=np.uint16)
+        for job in (f/'build').glob(f'c{cx}_{cz}_*'):
+            for step in job.glob('step_*.mcfunction'):
+                for line in step.read_text().splitlines():
+                    parts=line.split()
+                    if not parts or parts[0] not in {'fill','setblock'}:continue
+                    x1,y1,z1=map(int,parts[1:4]);x2,y2,z2=map(int,parts[4:7]) if parts[0]=='fill' else(x1,y1,z1)
+                    state=parts[7] if parts[0]=='fill' else parts[4]
+                    assert x1//16==x2//16==cx and z1//16==z2//16==cz
+                    restored[y1+64:y2+65,z1%16:z2%16+1,x1%16:x2%16+1]=global_palette[state]
+        lut=np.array([global_palette.get(s,65535) for s in p],dtype=np.uint16)
+        assert np.array_equal(restored,lut[a[:272]]),('Reset mismatch',cx,cz)
         for pos in samples:
             x,y,z=pos
             if(x//16,z//16)==(int(c['xPos']),int(c['zPos'])):probes[pos]=p[int(a[y+64,z%16,x%16])]
