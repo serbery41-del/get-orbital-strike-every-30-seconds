@@ -17,14 +17,14 @@ def mod(project,path):
     file=next(f for f in version['files'] if f.get('primary'))
     download(file['url'],path);return {'project':project,'version':version['version_number'],'filename':file['filename']}
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--output',type=pathlib.Path,default=ROOT);p.add_argument('--skip-reset',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--output',type=pathlib.Path,default=ROOT);p.add_argument('--skip-reset',action='store_true');p.add_argument('--dump-template',action='store_true');a=p.parse_args()
     with tempfile.TemporaryDirectory(prefix='unstable-smoke-') as temp:
         path=pathlib.Path(temp);download('https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar',path/'installer.jar')
         subprocess.run(['java','-jar','installer.jar','server','-mcversion','26.2','-loader','0.19.5','-downloadMinecraft'],cwd=path,check=True,timeout=300)
         (path/'eula.txt').write_text('eula=true\n');(path/'mods').mkdir()
         versions=[mod('fabric-api',path/'mods/fabric-api.jar'),mod('vexbot',path/'mods/vexbot.jar')]
         (path/'server.properties').write_text('online-mode=false\nserver-ip=127.0.0.1\nserver-port=25583\nview-distance=2\nsimulation-distance=2\nspawn-protection=0\npause-when-empty-seconds=-1\nallow-flight=true\n')
-        shutil.copytree(a.output/'saves/Unstable_SMP_Simulator',path/'world')
+        if not a.dump_template:shutil.copytree(a.output/'saves/Unstable_SMP_Simulator',path/'world')
         q=queue.Queue();lines=[];errors=[]
         server=subprocess.Popen(['java','-Xmx3G','-jar','fabric-server-launch.jar','nogui'],cwd=path,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
         def read():
@@ -46,6 +46,14 @@ def main():
         def check(cmd,marker):command(cmd+' run say '+marker);wait(marker)
         try:
             wait('Done (',240)
+            if a.dump_template:
+                command('stop');wait('Stopping the server');server.wait(timeout=120)
+                import nbtlib
+                print('WORLD_PATHS',json.dumps([str(p.relative_to(path/'world')) for p in (path/'world').rglob('*') if p.is_file()][:60]),flush=True)
+                for file in ['level.dat','data/minecraft/world_gen_settings.dat','dimensions/minecraft/overworld/data/minecraft/dimension_data.dat']:
+                    f=path/'world'/file
+                    if f.exists():print('WORLD_TEMPLATE',file,nbtlib.load(f).snbt(),flush=True)
+                raise RuntimeError('Template inspection complete; use this actual 26.2 schema')
             # Compilation of all 13k functions catches unsupported components and VexBot aliases.
             assert not errors,errors[:20]
             for x,y,z,block in [(0,174,0,'glass'),(100,86,0,'obsidian'),(28,74,10,'sticky_piston'),(-12,45,16,'chest'),(176,67,-15,'beacon'),(-195,75,-110,'packed_ice'),(0,44,173,'netherrack')]:
