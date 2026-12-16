@@ -13,10 +13,10 @@ plugins/Homebase/maps/all maps in one.zip
 - `RequiredMapArchive.require` performs a metadata-only regular-file/non-empty check. It rejects a symlink. Presence does not verify identity, integrity, or contents.
 - Library refresh and new placement/reset operations invoke this prerequisite check.
 - Ordinary ZIP package scanning explicitly excludes this reserved filename. This large bundle must not be fed into the small-package ZIP reader or parsed implicitly.
-- Plugin startup must invoke the same check before enabling operational modules; retain an actionable installation error if absent. The plugin entrypoint is still unfinished, so this startup wiring is pending.
+- Plugin startup invokes the same check before enabling operational modules. A locked, explanatory control panel and status command remain accessible when absent.
 - Removing the archive blocks new operations. Do not interrupt a running world's rollback/recovery merely because an external prerequisite disappeared.
 - Do not assume that the bundle uses this project's proposed `map.yml` / Sponge package format. Compatibility with its actual internal layout is unverified and must not be claimed without separate authorization to inspect it.
 
 ## Current implementation status
 
-The overall plugin is **in progress**, not a compiled or verified deliverable. No JAR has been built and no Paper runtime tests have run. The current work contains package-validation, geometry, persistence, and placement source, but the plugin entrypoint, menus, encounter engine, and test suite remain unfinished. This note documents the changed requirement, not completion of the plugin.
+The plugin entrypoint, control panel, encounter engine, and regression suite are now implemented. Build and runtime verification are tracked in VERIFICATION.md. The large bundle remains uninspected and unbundled.
