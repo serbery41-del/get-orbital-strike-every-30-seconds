@@ -18,6 +18,8 @@ public final class SecureZip {
             while(entries.hasMoreElements()){
                 ZipArchiveEntry e=entries.nextElement();if(++count>32)throw new IOException("More than 32 ZIP entries");
                 String n=e.getName();validateName(n);
+                // Commons Compress can normalize Windows separators in the decoded name.
+                if(e.getRawName()!=null)validateName(new String(e.getRawName(),java.nio.charset.StandardCharsets.UTF_8));
                 int mode=e.getUnixMode()&0170000;
                 if(e.isUnixSymlink()||(mode!=0&&mode!=0100000&&mode!=0040000))throw new IOException("Link or special file rejected: "+n);
                 if(e.getGeneralPurposeBit().usesEncryption())throw new IOException("Encrypted entries are not supported");

@@ -62,10 +62,10 @@ public final class PlacementService {
     public void cancel(){if(current!=null)current.cancelled=true;}
     public void shutdown(){if(current!=null){Job job=current;current=null;job.release();try{job.instance.state=State.ERROR;job.instance.error="Server/module stopped; inspect and recover with rollback";plugin.store.save(job.instance);}catch(Exception e){plugin.getLogger().severe("Cannot save interrupted operation: "+e);}}}
     private final class Job {
-        final Instance instance;final UUID actor;final String operation;final Policy policy;final List<Cell> baseline;final Consumer<Instance> done;final World world;
+        final Instance instance;final State previousState;final UUID actor;final String operation;final Policy policy;final List<Cell> baseline;final Consumer<Instance> done;final World world;
         final List<Cell> changes=new ArrayList<>();final List<Cell> installBaseline=new ArrayList<>();final List<Chunk> tickets=new ArrayList<>();final Queue<int[]> chunks=new ArrayDeque<>();
         int cursor,applied;String phase="Loading chunks";boolean cancelled;BukkitTask task;
-        Job(Instance i,UUID actor,String op,Policy policy,List<Cell> base,Consumer<Instance> done){instance=i;this.actor=actor;operation=op;this.policy=policy;baseline=base;this.done=done;world=Bukkit.getWorld(i.world);
+        Job(Instance i,UUID actor,String op,Policy policy,List<Cell> base,Consumer<Instance> done){instance=i;previousState=i.state;this.actor=actor;operation=op;this.policy=policy;baseline=base;this.done=done;world=Bukkit.getWorld(i.world);
             Box b=i.bounds();for(int x=b.min().x()>>4;x<=b.max().x()>>4;x++)for(int z=b.min().z()>>4;z<=b.max().z()>>4;z++)chunks.add(new int[]{x,z});
         }
         int size(){return phase.equals("Applying")?changes.size():operation.equals("install")?instance.map.schematic().volume():baseline.size();}
@@ -129,13 +129,13 @@ public final class PlacementService {
         void finish()throws Exception{
             instance.state=operation.equals("rollback")?State.REMOVED:State.READY;instance.error="";
             if(operation.equals("reset")){instance.cycle++;instance.participants.clear();}
-            plugin.store.save(instance);release();current=null;plugin.audit(actor,operation+" complete "+instance.id+" blocks="+changes.size());done.accept(instance);
+            plugin.store.save(instance);release();current=null;plugin.audit(actor,operation+" complete "+instance.id+" blocks="+changes.size());try{done.accept(instance);}catch(Exception e){plugin.getLogger().warning("Operation completed; notification failed: "+HomebasePlugin.reason(e));}
         }
         void fail(Throwable error){
             // Reverse at most one tick's batches over subsequent ticks, never a giant sync undo.
             if(task!=null)task.cancel();phase="Reversing partial operation";cancelled=false;
             String message=HomebasePlugin.reason(error);plugin.getLogger().warning(operation+" failed: "+message);
-            if(applied==0){markFailed(message);return;}
+            if(applied==0){markFailed(message,true);return;}
             task=Bukkit.getScheduler().runTaskTimer(plugin,()->{
                 try{
                     int batch=plugin.getConfig().getInt("placement.blocks-per-tick");
@@ -144,12 +144,12 @@ public final class PlacementService {
                         if(!b.getBlockData().getAsString().equals(c.after()))throw new IllegalStateException("Concurrent change prevents automatic reversal at "+c.p());
                         b.setBlockData(Bukkit.createBlockData(c.before()),false);
                     }
-                    if(applied==0)markFailed(message+"; partial changes reversed");
-                }catch(Exception e){markFailed(message+"; recovery required: "+HomebasePlugin.reason(e));}
+                    if(applied==0)markFailed(message+"; partial changes reversed",true);
+                }catch(Exception e){markFailed(message+"; recovery required: "+HomebasePlugin.reason(e),false);}
             },1,1);
         }
-        void markFailed(String error){
-            instance.state=State.ERROR;instance.error=error;try{plugin.store.save(instance);}catch(Exception e){plugin.getLogger().severe("Recovery state save failed: "+e);}
+        void markFailed(String error,boolean restored){
+            instance.state=restored?(operation.equals("install")?State.REMOVED:previousState):State.ERROR;instance.error=error;try{plugin.store.save(instance);}catch(Exception e){plugin.getLogger().severe("Recovery state save failed: "+e);}
             release();current=null;
             if(actor!=null){Player p=Bukkit.getPlayer(actor);if(p!=null)plugin.tell(p,error);}
         }

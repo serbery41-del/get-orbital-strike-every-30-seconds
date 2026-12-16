@@ -29,7 +29,15 @@ class CoreTest {
     }
     @Test void traversalAndAbsolutePathsRejected()throws Exception{
         for(String name:List.of("../map.yml","/map.yml","C:/map.yml","structures/../../map.yml","structures\\bad.schem","./map.yml")){
-            Path zip=archive(UUID.randomUUID()+".zip",Map.of("map.yml",new byte[0],name,new byte[]{1}));assertThrows(IOException.class,()->SecureZip.read(zip),name);
+            assertThrows(IOException.class,()->SecureZip.validateName(name));
+            Path zip=archive(UUID.randomUUID()+".zip",Map.of("map.yml",new byte[0],name,new byte[]{1}));
+            if(name.contains("\\")){
+                // ZIP writer normalizes separators; patch BOTH local/central names to raw backslashes.
+                byte[] raw=Files.readAllBytes(zip),needle="structures/bad.schem".getBytes();
+                for(int pos=0;pos<=raw.length-needle.length;pos++){boolean match=true;for(int k=0;k<needle.length;k++)if(raw[pos+k]!=needle[k]){match=false;break;}if(match)raw[pos+10]=(byte)'\\';}
+                Files.write(zip,raw);
+            }
+            assertThrows(IOException.class,()->SecureZip.read(zip),name);
         }
         assertFalse(Files.exists(temp.resolve("../map.yml")));
     }
