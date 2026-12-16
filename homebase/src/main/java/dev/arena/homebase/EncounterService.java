@@ -15,7 +15,7 @@ import static dev.arena.homebase.InstanceStore.*;
 /** Experimental fair, leashed NPC combat. No claims of human-level mace/shield AI. */
 public final class EncounterService implements Listener,AutoCloseable {
     private final HomebasePlugin plugin;private CitizensAdapter adapter;private String providerError="Citizens is not installed";
-    private final Map<UUID,Run> runs=new HashMap<>();private final Map<UUID,Guard> guards=new HashMap<>();private final Set<UUID> projectiles=new HashSet<>();
+    private final Map<UUID,Run> runs=new HashMap<>();private final Map<UUID,Guard> guards=new HashMap<>();private final Map<UUID,Instance> projectiles=new HashMap<>();
     private final NamespacedKey marker;private BukkitTask task;private long ticks;
     private static final class Run {final Instance instance;int wave=1;final long started=System.currentTimeMillis();Run(Instance i){instance=i;}}
     private static final class Guard {final Object npc;final Run run;final MapPackage.Defender spec;long lastAttack,lastPath;Guard(Object npc,Run run,MapPackage.Defender spec){this.npc=npc;this.run=run;this.spec=spec;}}
@@ -24,7 +24,7 @@ public final class EncounterService implements Listener,AutoCloseable {
     public int botCount(){return guards.size();}
     public int activeCount(){return runs.size();}
     public boolean isGuard(Entity e){return guards.containsKey(e.getUniqueId())||e.getPersistentDataContainer().has(marker,PersistentDataType.STRING);}
-    public boolean isProjectile(Entity e){return projectiles.contains(e.getUniqueId());}
+    public boolean isProjectile(Entity e){return projectiles.containsKey(e.getUniqueId());}
     public void enable(){
         if(adapter!=null)return;
         if(!Bukkit.getPluginManager().isPluginEnabled("Citizens")){providerError="Install a Citizens build compatible with Paper 1.21.11 to use defenders";return;}
@@ -94,13 +94,15 @@ public final class EncounterService implements Listener,AutoCloseable {
                     if(distance>24*24)continue;
                     var direction=target.getEyeLocation().toVector().subtract(bot.getEyeLocation().toVector());
                     direction.setY(direction.getY()+Math.sqrt(distance)*.055);
-                    Arrow arrow=bot.launchProjectile(Arrow.class,direction.normalize().multiply(2.5));arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);arrow.setDamage(2.5);projectiles.add(arrow.getUniqueId());g.lastAttack=ticks;
+                    Arrow arrow=bot.launchProjectile(Arrow.class,direction.normalize().multiply(2.5));arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);arrow.setDamage(2.5);projectiles.put(arrow.getUniqueId(),i);g.lastAttack=ticks;
                     Bukkit.getScheduler().runTaskLater(plugin,()->{projectiles.remove(arrow.getUniqueId());arrow.remove();},100);
                 }else if(distance<=2.8*2.8){bot.attack(target);bot.swingMainHand();g.lastAttack=ticks;}
             }catch(Exception e){stop(g.run.instance,HomebasePlugin.reason(e),State.ERROR);}
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void damage(EntityDamageByEntityEvent event){
+        Instance arrowOwner=projectiles.get(event.getDamager().getUniqueId());
+        if(arrowOwner!=null&&(arrowOwner.state!=State.ACTIVE||!(event.getEntity() instanceof Player target)||!eligible(target,arrowOwner))){event.setCancelled(true);return;}
         Entity source=event.getDamager();if(source instanceof Projectile p&&p.getShooter() instanceof Entity shooter)source=shooter;
         Guard attacker=guards.get(source.getUniqueId());Guard victim=guards.get(event.getEntity().getUniqueId());
         if(attacker!=null){if(!(event.getEntity() instanceof Player target)||!eligible(target,attacker.run.instance))event.setCancelled(true);}
@@ -118,7 +120,7 @@ public final class EncounterService implements Listener,AutoCloseable {
     private void complete(Run run)throws Exception{
         Instance i=run.instance;if(i.state!=State.ACTIVE||!runs.containsKey(i.id))return;
         // Persist terminal state before granting anything: at-most-once, not guaranteed delivery across a crash.
-        i.state=State.COMPLETED;i.completedAt=System.currentTimeMillis();plugin.store.save(i);runs.remove(i.id);
+        i.state=State.COMPLETED;i.completedAt=System.currentTimeMillis();plugin.store.save(i);runs.remove(i.id);clearProjectiles(i);
         int total=i.map.rewards().stream().mapToInt(MapPackage.Reward::weight).sum();
         for(UUID id:i.participants){Player p=Bukkit.getPlayer(id);if(p==null||!eligible(p,i))continue;plugin.tell(p,"Encounter complete: "+i.map.name());
             if(total>0){int roll=java.util.concurrent.ThreadLocalRandom.current().nextInt(total);for(var reward:i.map.rewards()){
@@ -129,8 +131,9 @@ public final class EncounterService implements Listener,AutoCloseable {
     public void stop(Instance i,String reason,State state){
         runs.remove(i.id);
         for(var entry:new ArrayList<>(guards.entrySet()))if(entry.getValue().run.instance.id.equals(i.id)){guards.remove(entry.getKey());if(adapter!=null)adapter.destroy(entry.getValue().npc);}
-        for(UUID id:new HashSet<>(projectiles)){Entity e=Bukkit.getEntity(id);if(e!=null)e.remove();projectiles.remove(id);}
+        clearProjectiles(i);
         i.state=state;i.error=reason;try{plugin.store.save(i);}catch(Exception e){plugin.getLogger().severe("Encounter state save failed: "+e);}
     }
+    private void clearProjectiles(Instance i){for(var entry:new ArrayList<>(projectiles.entrySet()))if(entry.getValue().id.equals(i.id)){Entity entity=Bukkit.getEntity(entry.getKey());if(entity!=null)entity.remove();projectiles.remove(entry.getKey());}}
     public void close(){for(Run r:new ArrayList<>(runs.values()))stop(r.instance,"Bots stopped; reset to retry",State.DISABLED);if(task!=null)task.cancel();if(adapter!=null){adapter.close();adapter=null;}}
 }

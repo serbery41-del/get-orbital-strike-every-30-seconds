@@ -4,7 +4,7 @@ on:
     paths: ['homebase/**', '.github/workflows/homebase.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,7 +27,14 @@ jobs:
             exit 1
           }
       - name: Real Paper startup and missing-prerequisite test
-        run: python3 homebase/scripts/smoke_paper.py
+        run: |
+          set -o pipefail
+          python3 homebase/scripts/smoke_paper.py 2>&1 | tee /tmp/homebase-smoke.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/homebase-smoke.log").read_text()[-3500:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          python3 -c 'import pathlib; print("::notice::HOMEBASE_RUNTIME="+pathlib.Path("/tmp/homebase-runtime/verification.json").read_text().replace("\n"," "))'
+          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("homebase/target/surefire-reports/TEST-dev.arena.homebase.CoreTest.xml").getroot(); print("::notice::HOMEBASE_TESTS="+str(r.attrib))' 
       - name: Bundle
         run: |
           mkdir -p /tmp/homebase-bundle
@@ -35,8 +42,20 @@ jobs:
           cp homebase/*.md /tmp/homebase-bundle/
           cp -r homebase/examples /tmp/homebase-bundle/
           cp /tmp/homebase-runtime/verification.json /tmp/homebase-bundle/
+          tar -czf /tmp/homebase-bundle/source.tar.gz homebase/src homebase/pom.xml homebase/scripts .github/workflows/homebase.yml
           cd /tmp/homebase-bundle
           zip -r /tmp/Homebase-0.1.0-Paper-1.21.11.zip .
+      - name: Make verified bundle retrievable through GitHub API (no release or branch changes)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,json,pathlib
+          p=pathlib.Path('/tmp/Homebase-0.1.0-Paper-1.21.11.zip')
+          pathlib.Path('/tmp/homebase-blob-request.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()}))
+          PY
+          sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/homebase-blob-request.json --jq .sha)
+          echo "::notice::HOMEBASE_BUNDLE_BLOB=$sha"
       - uses: actions/upload-artifact@v5
         if: always()
         with:
