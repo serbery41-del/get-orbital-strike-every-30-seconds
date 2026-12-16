@@ -1,0 +1,31 @@
+display-name: Homebase
+message-prefix: '[Homebase] '
+# Runtime renaming of plugin.yml commands/permissions is intentionally not attempted.
+# Change plugin.yml + Names.java before building to rename the command/namespace.
+modules:
+  maps: true
+  bots: true
+  combat: true
+  items: true
+  kits: true
+  teams: true
+  staff: true
+placement:
+  blocks-per-tick: 400
+  max-volume: 100000
+  max-dimension: 128
+  max-chunks: 64
+  max-instances: 24
+bots:
+  max-total: 32
+  max-active-encounters: 4
+  tick-interval: 5
+  encounter-timeout-seconds: 600
+combat:
+  tag-seconds: 15
+  block-teleport-in-combat: true
+  friendly-fire: false
+items:
+  banned-materials: []
+# Preserve administrator edits by default when rolling back a structure.
+# v0.1 rollback refuses locations changed since installation rather than overwriting.

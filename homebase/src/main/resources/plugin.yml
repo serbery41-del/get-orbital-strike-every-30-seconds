@@ -1,0 +1,33 @@
+name: Homebase
+version: 0.1.0
+main: dev.arena.homebase.HomebasePlugin
+api-version: '1.21.11'
+authors: [Arena]
+description: Independent ZIP-map encounter prototype. Not the commercial Homebase plugin.
+softdepend: [Citizens, WorldGuard]
+commands:
+  homebase:
+    description: Open the control panel or manage maps
+    usage: /homebase [maps refresh|cancel|selftest]
+    aliases: [hb]
+permissions:
+  homebase.admin:
+    default: op
+    children:
+      homebase.maps: true
+      homebase.bots: true
+      homebase.kits: true
+      homebase.modules: true
+      homebase.staff: true
+  homebase.maps:
+    default: op
+  homebase.bots:
+    default: op
+  homebase.kits:
+    default: op
+  homebase.modules:
+    default: op
+  homebase.staff:
+    default: op
+  homebase.exempt:
+    default: false

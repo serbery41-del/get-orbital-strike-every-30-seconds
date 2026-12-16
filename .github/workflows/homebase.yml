@@ -1,0 +1,50 @@
+name: Homebase Paper build and verification
+on:
+  push:
+    paths: ['homebase/**', '.github/workflows/homebase.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: homebase/pom.xml
+      - name: Generate independent examples (never downloads the required external archive)
+        run: python3 homebase/scripts/make_examples.py
+      - name: Compile and run regression tests
+        run: |
+          set -o pipefail
+          mvn -B -f homebase/pom.xml verify 2>&1 | tee /tmp/homebase-build.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/homebase-build.log").read_text()[-20000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+      - name: Real Paper startup and missing-prerequisite test
+        run: python3 homebase/scripts/smoke_paper.py
+      - name: Bundle
+        run: |
+          mkdir -p /tmp/homebase-bundle
+          cp homebase/target/homebase-0.1.0.jar /tmp/homebase-bundle/
+          cp homebase/*.md /tmp/homebase-bundle/
+          cp -r homebase/examples /tmp/homebase-bundle/
+          cp /tmp/homebase-runtime/verification.json /tmp/homebase-bundle/
+          cd /tmp/homebase-bundle
+          zip -r /tmp/Homebase-0.1.0-Paper-1.21.11.zip .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: homebase-build-and-tests
+          path: |
+            homebase/target/homebase-0.1.0.jar
+            homebase/target/surefire-reports/
+            /tmp/Homebase-0.1.0-Paper-1.21.11.zip
+            /tmp/homebase-runtime/verification.json
+            /tmp/homebase-runtime/logs/latest.log
+          if-no-files-found: warn
