@@ -8,7 +8,7 @@ softdepend: [Citizens, WorldGuard]
 commands:
   homebase:
     description: Open the control panel or manage maps
-    usage: /homebase [maps refresh|cancel|selftest]
+    usage: /homebase [status|maps refresh|cancel|kit|team|announce]
     aliases: [hb]
 permissions:
   homebase.admin:

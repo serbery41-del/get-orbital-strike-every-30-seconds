@@ -34,7 +34,7 @@ jobs:
             exit 1
           }
           python3 -c 'import pathlib; print("::notice::HOMEBASE_RUNTIME="+pathlib.Path("/tmp/homebase-runtime/verification.json").read_text().replace("\n"," "))'
-          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("homebase/target/surefire-reports/TEST-dev.arena.homebase.CoreTest.xml").getroot(); print("::notice::HOMEBASE_TESTS="+str(r.attrib))' 
+          python3 -c 'import xml.etree.ElementTree as E; r=E.parse("homebase/target/surefire-reports/TEST-dev.arena.homebase.CoreTest.xml").getroot(); print("::notice::HOMEBASE_TESTS="+str(r.attrib))'
       - name: Bundle
         run: |
           mkdir -p /tmp/homebase-bundle
