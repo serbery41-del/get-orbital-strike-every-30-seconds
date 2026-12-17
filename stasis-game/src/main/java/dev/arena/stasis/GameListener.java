@@ -3,6 +3,7 @@ package dev.arena.stasis;
 import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
@@ -19,7 +20,6 @@ import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockFertilizeEvent;
 import org.bukkit.event.block.BlockFormEvent;
 import org.bukkit.event.block.BlockFromToEvent;
-import org.bukkit.event.block.BlockGrowEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockMultiPlaceEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
@@ -27,8 +27,6 @@ import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.block.FluidLevelChangeEvent;
-import org.bukkit.event.block.LeavesDecayEvent;
-import org.bukkit.event.block.MoistureChangeEvent;
 import org.bukkit.event.block.SpongeAbsorbEvent;
 import org.bukkit.event.block.TNTPrimeEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
@@ -250,9 +248,11 @@ public final class GameListener implements Listener {
         game().record(event.getBlock());
     }
 
+    /** Only fire spreading matters; grass/mycelium/vines spreading naturally does not need undoing. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void recordSpread(BlockSpreadEvent event) {
-        game().record(event.getBlock());
+        Material type = event.getNewState().getType();
+        if (type == Material.FIRE || type == Material.SOUL_FIRE) game().record(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -260,9 +260,12 @@ public final class GameListener implements Listener {
         if (game().isProtected(event.getBlock())) event.setCancelled(true);
     }
 
+    /** Lava + water products. Snow and ice forming from weather is natural and not recorded. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void recordForm(BlockFormEvent event) {
-        game().record(event.getBlock());
+        Material type = event.getNewState().getType();
+        if (type == Material.COBBLESTONE || type == Material.STONE || type == Material.OBSIDIAN || type == Material.BASALT)
+            game().record(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -270,9 +273,11 @@ public final class GameListener implements Listener {
         if (game().isProtected(event.getBlock())) event.setCancelled(true);
     }
 
+    /** Fire burning out (other fading, like ice melting, is natural). */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void recordFade(BlockFadeEvent event) {
-        game().record(event.getBlock());
+        Material type = event.getBlock().getType();
+        if (type == Material.FIRE || type == Material.SOUL_FIRE) game().record(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -287,21 +292,6 @@ public final class GameListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void recordTnt(TNTPrimeEvent event) {
-        game().record(event.getBlock());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void recordDecay(LeavesDecayEvent event) {
-        game().record(event.getBlock());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void recordGrow(BlockGrowEvent event) {
-        game().record(event.getBlock());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void recordMoisture(MoistureChangeEvent event) {
         game().record(event.getBlock());
     }
 
