@@ -237,7 +237,12 @@ public final class Game {
             Location start = new Location(world, spot[0] + 0.5, spot[1] + 1, spot[2] + 0.5, random.nextFloat() * 360f - 180f, 0f);
             spawnSpots.add(start);
             preparePlayer(p);
-            List<String> extras = kits.give(p, random, log);
+            ItemSpec bonus = plugin.rewards().takeForGame(p.getUniqueId(), p.getName());
+            List<String> extras = kits.give(p, random, log, bonus);
+            if (bonus != null) {
+                log.info("STASIS_REWARD_APPLIED " + p.getName() + " " + bonus.format());
+                p.sendMessage(msg("Winner's bonus for this game: " + bonus.displayName() + " (it's gone when this game ends).", NamedTextColor.GOLD));
+            }
             p.leaveVehicle();
             p.teleportAsync(start, PlayerTeleportEvent.TeleportCause.PLUGIN);
             log.info("STASIS_SCATTER " + p.getName() + " " + spot[0] + " " + (spot[1] + 1) + " " + spot[2]);
@@ -593,7 +598,7 @@ public final class Game {
             p.sendMessage(msg("You are out. You can spectate until the game ends.", NamedTextColor.GRAY));
         } else if (settings.deathMode() == DeathMode.RESPAWN) {
             preparePlayer(p);
-            kits.give(p, random, log);
+            kits.give(p, random, log, null);
             p.sendMessage(msg("You respawned with a fresh kit.", NamedTextColor.GRAY));
         }
     }
@@ -608,17 +613,11 @@ public final class Game {
             saveSession();
             return;
         }
-        if (!holdsInventory(p.getUniqueId())) plugin.rewards().deliverLater(p);
         if (active() && participants.containsKey(p.getUniqueId())) {
             p.sendMessage(msg("You are still in the stasis game.", NamedTextColor.LIGHT_PURPLE));
         } else if (active()) {
             p.sendMessage(msg("A stasis game is running right now.", NamedTextColor.GRAY));
         }
-    }
-
-    /** True while the plugin still owns this player's inventory (in the game, or waiting to be restored). */
-    public boolean holdsInventory(UUID id) {
-        return ((state == State.ACTIVE || state == State.ENDING) && participants.containsKey(id)) || pending.containsKey(id);
     }
 
     private int aliveCount() {
@@ -727,7 +726,6 @@ public final class Game {
         else p.teleportAsync(back, PlayerTeleportEvent.TeleportCause.PLUGIN);
         p.updateInventory();
         log.info("STASIS_RESTORED " + p.getName() + " " + back.getBlockX() + " " + back.getBlockY() + " " + back.getBlockZ());
-        if (!shuttingDown) plugin.rewards().deliverLater(p);
     }
 
     private void removeEntity(UUID id) {

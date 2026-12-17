@@ -50,8 +50,15 @@ public final class Kits {
         return out;
     }
 
-    /** Clears the player's inventory and gives the full game kit. Returns the names of the random extras. */
-    public List<String> give(Player player, Random random, Logger log) {
+    public static final int ARMOR_PROTECTION = 3;
+    public static final int XP_BOTTLES = 32;
+    public static final int WIND_CHARGES = 16;
+
+    /**
+     * Clears the player's inventory and gives the full game kit, plus {@code bonus} (a winner's reward picked for
+     * this game, or null). Returns the names of the random extras.
+     */
+    public List<String> give(Player player, Random random, Logger log, ItemSpec bonus) {
         PlayerInventory inv = player.getInventory();
         inv.clear();
 
@@ -86,29 +93,65 @@ public final class Kits {
         inv.setItem(13, new ItemStack(Material.WATER_BUCKET));
         inv.setItem(14, new ItemStack(Material.WATER_BUCKET));
         inv.setItem(15, new ItemStack(Material.TOTEM_OF_UNDYING));
+        inv.setItem(16, new ItemStack(Material.EXPERIENCE_BOTTLE, XP_BOTTLES));
+        inv.setItem(17, new ItemStack(Material.WIND_CHARGE, WIND_CHARGES));
 
         for (ItemSpec spec : alwaysExtras) {
-            ItemStack item = toItem(spec, log);
-            if (item != null) inv.addItem(item);
+            List<ItemStack> stacks = toStacks(spec, log);
+            if (stacks.isEmpty()) continue;
+            if (!fits(inv, stacks)) log.warning("No room for extra item " + spec.format() + " for " + player.getName());
+            else for (ItemStack s : stacks) inv.addItem(s);
+        }
+        if (bonus != null) { // given before the random extras so it always has room
+            List<ItemStack> stacks = toStacks(bonus, log);
+            for (ItemStack s : stacks) for (ItemStack rest : inv.addItem(s).values())
+                player.getWorld().dropItemNaturally(player.getLocation(), rest);
         }
         List<String> extras = new ArrayList<>();
         if (!randomPool.isEmpty() && randomCount > 0) {
             List<ItemSpec> shuffled = new ArrayList<>(randomPool);
             Collections.shuffle(shuffled, random);
-            for (int i = 0; i < Math.min(randomCount, shuffled.size()); i++) {
-                ItemStack item = toItem(shuffled.get(i), log);
-                if (item == null) continue;
-                inv.addItem(item);
-                extras.add(shuffled.get(i).amount() + "x " + shuffled.get(i).material().toLowerCase(Locale.ROOT));
+            // walk the shuffled pool until randomCount items were given; items that don't fit any more are skipped
+            for (int i = 0; i < shuffled.size() && extras.size() < randomCount; i++) {
+                List<ItemStack> stacks = toStacks(shuffled.get(i), log);
+                if (stacks.isEmpty() || !fits(inv, stacks)) continue;
+                for (ItemStack s : stacks) inv.addItem(s);
+                ItemSpec spec = shuffled.get(i);
+                extras.add(spec.amount() + "x " + spec.material().toLowerCase(Locale.ROOT) + (spec.potion() == null ? "" : "/" + spec.potion()));
             }
+            if (extras.size() < Math.min(randomCount, shuffled.size()))
+                log.warning("Inventory full: " + player.getName() + " got " + extras.size() + " of " + randomCount + " random items");
         }
         player.updateInventory();
         return extras;
     }
 
+    /** Conservative room check: every stack needs its own empty storage slot. */
+    private static boolean fits(PlayerInventory inv, List<ItemStack> stacks) {
+        int empty = 0;
+        for (ItemStack s : inv.getStorageContents()) if (s == null || s.getType().isAir()) empty++;
+        return empty >= stacks.size();
+    }
+
+    /** The item as one or more stacks, so e.g. "SPLASH_POTION 3" really gives 3 potions even though they don't stack. */
+    static List<ItemStack> toStacks(ItemSpec spec, Logger log) {
+        ItemStack one = toItem(spec, log);
+        if (one == null) return List.of();
+        List<ItemStack> out = new ArrayList<>();
+        int max = Math.max(1, one.getMaxStackSize());
+        int left = Math.min(spec.amount(), max * 9); // never more than 9 slots for one entry
+        while (left > 0) {
+            ItemStack s = one.clone();
+            s.setAmount(Math.min(left, max));
+            out.add(s);
+            left -= s.getAmount();
+        }
+        return out;
+    }
+
     private static ItemStack armor(Material type, boolean boots) {
         ItemStack item = new ItemStack(type);
-        item.addEnchantment(Enchantment.PROTECTION, 4);
+        item.addEnchantment(Enchantment.PROTECTION, ARMOR_PROTECTION);
         item.addEnchantment(Enchantment.UNBREAKING, 3);
         item.addEnchantment(Enchantment.MENDING, 1);
         if (boots) item.addEnchantment(Enchantment.FEATHER_FALLING, 4);

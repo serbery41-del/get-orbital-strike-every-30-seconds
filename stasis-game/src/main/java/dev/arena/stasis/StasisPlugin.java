@@ -25,7 +25,7 @@ public final class StasisPlugin extends JavaPlugin {
         command.setTabCompleter(handler);
         game.recover();
         getLogger().info("STASIS_READY border=" + game.settings().borderSize() + " deathMode=" + game.settings().deathMode()
-                + " randomCount=" + getConfig().getInt("random-count", 11) + " rewards=" + rewards.poolSize()
+                + " randomCount=" + getConfig().getInt("random-count", 12) + " rewards=" + rewards.poolSize()
                 + " shrinkDelay=" + game.settings().shrinkDelaySeconds() + "s");
     }
 
@@ -83,7 +83,7 @@ public final class StasisPlugin extends JavaPlugin {
         FileConfiguration c = getConfig();
         return new Kits(Kits.parsePool("extra-items", c.getStringList("extra-items"), getLogger()),
                 Kits.parsePool("random-items", c.getStringList("random-items"), getLogger()),
-                c.getInt("random-count", 11));
+                c.getInt("random-count", 12));
     }
 
     java.util.List<ItemSpec> readRewardPool() {

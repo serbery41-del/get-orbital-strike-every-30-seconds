@@ -34,14 +34,15 @@ import java.util.stream.Collectors;
 
 /**
  * Winner's reward: after every won game the winner gets a native dialog with {@value #CHOICES} different items
- * drawn from the reward pool (40 by default) and keeps the one they pick. Items chosen while the game is still
- * running are held until /stasis end has restored the winner's real inventory, so the restore can't wipe them.
- * Open offers and owed items are saved in rewards.yml, so they survive restarts and crashes.
+ * drawn from the reward pool (40 by default) and picks one. The pick is an advantage for the NEXT game only: it is
+ * added to the winner's starting kit when the next game starts and disappears with the kit when that game ends.
+ * It never reaches the real (survival) inventory. An offer that is still unpicked when the next game starts expires.
+ * Open offers and saved picks live in rewards.yml, so they survive restarts and crashes.
  */
 public final class Rewards {
     public static final int CHOICES = 3;
 
-    public enum Result { GIVEN, DEFERRED, NO_OFFER, BAD_CHOICE }
+    public enum Result { SAVED, NO_OFFER, BAD_CHOICE }
 
     public record Offer(String name, List<ItemSpec> options, UUID token) {}
 
@@ -51,7 +52,8 @@ public final class Rewards {
     private final Random random = new Random(new SecureRandom().nextLong());
     private List<ItemSpec> pool = List.of();
     private final Map<UUID, Offer> offers = new LinkedHashMap<>();
-    private final Map<UUID, List<ItemSpec>> owed = new LinkedHashMap<>();
+    /** Picked rewards waiting for the player's next game (one each). */
+    private final Map<UUID, ItemSpec> nextGame = new LinkedHashMap<>();
 
     Rewards(StasisPlugin plugin) {
         this.plugin = plugin;
@@ -118,7 +120,7 @@ public final class Rewards {
 
         List<DialogBody> body = new ArrayList<>();
         body.add(DialogBody.plainMessage(Component.text("You won the stasis game! Pick ONE of these 3 rewards.\n"
-                + "You keep it after the game (it's added once your real inventory is back).", NamedTextColor.WHITE), 320));
+                + "It's a bonus for your NEXT game only: it's added to your starting kit there, then it's gone.", NamedTextColor.WHITE), 320));
         List<ActionButton> buttons = new ArrayList<>();
         for (int i = 0; i < o.options().size(); i++) {
             ItemSpec spec = o.options().get(i);
@@ -158,45 +160,38 @@ public final class Rewards {
         if (index < 0 || index >= o.options().size()) return Result.BAD_CHOICE;
         offers.remove(id);
         ItemSpec spec = o.options().get(index);
-        Player p = Bukkit.getPlayer(id);
-        boolean defer = p == null || !p.isOnline() || plugin.game().holdsInventory(id);
-        log.info("STASIS_REWARD_CHOSEN " + o.name() + " " + spec.format() + " deferred=" + defer);
-        if (defer) {
-            owed.computeIfAbsent(id, k -> new ArrayList<>()).add(spec);
-            save();
-            if (p != null && p.isOnline())
-                p.sendMessage(Game.msg("You picked " + spec.displayName() + ". You'll get it when the game ends and your real inventory is back.", NamedTextColor.GOLD));
-            return Result.DEFERRED;
-        }
+        nextGame.put(id, spec);
         save();
-        give(p, spec);
-        return Result.GIVEN;
-    }
-
-    private void give(Player p, ItemSpec spec) {
-        ItemStack item = Kits.toItem(spec, log);
-        if (item == null) {
-            log.warning("Reward " + spec.format() + " is not a valid item any more; nothing given to " + p.getName());
-            return;
+        log.info("STASIS_REWARD_CHOSEN " + o.name() + " " + spec.format() + " nextGameOnly=true");
+        Player p = Bukkit.getPlayer(id);
+        if (p != null && p.isOnline()) {
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
+            p.sendMessage(Game.msg("You picked " + spec.displayName() + ". It's added to your kit in your next stasis game (that game only).", NamedTextColor.GOLD));
         }
-        Map<Integer, ItemStack> left = p.getInventory().addItem(item);
-        for (ItemStack rest : left.values()) p.getWorld().dropItemNaturally(p.getLocation(), rest);
-        p.updateInventory();
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.2f);
-        p.sendMessage(Game.msg("Reward received: " + spec.displayName() + (left.isEmpty() ? "" : " (inventory full - dropped at your feet)"), NamedTextColor.GOLD));
-        log.info("STASIS_REWARD_GIVEN " + p.getName() + " " + spec.material().toLowerCase(java.util.Locale.ROOT) + " " + spec.amount());
+        return Result.SAVED;
     }
 
-    /** Gives owed rewards a moment after the player's real inventory has been restored. */
-    void deliverLater(Player p) {
-        if (!owed.containsKey(p.getUniqueId())) return;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || plugin.game().holdsInventory(p.getUniqueId())) return;
-            List<ItemSpec> list = owed.remove(p.getUniqueId());
-            if (list == null) return;
-            save();
-            for (ItemSpec spec : list) give(p, spec);
-        }, 20L);
+    /** The reward this player picked for their next game, if any. */
+    ItemSpec pendingBonus(UUID id) {
+        return nextGame.get(id);
+    }
+
+    /**
+     * Called when a game starts with this player in it: returns (and uses up) their picked bonus, and expires an
+     * offer they never picked, so a win only ever helps in the very next game.
+     */
+    ItemSpec takeForGame(UUID id, String name) {
+        boolean changed = false;
+        if (offers.remove(id) != null) {
+            changed = true;
+            log.info("STASIS_REWARD_EXPIRED " + name);
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) p.sendMessage(Game.msg("Your unpicked winner's reward expired (it only counts for the next game).", NamedTextColor.GRAY));
+        }
+        ItemSpec spec = nextGame.remove(id);
+        if (spec != null) changed = true;
+        if (changed) save();
+        return spec;
     }
 
     void onJoin(Player p) {
@@ -211,7 +206,7 @@ public final class Rewards {
 
     void load() {
         offers.clear();
-        owed.clear();
+        nextGame.clear();
         if (!file.exists()) return;
         YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
         ConfigurationSection os = y.getConfigurationSection("offers");
@@ -223,17 +218,17 @@ public final class Rewards {
                 log.warning("rewards.yml: bad offer for " + key + ": " + ex.getMessage());
             }
         }
-        ConfigurationSection ow = y.getConfigurationSection("owed");
-        if (ow != null) for (String key : ow.getKeys(false)) {
+        ConfigurationSection ng = y.getConfigurationSection("next-game");
+        if (ng != null) for (String key : ng.getKeys(false)) {
             try {
-                List<ItemSpec> items = new ArrayList<>(ow.getStringList(key).stream().map(ItemSpec::parse).toList());
-                if (!items.isEmpty()) owed.put(UUID.fromString(key), items);
+                String line = ng.getString(key);
+                if (line != null) nextGame.put(UUID.fromString(key), ItemSpec.parse(line));
             } catch (IllegalArgumentException ex) {
-                log.warning("rewards.yml: bad owed rewards for " + key + ": " + ex.getMessage());
+                log.warning("rewards.yml: bad next-game reward for " + key + ": " + ex.getMessage());
             }
         }
-        if (!offers.isEmpty() || !owed.isEmpty())
-            log.info("Loaded " + offers.size() + " open reward offer(s) and " + owed.size() + " player(s) with rewards to deliver.");
+        if (!offers.isEmpty() || !nextGame.isEmpty())
+            log.info("Loaded " + offers.size() + " open reward offer(s) and " + nextGame.size() + " reward(s) waiting for the next game.");
     }
 
     void save() {
@@ -242,10 +237,10 @@ public final class Rewards {
             y.set("offers." + e.getKey() + ".name", e.getValue().name());
             y.set("offers." + e.getKey() + ".options", e.getValue().options().stream().map(ItemSpec::format).toList());
         }
-        for (Map.Entry<UUID, List<ItemSpec>> e : owed.entrySet())
-            y.set("owed." + e.getKey(), e.getValue().stream().map(ItemSpec::format).toList());
+        for (Map.Entry<UUID, ItemSpec> e : nextGame.entrySet())
+            y.set("next-game." + e.getKey(), e.getValue().format());
         try {
-            if (offers.isEmpty() && owed.isEmpty()) {
+            if (offers.isEmpty() && nextGame.isEmpty()) {
                 if (file.exists() && !file.delete()) log.warning("Could not delete " + file);
                 return;
             }

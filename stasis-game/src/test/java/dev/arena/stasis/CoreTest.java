@@ -211,13 +211,13 @@ class CoreTest {
         org.bukkit.configuration.file.YamlConfiguration c = org.bukkit.configuration.file.YamlConfiguration
                 .loadConfiguration(new java.io.File("src/main/resources/config.yml"));
         assertEquals(700, c.getInt("border-size"));
-        assertEquals(11, c.getInt("random-count"), "5 random items + 6 more");
+        assertEquals(12, c.getInt("random-count"));
         assertEquals(300, c.getInt("border-shrink.delay-seconds"), "shrink after 5 minutes");
         assertTrue(c.getBoolean("border-shrink.enabled"));
         assertTrue(c.getInt("border-shrink.final-size") < 700);
         List<String> randomItems = c.getStringList("random-items");
-        assertEquals(24, randomItems.size());
-        assertEquals(24, new HashSet<>(randomItems).size());
+        assertEquals(36, randomItems.size());
+        assertEquals(36, new HashSet<>(randomItems).size());
         List<String> rewards = c.getStringList("reward-items");
         assertEquals(40, rewards.size(), "40 reward possibilities");
         assertEquals(40, new HashSet<>(rewards).size(), "no duplicate rewards");
@@ -231,5 +231,12 @@ class CoreTest {
         assertEquals("5 minutes", Arena.describeSeconds(300));
         assertEquals("1 minute", Arena.describeSeconds(60));
         assertEquals("45 seconds", Arena.describeSeconds(45));
+    }
+
+    @Test
+    void kitIsProtectionThreeWith32XpBottlesAnd16WindCharges() {
+        assertEquals(3, Kits.ARMOR_PROTECTION);
+        assertEquals(32, Kits.XP_BOTTLES);
+        assertEquals(16, Kits.WIND_CHARGES);
     }
 }

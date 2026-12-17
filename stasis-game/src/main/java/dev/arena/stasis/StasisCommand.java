@@ -181,11 +181,10 @@ public final class StasisCommand implements CommandExecutor, TabCompleter {
 
     private static void report(CommandSender sender, Rewards.Result r, String who) {
         sender.sendMessage(Game.msg(switch (r) {
-            case GIVEN -> "Reward given to " + who + ".";
-            case DEFERRED -> "Reward picked for " + who + "; it is given when the game ends and their inventory is restored.";
+            case SAVED -> "Reward picked for " + who + "; it's added to their kit in their next game only.";
             case NO_OFFER -> who + " has no reward to pick.";
             case BAD_CHOICE -> "Pick 1, 2 or 3.";
-        }, r == Rewards.Result.GIVEN || r == Rewards.Result.DEFERRED ? NamedTextColor.GREEN : NamedTextColor.RED));
+        }, r == Rewards.Result.SAVED ? NamedTextColor.GREEN : NamedTextColor.RED));
     }
 
     private Chamber findChamber(CommandSender sender, String[] args) {

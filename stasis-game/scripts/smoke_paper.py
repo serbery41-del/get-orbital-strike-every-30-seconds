@@ -232,7 +232,7 @@ def round_one(server):
     check('border_is_700', server.border() == 700.0)
     scatters = {s.group(1): (int(s.group(2)), int(s.group(3)), int(s.group(4)))
                 for s in re.finditer(r'STASIS_SCATTER (\w+) (-?\d+) (-?\d+) (-?\d+)', text)}
-    inside = all(cx - 200 + 12 <= x <= cx + 199 - 12 and cz - 200 + 12 <= z <= cz + 199 - 12 for x, _, z in scatters.values())
+    inside = all(cx - 350 + 12 <= x <= cx + 349 - 12 and cz - 350 + 12 <= z <= cz + 349 - 12 for x, _, z in scatters.values())
     check('scatter_inside_arena', len(scatters) == 2 and inside, str(scatters))
     for n, (x, y, z) in scatters.items():
         bots[n].wait_near(x + 0.5, y, z + 0.5, 30)
@@ -240,7 +240,7 @@ def round_one(server):
     for n, (x, y, z) in scatters.items():
         check(f'{n}_spot_dry', server.test(f'execute unless block {x} {y - 1} {z} #minecraft:air unless block {x} {y - 1} {z} minecraft:water unless block {x} {y - 1} {z} minecraft:lava')
               and server.test(f'execute unless block {x} {y} {z} minecraft:water unless block {x} {y} {z} minecraft:lava unless block {x} {y + 1} {z} minecraft:water'))
-    inside_c = all(cx - 200 <= c['base'][0] <= cx + 199 and cz - 200 <= c['base'][2] <= cz + 199 for c in chambers.values())
+    inside_c = all(cx - 350 <= c['base'][0] <= cx + 349 and cz - 350 <= c['base'][2] <= cz + 349 for c in chambers.values())
     check('chambers_inside_arena', len(chambers) == 2 and inside_c, str(chambers))
 
     a = chambers['Alpha']
@@ -256,10 +256,12 @@ def round_one(server):
     check('kit_sword', server.test('execute if items entity Alpha container.* minecraft:diamond_sword[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:4}]]'))
     check('kit_axe', server.test('execute if items entity Alpha container.* minecraft:diamond_axe[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:3}]]'))
     check('kit_shield', server.test('execute if items entity Alpha container.* minecraft:shield[minecraft:enchantments~[{enchantments:"minecraft:mending"},{enchantments:"minecraft:unbreaking",levels:3}]]'))
-    check('kit_chestplate', server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:4}]]'))
+    check('kit_chestplate_prot3', server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:3}]]')
+          and not server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:4}]]'))
+    check('kit_helmet_prot3', server.test('execute if items entity Alpha armor.head minecraft:diamond_helmet[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:3}]]'))
     check('kit_offhand_totem', server.test('execute if items entity Alpha weapon.offhand minecraft:totem_of_undying'))
     counts = {}
-    for item in ['golden_apple', 'cobweb', 'tnt', 'water_bucket', 'totem_of_undying']:
+    for item in ['golden_apple', 'cobweb', 'tnt', 'water_bucket', 'totem_of_undying', 'experience_bottle', 'wind_charge']:
         mm = server.ask(f'execute if items entity Alpha container.* minecraft:{item}', r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
         counts[item] = int(mm.group(2) or 0)
     potions = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~"minecraft:long_strength"]',
@@ -270,13 +272,13 @@ def round_one(server):
     counts['speed'] = int(speed.group(2) or 0)
     km = re.search(r'STASIS_KIT Alpha extras=\[([^\]]*)\]', text)
     extras = [e.strip() for e in km.group(1).split(',') if e.strip()] if km else []
-    check('kit_eleven_random_extras', len(extras) == 11 and len(set(extras)) == 11, str(extras))
+    check('kit_twelve_random_extras', len(extras) == 12 and len(set(extras)) == 12, str(extras))
     for e in extras:  # random extras may add golden apples / a totem on top of the fixed kit
         n, item = e.split('x ', 1)
         if item in counts:
             counts[item] -= int(n)
     check('kit_counts', counts == {'golden_apple': 16, 'cobweb': 32, 'tnt': 4, 'water_bucket': 3, 'totem_of_undying': 1,
-                                   'strength_8min': 3, 'speed': 2}, str(counts))
+                                   'experience_bottle': 32, 'wind_charge': 16, 'strength_8min': 3, 'speed': 2}, str(counts))
     check('kit_replaced_real_inventory', not server.test('execute if items entity Alpha container.* minecraft:dirt'))
 
     # Bravo walks up to Alpha's chamber, places a cobweb (player change), then presses the button.
@@ -308,7 +310,7 @@ def round_one(server):
     check('second_press_already_used', any('already used' in c for c in bravo.chat[before:]), str(bravo.chat[before:]))
     check('chamber_unbreakable', server.test('execute if block {} {} {} minecraft:polished_blackstone_button'.format(*a['button'])))
 
-    # Someone wins -> winner's reward dialog with 3 of 40 items, kept after the restore.
+    # Someone wins -> winner's reward dialog with 3 of 40 items; the pick only counts for the NEXT game.
     server.drain()
     server.cmd('kill Bravo')
     w = server.wait(r'STASIS_WINNER (\w+)', 30)
@@ -322,13 +324,12 @@ def round_one(server):
     check('winner_client_ok_after_dialog', not any(('BOT_END' in l or 'BOT_KICKED' in l or 'BOT_DISCONNECT' in l) for l in alpha.lines),
           str([l for l in alpha.lines if 'BOT_ERROR' in l][-3:]))
     server.cmd('stasis reward choose Alpha 2')
-    ch = server.wait(r'STASIS_REWARD_CHOSEN Alpha ([^\r\n]+?) deferred=(\w+)', 15)
-    check('reward_held_until_game_ends', ch.group(2) == 'true' and ch.group(1).strip() == opts[1].strip(), ch.group(0))
-    reward_item = ch.group(1).split()[0].lower()
+    ch = server.wait(r'STASIS_REWARD_CHOSEN Alpha ([^\r\n]+?) nextGameOnly=(\w+)', 15)
+    check('reward_saved_for_next_game', ch.group(2) == 'true' and ch.group(1).strip() == opts[1].strip(), ch.group(0))
     results['reward_choice'] = ch.group(1).strip()
+    check('reward_not_offered_twice', 'no reward' in server.ask('stasis reward choose Alpha 1', r'\[Stasis\] ([^\r\n]+)').group(1))
 
     server.drain()
-    end_mark = len(server.lines)
     server.cmd('stasis end')
     end = server.wait(r'STASIS_ENDED restoredBlocks=(\d+) removedEntities=(\d+) players=(\d+) pending=(\d+)', 60)
     check('end_restored_both_players', end.group(3) == '2' and end.group(4) == '0', end.group(0))
@@ -345,12 +346,10 @@ def round_one(server):
           and not server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate'))
     alpha.wait_near(home[0], home[1], home[2], 20, tolerance=1.5)
     check('position_restored', True, f'home {home}')
-    given = server.wait_log(r'STASIS_REWARD_GIVEN Alpha (\S+) (\d+)', end_mark, 20)
-    time.sleep(1)
-    check('reward_given_after_restore', given.group(1) == reward_item
-          and server.test(f'execute if items entity Alpha container.* minecraft:{reward_item}')
-          and server.test('execute if items entity Alpha container.* minecraft:dirt'), given.group(0))
-    check('reward_not_offered_twice', 'no reward' in server.ask('stasis reward choose Alpha 1', r'\[Stasis\] ([^\r\n]+)').group(1))
+    reward_item = results['reward_choice'].split()[0].lower()
+    check('reward_not_in_real_inventory', not server.test(f'execute if items entity Alpha container.* minecraft:{reward_item}'), reward_item)
+    rewards_file = RUN / 'plugins' / 'StasisGame' / 'rewards.yml'
+    check('reward_saved_to_disk', rewards_file.exists() and 'next-game' in rewards_file.read_text())
     results['restored_blocks'] = int(end.group(1))
     return bots, home
 
@@ -374,8 +373,15 @@ def main():
     cfg.write_text(text_cfg)
     server.ask('stasis reload', r'Config reloaded')
     shrink_mark = len(server.lines)
-    start_game(server, bots)
+    text2, _ = start_game(server, bots)
     check('border_700_again', server.border() == 700.0)
+    ap = re.search(r'STASIS_REWARD_APPLIED Alpha ([^\r\n]+)', text2)
+    reward_item = results['reward_choice'].split()[0].lower()
+    check('reward_in_next_game_kit', ap is not None and ap.group(1).strip() == results['reward_choice']
+          and server.test(f'execute if items entity Alpha container.* minecraft:{reward_item}'), ap.group(0) if ap else text2[-400:])
+    check('bravo_got_no_bonus', 'STASIS_REWARD_APPLIED Bravo' not in text2)
+    rewards_file = RUN / 'plugins' / 'StasisGame' / 'rewards.yml'
+    check('reward_used_up_after_one_game', not rewards_file.exists() or 'next-game' not in rewards_file.read_text())
     sh = server.wait_log(r'STASIS_BORDER_SHRINK from=(\d+) to=(\d+) seconds=(\d+)', shrink_mark, 30)
     time.sleep(6)
     size_now = server.border()
