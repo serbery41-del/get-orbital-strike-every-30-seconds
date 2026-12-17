@@ -120,11 +120,13 @@ class Bot:
         self.q = queue.Queue()
         self.pos = None
         self.chat = []
+        self.lines = []
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
         for line in self.p.stdout:
             print(f'[{self.name}] ' + line, end='', flush=True)
+            self.lines.append(line)
             if line.startswith('BOT_POS'):
                 self.pos = tuple(float(v) for v in line.split()[1:4])
             if line.startswith('BOT_CHAT'):
@@ -261,10 +263,16 @@ def round_one(server):
     server.ask(f'tp Bravo {ax}.5 {ay} {az}.5 180 0', r'Teleported Bravo')
     bravo.wait_near(ax + 0.5, ay, az + 0.5, 30)
     time.sleep(1.5)
+    # chambers can be built into a hillside, so make sure the target space is empty first (setblock fires no events)
+    target_free = server.test(f'execute if block {bx} {by + 4} {bz + 1} #minecraft:air')
+    print(f'DIAG cobweb target free before setblock: {target_free}', flush=True)
+    server.ask(f'setblock {bx} {by + 4} {bz + 1} minecraft:air', r'Changed the block|Could not set the block', 15)
     bravo.send('slot 4')
     time.sleep(0.5)
     bravo.send(f'click {bx} {by + 3} {bz + 1} up')
     time.sleep(1.5)
+    for line in bravo.lines[-12:]:
+        print('DIAG bravo ' + line.rstrip()[:200], flush=True)
     check('player_place_cobweb', server.test(f'execute if block {bx} {by + 4} {bz + 1} minecraft:cobweb'))
     server.drain()
     bravo.send('click {} {} {} south'.format(*a['button']))

@@ -15,6 +15,9 @@ client.on('position', p => {
   // tell the server we are standing there so movement checks stay happy
   client.write('position_look', {x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flags: {onGround: true, hasHorizontalCollision: false}});
 });
+client.on('acknowledge_player_digging', p => console.log('BOT_ACK', JSON.stringify(p)));
+client.on('block_change', p => console.log('BOT_BLOCK_CHANGE', JSON.stringify(p.location), p.type));
+client.on('set_slot', p => { if (p.windowId === 0) console.log('BOT_SET_SLOT', p.slot); });
 client.on('system_chat', p => console.log('BOT_CHAT', JSON.stringify(p.content)));
 client.on('disconnect', p => console.log('BOT_DISCONNECT', JSON.stringify(p)));
 client.on('kick_disconnect', p => console.log('BOT_KICKED', JSON.stringify(p)));
