@@ -1,0 +1,136 @@
+# StasisGame config. /stasis reload applies changes to the NEXT game.
+
+# Side length of the square world border during the game (blocks).
+border-size: 700
+# Players and chambers are never placed closer than this to the border.
+edge-margin: 12
+# Every spot is picked completely at random anywhere in the arena (fresh randomness each game).
+# Preferred minimum distance between player start spots and between chambers.
+# Automatically relaxed if the terrain doesn't have enough dry land.
+player-spacing: 60
+chamber-spacing: 30
+# A player's OWN chamber is placed at least this far from where they start, so nobody spawns next to it.
+chamber-owner-distance: 150
+
+# The border starts shrinking this long after the game starts.
+border-shrink:
+  enabled: true
+  delay-seconds: 300      # 5 minutes
+  final-size: 100         # side length when done
+  shrink-seconds: 300     # how long the shrink takes
+  # Chambers outside the shrinking border stop working; respawns (on-death: respawn) stay inside it.
+
+# What happens when a player dies during the game:
+#   spectate - they're out and watch in spectator mode (last one alive wins)
+#   respawn  - they come back at a random start spot with a fresh kit
+on-death: spectate
+
+# Chamber blocks can't be broken, blown up or pushed by pistons.
+protect-chambers: true
+# Damage (half-hearts) dealt when pulled through a stasis, like a real pearl. 0 = none.
+pull-damage: 0
+
+# Always given on top of the fixed kit.  Format: MATERIAL [amount] [enchant:level ...] [potion:type]
+extra-items:
+  - "ENDER_PEARL 8"
+  - "COOKED_BEEF 32"
+  - "OAK_PLANKS 64"
+  - "COBBLESTONE 64"
+
+# Random armour. The worst a piece can be is diamond with Protection II. Every piece gets a random Protection
+# level between min and max, netherite-pieces random pieces are netherite for sure (so everyone has at least one
+# netherite piece), and each other piece has netherite-chance to be netherite too. All pieces have Unbreaking III
+# and Mending; boots also have Feather Falling IV.
+armor:
+  min-protection: 2
+  max-protection: 3
+  netherite-pieces: 1
+  netherite-chance: 0.2
+
+# "Random stuff": every player gets random-count different items picked from this list.
+# Fixed kit (not configurable apart from the armour below): random armour, sharpness swords/axe, shield, totems, golden apples,
+# water, cobwebs, TNT, strength/speed potions, 32 bottles o' enchanting and 16 wind charges.
+random-count: 12
+random-items:
+  - "BOW 1 power:4 punch:1"
+  - "ARROW 32"
+  - "CROSSBOW 1 quick_charge:3 piercing:4"
+  - "SPLASH_POTION 2 potion:strong_healing"
+  - "SPLASH_POTION 1 potion:long_fire_resistance"
+  - "LAVA_BUCKET 1"
+  - "GOLDEN_CARROT 16"
+  - "ENCHANTED_GOLDEN_APPLE 1"
+  - "DIAMOND_PICKAXE 1 efficiency:5 unbreaking:3"
+  - "FISHING_ROD 1"
+  - "SNOWBALL 16"
+  - "MILK_BUCKET 1"
+  - "SPECTRAL_ARROW 16"
+  - "OBSIDIAN 8"
+  - "SCAFFOLDING 32"
+  - "TIPPED_ARROW 8 potion:strong_harming"
+  - "TRIDENT 1 loyalty:3"
+  - "WIND_CHARGE 8"
+  - "DIAMOND_SWORD 1 sharpness:5"
+  - "TOTEM_OF_UNDYING 1"
+  - "SPLASH_POTION 2 potion:strong_harming"
+  - "END_CRYSTAL 2"
+  - "POTION 1 potion:strong_turtle_master"
+  - "GOLDEN_APPLE 8"
+  - "ENDER_PEARL 4"
+  - "COBWEB 16"
+  - "SPLASH_POTION 1 potion:strong_swiftness"
+  - "POTION 1 potion:long_invisibility"
+  - "SPLASH_POTION 1 potion:strong_slowness"
+  - "LINGERING_POTION 1 potion:long_poison"
+  - "POTION 1 potion:strong_regeneration"
+  - "TNT 6"
+  - "DIAMOND_SWORD 1 knockback:2"
+  - "POWDER_SNOW_BUCKET 1"
+  - "SPLASH_POTION 1 potion:long_weakness"
+  - "SLIME_BLOCK 8"
+
+# Winner's reward: after every won game the winner gets a dialog with 3 different items picked at random
+# from this list and chooses one. It's an advantage for the NEXT game only: it's added to their starting kit
+# in the next game and is gone when that game ends (it never goes into their real inventory). An offer that
+# is still unpicked when the next game starts expires. Reopen it with /stasis reward. 40 possibilities by default.
+reward-items:
+  - "ENCHANTED_GOLDEN_APPLE 2"
+  - "TOTEM_OF_UNDYING 2"
+  - "ELYTRA 1"
+  - "SPLASH_POTION 3 potion:strong_poison"
+  - "TRIDENT 1 loyalty:3 impaling:5"
+  - "NETHERITE_SWORD 1 sharpness:5"
+  - "NETHERITE_AXE 1 sharpness:5"
+  - "NETHERITE_HELMET 1 protection:4 unbreaking:3"
+  - "NETHERITE_CHESTPLATE 1 protection:4 unbreaking:3"
+  - "NETHERITE_LEGGINGS 1 protection:4 unbreaking:3"
+  - "NETHERITE_BOOTS 1 protection:4 feather_falling:4"
+  - "BOW 1 power:5 punch:2 flame:1"
+  - "CROSSBOW 1 multishot:1 quick_charge:3"
+  - "ENDER_PEARL 16"
+  - "WIND_CHARGE 32"
+  - "END_CRYSTAL 4"
+  - "OBSIDIAN 32"
+  - "RESPAWN_ANCHOR 2"
+  - "GLOWSTONE 8"
+  - "TNT 16"
+  - "COBWEB 64"
+  - "GOLDEN_APPLE 32"
+  - "SPLASH_POTION 3 potion:strong_healing"
+  - "POTION 2 potion:strong_strength"
+  - "POTION 2 potion:long_fire_resistance"
+  - "SPLASH_POTION 3 potion:strong_harming"
+  - "POTION 1 potion:strong_turtle_master"
+  - "POTION 2 potion:long_invisibility"
+  - "POTION 2 potion:strong_swiftness"
+  - "POTION 2 potion:strong_regeneration"
+  - "TIPPED_ARROW 16 potion:strong_harming"
+  - "SPECTRAL_ARROW 64"
+  - "FIREWORK_ROCKET 32"
+  - "LAVA_BUCKET 2"
+  - "EXPERIENCE_BOTTLE 64"
+  - "NETHERITE_PICKAXE 1 efficiency:5 unbreaking:3"
+  - "SCAFFOLDING 64"
+  - "POWDER_SNOW_BUCKET 2"
+  - "LINGERING_POTION 2 potion:strong_poison"
+  - "SPLASH_POTION 2 potion:strong_slowness"

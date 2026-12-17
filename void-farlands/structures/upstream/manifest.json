@@ -1,0 +1,37 @@
+{
+  "repository": "TelepathicGrunt/RepurposedStructures",
+  "commit": "be6d0d07a7d4ba0799522b3f8148749e14dd5cf9",
+  "license": "LGPL-3.0-only",
+  "templates": {
+    "end_watchtower": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/outposts/end/watchtower.nbt",
+      "sha256": "80c4217327e33fc42b3b87784a4a577e926ec82c265e53019583803578be9ba2",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/outposts/end/watchtower.nbt"
+    },
+    "end_pyramid": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/pyramids/end_body.nbt",
+      "sha256": "688043b98c09ccf2b590a8e0e476d57fb1b3a7faf6769a4431b0a02da2536436",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/pyramids/end_body.nbt"
+    },
+    "end_library": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/strongholds/end/library_big.nbt",
+      "sha256": "62337ab7d3e4e879f957d68758f81499950f98838d66612baee348bdae35ec6c",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/strongholds/end/library_big.nbt"
+    },
+    "end_pillar": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/ancient_cities/end/structures/large_pillar_1.nbt",
+      "sha256": "a0fb3615c64b66ae4fd28d0edcd597194ae65d3518639781cfcf2ebc7bc123d8",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/ancient_cities/end/structures/large_pillar_1.nbt"
+    },
+    "end_bridge": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/ancient_cities/end/walls/intact_horizontal_wall_bridge.nbt",
+      "sha256": "92a49e2325d4ae2ceb9c0be4e96377f820695256750aa4aae5ba3672f69a4c36",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/ancient_cities/end/walls/intact_horizontal_wall_bridge.nbt"
+    },
+    "nether_temple": {
+      "path": "common/src/main/resources/data/repurposed_structures/structure/temples/nether_basalt.nbt",
+      "sha256": "1dbdbb7447bf4a001ac3c712663e5d04c7bc24d12cb6e404ac35108bc993c312",
+      "url": "https://github.com/TelepathicGrunt/RepurposedStructures/blob/be6d0d07a7d4ba0799522b3f8148749e14dd5cf9/common/src/main/resources/data/repurposed_structures/structure/temples/nether_basalt.nbt"
+    }
+  }
+}

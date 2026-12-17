@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Leafmotion Studio
+Comment=Create motion graphics locally
+Exec=leafmotion
+Icon=leafmotion
+Terminal=true
+Categories=AudioVideo;Graphics;

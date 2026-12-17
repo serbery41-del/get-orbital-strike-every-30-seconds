@@ -16,6 +16,47 @@ The capital uses the user-provided schematic, with dark blocks changed to blue-t
 
 ### Available features
 
+- Vanilla join announcements are silent; vanilla leave announcements are not suppressed. Messages emitted independently by other mods are unaffected.
+- Both `/null ...` and `/nullarena ...` command prefixes are supported.
+
+### New in 0.12.0-dev
+
+- **Anti-infighting & friendly-fire elimination**: Multi-layer protection (`ServerPlayerEntity.attack` cancellation, `Entity.isTeammate` sweep-attack immunity, friendly knockback suppression, and active VexBot target policing) prevents NULL guards from hitting, sweeping, knocking back, or locking onto each other, their owner, or allies.
+- **Spoke-style massive portal clusters & portal waves**: Default portal clusters now erupt in staggered multi-ring arrays of up to **10 Nether portals** (configurable from `1` to `24` via `/null portals cluster [count]`, plus `/null portals wave` to deploy your entire active squad out through surrounding portals at once), automatically bridging minor terrain slopes and restoring every block on `/null portals clear`.
+- **Potions & End Stone in kits and guard loadouts**: `/null kit <soldier|general|commander>` and spawned NULL guards now carry **End Stone (`64x`–`128x`)** plus combat potions (**Splash Healing II**, **Strength II**, **Swiftness II**, **Long Fire Resistance**, **Splash Regeneration II**, and **Turtle Master II** for Generals/Commanders), and guards actively buff and self-heal in combat.
+- **Disciplined forward-facing rear march & persistent right-flank Commander**: Out of combat, guards march neatly in formation behind you facing forward in your direction of travel instead of staring at you, while the **Commander (`_________`) always walks beside you on your right** even when switching formations (`default`, `ranks`, `line`, `column`, `circle`, `wedge`, `shieldwall`, `hold`).
+- **Wither death sound on Totem of NULL pop**: Popping a Totem of NULL now plays the vanilla **Wither death sound** (`entity.wither.death`) with soul-fire & void smoke effects as your guards vanish.
+- **Dream & Yearn Horn of NULL**: `/null horn` (`/null horn dream` or `/null horn yearn`) grants a Horn of NULL bound to the real vanilla **Dream** or **Yearn** goat horn instrument and plays its authentic horn blast when focusing enemies or rallying your squad.
+- **One-step Totem recharge & squad dismiss**: Added `/null totem reset` to recharge spent Totems of NULL in your inventory/hands (and clear post-pop locks) and `/null guards dismiss` to cleanly retire an active squad.
+
+### New in 0.11.0-dev
+
+- **No random teleports to owner**: VexBot catch-up teleports are blocked so guards walk back on foot instead of snapping onto you; orbital pearl deployments, portal transit, and vanilla `/tp` commands remain allowed.
+- **10-block proximity auto-attack**: Guards automatically attack non-allied survival/adventure players within 10 blocks (`18m` in `aggressive` stance, off in `passive` stance or during ceasefire), sparing the owner, all NULL guards, scoreboard teammates, and custom allies (`/null guards ally add|remove|list|clear`).
+- **Single-use per Totem of NULL**: Each Totem of NULL activates a squad only once (`null_arena_totem_used`); once that squad is retired or wiped out, a fresh Totem of NULL is required. Popping a spent marked totem still banishes any currently active squad into the void.
+- **Commander escort (`_________`)**: Every squad begins with a Commander who continuously walks right beside you (`right` or `left` via `/null custom commander <right|left>`).
+- **Portals & combat reinforcement portal clusters**: Guards follow the totem holder through portals across dimensions, and when the owner is attacked while guards are distant or cross-dimension, a bounded non-destructive 3-portal cluster forms nearby to channel reinforcements (`/null portals status|cluster|auto|clear`).
+- **Formation command improvements**: `/null guards formation` status readout, new `wedge`, `shieldwall`, and `hold` formations, and `/null guards formation spacing <tight|normal|wide>`.
+- **Custom NULL features & fixes**:
+  - **Horn of NULL** (`/null horn`) + `/null guards focus <player>` and `/null guards rally`.
+  - **Custom Arsenal & Trim Hot-Swap** (`/null custom weapon <sword|axe|mace>`, `/null custom trim <default|netherite|quartz|redstone|amethyst|diamond|emerald|lapis>`, `/null custom status`).
+  - **Squad Stances & Ally Roster** (`/null guards stance <escort|aggressive|passive|hold>`, `/null guards ally ...`).
+  - **Fixes**: Guard-relative 24m target validation for long-range orbital pearl drops, shield-blocked hit retaliation, and a 10-second truce window on `/null guards ceasefire`.
+
+### New in 0.10.0-dev
+
+- Tab list entries are hidden for everyone, while player profiles remain available to the client. Join announcements remain silent and leave announcements remain normal.
+- Your active guards stay when you put away the marked totem. When it actually pops, verified guards are removed after simulated “fell out of the world” announcements; a spare totem cannot immediately rearm the squad. Remove all carried marked totems and reacquire one to rearm.
+- NULL-inspired commander, general and randomized soldier names replace role-prefix names for newly recruited guards; legacy roster entries remain supported.
+- The marked pearl rod aims at a block and launches real guard-owned ender pearls from overhead to deploy up to 64 current guards. This is a bounded simulation, not a physical redstone cannon. Projectiles can hit obstacles, cause vanilla pearl damage and land unsafely; VexBot may return guards to the holder. `/null pearl arc` is removed because the new orbital deployment no longer fires a personal travel pearl.
+- Test on a disposable server. See README for limits, recovery and destructive landmark warning.
+
+### New in 0.9.0-dev
+
+- Guards call their own squad to defend them from player attackers; newly recruited guards receive an active defense order. Orders expire after 15 seconds or when their target dies, disconnects, becomes a spectator, changes dimension, or moves over 48 blocks from the owner. VexBot controls pathfinding and can still pursue independently.
+- New usernames show the rank (`NULL_C_`, `NULL_G_`, or `NULL_S_`) with a random suffix, while old `NG` roster entries remain valid. Ranks are still cosmetic.
+- Vanilla joins remain silent while vanilla leave messages are broadcast normally.
+
 ### New in 0.8.0-dev
 
 - `/null help` lists the command groups and the landmark warning.
