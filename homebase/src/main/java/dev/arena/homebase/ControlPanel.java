@@ -4,26 +4,72 @@ import java.util.*;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
-import org.bukkit.event.inventory.*;
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import java.time.Duration;
 import org.bukkit.inventory.*;
-import org.bukkit.inventory.meta.ItemMeta;
+
 import org.bukkit.scheduler.BukkitTask;
 import static dev.arena.homebase.InstanceStore.*;
 
 public final class ControlPanel implements Listener,AutoCloseable {
     @FunctionalInterface interface Action{void run()throws Exception;}
-    private static final class Page implements InventoryHolder {
-        final UUID owner;final Map<Integer,Action> actions=new HashMap<>();Inventory inventory;
-        Page(Player p){owner=p.getUniqueId();}public Inventory getInventory(){return inventory;}
+    private record Entry(Material icon,String name,String permission,Action action,List<String> description){}
+    private static final class Page {
+        final UUID owner;final String title;final Map<Integer,Entry> entries=new TreeMap<>();final List<DialogBody> extra=new ArrayList<>();
+        Page(Player p,String title){owner=p.getUniqueId();this.title=title;}
     }
+    private final Map<UUID,UUID> sessions=new HashMap<>();
     private record Selection(MapPackage map,Location origin,int rotation,PlacementService.Policy policy){}
     private record Preview(UUID world,Geometry.Box box,long expires){}
     private final HomebasePlugin plugin;private final Map<UUID,Selection> selections=new HashMap<>();private final Map<UUID,Preview> previews=new HashMap<>();private final BukkitTask previewTask;
     ControlPanel(HomebasePlugin p){plugin=p;Bukkit.getPluginManager().registerEvents(this,p);previewTask=Bukkit.getScheduler().runTaskTimer(p,this::particles,10,10);}
-    private Page page(Player p,String title){Page page=new Page(p);page.inventory=Bukkit.createInventory(page,54,title.substring(0,Math.min(60,title.length())));return page;}
-    private ItemStack item(Material m,String name,String... lore){ItemStack i=new ItemStack(m);ItemMeta meta=i.getItemMeta();meta.setDisplayName(ChatColor.AQUA+name);meta.setLore(Arrays.stream(lore).map(s->ChatColor.GRAY+s).toList());i.setItemMeta(meta);return i;}
-    private void button(Page page,int slot,Material icon,String name,String permission,Action action,String... lore){page.inventory.setItem(slot,item(icon,name,lore));if(action!=null)page.actions.put(slot,()->{Player p=Bukkit.getPlayer(page.owner);if(p==null||!p.hasPermission(Names.PERMISSION+"admin")||!p.hasPermission(Names.PERMISSION+permission))throw new IllegalStateException("Permission revoked");action.run();});}
-    private void show(Player p,Page page){p.openInventory(page.inventory);}
+    private Page page(Player p,String title){return new Page(p,title);}
+    private void button(Page page,int slot,Material icon,String name,String permission,Action action,String... lore){
+        page.entries.put(slot,new Entry(icon,name,permission,action,List.of(lore)));
+    }
+    private void show(Player player,Page page){
+        UUID token=UUID.randomUUID();sessions.put(page.owner,token);
+        List<DialogBody> body=new ArrayList<>();List<ActionButton> actions=new ArrayList<>();
+        for(Entry entry:page.entries.values()){
+            String details=String.join("\n",entry.description);
+            if(entry.action==null){
+                body.add(DialogBody.plainMessage(Component.text(entry.name+(details.isBlank()?"":"\n"+details)),450));
+            }else{
+                DialogAction callback=DialogAction.customClick((response,audience)->{
+                    if(!(audience instanceof Player clicked)||!clicked.getUniqueId().equals(page.owner)||!plugin.isEnabled())return;
+                    Bukkit.getScheduler().runTask(plugin,()->{
+                        // Session consumed once, rechecked on main thread. Stale dialogs cannot edit worlds.
+                        if(!clicked.isOnline()||!token.equals(sessions.get(page.owner)))return;
+                        sessions.remove(page.owner);
+                        try{
+                            plugin.require(clicked,"admin");plugin.require(clicked,entry.permission);
+                            entry.action.run();
+                        }catch(Exception error){plugin.tell(clicked,HomebasePlugin.reason(error));home(clicked);}
+                    });
+                },ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(2)).build());
+                actions.add(ActionButton.create(Component.text(entry.name),details.isBlank()?null:Component.text(details),210,callback));
+            }
+        }
+        body.addAll(page.extra);
+        if(actions.isEmpty())actions.add(ActionButton.create(Component.text("Close"),null,210,null));
+        player.showDialog(Dialog.create(factory->factory.empty()
+            .base(DialogBase.builder(Component.text(page.title)).canCloseWithEscape(true).pause(false)
+                .afterAction(DialogBase.DialogAfterAction.CLOSE).body(body).build())
+            .type(DialogType.multiAction(actions).columns(2).build())));
+    }
+    /** Creates the same API structures during the real-server smoke test, without unlocking any module. */
+    static Dialog smokeDialog(){return Dialog.create(factory->factory.empty()
+        .base(DialogBase.builder(Component.text("Homebase dialog API smoke test"))
+            .body(List.of(DialogBody.plainMessage(Component.text("Native dialog, not an inventory menu"))))
+            .pause(false).build())
+        .type(DialogType.multiAction(List.of(ActionButton.create(Component.text("Close"),null,210,null))).columns(1).build()));}
     private void back(Page page,Player p){button(page,45,Material.ARROW,"Back to overview","admin",()->home(p));}
     public void home(Player p){
         Page page=page(p,plugin.getConfig().getString("display-name","Homebase")+" · Control panel");
@@ -35,7 +81,8 @@ public final class ControlPanel implements Listener,AutoCloseable {
         button(page,14,Material.COMPARATOR,"Module switches","modules",()->modules(p),"Only genuinely implemented modules are listed");
         button(page,15,Material.SHIELD,"Combat & team rules","admin",()->rules(p),"Combat tags, friendly fire, banned items");
         button(page,16,Material.WRITABLE_BOOK,"Staff tools","staff",()->staff(p),"Audit log and announcements");
-        button(page,28,Material.BARRIER,"World tools / SMP powers","admin",null,"Not implemented in v0.1","No fake WorldEdit or SMP mode buttons");
+        button(page,28,Material.END_CRYSTAL,"SMP modes · implementation status","admin",()->smpStatus(p),"All nine requested; rules not yet verified","No non-functional SMP enable switches");
+        button(page,29,Material.ENDER_PEARL,"Pearl cannon rules","modules",()->pearlRules(p),"Allow/block explosion-boosted pearl cannons");
         button(page,31,Material.PAPER,"External map archive required","admin",null,"Place your own file here:","plugins/Homebase/maps/","all maps in one.zip","Not included; never downloaded automatically","Presence is not content/compatibility validation");
         button(page,49,Material.REDSTONE,"Refresh status","admin",()->home(p));show(p,page);
     }
@@ -63,7 +110,7 @@ public final class ControlPanel implements Listener,AutoCloseable {
         button(page,23,Material.GLOWSTONE_DUST,"Preview bounds for 15 seconds","maps",()->preview(p,s),"Particles only; no blocks are changed");
         button(page,25,Material.LIME_CONCRETE,"Install structure…","maps",()->confirm(p,"INSTALL / "+s.policy,()->{
             plugin.requireOperational();MapPackage current=plugin.library.packages().get(s.map.id());if(current==null||!current.hash().equals(s.map.hash()))throw new IllegalStateException("Package library changed; select it again");
-            plugin.placements.install(p.getUniqueId(),s.map,l,s.rotation,s.policy,i->{plugin.tell(p,"Installed "+i.map.name()+" · "+i.id);if(p.isOnline())instance(p,i);});p.closeInventory();
+            plugin.placements.install(p.getUniqueId(),s.map,l,s.rotation,s.policy,i->{plugin.tell(p,"Installed "+i.map.name()+" · "+i.id);if(p.isOnline())instance(p,i);});p.closeDialog();
         },()->selection(p),"World: "+l.getWorld().getName(),"Origin: "+l.getBlockX()+", "+l.getBlockY()+", "+l.getBlockZ(),"Rotation: "+s.rotation+"° · Policy: "+s.policy),"Review placement and confirm on next screen");
         button(page,49,Material.ARROW,"Back to library","maps",()->maps(p,0));show(p,page);
     }
@@ -80,17 +127,41 @@ public final class ControlPanel implements Listener,AutoCloseable {
         Page page=page(p,"Encounter · "+i.map.name());button(page,4,Material.PAPER,i.map.name(),"maps",null,"State: "+i.state,"Placement: "+plugin.placements.progress(),"Origin: "+i.origin,"Players must leave before reset/rollback",i.error);
         button(page,20,Material.DIAMOND_SWORD,"Activate defenders","bots",()->{plugin.encounters.start(i);instance(p,i);},"Manual activation; waves from defenders.yml","Entering players join the active encounter");
         button(page,22,Material.BARRIER,"Stop defenders…","bots",()->confirm(p,"STOP ENCOUNTER",()->{plugin.require(p,"bots");plugin.requireOperational();plugin.encounters.stop(i,"Stopped by administrator",State.DISABLED);instance(p,i);},()->instance(p,i),"Requires reset before another attempt"));
-        button(page,24,Material.CLOCK,"Reset structure…","maps",()->confirm(p,"RESET",()->{plugin.placements.reset(p.getUniqueId(),i,false,j->{plugin.tell(p,"Reset complete");if(p.isOnline())instance(p,j);});p.closeInventory();},()->instance(p,i),"Restores installed region from its saved baseline","Refuses occupied regions and block entities","Only this instance's coordinates are edited"));
-        button(page,31,Material.RED_CONCRETE,"Rollback / remove structure…","maps",()->confirm(p,"ROLLBACK",()->{plugin.placements.reset(p.getUniqueId(),i,true,j->{plugin.tell(p,"Rollback complete; instance retired");if(p.isOnline())instances(p,0);});p.closeInventory();},()->instance(p,i),"Restores blocks that existed before installation","Refuses conflicts with later block edits","Never deletes the source ZIP"));
+        button(page,24,Material.CLOCK,"Reset structure…","maps",()->confirm(p,"RESET",()->{plugin.placements.reset(p.getUniqueId(),i,false,j->{plugin.tell(p,"Reset complete");if(p.isOnline())instance(p,j);});p.closeDialog();},()->instance(p,i),"Restores installed region from its saved baseline","Refuses occupied regions and block entities","Only this instance's coordinates are edited"));
+        button(page,31,Material.RED_CONCRETE,"Rollback / remove structure…","maps",()->confirm(p,"ROLLBACK",()->{plugin.placements.reset(p.getUniqueId(),i,true,j->{plugin.tell(p,"Rollback complete; instance retired");if(p.isOnline())instances(p,0);});p.closeDialog();},()->instance(p,i),"Restores blocks that existed before installation","Refuses conflicts with later block edits","Never deletes the source ZIP"));
         button(page,49,Material.ARROW,"Back to instances","maps",()->instances(p,0));show(p,page);
     }
     private void modules(Player p){Page page=page(p,"Module switches");int n=10;for(String name:List.of("maps","bots","combat","items","kits","teams","staff")){boolean on=plugin.getConfig().getBoolean("modules."+name);button(page,n++,on?Material.LIME_DYE:Material.GRAY_DYE,name+": "+(on?"ON":"OFF"),"modules",()->{plugin.toggle(name);plugin.audit(p.getUniqueId(),"module toggled "+name);modules(p);},"Maps/bots require the external archive","Disabling maps also stops encounters","Active placement must finish/cancel first");}back(page,p);show(p,page);}
     private void bots(Player p){Page page=page(p,"Defender bot provider");button(page,13,Material.PLAYER_HEAD,"Citizens adapter","bots",null,plugin.encounters.availability(),"Player NPCs, bounded chase, LOS and reach checks","Melee / archer / heavy / captain roles","Easy/normal/hard affect reaction and movement","Mace, shield timing, healing and crit AI: not implemented","Select an installed encounter to activate its guards");button(page,31,Material.MAP,"Installed encounters","maps",()->instances(p,0));back(page,p);show(p,page);}
     private void kits(Player p)throws Exception{Page page=page(p,"Saved kits");int n=0;for(String name:plugin.tools.kits()){if(n>=36)break;button(page,n++,Material.CHEST,name,"kits",()->kit(p,name),"Preview before replacing your inventory");}button(page,40,Material.BOOK,"Save a kit","kits",()->plugin.tell(p,"Use /homebase kit save <name> to capture your inventory, armor and offhand."));back(page,p);show(p,page);}
-    private void kit(Player p,String name)throws Exception{Page page=page(p,"Kit preview · "+name);ItemStack[] items=plugin.tools.readKit(name);for(int n=0;n<Math.min(41,items.length);n++)if(items[n]!=null)page.inventory.setItem(n,items[n].clone());button(page,49,Material.LIME_CONCRETE,"Replace my inventory with this kit","kits",()->{plugin.tools.giveKit(name,p);p.closeInventory();},"Destructive: current inventory is replaced","Ender chest is unchanged","Blocked while combat-tagged");button(page,45,Material.ARROW,"Back","kits",()->kits(p));show(p,page);}
-    private void rules(Player p){Page page=page(p,"Combat / item / team rules");button(page,13,Material.SHIELD,"Current rules","admin",null,"Combat tag: "+plugin.getConfig().getInt("combat.tag-seconds")+"s","Command teleports blocked: "+plugin.getConfig().getBoolean("combat.block-teleport-in-combat"),"Friendly fire: "+plugin.getConfig().getBoolean("combat.friendly-fire"),"Banned materials: "+plugin.getConfig().getStringList("items.banned-materials"),"Edit config.yml and restart for numeric/list changes","/homebase team <name|leave>","Enchantment limits / recipe editing: not implemented");back(page,p);show(p,page);}
+    private void kit(Player p,String name)throws Exception{Page page=page(p,"Kit preview · "+name);ItemStack[] items=plugin.tools.readKit(name);for(int n=0;n<Math.min(41,items.length);n++)if(items[n]!=null)page.extra.add(DialogBody.item(items[n].clone(),DialogBody.plainMessage(Component.text("Inventory slot "+n)),true,true,16,16));button(page,49,Material.LIME_CONCRETE,"Replace my inventory with this kit","kits",()->{plugin.tools.giveKit(name,p);p.closeDialog();},"Destructive: current inventory is replaced","Ender chest is unchanged","Blocked while combat-tagged");button(page,45,Material.ARROW,"Back","kits",()->kits(p));show(p,page);}
+    private void rules(Player p){Page page=page(p,"Combat / item / team rules");button(page,31,Material.ENDER_PEARL,"Pearl cannon rules","modules",()->pearlRules(p));button(page,13,Material.SHIELD,"Current rules","admin",null,"Combat tag: "+plugin.getConfig().getInt("combat.tag-seconds")+"s","Command teleports blocked: "+plugin.getConfig().getBoolean("combat.block-teleport-in-combat"),"Friendly fire: "+plugin.getConfig().getBoolean("combat.friendly-fire"),"Banned materials: "+plugin.getConfig().getStringList("items.banned-materials"),"Edit config.yml and restart for numeric/list changes","/homebase team <name|leave>","Enchantment limits / recipe editing: not implemented");back(page,p);show(p,page);}
+    private void pearlRules(Player p){
+        Page page=page(p,"Pearl cannon · server rule");boolean allowed=plugin.getConfig().getBoolean("combat.allow-pearl-cannons",true);
+        button(page,4,Material.ENDER_PEARL,"Pearl cannons: "+(allowed?"ALLOWED":"BLOCKED"),"modules",null,
+            "Applies to explosion knockback on ender pearls",
+            "Ordinary thrown pearls remain enabled",
+            "Does not cancel TNT explosions or damage",
+            "Loaded pearls exceeding the configured speed cap are removed when BLOCKED",
+            "Custom plugin launchers / cross-world cannons need separate testing",
+            "Combat module and required archive must be active");
+        button(page,22,allowed?Material.RED_CONCRETE:Material.LIME_CONCRETE,allowed?"Block pearl cannons":"Allow pearl cannons","modules",()->{
+            plugin.requireOperational();if(!plugin.enabled("combat"))throw new IllegalStateException("Enable Combat first");
+            plugin.getConfig().set("combat.allow-pearl-cannons",!allowed);plugin.saveConfig();
+            plugin.audit(p.getUniqueId(),"pearl cannons "+(!allowed?"allowed":"blocked"));pearlRules(p);
+        },"Saves immediately to config.yml","No restart required");back(page,p);show(p,page);
+    }
+    private void smpStatus(Player p){
+        Page page=page(p,"SMP modes · honest status");
+        button(page,4,Material.WRITABLE_BOOK,"All nine Homebase modes requested","admin",null,
+            "The exact list and rules are not yet available from the readable site.",
+            "Strength is named there, but its weapon powers are not fully specified.",
+            "SMP gameplay is still NOT implemented in this build.",
+            "A screenshot/list of the nine modes and their rule pages is needed.",
+            "These are status details, not fake enable switches.");back(page,p);show(p,page);
+    }
     private void staff(Player p){Page page=page(p,"Staff tools");button(page,13,Material.WRITABLE_BOOK,"Audit & announcements","staff",null,"Audit file: plugins/Homebase/audit.log","/homebase announce <message>","Combat logout: audit only, no automatic punishment","Vanish / anti-cheat / moderation: not implemented");back(page,p);show(p,page);}
-    private void preview(Player p,Selection s){plugin.requireOperational();if(previews.size()>=4&&!previews.containsKey(p.getUniqueId()))throw new IllegalStateException("Four previews already active; wait for one to expire");previews.put(p.getUniqueId(),new Preview(s.origin.getWorld().getUID(),s.map.bounds().transform(new Geometry.Vec(s.origin.getBlockX(),s.origin.getBlockY(),s.origin.getBlockZ()),s.rotation),System.currentTimeMillis()+15000));p.closeInventory();plugin.tell(p,"15-second bounding-box preview. No blocks placed.");}
+    private void preview(Player p,Selection s){plugin.requireOperational();if(previews.size()>=4&&!previews.containsKey(p.getUniqueId()))throw new IllegalStateException("Four previews already active; wait for one to expire");previews.put(p.getUniqueId(),new Preview(s.origin.getWorld().getUID(),s.map.bounds().transform(new Geometry.Vec(s.origin.getBlockX(),s.origin.getBlockY(),s.origin.getBlockZ()),s.rotation),System.currentTimeMillis()+15000));p.closeDialog();plugin.tell(p,"15-second bounding-box preview. No blocks placed.");}
     private void particles(){
         previews.entrySet().removeIf(e->e.getValue().expires<System.currentTimeMillis()||Bukkit.getPlayer(e.getKey())==null);
         for(var e:previews.entrySet()){
@@ -99,14 +170,7 @@ public final class ControlPanel implements Listener,AutoCloseable {
             for(int i=0;i<8;i++)for(int j=i+1;j<8;j++){int count=0;for(int k=0;k<3;k++)if(corners[i][k]!=corners[j][k])count++;if(count!=1)continue;for(int n=0;n<6;n++){double t=n/5.;p.spawnParticle(Particle.END_ROD,corners[i][0]+(corners[j][0]-corners[i][0])*t,corners[i][1]+(corners[j][1]-corners[i][1])*t,corners[i][2]+(corners[j][2]-corners[i][2])*t,1,0,0,0,0);}}
         }
     }
-    @EventHandler public void click(InventoryClickEvent e){
-        if(!(e.getView().getTopInventory().getHolder() instanceof Page page))return;e.setCancelled(true);
-        if(!(e.getWhoClicked() instanceof Player p)||!page.owner.equals(p.getUniqueId())||e.getRawSlot()<0||e.getRawSlot()>=54)return;
-        if(!e.getClick().isLeftClick()&&!e.getClick().isRightClick())return;
-        Action action=page.actions.get(e.getRawSlot());if(action!=null)Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&p.getOpenInventory().getTopInventory()==page.inventory){try{action.run();}catch(Exception ex){plugin.tell(p,HomebasePlugin.reason(ex));}}});
-    }
-    @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof Page)e.setCancelled(true);}
     public void clearPreviews(){previews.clear();selections.clear();}
-    public void forget(UUID id){previews.remove(id);selections.remove(id);}
-    public void close(){previewTask.cancel();clearPreviews();for(Player p:Bukkit.getOnlinePlayers())if(p.getOpenInventory().getTopInventory().getHolder() instanceof Page)p.closeInventory();}
+    public void forget(UUID id){previews.remove(id);selections.remove(id);sessions.remove(id);}
+    public void close(){previewTask.cancel();clearPreviews();for(UUID id:new HashSet<>(sessions.keySet())){Player player=Bukkit.getPlayer(id);if(player!=null)player.closeDialog();}sessions.clear();}
 }

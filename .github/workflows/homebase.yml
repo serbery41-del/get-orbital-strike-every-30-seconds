@@ -38,20 +38,20 @@ jobs:
       - name: Bundle
         run: |
           mkdir -p /tmp/homebase-bundle
-          cp homebase/target/homebase-0.1.0.jar /tmp/homebase-bundle/
+          cp homebase/target/homebase-0.2.0.jar /tmp/homebase-bundle/
           cp homebase/*.md /tmp/homebase-bundle/
           cp -r homebase/examples /tmp/homebase-bundle/
           cp /tmp/homebase-runtime/verification.json /tmp/homebase-bundle/
           tar -czf /tmp/homebase-bundle/source.tar.gz homebase/src homebase/pom.xml homebase/scripts .github/workflows/homebase.yml
           cd /tmp/homebase-bundle
-          zip -r /tmp/Homebase-0.1.0-Paper-1.21.11.zip .
+          zip -r /tmp/Homebase-0.2.0-Paper-1.21.11.zip .
       - name: Make verified bundle retrievable through GitHub API (no release or branch changes)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
           import base64,json,pathlib
-          p=pathlib.Path('/tmp/Homebase-0.1.0-Paper-1.21.11.zip')
+          p=pathlib.Path('/tmp/Homebase-0.2.0-Paper-1.21.11.zip')
           pathlib.Path('/tmp/homebase-blob-request.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()}))
           PY
           sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/homebase-blob-request.json --jq .sha)
@@ -61,9 +61,9 @@ jobs:
         with:
           name: homebase-build-and-tests
           path: |
-            homebase/target/homebase-0.1.0.jar
+            homebase/target/homebase-0.2.0.jar
             homebase/target/surefire-reports/
-            /tmp/Homebase-0.1.0-Paper-1.21.11.zip
+            /tmp/Homebase-0.2.0-Paper-1.21.11.zip
             /tmp/homebase-runtime/verification.json
             /tmp/homebase-runtime/logs/latest.log
           if-no-files-found: warn

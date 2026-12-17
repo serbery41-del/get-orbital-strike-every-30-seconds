@@ -17,22 +17,25 @@ import static dev.arena.homebase.InstanceStore.*;
 
 public final class HomebasePlugin extends JavaPlugin implements Listener,CommandExecutor,TabCompleter {
     MapLibrary library;InstanceStore store;PlacementService placements;EncounterService encounters;ControlPanel panel;ServerTools tools;
-    boolean recoveryBlocked;private String lockReason="Starting";private boolean unlocked;
+    PearlCannonRules pearlCannons;boolean recoveryBlocked;private String lockReason="Starting";private boolean unlocked;
     public Path directory(String name)throws IOException{Path p=getDataFolder().toPath().resolve(name);Files.createDirectories(p);return p;}
     @Override public void onEnable(){
         try{
-            saveDefaultConfig();validateConfig();directory("maps");directory("instances");directory("kits");
-            library=new MapLibrary(this);store=new InstanceStore(this);placements=new PlacementService(this);encounters=new EncounterService(this);tools=new ServerTools(this);panel=new ControlPanel(this);
+            saveDefaultConfig();getConfig().options().copyDefaults(true);saveConfig();validateConfig();directory("maps");directory("instances");directory("kits");
+            library=new MapLibrary(this);store=new InstanceStore(this);placements=new PlacementService(this);encounters=new EncounterService(this);tools=new ServerTools(this);panel=new ControlPanel(this);pearlCannons=new PearlCannonRules(this);
             store.load();Objects.requireNonNull(getCommand(Names.COMMAND)).setExecutor(this);Objects.requireNonNull(getCommand(Names.COMMAND)).setTabCompleter(this);
             Bukkit.getPluginManager().registerEvents(this,this);checkPrerequisite();
+            if(ControlPanel.smokeDialog()==null)throw new IllegalStateException("Native dialog API returned null");
+            getLogger().info("HOMEBASE_NATIVE_DIALOG_API_OK");
             Bukkit.getScheduler().runTaskTimer(this,this::checkPrerequisite,100,100);
-            getLogger().info("Independent Homebase prototype 0.1.0 — not affiliated with homebasemc.com. "+(unlocked?"Prerequisite present.":"LOCKED: "+lockReason));
+            getLogger().info("Independent Homebase prototype 0.2.0 — not affiliated with homebasemc.com. "+(unlocked?"Prerequisite present.":"LOCKED: "+lockReason));
         }catch(Exception e){getLogger().log(Level.SEVERE,"Cannot initialize Homebase",e);Bukkit.getPluginManager().disablePlugin(this);}
     }
-    @Override public void onDisable(){if(panel!=null)panel.close();if(placements!=null)placements.shutdown();if(encounters!=null)encounters.close();if(library!=null)library.invalidate();if(tools!=null)tools.close();Bukkit.getScheduler().cancelTasks(this);}
+    @Override public void onDisable(){if(pearlCannons!=null)pearlCannons.close();if(panel!=null)panel.close();if(placements!=null)placements.shutdown();if(encounters!=null)encounters.close();if(library!=null)library.invalidate();if(tools!=null)tools.close();Bukkit.getScheduler().cancelTasks(this);}
     private void validateConfig(){
         bounded("placement.blocks-per-tick",1,2000);bounded("placement.max-volume",1,100000);bounded("placement.max-dimension",1,128);bounded("placement.max-chunks",1,64);bounded("placement.max-instances",1,24);
         bounded("bots.max-total",1,64);bounded("bots.max-active-encounters",1,8);bounded("bots.tick-interval",1,20);bounded("bots.encounter-timeout-seconds",30,3600);bounded("combat.tag-seconds",0,300);
+        double cap=getConfig().getDouble("combat.blocked-pearl-speed-cap",3.0);if(!Double.isFinite(cap)||cap<2.0||cap>20)throw new IllegalArgumentException("combat.blocked-pearl-speed-cap must be 2.0..20");
         for(String s:getConfig().getStringList("items.banned-materials"))if(Material.matchMaterial(s)==null)throw new IllegalArgumentException("Unknown banned material: "+s);
     }
     private void bounded(String key,int min,int max){if(!getConfig().isInt(key)||getConfig().getInt(key)<min||getConfig().getInt(key)>max)throw new IllegalArgumentException(key+" must be "+min+".."+max);}

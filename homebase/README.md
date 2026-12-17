@@ -1,11 +1,11 @@
-# Homebase — independent Paper encounter prototype 0.1.0
+# Homebase — independent Paper encounter prototype 0.2.0
 
 **Not the commercial Homebase plugin and not affiliated with homebasemc.com.** Original source. This is an early implementation, **not a production-ready replacement for all 161 advertised modules**. Back up your world and use a disposable test server first.
 
 ## Requirements / installation
 
 - Paper **1.21.11**, Java **21**. No Fabric, Spigot, or future-version compatibility claim.
-- Put `homebase-0.1.0.jar` in `plugins/` and start once to create configuration/directories.
+- Put `homebase-0.2.0.jar` in `plugins/` and start once to create configuration/directories.
 - Supply your own external prerequisite at exactly:
 
   ```text
@@ -26,7 +26,7 @@ This instruction applies to **the documented package format**, not arbitrary wor
 ## Implemented source features
 
 - Seven real module switches: Maps, Bots, Combat, Items, Kits, Teams, Staff. Not dozens of placeholder toggles.
-- Admin-only, owner-bound inventory menus, click/drag blocking, rechecked permissions, frozen placement confirmation, four concurrent bounded particle previews, paginated map/instance lists.
+- Admin-only native dialog screens, owner-bound expiring callbacks, rechecked permissions, frozen placement confirmation, four concurrent bounded particle previews, paginated map/instance lists.
 - Async secure ZIP scans and schematic decoding; bounded ZIP/NBT input; duplicate IDs disabled; immutable installed package snapshots and hashes.
 - Sponge v3 **block-only subset** reader, 0/90/180/270 rotations including directional block data, matching transformed entry/spectator/spawn coordinates and encounter bounds.
 - One placement at a time; async sequential chunk loading; chunk tickets; bounded block preflight and mutation; persisted baseline before editing; cancellation with incremental reversal; overlap, border, height, occupied-region and collision checks.
@@ -76,8 +76,16 @@ python3 homebase/scripts/make_examples.py
 mvn -B -f homebase/pom.xml verify
 ```
 
-JAR: `homebase/target/homebase-0.1.0.jar`. Requires Maven 3.9+ / Java 21 and Maven Central + Paper's repository. Paper's API is a snapshot; dependency coordinates and build-plugin versions are declared, but byte-identical future snapshot resolution is not guaranteed.
+JAR: `homebase/target/homebase-0.2.0.jar`. Requires Maven 3.9+ / Java 21 and Maven Central + Paper's repository. Paper's API is a snapshot; dependency coordinates and build-plugin versions are declared, but byte-identical future snapshot resolution is not guaranteed.
 
 Original examples: `examples/training-court.zip` (no defenders), `examples/void-citadel.zip` (two waves, three defenders, weighted emerald/diamond completion loot). Generated from original geometry, not from the user's archive.
 
 GitHub workflow `.github/workflows/homebase.yml` compiles, runs regression tests and a disposable real Paper startup/locked-prerequisite smoke test, then uploads JAR/bundle/test reports as an artifact. No public GitHub Release is created automatically.
+
+## Native dialog revision
+
+The control panel is now built from Minecraft's **native dialogs**, not inventory menus. Action details appear as tooltips; information cards are readable dialog bodies. Buttons have owner-bound, expiring, single-use callbacks and main-thread permission checks. Escape closes the screen. Kit item previews do not move inventory items.
+
+New **Pearl cannon rules** dialog: allow/block at runtime, persists across restart. Config: `combat.allow-pearl-cannons: true` (default preserves vanilla), `combat.blocked-pearl-speed-cap: 3.0` blocks/tick fallback while blocked. The Combat module and external archive prerequisite must be active. BLOCKED cancels Paper's ender-pearl explosion-knockback event only; does not disable ordinary throws or TNT explosions. Already-fast loaded pearls are removed without refunds. Elevated custom-plugin throws or unusually fast legitimate throws can also exceed the cap. Cross-world/inactive-chunk cannons and third-party velocity setters require live testing; this is not a universal cannon detector.
+
+**SMP scope correction:** all nine original Homebase modes are still missing. Their exact roster/full rules are not available in the readable public page; the dialog explicitly shows this as unfinished status instead of nonfunctional switches. Strength's weapon/passive/ultimate details are also unspecified. This revision does not claim those requested modes were delivered.

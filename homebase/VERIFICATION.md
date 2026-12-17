@@ -25,3 +25,11 @@ Projectile ownership/cleanup hardening also passed **49862816667**, commit **321
 Successful installation/reset/rollback in a live world, Citizens spawning/navigation/combat/waves/rewards, multi-user inventory menus and permission changes, protection-plugin integration, full destructive-event coverage, load testing, crash-injection testing, and client visual testing remain unverified. The large private archive has not been downloaded/opened; its contents and map-format compatibility are unknown. These are real implemented code paths, not a guarantee of production correctness.
 
 No dummy `all maps in one.zip` is used to unlock the plugin in CI. Unit tests of missing/empty prerequisites do not substitute for a real owner-supplied archive. This distribution is an **experimental prototype**, not the complete commercial plugin or a production-ready implementation of every item in the requested roadmap.
+
+## Native dialogs / pearl rule revision (pending current CI)
+
+Control panel now uses Paper native `Dialog` screens, not chest inventories. Session-bound, single-use, two-minute server callbacks recheck owner/admin/action permissions on the main thread. Kit previews use noninteractive item dialog bodies. Live client appearance and interaction still need testing.
+
+Pearl cannon switch now saves `combat.allow-pearl-cannons` immediately. BLOCKED cancels Paper explosion knockback on ender pearls and removes loaded pearls above a configurable velocity cap. Normal thrown pearls are preserved by the policy tests. Three new policy regression tests added (19 total). Actual explosion/pearl-cannon gameplay remains untested; no universal plugin-launcher coverage claim.
+
+All nine Homebase modes remain requested but **unimplemented**. The readable public site names Strength and a partial strength/death rule; it does not expose the complete nine-mode roster or full ability rules. No invented mode names or fake switches were added. A reference list/rule screenshots are required to implement faithful original equivalents.
