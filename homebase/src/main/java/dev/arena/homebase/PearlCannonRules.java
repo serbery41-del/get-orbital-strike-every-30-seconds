@@ -1,6 +1,8 @@
 package dev.arena.homebase;
 
-import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import java.util.*;
 import org.bukkit.*;
 import org.bukkit.entity.*;
@@ -8,7 +10,7 @@ import org.bukkit.event.*;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.scheduler.BukkitTask;
 
-/** Blocks explosion propulsion, not ordinary throws or TNT itself. No NMS patch. */
+/** Blocks cannon use by clearing blast-area pearls, not TNT itself. No NMS patch. */
 public final class PearlCannonRules implements Listener,AutoCloseable {
     private final HomebasePlugin plugin;private final Set<UUID> pearls=new HashSet<>();private final BukkitTask monitor;
     private int sweepIndex;
@@ -18,9 +20,19 @@ public final class PearlCannonRules implements Listener,AutoCloseable {
         monitor=Bukkit.getScheduler().runTaskTimer(plugin,this::tick,1,1);
     }
     private boolean blocked(){return plugin.enabled("combat")&&!plugin.getConfig().getBoolean("combat.allow-pearl-cannons",true);}
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
-    public void knockback(EntityKnockbackEvent event){
-        if(PearlCannonPolicy.blockExplosionBoost(plugin.enabled("combat"),plugin.getConfig().getBoolean("combat.allow-pearl-cannons",true),event.getEntity() instanceof EnderPearl,event.getCause()==EntityKnockbackEvent.Cause.EXPLOSION))event.setCancelled(true);
+    // Paper 1.21.11 explosion code only emits knockback events for LIVING entities,
+    // not ender pearls. Intercept explosion neighborhoods instead of relying on that event.
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void prime(ExplosionPrimeEvent event){clearBlast(event.getEntity().getLocation(),Math.min(64,Math.max(0,event.getRadius())*2+1));}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void explode(EntityExplodeEvent event){clearBlast(event.getLocation(),plugin.getConfig().getDouble("combat.pearl-blast-exclusion-radius",16));}
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void blockExplode(BlockExplodeEvent event){clearBlast(event.getBlock().getLocation().add(.5,.5,.5),plugin.getConfig().getDouble("combat.pearl-blast-exclusion-radius",16));}
+    private void clearBlast(Location origin,double radius){
+        if(!blocked())return;
+        for(Entity entity:origin.getWorld().getNearbyEntities(origin,radius,radius,radius))if(entity instanceof EnderPearl&&PearlCannonPolicy.blockBlast(true,false,true,entity.getLocation().distanceSquared(origin),radius)){
+            entity.remove();pearls.remove(entity.getUniqueId());
+        }
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void launched(ProjectileLaunchEvent event){if(event.getEntity() instanceof EnderPearl)pearls.add(event.getEntity().getUniqueId());}

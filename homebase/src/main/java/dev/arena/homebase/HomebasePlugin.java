@@ -35,6 +35,7 @@ public final class HomebasePlugin extends JavaPlugin implements Listener,Command
     private void validateConfig(){
         bounded("placement.blocks-per-tick",1,2000);bounded("placement.max-volume",1,100000);bounded("placement.max-dimension",1,128);bounded("placement.max-chunks",1,64);bounded("placement.max-instances",1,24);
         bounded("bots.max-total",1,64);bounded("bots.max-active-encounters",1,8);bounded("bots.tick-interval",1,20);bounded("bots.encounter-timeout-seconds",30,3600);bounded("combat.tag-seconds",0,300);
+        double radius=getConfig().getDouble("combat.pearl-blast-exclusion-radius",16);if(!Double.isFinite(radius)||radius<1||radius>64)throw new IllegalArgumentException("combat.pearl-blast-exclusion-radius must be 1..64");
         double cap=getConfig().getDouble("combat.blocked-pearl-speed-cap",3.0);if(!Double.isFinite(cap)||cap<2.0||cap>20)throw new IllegalArgumentException("combat.blocked-pearl-speed-cap must be 2.0..20");
         for(String s:getConfig().getStringList("items.banned-materials"))if(Material.matchMaterial(s)==null)throw new IllegalArgumentException("Unknown banned material: "+s);
     }

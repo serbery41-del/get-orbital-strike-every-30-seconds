@@ -30,6 +30,6 @@ No dummy `all maps in one.zip` is used to unlock the plugin in CI. Unit tests of
 
 Control panel now uses Paper native `Dialog` screens, not chest inventories. Session-bound, single-use, two-minute server callbacks recheck owner/admin/action permissions on the main thread. Kit previews use noninteractive item dialog bodies. Live client appearance and interaction still need testing.
 
-Pearl cannon switch now saves `combat.allow-pearl-cannons` immediately. BLOCKED cancels Paper explosion knockback on ender pearls and removes loaded pearls above a configurable velocity cap. Normal thrown pearls are preserved by the policy tests. Three new policy regression tests added (19 total). Actual explosion/pearl-cannon gameplay remains untested; no universal plugin-launcher coverage claim.
+Pearl cannon switch now saves `combat.allow-pearl-cannons` immediately. BLOCKED removes pearls in explosion exclusion zones and removes loaded pearls above a configurable velocity cap. Normal thrown pearls are preserved by the policy tests. Three new policy regression tests added (19 total). Actual explosion/pearl-cannon gameplay remains untested; no universal plugin-launcher coverage claim.
 
 All nine Homebase modes remain requested but **unimplemented**. The readable public site names Strength and a partial strength/death rule; it does not expose the complete nine-mode roster or full ability rules. No invented mode names or fake switches were added. A reference list/rule screenshots are required to implement faithful original equivalents.

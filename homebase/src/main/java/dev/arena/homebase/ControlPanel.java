@@ -82,7 +82,7 @@ public final class ControlPanel implements Listener,AutoCloseable {
         button(page,15,Material.SHIELD,"Combat & team rules","admin",()->rules(p),"Combat tags, friendly fire, banned items");
         button(page,16,Material.WRITABLE_BOOK,"Staff tools","staff",()->staff(p),"Audit log and announcements");
         button(page,28,Material.END_CRYSTAL,"SMP modes · implementation status","admin",()->smpStatus(p),"All nine requested; rules not yet verified","No non-functional SMP enable switches");
-        button(page,29,Material.ENDER_PEARL,"Pearl cannon rules","modules",()->pearlRules(p),"Allow/block explosion-boosted pearl cannons");
+        button(page,29,Material.ENDER_PEARL,"Pearl cannon rules","modules",()->pearlRules(p),"Allow/block cannon use with blast-zone pearl removal");
         button(page,31,Material.PAPER,"External map archive required","admin",null,"Place your own file here:","plugins/Homebase/maps/","all maps in one.zip","Not included; never downloaded automatically","Presence is not content/compatibility validation");
         button(page,49,Material.REDSTONE,"Refresh status","admin",()->home(p));show(p,page);
     }
@@ -139,9 +139,9 @@ public final class ControlPanel implements Listener,AutoCloseable {
     private void pearlRules(Player p){
         Page page=page(p,"Pearl cannon · server rule");boolean allowed=plugin.getConfig().getBoolean("combat.allow-pearl-cannons",true);
         button(page,4,Material.ENDER_PEARL,"Pearl cannons: "+(allowed?"ALLOWED":"BLOCKED"),"modules",null,
-            "Applies to explosion knockback on ender pearls",
-            "Ordinary thrown pearls remain enabled",
-            "Does not cancel TNT explosions or damage",
+            "Removes pearls in explosion exclusion zones",
+            "Ordinary throws work outside blast zones",
+            "Does not cancel TNT explosions or damage; no pearl refunds",
             "Loaded pearls exceeding the configured speed cap are removed when BLOCKED",
             "Custom plugin launchers / cross-world cannons need separate testing",
             "Combat module and required archive must be active");

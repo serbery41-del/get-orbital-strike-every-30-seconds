@@ -22,10 +22,11 @@ bots:
   tick-interval: 5
   encounter-timeout-seconds: 600
 combat:
-  # ALLOWED preserves vanilla pearl propulsion. BLOCKED cancels Paper explosion
-  # knockback on ender pearls and rejects already-fast loaded pearls.
+  # ALLOWED preserves vanilla pearl propulsion. BLOCKED removes pearls in explosion
+  # exclusion zones and rejects already-fast loaded pearls.
   allow-pearl-cannons: true
   blocked-pearl-speed-cap: 3.0
+  pearl-blast-exclusion-radius: 16.0
   tag-seconds: 15
   block-teleport-in-combat: true
   friendly-fire: false

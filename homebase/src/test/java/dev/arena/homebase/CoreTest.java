@@ -63,12 +63,12 @@ class CoreTest {
         Map<String,byte[]> files=new HashMap<>(SecureZip.read(Path.of("examples/training-court.zip")));String text=new String(files.get("map.yml"));files.put("map.yml",text.replace("id: training-court","id: ../bad").getBytes());Path bad=archive("bad-id.zip",files);assertThrows(Exception.class,()->MapPackage.load(bad,100000,128));
         files.put("map.yml",text.getBytes());files.remove("structures/citadel.schem");Path missing=archive("no-structure.zip",files);assertThrows(Exception.class,()->MapPackage.load(missing,100000,128));
     }
-    @Test void cannonSwitchBlocksOnlyPearlExplosionBoosts(){
-        assertTrue(PearlCannonPolicy.blockExplosionBoost(true,false,true,true));
-        assertFalse(PearlCannonPolicy.blockExplosionBoost(true,true,true,true));
-        assertFalse(PearlCannonPolicy.blockExplosionBoost(false,false,true,true));
-        assertFalse(PearlCannonPolicy.blockExplosionBoost(true,false,false,true));
-        assertFalse(PearlCannonPolicy.blockExplosionBoost(true,false,true,false));
+    @Test void cannonSwitchClearsOnlyPearlsInBlastExclusion(){
+        assertTrue(PearlCannonPolicy.blockBlast(true,false,true,16,8));
+        assertFalse(PearlCannonPolicy.blockBlast(true,true,true,16,8));
+        assertFalse(PearlCannonPolicy.blockBlast(false,false,true,16,8));
+        assertFalse(PearlCannonPolicy.blockBlast(true,false,false,16,8));
+        assertFalse(PearlCannonPolicy.blockBlast(true,false,true,100,8));
     }
     @Test void normalPearlsNotRejectedBySpeedFallback(){
         assertFalse(PearlCannonPolicy.rejectVelocity(true,false,1.5,.5,0,3));
