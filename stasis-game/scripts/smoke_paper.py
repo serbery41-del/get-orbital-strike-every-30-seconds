@@ -327,7 +327,9 @@ def round_one(server):
     ch = server.wait(r'STASIS_REWARD_CHOSEN Alpha ([^\r\n]+?) nextGameOnly=(\w+)', 15)
     check('reward_saved_for_next_game', ch.group(2) == 'true' and ch.group(1).strip() == opts[1].strip(), ch.group(0))
     results['reward_choice'] = ch.group(1).strip()
-    check('reward_not_offered_twice', 'no reward' in server.ask('stasis reward choose Alpha 1', r'\[Stasis\] ([^\r\n]+)').group(1))
+    time.sleep(1)
+    again = server.ask('stasis reward choose Alpha 1', r'Alpha has no reward to pick|STASIS_REWARD_CHOSEN[^\r\n]*')
+    check('reward_not_offered_twice', 'no reward' in again.group(0), again.group(0))
 
     server.drain()
     server.cmd('stasis end')
