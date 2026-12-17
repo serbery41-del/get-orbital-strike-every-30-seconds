@@ -41,6 +41,8 @@ def setup():
     (RUN / 'server.properties').write_text(
         f'server-ip=127.0.0.1\nserver-port={PORT}\nonline-mode=false\nspawn-protection=0\nview-distance=4\n'
         'simulation-distance=4\nlevel-seed=20261203\ndifficulty=peaceful\nmax-players=4\npvp=true\n'
+        # protocol bots don't simulate gravity/collisions; without this Paper may kick them for "floating"
+        'allow-flight=true\n'
         'motd=Disposable StasisGame CI test\n')
     (RUN / 'bukkit.yml').write_text('settings:\n  allow-end: false\n  allow-nether: false\n  update-folder: update\n')
     (RUN / 'plugins').mkdir()
