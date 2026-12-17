@@ -33,7 +33,7 @@ jobs:
         run: |
           set -o pipefail
           python3 stasis-game/scripts/smoke_paper.py 2>&1 | tee /tmp/stasis-smoke.log || {
-            grep -E "CHECK|Traceback|Error|error" /tmp/stasis-smoke.log | tail -40 > /tmp/stasis-fail.txt || true
+            grep -E "^CHECK.*FAIL|^DIAG|Traceback|Error:" /tmp/stasis-smoke.log | tail -45 > /tmp/stasis-fail.txt || true
             python3 -c 'import pathlib; s=pathlib.Path("/tmp/stasis-fail.txt").read_text()[-3500:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
             exit 1
           }

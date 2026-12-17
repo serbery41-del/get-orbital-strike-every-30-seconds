@@ -49,8 +49,12 @@ def setup():
     results['paper_sha256'] = expected
 
 
+SERVERS = []
+
+
 class Server:
     def __init__(self):
+        SERVERS.append(self)
         self.p = subprocess.Popen(['java', '-Xms512M', '-Xmx2G', '-jar', 'paper.jar', '--nogui'], cwd=RUN,
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         self.lines, self.q = [], queue.Queue()
@@ -372,4 +376,10 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        if SERVERS:
+            for line in SERVERS[-1].lines[-30:]:
+                print('DIAG ' + line.rstrip()[-300:], flush=True)
+        raise
