@@ -51,13 +51,21 @@ jobs:
           **Passed:** 19 regression tests and real Paper 1.21.11 build 133 startup/restart/missing-prerequisite checks.
           [Verified build](https://github.com/serbery41-del/get-orbital-strike-every-30-seconds/actions/runs/50081484547).
 
-          **Not runtime-verified:** successful live placement/rollback, inventory menus and Citizens combat. Advanced mace/shield AI, SMP powers and WorldEdit tools are unfinished. This is a test build, not a production-ready replacement. Back up your world and use a disposable test server first.
+          **Not runtime-verified:** successful live placement/rollback, native dialog screens in a real client, pearl-cannon gameplay and Citizens combat. Advanced mace/shield AI, SMP powers and WorldEdit tools are unfinished. This is a test build, not a production-ready replacement. Back up your world and use a disposable test server first.
           EOF
           tag=homebase-v0.2.0-paper-1.21.11
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" /tmp/homebase-release/* --clobber
-            gh release edit "$tag" --draft=false --prerelease --title 'Homebase v0.2.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
-          else
-            gh release create "$tag" /tmp/homebase-release/* --target 02ace7fd7599ea9cb6a3cf968b249754a8857dd3 --prerelease --title 'Homebase v0.2.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
-          fi
+          title='Homebase v0.2.0 - Paper 1.21.11 test build'
+          publish() {
+            if ! gh release view "$tag" >/dev/null 2>&1; then
+              gh release create "$tag" --target 02ace7fd7599ea9cb6a3cf968b249754a8857dd3 --prerelease --title "$title" --notes-file /tmp/homebase-notes.md || return 1
+            fi
+            gh release edit "$tag" --draft=false --prerelease --title "$title" --notes-file /tmp/homebase-notes.md || return 1
+            for asset in /tmp/homebase-release/*; do gh release upload "$tag" "$asset" --clobber || return 1; done
+          }
+          for attempt in 1 2 3 4; do
+            if publish 2>/tmp/publish.err; then break; fi
+            echo "::warning::publish attempt $attempt: $(tail -c 600 /tmp/publish.err | tr '\n' ' ')"
+            [ "$attempt" = 4 ] && { echo "::error::$(tail -c 900 /tmp/publish.err | tr '\n' ' ')"; exit 1; }
+            sleep $((attempt*10))
+          done
           gh release view "$tag" --json url,assets,isDraft,isPrerelease
