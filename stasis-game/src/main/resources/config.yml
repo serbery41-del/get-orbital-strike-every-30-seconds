@@ -1,0 +1,49 @@
+# StasisGame config. /stasis reload applies changes to the NEXT game.
+
+# Side length of the square world border during the game (blocks).
+border-size: 400
+# Players and chambers are never placed closer than this to the border.
+edge-margin: 12
+# Preferred minimum distance between player start spots and between chambers.
+# Automatically relaxed if the terrain doesn't have enough dry land.
+player-spacing: 40
+chamber-spacing: 24
+
+# What happens when a player dies during the game:
+#   spectate - they're out and watch in spectator mode (last one alive wins)
+#   respawn  - they come back at a random start spot with a fresh kit
+on-death: spectate
+
+# Chamber blocks can't be broken, blown up or pushed by pistons.
+protect-chambers: true
+# Damage (half-hearts) dealt when pulled through a stasis, like a real pearl. 0 = none.
+pull-damage: 0
+
+# Always given on top of the fixed kit.  Format: MATERIAL [amount] [enchant:level ...] [potion:type]
+extra-items:
+  - "ENDER_PEARL 8"
+  - "COOKED_BEEF 32"
+  - "OAK_PLANKS 64"
+  - "COBBLESTONE 64"
+
+# "Random stuff": every player gets random-count different items picked from this list.
+random-count: 5
+random-items:
+  - "BOW 1 power:4 punch:1"
+  - "ARROW 32"
+  - "CROSSBOW 1 quick_charge:3 piercing:4"
+  - "SPLASH_POTION 2 potion:strong_healing"
+  - "SPLASH_POTION 1 potion:long_fire_resistance"
+  - "LAVA_BUCKET 1"
+  - "GOLDEN_CARROT 16"
+  - "ENCHANTED_GOLDEN_APPLE 1"
+  - "DIAMOND_PICKAXE 1 efficiency:5 unbreaking:3"
+  - "FISHING_ROD 1"
+  - "SNOWBALL 16"
+  - "MILK_BUCKET 1"
+  - "SPECTRAL_ARROW 16"
+  - "OBSIDIAN 8"
+  - "SCAFFOLDING 32"
+  - "TIPPED_ARROW 8 potion:strong_harming"
+  - "TRIDENT 1 loyalty:3"
+  - "WIND_CHARGE 8"

@@ -1,0 +1,73 @@
+name: StasisGame Paper build and end-to-end test
+on:
+  push:
+    paths: ['stasis-game/**', '.github/workflows/stasis-game.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: stasis-game/pom.xml
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Compile and run unit tests
+        run: |
+          set -o pipefail
+          mvn -B -f stasis-game/pom.xml verify 2>&1 | tee /tmp/stasis-build.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/stasis-build.log").read_text()[-3500:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+      - name: Install protocol bot
+        run: npm ci --prefix scripts
+      - name: Real Paper 1.21.11 end-to-end test with two bots
+        run: |
+          set -o pipefail
+          python3 stasis-game/scripts/smoke_paper.py 2>&1 | tee /tmp/stasis-smoke.log || {
+            grep -E "CHECK|Traceback|Error|error" /tmp/stasis-smoke.log | tail -40 > /tmp/stasis-fail.txt || true
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/stasis-fail.txt").read_text()[-3500:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          grep "^CHECK" /tmp/stasis-smoke.log
+          python3 -c 'import pathlib; print("::notice::STASIS_RUNTIME="+pathlib.Path("/tmp/stasis-runtime/verification.json").read_text().replace("\n"," "))'
+      - name: Bundle
+        if: success()
+        run: |
+          mkdir -p /tmp/stasis-bundle
+          cp stasis-game/target/StasisGame-1.0.0.jar stasis-game/README.md /tmp/stasis-bundle/
+          cp /tmp/stasis-runtime/verification.json /tmp/stasis-bundle/
+          grep "^CHECK" /tmp/stasis-smoke.log > /tmp/stasis-bundle/checks.txt
+          cd /tmp/stasis-bundle && zip -r /tmp/StasisGame-1.0.0-Paper-1.21.11.zip .
+      - name: Make bundle retrievable through the GitHub API
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64,json,pathlib
+          p=pathlib.Path('/tmp/StasisGame-1.0.0-Paper-1.21.11.zip')
+          pathlib.Path('/tmp/stasis-blob.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()}))
+          PY
+          sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/stasis-blob.json --jq .sha)
+          echo "::notice::STASIS_BUNDLE_BLOB=$sha"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: stasis-game-build-and-tests
+          path: |
+            stasis-game/target/StasisGame-1.0.0.jar
+            stasis-game/target/surefire-reports/
+            /tmp/StasisGame-1.0.0-Paper-1.21.11.zip
+            /tmp/stasis-smoke.log
+            /tmp/stasis-runtime/verification.json
+            /tmp/stasis-runtime/logs/latest.log
+          if-no-files-found: warn

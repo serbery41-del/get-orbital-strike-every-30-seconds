@@ -1,0 +1,18 @@
+name: StasisGame
+version: '${project.version}'
+main: dev.arena.stasis.StasisPlugin
+api-version: '1.21.11'
+description: 400x400 stasis PvP game with chambers, kit and full rollback on /stasis end
+author: Arena
+commands:
+  stasis:
+    description: Start or end the stasis game
+    usage: /stasis <start|end|status|chamber|pull|reload>
+    permission: stasis.admin
+permissions:
+  stasis.admin:
+    description: Use /stasis
+    default: op
+  stasis.exempt:
+    description: Players with this are not put into the game (e.g. staff spectating)
+    default: false

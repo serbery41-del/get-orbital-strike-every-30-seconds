@@ -1,0 +1,163 @@
+package dev.arena.stasis;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class CoreTest {
+    @Test
+    void arenaIsExactly400BlocksWide() {
+        Arena a = new Arena(0, 0, 400, 12);
+        assertEquals(-200, a.minX());
+        assertEquals(199, a.maxX());
+        assertEquals(400, a.maxX() - a.minX() + 1);
+        assertEquals(400, a.maxZ() - a.minZ() + 1);
+        assertEquals(0.0, a.borderCenterX());
+    }
+
+    @Test
+    void arenaWorksOffCenterAndNegative() {
+        Arena a = new Arena(-1037, 5521, 400, 12);
+        assertEquals(-1237, a.minX());
+        assertEquals(-838, a.maxX());
+        assertEquals(5321, a.minZ());
+        assertEquals(5720, a.maxZ());
+        assertTrue(a.contains(-1237, 5321));
+        assertFalse(a.contains(-1238, 5321));
+        assertFalse(a.contains(-837, 5500));
+    }
+
+    @Test
+    void randomColumnsStayInsideTheMargin() {
+        Arena a = new Arena(123, -456, 400, 12);
+        Random r = new Random(42);
+        for (int i = 0; i < 20000; i++) {
+            int[] c = a.randomColumn(r);
+            assertTrue(a.containsWithMargin(c[0], c[1]), "outside margin: " + c[0] + "," + c[1]);
+        }
+    }
+
+    @Test
+    void randomColumnsCoverTheWholeArea() {
+        Arena a = new Arena(0, 0, 400, 12);
+        Random r = new Random(7);
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        for (int i = 0; i < 50000; i++) {
+            int[] c = a.randomColumn(r);
+            minX = Math.min(minX, c[0]);
+            maxX = Math.max(maxX, c[0]);
+        }
+        assertEquals(a.minX() + 12, minX);
+        assertEquals(a.maxX() - 12, maxX);
+    }
+
+    @Test
+    void arenaRejectsBadSizes() {
+        assertThrows(IllegalArgumentException.class, () -> new Arena(0, 0, 8, 0));
+        assertThrows(IllegalArgumentException.class, () -> new Arena(0, 0, 400, 200));
+    }
+
+    @Test
+    void spacingCheck() {
+        List<int[]> taken = new ArrayList<>();
+        taken.add(new int[]{0, 0});
+        assertFalse(Arena.farEnough(taken, 10, 10, 20));
+        assertTrue(Arena.farEnough(taken, 20, 0, 20));
+        assertTrue(Arena.farEnough(new ArrayList<>(), 0, 0, 1000));
+    }
+
+    @Test
+    void itemSpecParsing() {
+        ItemSpec bow = ItemSpec.parse("bow 1 power:4 punch:1");
+        assertEquals("BOW", bow.material());
+        assertEquals(1, bow.amount());
+        assertEquals(4, bow.enchantments().get("power"));
+        assertEquals(1, bow.enchantments().get("punch"));
+        assertNull(bow.potion());
+
+        ItemSpec arrows = ItemSpec.parse("ARROW 32");
+        assertEquals(32, arrows.amount());
+        assertTrue(arrows.enchantments().isEmpty());
+
+        ItemSpec potion = ItemSpec.parse("SPLASH_POTION 2 potion:STRONG_HEALING");
+        assertEquals("strong_healing", potion.potion());
+
+        assertEquals(1, ItemSpec.parse("TRIDENT loyalty:3").amount());
+    }
+
+    @Test
+    void itemSpecRejectsGarbage() {
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse(""));
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse("ARROW 0"));
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse("ARROW 65"));
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse("BOW power"));
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse("BOW power:x"));
+        assertThrows(IllegalArgumentException.class, () -> ItemSpec.parse("BO-W"));
+    }
+
+    @Test
+    void journalKeepsOnlyTheFirstOriginal() {
+        RollbackJournal<Pos, String> j = new RollbackJournal<>();
+        AtomicInteger reads = new AtomicInteger();
+        assertTrue(j.recordIfAbsent(new Pos(1, 2, 3), () -> { reads.incrementAndGet(); return "grass"; }));
+        assertFalse(j.recordIfAbsent(new Pos(1, 2, 3), () -> { reads.incrementAndGet(); return "cobweb"; }));
+        assertEquals(1, reads.get(), "second change must not even read the block");
+        assertEquals(1, j.size());
+        assertEquals("grass", j.entries().iterator().next().getValue());
+        j.clear();
+        assertEquals(0, j.size());
+    }
+
+    @Test
+    void posRoundTrip() {
+        Pos p = new Pos(-12, -64, 3000000);
+        assertEquals(p, Pos.decode(p.encode()));
+        assertEquals(new Pos(-11, -62, 3000003), p.offset(1, 2, 3));
+        assertThrows(IllegalArgumentException.class, () -> Pos.decode("1,2"));
+    }
+
+    @Test
+    void chamberLayoutIsAWorkingStasis() {
+        List<ChamberLayout.Placement> all = ChamberLayout.placements();
+        Set<String> seen = new HashSet<>();
+        for (ChamberLayout.Placement p : all)
+            assertTrue(seen.add(p.dx() + "," + p.dy() + "," + p.dz()), "duplicate position " + p);
+
+        ChamberLayout.Placement soul = find(all, 0, 0, 0);
+        assertEquals(ChamberLayout.Part.SOUL_SAND, soul.part());
+        assertEquals(ChamberLayout.Part.BUBBLE_COLUMN, find(all, 0, 1, 0).part());
+        assertEquals(ChamberLayout.Part.BUBBLE_COLUMN, find(all, 0, 2, 0).part());
+        assertEquals(ChamberLayout.Part.TRAPDOOR, find(all, 0, ChamberLayout.TRAPDOOR_DY, 0).part());
+
+        // the water column is sealed on all four sides at every height
+        for (int dy = 0; dy < ChamberLayout.HEIGHT; dy++)
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}})
+                assertNotEquals(ChamberLayout.Part.CLEAR, find(all, d[0], dy, d[1]).part());
+
+        // the button hangs on a solid support and faces the open arrival side
+        assertEquals(ChamberLayout.Part.BUTTON, find(all, ChamberLayout.BUTTON_DX, ChamberLayout.BUTTON_DY, ChamberLayout.BUTTON_DZ).part());
+        assertEquals(ChamberLayout.Part.BUTTON_SUPPORT, find(all, ChamberLayout.BUTTON_DX, ChamberLayout.BUTTON_DY, ChamberLayout.BUTTON_DZ - 1).part());
+
+        // arrival spot: two clear blocks for the body, solid floor, button within reach
+        assertEquals(ChamberLayout.Part.CLEAR, find(all, ChamberLayout.ARRIVAL_DX, ChamberLayout.ARRIVAL_DY, ChamberLayout.ARRIVAL_DZ).part());
+        assertEquals(ChamberLayout.Part.CLEAR, find(all, ChamberLayout.ARRIVAL_DX, ChamberLayout.ARRIVAL_DY + 1, ChamberLayout.ARRIVAL_DZ).part());
+        assertEquals(ChamberLayout.Part.FOUNDATION, find(all, ChamberLayout.ARRIVAL_DX, ChamberLayout.ARRIVAL_DY - 1, ChamberLayout.ARRIVAL_DZ).part());
+        double eyeToButton = Math.hypot(ChamberLayout.ARRIVAL_DZ - (ChamberLayout.BUTTON_DZ + 0.5),
+                (ChamberLayout.ARRIVAL_DY + 1.62) - (ChamberLayout.BUTTON_DY + 0.5));
+        assertTrue(eyeToButton < 3.0, "button should be easy to reach from the arrival spot");
+        assertTrue(ChamberLayout.PEARL_DY > 1 && ChamberLayout.PEARL_DY < ChamberLayout.TRAPDOOR_DY + 1);
+    }
+
+    private static ChamberLayout.Placement find(List<ChamberLayout.Placement> all, int dx, int dy, int dz) {
+        for (ChamberLayout.Placement p : all) if (p.dx() == dx && p.dy() == dy && p.dz() == dz) return p;
+        fail("no block at " + dx + "," + dy + "," + dz);
+        return null;
+    }
+}
