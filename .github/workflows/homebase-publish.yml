@@ -16,24 +16,24 @@ jobs:
     steps:
       - name: Recover exact previously tested distribution
         run: |
-          gh api repos/$GH_REPO/git/blobs/1a0f1afe85f3c0e417809b76c911d039ff096111 > /tmp/blob.json
+          gh api repos/$GH_REPO/git/blobs/3fd2655614d42adc7fe468ccd51635944c420400 > /tmp/blob.json
           python3 - <<'PY'
           import base64,hashlib,json,pathlib,zipfile
           j=json.loads(pathlib.Path('/tmp/blob.json').read_text())
           data=base64.b64decode(j['content'])
-          assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()=='1a0f1afe85f3c0e417809b76c911d039ff096111'
-          assert hashlib.sha256(data).hexdigest()=='3793148c0eac8b4705688f4126ae554ea86ae81bfcaf341310063c7ae89b72ee'
+          assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()=='3fd2655614d42adc7fe468ccd51635944c420400'
+          assert hashlib.sha256(data).hexdigest()=='bd4ad5a73dde06264ebf37aa47ea19cc8f1514731b706860d97f610bd37639e6'
           folder=pathlib.Path('/tmp/homebase-release');folder.mkdir()
-          bundle=folder/'Homebase-0.1.0-Paper-1.21.11.zip';bundle.write_bytes(data)
+          bundle=folder/'Homebase-0.2.0-Paper-1.21.11.zip';bundle.write_bytes(data)
           with zipfile.ZipFile(bundle) as z:
               assert z.testzip() is None
               assert all(pathlib.PurePosixPath(n).name!='all maps in one.zip' for n in z.namelist())
-              for name in ['homebase-0.1.0.jar','verification.json']:(folder/name).write_bytes(z.read(name))
+              for name in ['homebase-0.2.0.jar','verification.json']:(folder/name).write_bytes(z.read(name))
           report=json.loads((folder/'verification.json').read_text())
-          assert report['source_commit']=='938763bb3347b53276560cee22f9f959b5a73233'
-          assert report['regression_tests']=={'tests':16,'failures':0,'errors':0,'skipped':0}
-          assert hashlib.sha256((folder/'homebase-0.1.0.jar').read_bytes()).hexdigest()==report['plugin_sha256']=='4dce5a8790aa9053f3a02b211abf7ad815206c3ebf96e63e96845d90df1b6531'
-          (folder/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in [bundle,folder/'homebase-0.1.0.jar']))
+          assert report['source_commit']=='02ace7fd7599ea9cb6a3cf968b249754a8857dd3'
+          assert report['regression_tests']=={'tests':19,'failures':0,'errors':0,'skipped':0}
+          assert hashlib.sha256((folder/'homebase-0.2.0.jar').read_bytes()).hexdigest()==report['plugin_sha256']=='263bf92b0b553a64417c07100193b31a532dba42388fa0dbcdc23b37cf7c7a1c'
+          (folder/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in [bundle,folder/'homebase-0.2.0.jar']))
           PY
       - name: Publish prerelease with actual binary assets
         run: |
@@ -42,18 +42,22 @@ jobs:
 
           **Paper 1.21.11 / Java 21.** Download the JAR alone or the full ZIP containing source, documentation, original example map packages and the verification report.
 
+          **New in 0.2.0:** native Minecraft dialog screens replace chest menus. Includes an allow/block pearl-cannon rule: BLOCKED removes pearls in explosion exclusion zones and rejects excessive velocity. This may also remove ordinary throws near explosions; it does not disable TNT. Rule policy tests pass; live cannon gameplay/client GUI testing is still pending.
+
+          **SMP modes are still not implemented.** All nine were requested, but the complete roster and ability rules are not exposed in the readable public site. No fake switches or invented equivalents are included. Send the mode list/rule screenshots for implementation.
+
           Required external file: `plugins/Homebase/maps/all maps in one.zip`. That private archive is **not included, downloaded, inspected or imported**. The plugin checks its presence only. Citizens is required for experimental defenders.
 
-          **Passed:** 16 regression tests and real Paper 1.21.11 build 133 startup/restart/missing-prerequisite checks.
-          [Verified build](https://github.com/serbery41-del/get-orbital-strike-every-30-seconds/actions/runs/49863179487).
+          **Passed:** 19 regression tests and real Paper 1.21.11 build 133 startup/restart/missing-prerequisite checks.
+          [Verified build](https://github.com/serbery41-del/get-orbital-strike-every-30-seconds/actions/runs/50081484547).
 
           **Not runtime-verified:** successful live placement/rollback, inventory menus and Citizens combat. Advanced mace/shield AI, SMP powers and WorldEdit tools are unfinished. This is a test build, not a production-ready replacement. Back up your world and use a disposable test server first.
           EOF
-          tag=homebase-v0.1.0-paper-1.21.11
+          tag=homebase-v0.2.0-paper-1.21.11
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" /tmp/homebase-release/* --clobber
-            gh release edit "$tag" --draft=false --prerelease --title 'Homebase v0.1.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
+            gh release edit "$tag" --draft=false --prerelease --title 'Homebase v0.2.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
           else
-            gh release create "$tag" /tmp/homebase-release/* --target 938763bb3347b53276560cee22f9f959b5a73233 --prerelease --title 'Homebase v0.1.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
+            gh release create "$tag" /tmp/homebase-release/* --target 02ace7fd7599ea9cb6a3cf968b249754a8857dd3 --prerelease --title 'Homebase v0.2.0 — Paper 1.21.11 test build' --notes-file /tmp/homebase-notes.md
           fi
           gh release view "$tag" --json url,assets,isDraft,isPrerelease
