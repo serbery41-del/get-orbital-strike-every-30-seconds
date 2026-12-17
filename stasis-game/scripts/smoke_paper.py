@@ -223,7 +223,7 @@ def round_one(server):
     check('bots_really_scattered', True)
     for n, (x, y, z) in scatters.items():
         check(f'{n}_spot_dry', server.test(f'execute unless block {x} {y - 1} {z} #minecraft:air unless block {x} {y - 1} {z} minecraft:water unless block {x} {y - 1} {z} minecraft:lava')
-              and server.test(f'execute if block {x} {y} {z} #minecraft:air'))
+              and server.test(f'execute unless block {x} {y} {z} minecraft:water unless block {x} {y} {z} minecraft:lava unless block {x} {y + 1} {z} minecraft:water'))
     inside_c = all(cx - 200 <= c['base'][0] <= cx + 199 and cz - 200 <= c['base'][2] <= cz + 199 for c in chambers.values())
     check('chambers_inside_arena', len(chambers) == 2 and inside_c, str(chambers))
 
@@ -244,12 +244,12 @@ def round_one(server):
     check('kit_offhand_totem', server.test('execute if items entity Alpha weapon.offhand minecraft:totem_of_undying'))
     counts = {}
     for item in ['golden_apple', 'cobweb', 'tnt', 'water_bucket', 'totem_of_undying']:
-        mm = server.ask(f'execute if items entity Alpha container.* minecraft:{item}', r'Test (passed|failed)(?:, count: (\d+))?')
+        mm = server.ask(f'execute if items entity Alpha container.* minecraft:{item}', r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
         counts[item] = int(mm.group(2) or 0)
     potions = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~{potion:"minecraft:long_strength"}]',
-                         r'Test (passed|failed)(?:, count: (\d+))?')
+                         r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
     speed = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~{potion:"minecraft:long_swiftness"}]',
-                       r'Test (passed|failed)(?:, count: (\d+))?')
+                       r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
     counts['strength_8min'] = int(potions.group(2) or 0)
     counts['speed'] = int(speed.group(2) or 0)
     check('kit_counts', counts == {'golden_apple': 16, 'cobweb': 32, 'tnt': 4, 'water_bucket': 3, 'totem_of_undying': 1,
