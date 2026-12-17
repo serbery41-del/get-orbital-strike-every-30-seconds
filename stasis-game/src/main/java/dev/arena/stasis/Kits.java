@@ -17,17 +17,59 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /** Builds the starting kit every player gets. */
 public final class Kits {
     private final List<ItemSpec> alwaysExtras;
     private final List<ItemSpec> randomPool;
     private final int randomCount;
+    private final ArmorRules armorRules;
 
-    public Kits(List<ItemSpec> alwaysExtras, List<ItemSpec> randomPool, int randomCount) {
+    /**
+     * Random armour: every piece is at least diamond with Protection {@code minProtection}. Each piece gets a random
+     * Protection level from min to max, {@code netheritePieces} random pieces are netherite for sure, and every other
+     * piece is netherite with {@code netheriteChance}.
+     */
+    public record ArmorRules(int minProtection, int maxProtection, int netheritePieces, double netheriteChance) {
+        public ArmorRules {
+            minProtection = Math.max(2, Math.min(4, minProtection)); // floor: diamond Protection II
+            maxProtection = Math.max(minProtection, Math.min(4, maxProtection));
+            netheritePieces = Math.max(0, Math.min(4, netheritePieces));
+            netheriteChance = Math.max(0, Math.min(1, netheriteChance));
+        }
+
+        public static final ArmorRules DEFAULT = new ArmorRules(2, 3, 1, 0.2);
+    }
+
+    /** One rolled armour piece. slot: 0 helmet, 1 chestplate, 2 leggings, 3 boots. */
+    public record ArmorPiece(int slot, boolean netherite, int protection) {
+        static final String[] NAMES = {"helmet", "chestplate", "leggings", "boots"};
+
+        public String describe() {
+            return (netherite ? "netherite_" : "diamond_") + NAMES[slot] + ":prot" + protection;
+        }
+    }
+
+    /** Rolls the 4 armour pieces. Pure, unit tested. */
+    public static List<ArmorPiece> rollArmor(ArmorRules rules, Random random) {
+        List<Integer> sure = new ArrayList<>(List.of(0, 1, 2, 3));
+        Collections.shuffle(sure, random);
+        sure = sure.subList(0, rules.netheritePieces());
+        List<ArmorPiece> out = new ArrayList<>(4);
+        for (int slot = 0; slot < 4; slot++) {
+            boolean netherite = sure.contains(slot) || random.nextDouble() < rules.netheriteChance();
+            int prot = rules.minProtection() + random.nextInt(rules.maxProtection() - rules.minProtection() + 1);
+            out.add(new ArmorPiece(slot, netherite, prot));
+        }
+        return out;
+    }
+
+    public Kits(List<ItemSpec> alwaysExtras, List<ItemSpec> randomPool, int randomCount, ArmorRules armorRules) {
         this.alwaysExtras = List.copyOf(alwaysExtras);
         this.randomPool = List.copyOf(randomPool);
         this.randomCount = Math.max(0, randomCount);
+        this.armorRules = armorRules;
     }
 
     /** Parses the config pool, dropping (and logging) entries that do not name a real item. */
@@ -50,7 +92,6 @@ public final class Kits {
         return out;
     }
 
-    public static final int ARMOR_PROTECTION = 3;
     public static final int XP_BOTTLES = 32;
     public static final int WIND_CHARGES = 16;
 
@@ -62,10 +103,14 @@ public final class Kits {
         PlayerInventory inv = player.getInventory();
         inv.clear();
 
-        inv.setHelmet(armor(Material.DIAMOND_HELMET, false));
-        inv.setChestplate(armor(Material.DIAMOND_CHESTPLATE, false));
-        inv.setLeggings(armor(Material.DIAMOND_LEGGINGS, false));
-        inv.setBoots(armor(Material.DIAMOND_BOOTS, true));
+        List<ArmorPiece> armor = rollArmor(armorRules, random);
+        ItemStack[] worn = new ItemStack[4];
+        for (ArmorPiece piece : armor) worn[piece.slot()] = armor(piece);
+        inv.setHelmet(worn[0]);
+        inv.setChestplate(worn[1]);
+        inv.setLeggings(worn[2]);
+        inv.setBoots(worn[3]);
+        log.info("STASIS_ARMOR " + player.getName() + " " + armor.stream().map(ArmorPiece::describe).collect(Collectors.joining(" ")));
         inv.setItemInOffHand(new ItemStack(Material.TOTEM_OF_UNDYING));
 
         ItemStack sword = new ItemStack(Material.DIAMOND_SWORD);
@@ -149,9 +194,14 @@ public final class Kits {
         return out;
     }
 
-    private static ItemStack armor(Material type, boolean boots) {
-        ItemStack item = new ItemStack(type);
-        item.addEnchantment(Enchantment.PROTECTION, ARMOR_PROTECTION);
+    private static final Material[][] ARMOR = {
+            {Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS},
+            {Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS}};
+
+    private static ItemStack armor(ArmorPiece piece) {
+        ItemStack item = new ItemStack(ARMOR[piece.netherite() ? 1 : 0][piece.slot()]);
+        boolean boots = piece.slot() == 3;
+        item.addEnchantment(Enchantment.PROTECTION, piece.protection());
         item.addEnchantment(Enchantment.UNBREAKING, 3);
         item.addEnchantment(Enchantment.MENDING, 1);
         if (boots) item.addEnchantment(Enchantment.FEATHER_FALLING, 4);

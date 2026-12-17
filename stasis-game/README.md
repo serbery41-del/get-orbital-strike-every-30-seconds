@@ -26,7 +26,7 @@ Give staff `stasis.exempt` to leave them out of the game.
 3. Scatters each player to a completely random **surface** spot anywhere inside the border (fresh randomness every game, player order shuffled). The ground must be solid and dry (no water, lava, magma, cactus, etc.), and spots are kept at least 60 blocks apart.
 4. Builds every player's **own stasis chamber** at a different random surface spot, at least **150 blocks from where that player starts** (and 30 from other chambers and players). Each chamber is a sealed soul-sand bubble column with the owner's ender pearl floating under an open trapdoor, an obsidian base, a name tag on top, and a **button** on the front.
 5. Gives the kit:
-   - Diamond armor: **Protection III**, Unbreaking III and Mending. The boots also have Feather Falling IV.
+   - **Random armor**: the worst any piece can be is diamond with Protection II. Each piece rolls Protection II or III, one random piece is always **netherite**, and each other piece has a 20% chance to be netherite too. Every piece has Unbreaking III and Mending, and the boots also have Feather Falling IV. Change this under `armor:` in `config.yml`.
    - Diamond sword (Sharpness IV) and diamond axe (Sharpness III).
    - Shield (Mending, Unbreaking III).
    - 16 golden apples, 3 Strength potions (8:00), 2 Speed potions (8:00) and 2 totems (one already in the offhand).

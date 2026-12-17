@@ -37,8 +37,18 @@ extra-items:
   - "OAK_PLANKS 64"
   - "COBBLESTONE 64"
 
+# Random armour. The worst a piece can be is diamond with Protection II. Every piece gets a random Protection
+# level between min and max, netherite-pieces random pieces are netherite for sure (so everyone has at least one
+# netherite piece), and each other piece has netherite-chance to be netherite too. All pieces have Unbreaking III
+# and Mending; boots also have Feather Falling IV.
+armor:
+  min-protection: 2
+  max-protection: 3
+  netherite-pieces: 1
+  netherite-chance: 0.2
+
 # "Random stuff": every player gets random-count different items picked from this list.
-# Fixed kit (not configurable): Protection III diamond armour, sharpness swords/axe, shield, totems, golden apples,
+# Fixed kit (not configurable apart from the armour below): random armour, sharpness swords/axe, shield, totems, golden apples,
 # water, cobwebs, TNT, strength/speed potions, 32 bottles o' enchanting and 16 wind charges.
 random-count: 12
 random-items:
@@ -60,7 +70,7 @@ random-items:
   - "TIPPED_ARROW 8 potion:strong_harming"
   - "TRIDENT 1 loyalty:3"
   - "WIND_CHARGE 8"
-  - "MACE 1 density:2"
+  - "DIAMOND_SWORD 1 sharpness:5"
   - "TOTEM_OF_UNDYING 1"
   - "SPLASH_POTION 2 potion:strong_harming"
   - "END_CRYSTAL 2"
@@ -87,7 +97,7 @@ reward-items:
   - "ENCHANTED_GOLDEN_APPLE 2"
   - "TOTEM_OF_UNDYING 2"
   - "ELYTRA 1"
-  - "MACE 1 density:5 wind_burst:1"
+  - "SPLASH_POTION 3 potion:strong_poison"
   - "TRIDENT 1 loyalty:3 impaling:5"
   - "NETHERITE_SWORD 1 sharpness:5"
   - "NETHERITE_AXE 1 sharpness:5"

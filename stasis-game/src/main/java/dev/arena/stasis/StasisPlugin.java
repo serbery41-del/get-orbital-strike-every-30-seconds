@@ -83,7 +83,9 @@ public final class StasisPlugin extends JavaPlugin {
         FileConfiguration c = getConfig();
         return new Kits(Kits.parsePool("extra-items", c.getStringList("extra-items"), getLogger()),
                 Kits.parsePool("random-items", c.getStringList("random-items"), getLogger()),
-                c.getInt("random-count", 12));
+                c.getInt("random-count", 12),
+                new Kits.ArmorRules(c.getInt("armor.min-protection", 2), c.getInt("armor.max-protection", 3),
+                        c.getInt("armor.netherite-pieces", 1), c.getDouble("armor.netherite-chance", 0.2)));
     }
 
     java.util.List<ItemSpec> readRewardPool() {

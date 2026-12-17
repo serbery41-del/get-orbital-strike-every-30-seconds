@@ -256,9 +256,18 @@ def round_one(server):
     check('kit_sword', server.test('execute if items entity Alpha container.* minecraft:diamond_sword[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:4}]]'))
     check('kit_axe', server.test('execute if items entity Alpha container.* minecraft:diamond_axe[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:3}]]'))
     check('kit_shield', server.test('execute if items entity Alpha container.* minecraft:shield[minecraft:enchantments~[{enchantments:"minecraft:mending"},{enchantments:"minecraft:unbreaking",levels:3}]]'))
-    check('kit_chestplate_prot3', server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:3}]]')
-          and not server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:4}]]'))
-    check('kit_helmet_prot3', server.test('execute if items entity Alpha armor.head minecraft:diamond_helmet[minecraft:enchantments~[{enchantments:"minecraft:protection",levels:3}]]'))
+    # random armour: at least diamond Protection II, at least one netherite piece, and what's worn matches the roll
+    armor_logs = dict(re.findall(r'STASIS_ARMOR (\w+) ([^\r\n]+)', text))
+    check('armor_rolled_for_both', set(armor_logs) == {'Alpha', 'Bravo'}, str(armor_logs))
+    slots = {'helmet': 'armor.head', 'chestplate': 'armor.chest', 'leggings': 'armor.legs', 'boots': 'armor.feet'}
+    for who, line in armor_logs.items():
+        pieces = re.findall(r'(diamond|netherite)_(helmet|chestplate|leggings|boots):prot(\d)', line)
+        ok = len(pieces) == 4 and any(mat == 'netherite' for mat, _, _ in pieces) and all(2 <= int(lv) <= 3 for _, _, lv in pieces)
+        for mat, piece, lv in pieces:
+            ok = ok and server.test(f'execute if items entity {who} {slots[piece]} minecraft:{mat}_{piece}'
+                                    f'[minecraft:enchantments~[{{enchantments:"minecraft:protection",levels:{lv}}}]]')
+        check(f'{who}_random_armor_min_diamond_prot2', ok, line)
+    results['armor_rolls'] = armor_logs
     check('kit_offhand_totem', server.test('execute if items entity Alpha weapon.offhand minecraft:totem_of_undying'))
     counts = {}
     for item in ['golden_apple', 'cobweb', 'tnt', 'water_bucket', 'totem_of_undying', 'experience_bottle', 'wind_charge']:
@@ -345,7 +354,7 @@ def round_one(server):
     check('inventory_restored', server.test('execute if items entity Alpha container.* minecraft:dirt')
           and server.test('execute if items entity Bravo container.* minecraft:stick')
           and not server.test('execute if items entity Alpha container.* minecraft:diamond_sword')
-          and not server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate'))
+          and not server.test('execute if items entity Alpha armor.chest *'))
     alpha.wait_near(home[0], home[1], home[2], 20, tolerance=1.5)
     check('position_restored', True, f'home {home}')
     reward_item = results['reward_choice'].split()[0].lower()

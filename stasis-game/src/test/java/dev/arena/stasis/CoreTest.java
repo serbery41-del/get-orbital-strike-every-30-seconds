@@ -182,7 +182,7 @@ class CoreTest {
     @Test
     void itemSpecFormatRoundTrips() {
         for (String line : List.of("NETHERITE_SWORD 1 sharpness:5 unbreaking:3", "SPLASH_POTION 3 potion:strong_healing", "DIAMOND 16",
-                "TIPPED_ARROW 16 potion:strong_harming", "MACE 1 density:5 wind_burst:1")) {
+                "TIPPED_ARROW 16 potion:strong_harming", "BOW 1 power:5 punch:2 flame:1")) {
             ItemSpec spec = ItemSpec.parse(line);
             assertEquals(spec, ItemSpec.parse(spec.format()), line);
         }
@@ -234,9 +234,37 @@ class CoreTest {
     }
 
     @Test
-    void kitIsProtectionThreeWith32XpBottlesAnd16WindCharges() {
-        assertEquals(3, Kits.ARMOR_PROTECTION);
+    void kitHas32XpBottlesAnd16WindCharges() {
         assertEquals(32, Kits.XP_BOTTLES);
         assertEquals(16, Kits.WIND_CHARGES);
+    }
+
+    @Test
+    void armorIsRandomButNeverWorseThanDiamondProtectionTwo() {
+        java.util.Random r = new java.util.Random(7);
+        Set<String> seen = new HashSet<>();
+        int[] netheriteCount = new int[5];
+        for (int i = 0; i < 4000; i++) {
+            List<Kits.ArmorPiece> armor = Kits.rollArmor(Kits.ArmorRules.DEFAULT, r);
+            assertEquals(4, armor.size());
+            int n = 0;
+            for (int slot = 0; slot < 4; slot++) {
+                Kits.ArmorPiece p = armor.get(slot);
+                assertEquals(slot, p.slot());
+                assertTrue(p.protection() >= 2 && p.protection() <= 3, p.describe());
+                if (p.netherite()) n++;
+                seen.add(p.describe());
+            }
+            assertTrue(n >= 1, "everyone gets at least one netherite piece");
+            netheriteCount[n]++;
+        }
+        assertEquals(16, seen.size(), "every slot x material x protection combination comes up");
+        assertTrue(netheriteCount[1] > netheriteCount[2] && netheriteCount[2] > netheriteCount[3], java.util.Arrays.toString(netheriteCount));
+        // misconfiguration can't go below diamond Protection II
+        Kits.ArmorRules bad = new Kits.ArmorRules(0, 1, -3, 5);
+        assertEquals(2, bad.minProtection());
+        assertEquals(2, bad.maxProtection());
+        assertEquals(0, bad.netheritePieces());
+        assertEquals(1.0, bad.netheriteChance());
     }
 }
