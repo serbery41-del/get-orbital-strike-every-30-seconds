@@ -84,6 +84,7 @@ public final class GameListener implements Listener {
             }
             case OWNER_OFFLINE -> presser.sendMessage(Game.msg(chamber.ownerName + " is offline - nothing happened.", net.kyori.adventure.text.format.NamedTextColor.GRAY));
             case OWNER_ELIMINATED -> presser.sendMessage(Game.msg(chamber.ownerName + " is already out.", net.kyori.adventure.text.format.NamedTextColor.GRAY));
+            case OUTSIDE_BORDER -> presser.sendMessage(Game.msg(chamber.ownerName + "'s chamber is outside the border now - it no longer works.", net.kyori.adventure.text.format.NamedTextColor.RED));
             case NOT_ACTIVE -> { }
         }
     }

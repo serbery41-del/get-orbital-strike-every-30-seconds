@@ -71,10 +71,17 @@ import java.util.logging.Logger;
 public final class Game {
     public enum State { IDLE, STARTING, ACTIVE, ENDING }
     public enum DeathMode { SPECTATE, RESPAWN }
-    public enum PullResult { PULLED, ALREADY_USED, OWNER_OFFLINE, OWNER_ELIMINATED, NOT_ACTIVE }
+    public enum PullResult { PULLED, ALREADY_USED, OWNER_OFFLINE, OWNER_ELIMINATED, OUTSIDE_BORDER, NOT_ACTIVE }
 
+    /**
+     * @param chamberOwnerDistance a player's own chamber is placed at least this far from their start spot
+     * @param shrinkDelaySeconds   border starts shrinking this long after the start (0 = never)
+     * @param shrinkFinalSize      border side length when the shrink is done
+     * @param shrinkSeconds        how long the shrink takes
+     */
     public record Settings(int borderSize, int edgeMargin, double playerSpacing, double chamberSpacing,
-                           DeathMode deathMode, boolean protectChambers, double pullDamage) {}
+                           DeathMode deathMode, boolean protectChambers, double pullDamage,
+                           double chamberOwnerDistance, int shrinkDelaySeconds, int shrinkFinalSize, int shrinkSeconds) {}
 
     private static final Set<Material> UNSAFE_GROUND = EnumSet.of(Material.LAVA, Material.MAGMA_BLOCK, Material.CACTUS,
             Material.CAMPFIRE, Material.SOUL_CAMPFIRE, Material.POWDER_SNOW, Material.FIRE, Material.SOUL_FIRE,
@@ -83,7 +90,7 @@ public final class Game {
 
     private final StasisPlugin plugin;
     private final Logger log;
-    private final Random random = new Random();
+    private final Random random = new Random(new java.security.SecureRandom().nextLong());
     private final NamespacedKey sessionKey;
     private final Path sessionFile;
     private Settings settings;
@@ -107,6 +114,7 @@ public final class Game {
     private final java.util.concurrent.atomic.AtomicLong saveSequence = new java.util.concurrent.atomic.AtomicLong();
     private long lastWrittenSequence = -1;
     private BukkitTask autosave;
+    private BukkitTask shrinkWarnTask, shrinkTask;
 
     Game(StasisPlugin plugin, Settings settings, Kits kits) {
         this.plugin = plugin;
@@ -169,6 +177,9 @@ public final class Game {
         List<Player> players = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers())
             if (!p.hasPermission("stasis.exempt") && !p.isDead()) players.add(p);
+        // fresh randomness every game; join order has no influence on who lands where
+        random.setSeed(new java.security.SecureRandom().nextLong());
+        java.util.Collections.shuffle(players, random);
         if (players.isEmpty()) {
             sender.sendMessage(msg("No players to put in the game (everyone online is exempt or dead).", NamedTextColor.RED));
             return;
@@ -191,7 +202,7 @@ public final class Game {
                 .thenCompose(playerSpots -> {
                     List<int[]> chamberTaken = new ArrayList<>();
                     for (int[] s : playerSpots) chamberTaken.add(new int[]{s[0], s[2]});
-                    return findMany(players.size(), settings.chamberSpacing(), 6, chamberTaken)
+                    return findChambers(playerSpots, chamberTaken)
                             .thenApply(chamberSpots -> List.of(playerSpots, chamberSpots));
                 })
                 .whenComplete((spots, error) -> onMain(() -> {
@@ -250,6 +261,7 @@ public final class Game {
         winnerAnnounced = false;
         saveSession();
         autosave = Bukkit.getScheduler().runTaskTimer(plugin, this::saveSession, 600L, 600L);
+        scheduleShrink();
 
         Title title = Title.title(Component.text("STASIS", NamedTextColor.LIGHT_PURPLE, TextDecoration.BOLD),
                 Component.text(settings.borderSize() + "x" + settings.borderSize() + " - fight!", NamedTextColor.GRAY),
@@ -263,9 +275,48 @@ public final class Game {
         Bukkit.broadcast(msg("Stasis game started with " + participants.size() + " player(s)! Border: "
                 + settings.borderSize() + "x" + settings.borderSize() + ".", NamedTextColor.LIGHT_PURPLE));
         Bukkit.broadcast(msg("Everyone has a stasis chamber hidden somewhere in the arena. Press the button on a chamber to pull its owner there (one use each).", NamedTextColor.GRAY));
+        if (shrinkTask != null)
+            Bukkit.broadcast(msg("The border starts shrinking to " + settings.shrinkFinalSize() + "x" + settings.shrinkFinalSize()
+                    + " in " + Arena.describeSeconds(settings.shrinkDelaySeconds()) + ".", NamedTextColor.GRAY));
         sender.sendMessage(msg("Started. /stasis end puts everything back.", NamedTextColor.GREEN));
         log.info("STASIS_STARTED world=" + world.getName() + " center=" + arena.centerX() + "," + arena.centerZ()
                 + " size=" + settings.borderSize() + " players=" + participants.size() + " chambers=" + chambers.size());
+    }
+
+    // ------------------------------------------------------------------ shrinking border
+
+    private void scheduleShrink() {
+        cancelShrink();
+        if (settings.shrinkDelaySeconds() <= 0 || settings.shrinkFinalSize() >= settings.borderSize()) return;
+        long delay = settings.shrinkDelaySeconds() * 20L;
+        if (delay > 30 * 20L) shrinkWarnTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (state == State.ACTIVE) Bukkit.broadcast(msg("The border starts shrinking in 30 seconds!", NamedTextColor.RED));
+        }, delay - 30 * 20L);
+        shrinkTask = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (state != State.ACTIVE || world == null) return;
+            WorldBorder border = world.getWorldBorder();
+            long ticks = Math.max(1, settings.shrinkSeconds()) * 20L;
+            border.changeSize(settings.shrinkFinalSize(), ticks);
+            Title title = Title.title(Component.text("BORDER SHRINKING", NamedTextColor.RED, TextDecoration.BOLD),
+                    Component.text(settings.borderSize() + " -> " + settings.shrinkFinalSize() + " over " + Arena.describeSeconds(settings.shrinkSeconds()), NamedTextColor.GRAY),
+                    Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofSeconds(1)));
+            for (UUID id : participants.keySet()) {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null) continue;
+                p.showTitle(title);
+                p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.6f);
+            }
+            Bukkit.broadcast(msg("The border is shrinking to " + settings.shrinkFinalSize() + "x" + settings.shrinkFinalSize()
+                    + "! Chambers outside it stop working.", NamedTextColor.RED));
+            log.info("STASIS_BORDER_SHRINK from=" + settings.borderSize() + " to=" + settings.shrinkFinalSize() + " seconds=" + settings.shrinkSeconds());
+        }, delay);
+    }
+
+    private void cancelShrink() {
+        if (shrinkWarnTask != null) shrinkWarnTask.cancel();
+        if (shrinkTask != null) shrinkTask.cancel();
+        shrinkWarnTask = null;
+        shrinkTask = null;
     }
 
     private void preparePlayer(Player p) {
@@ -291,7 +342,7 @@ public final class Game {
         List<int[]> found = new ArrayList<>();
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (int i = 0; i < count; i++) {
-            chain = chain.thenCompose(v -> findOne(taken, spacing, minSpacing, 0).thenAccept(spot -> {
+            chain = chain.thenCompose(v -> findOne(taken, spacing, minSpacing, null, 0, 0).thenAccept(spot -> {
                 found.add(spot);
                 taken.add(new int[]{spot[0], spot[2]});
             }));
@@ -299,21 +350,38 @@ public final class Game {
         return chain.thenApply(v -> found);
     }
 
-    private CompletableFuture<int[]> findOne(List<int[]> taken, double spacing, double minSpacing, int round) {
-        if (round >= 5) return CompletableFuture.failedFuture(new IllegalStateException(
-                "no safe dry land found in the arena (is it all ocean or lava?)"));
-        return attempt(taken, spacing, 40).thenCompose(spot -> spot != null
-                ? CompletableFuture.completedFuture(spot)
-                : findOne(taken, Math.max(minSpacing, round >= 3 ? 0 : spacing / 2), minSpacing, round + 1));
+    /** One chamber per player, anywhere in the arena but far from that player's own start spot. */
+    private CompletableFuture<List<int[]>> findChambers(List<int[]> playerSpots, List<int[]> taken) {
+        List<int[]> found = new ArrayList<>();
+        CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
+        for (int[] owner : playerSpots) {
+            int[] avoid = {owner[0], owner[2]};
+            chain = chain.thenCompose(v -> findOne(taken, settings.chamberSpacing(), 6, avoid, settings.chamberOwnerDistance(), 0).thenAccept(spot -> {
+                found.add(spot);
+                taken.add(new int[]{spot[0], spot[2]});
+            }));
+        }
+        return chain.thenApply(v -> found);
     }
 
-    private CompletableFuture<int[]> attempt(List<int[]> taken, double spacing, int remaining) {
+    private CompletableFuture<int[]> findOne(List<int[]> taken, double spacing, double minSpacing, int[] avoid, double avoidDistance, int round) {
+        if (round >= 6) return CompletableFuture.failedFuture(new IllegalStateException(
+                "no safe dry land found in the arena (is it all ocean or lava?)"));
+        return attempt(taken, spacing, avoid, avoidDistance, 40).thenCompose(spot -> spot != null
+                ? CompletableFuture.completedFuture(spot)
+                : findOne(taken, Math.max(minSpacing, round >= 3 ? 0 : spacing / 2), minSpacing, avoid,
+                        round >= 4 ? 0 : avoidDistance * 0.6, round + 1));
+    }
+
+    private CompletableFuture<int[]> attempt(List<int[]> taken, double spacing, int[] avoid, double avoidDistance, int remaining) {
         if (remaining <= 0) return CompletableFuture.completedFuture(null);
         int[] column = arena.randomColumn(random);
-        if (!Arena.farEnough(taken, column[0], column[1], spacing)) return attempt(taken, spacing, remaining - 1);
+        if (!Arena.farEnough(taken, column[0], column[1], spacing)
+                || (avoid != null && !Arena.farEnough(List.of(avoid), column[0], column[1], avoidDistance)))
+            return attempt(taken, spacing, avoid, avoidDistance, remaining - 1);
         return world.getChunkAtAsync(column[0] >> 4, column[1] >> 4)
                 .thenCompose(chunk -> onMain(() -> surfaceY(column[0], column[1])))
-                .thenCompose(y -> y == null ? attempt(taken, spacing, remaining - 1)
+                .thenCompose(y -> y == null ? attempt(taken, spacing, avoid, avoidDistance, remaining - 1)
                         : CompletableFuture.completedFuture(new int[]{column[0], y, column[1]}));
     }
 
@@ -427,6 +495,7 @@ public final class Game {
         Player owner = Bukkit.getPlayer(c.owner);
         if (owner == null || !owner.isOnline()) return PullResult.OWNER_OFFLINE;
         if (eliminated.contains(c.owner) || owner.isDead()) return PullResult.OWNER_ELIMINATED;
+        if (!world.getWorldBorder().isInside(c.arrival(world))) return PullResult.OUTSIDE_BORDER;
         c.used = true;
 
         Block trapdoor = world.getBlockAt(c.trapdoor().x(), c.trapdoor().y(), c.trapdoor().z());
@@ -481,12 +550,17 @@ public final class Game {
             if (alive <= 1 && !winnerAnnounced && participants.size() > 1) {
                 winnerAnnounced = true;
                 String winner = null;
-                for (UUID id : participants.keySet()) if (!eliminated.contains(id)) winner = participants.get(id).name;
+                UUID winnerId = null;
+                for (UUID id : participants.keySet()) if (!eliminated.contains(id)) {
+                    winner = participants.get(id).name;
+                    winnerId = id;
+                }
                 Component text = winner == null ? msg("Nobody survived the stasis game!", NamedTextColor.GOLD)
                         : msg(winner + " wins the stasis game!", NamedTextColor.GOLD);
                 Bukkit.broadcast(text);
                 Bukkit.broadcast(msg("An admin can run /stasis end to put everything back.", NamedTextColor.GRAY));
                 log.info("STASIS_WINNER " + winner);
+                if (winnerId != null) plugin.rewards().offer(winnerId, winner);
             }
         }
         saveSession();
@@ -504,7 +578,12 @@ public final class Game {
             }
             return spawnSpots.isEmpty() ? null : spawnSpots.get(0);
         }
-        return spawnSpots.isEmpty() ? null : spawnSpots.get(random.nextInt(spawnSpots.size()));
+        List<Location> inside = new ArrayList<>();
+        for (Location l : spawnSpots) if (world.getWorldBorder().isInside(l)) inside.add(l);
+        if (!inside.isEmpty()) return inside.get(random.nextInt(inside.size()));
+        if (spawnSpots.isEmpty()) return null;
+        int cx = arena.centerX(), cz = arena.centerZ();
+        return new Location(world, cx + 0.5, world.getHighestBlockYAt(cx, cz) + 1, cz + 0.5);
     }
 
     public void afterRespawn(Player p) {
@@ -520,6 +599,7 @@ public final class Game {
     }
 
     public void onJoin(Player p) {
+        plugin.rewards().onJoin(p);
         PlayerSnapshot snap = pending.remove(p.getUniqueId());
         if (snap != null) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -528,11 +608,17 @@ public final class Game {
             saveSession();
             return;
         }
+        if (!holdsInventory(p.getUniqueId())) plugin.rewards().deliverLater(p);
         if (active() && participants.containsKey(p.getUniqueId())) {
             p.sendMessage(msg("You are still in the stasis game.", NamedTextColor.LIGHT_PURPLE));
         } else if (active()) {
             p.sendMessage(msg("A stasis game is running right now.", NamedTextColor.GRAY));
         }
+    }
+
+    /** True while the plugin still owns this player's inventory (in the game, or waiting to be restored). */
+    public boolean holdsInventory(UUID id) {
+        return ((state == State.ACTIVE || state == State.ENDING) && participants.containsKey(id)) || pending.containsKey(id);
     }
 
     private int aliveCount() {
@@ -577,6 +663,7 @@ public final class Game {
     /** @return {restored blocks, restored online players, pending offline players} */
     private int[] endInternal(boolean shuttingDown) {
         state = State.ENDING;
+        cancelShrink();
         if (autosave != null) {
             autosave.cancel();
             autosave = null;
@@ -640,6 +727,7 @@ public final class Game {
         else p.teleportAsync(back, PlayerTeleportEvent.TeleportCause.PLUGIN);
         p.updateInventory();
         log.info("STASIS_RESTORED " + p.getName() + " " + back.getBlockX() + " " + back.getBlockY() + " " + back.getBlockZ());
+        if (!shuttingDown) plugin.rewards().deliverLater(p);
     }
 
     private void removeEntity(UUID id) {

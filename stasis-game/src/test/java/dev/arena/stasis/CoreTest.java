@@ -160,4 +160,76 @@ class CoreTest {
         fail("no block at " + dx + "," + dy + "," + dz);
         return null;
     }
+
+    @Test
+    void arenaIs700BlocksWideByDefault() {
+        Arena a = new Arena(0, 0, 700, 12);
+        assertEquals(-350, a.minX());
+        assertEquals(349, a.maxX());
+        assertEquals(700, a.maxX() - a.minX() + 1);
+        Random r = new Random(1);
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        for (int i = 0; i < 20000; i++) {
+            int[] c = a.randomColumn(r);
+            assertTrue(a.containsWithMargin(c[0], c[1]));
+            minX = Math.min(minX, c[0]);
+            maxX = Math.max(maxX, c[0]);
+        }
+        // spots really spread over the whole arena, not clustered
+        assertTrue(minX < -320 && maxX > 320, minX + ".." + maxX);
+    }
+
+    @Test
+    void itemSpecFormatRoundTrips() {
+        for (String line : List.of("NETHERITE_SWORD 1 sharpness:5 unbreaking:3", "SPLASH_POTION 3 potion:strong_healing", "DIAMOND 16",
+                "TIPPED_ARROW 16 potion:strong_harming", "MACE 1 density:5 wind_burst:1")) {
+            ItemSpec spec = ItemSpec.parse(line);
+            assertEquals(spec, ItemSpec.parse(spec.format()), line);
+        }
+        assertEquals("16x Diamond", ItemSpec.parse("DIAMOND 16").displayName());
+        assertEquals("3x Splash Potion (Strong Healing)", ItemSpec.parse("SPLASH_POTION 3 potion:strong_healing").displayName());
+        assertEquals("Sharpness V, Unbreaking III", ItemSpec.parse("NETHERITE_SWORD 1 sharpness:5 unbreaking:3").enchantSummary());
+    }
+
+    @Test
+    void rewardPicksThreeDifferentOptionsFromAllForty() {
+        Random r = new Random(7);
+        Set<Integer> seen = new HashSet<>();
+        for (int i = 0; i < 2000; i++) {
+            List<Integer> pick = Rewards.pickDistinct(40, 3, r);
+            assertEquals(3, pick.size());
+            assertEquals(3, new HashSet<>(pick).size(), "options must be different");
+            for (int x : pick) assertTrue(x >= 0 && x < 40);
+            seen.addAll(pick);
+        }
+        assertEquals(40, seen.size(), "every one of the 40 rewards can come up");
+        assertEquals(2, Rewards.pickDistinct(2, 3, r).size());
+    }
+
+    @Test
+    void shippedConfigHasRequestedValues() throws Exception {
+        org.bukkit.configuration.file.YamlConfiguration c = org.bukkit.configuration.file.YamlConfiguration
+                .loadConfiguration(new java.io.File("src/main/resources/config.yml"));
+        assertEquals(700, c.getInt("border-size"));
+        assertEquals(11, c.getInt("random-count"), "5 random items + 6 more");
+        assertEquals(300, c.getInt("border-shrink.delay-seconds"), "shrink after 5 minutes");
+        assertTrue(c.getBoolean("border-shrink.enabled"));
+        assertTrue(c.getInt("border-shrink.final-size") < 700);
+        List<String> randomItems = c.getStringList("random-items");
+        assertEquals(24, randomItems.size());
+        assertEquals(24, new HashSet<>(randomItems).size());
+        List<String> rewards = c.getStringList("reward-items");
+        assertEquals(40, rewards.size(), "40 reward possibilities");
+        assertEquals(40, new HashSet<>(rewards).size(), "no duplicate rewards");
+        for (String line : rewards) ItemSpec.parse(line);
+        for (String line : randomItems) ItemSpec.parse(line);
+        assertTrue(randomItems.size() >= c.getInt("random-count"));
+    }
+
+    @Test
+    void shrinkTimeIsReadable() {
+        assertEquals("5 minutes", Arena.describeSeconds(300));
+        assertEquals("1 minute", Arena.describeSeconds(60));
+        assertEquals("45 seconds", Arena.describeSeconds(45));
+    }
 }

@@ -1,13 +1,24 @@
 # StasisGame config. /stasis reload applies changes to the NEXT game.
 
 # Side length of the square world border during the game (blocks).
-border-size: 400
+border-size: 700
 # Players and chambers are never placed closer than this to the border.
 edge-margin: 12
+# Every spot is picked completely at random anywhere in the arena (fresh randomness each game).
 # Preferred minimum distance between player start spots and between chambers.
 # Automatically relaxed if the terrain doesn't have enough dry land.
-player-spacing: 40
-chamber-spacing: 24
+player-spacing: 60
+chamber-spacing: 30
+# A player's OWN chamber is placed at least this far from where they start, so nobody spawns next to it.
+chamber-owner-distance: 150
+
+# The border starts shrinking this long after the game starts.
+border-shrink:
+  enabled: true
+  delay-seconds: 300      # 5 minutes
+  final-size: 100         # side length when done
+  shrink-seconds: 300     # how long the shrink takes
+  # Chambers outside the shrinking border stop working; respawns (on-death: respawn) stay inside it.
 
 # What happens when a player dies during the game:
 #   spectate - they're out and watch in spectator mode (last one alive wins)
@@ -27,7 +38,7 @@ extra-items:
   - "COBBLESTONE 64"
 
 # "Random stuff": every player gets random-count different items picked from this list.
-random-count: 5
+random-count: 11
 random-items:
   - "BOW 1 power:4 punch:1"
   - "ARROW 32"
@@ -47,3 +58,54 @@ random-items:
   - "TIPPED_ARROW 8 potion:strong_harming"
   - "TRIDENT 1 loyalty:3"
   - "WIND_CHARGE 8"
+  - "MACE 1 density:2"
+  - "TOTEM_OF_UNDYING 1"
+  - "SPLASH_POTION 2 potion:strong_harming"
+  - "END_CRYSTAL 2"
+  - "POTION 1 potion:strong_turtle_master"
+  - "GOLDEN_APPLE 8"
+
+# Winner's reward: after every won game the winner gets a dialog with 3 different items picked at random
+# from this list and keeps the one they choose (given after /stasis end restores their real inventory).
+# Reopen it with /stasis reward. 40 possibilities by default.
+reward-items:
+  - "NETHERITE_INGOT 2"
+  - "DIAMOND 16"
+  - "ENCHANTED_GOLDEN_APPLE 2"
+  - "TOTEM_OF_UNDYING 2"
+  - "ELYTRA 1"
+  - "MACE 1 density:5 wind_burst:1"
+  - "TRIDENT 1 loyalty:3 impaling:5 unbreaking:3"
+  - "NETHERITE_SWORD 1 sharpness:5 unbreaking:3"
+  - "NETHERITE_PICKAXE 1 efficiency:5 fortune:3 unbreaking:3"
+  - "NETHERITE_CHESTPLATE 1 protection:4 unbreaking:3"
+  - "BOW 1 power:5 infinity:1"
+  - "CROSSBOW 1 multishot:1 quick_charge:3"
+  - "SHULKER_BOX 1"
+  - "ENDER_CHEST 2"
+  - "BEACON 1"
+  - "NETHER_STAR 1"
+  - "EMERALD_BLOCK 4"
+  - "GOLD_BLOCK 8"
+  - "IRON_BLOCK 16"
+  - "EXPERIENCE_BOTTLE 64"
+  - "ENDER_PEARL 16"
+  - "WIND_CHARGE 32"
+  - "END_CRYSTAL 4"
+  - "RESPAWN_ANCHOR 2"
+  - "OBSIDIAN 64"
+  - "TNT 16"
+  - "GOLDEN_CARROT 64"
+  - "COOKED_BEEF 64"
+  - "SPLASH_POTION 3 potion:strong_healing"
+  - "POTION 3 potion:long_strength"
+  - "POTION 2 potion:long_fire_resistance"
+  - "HEAVY_CORE 1"
+  - "OMINOUS_TRIAL_KEY 1"
+  - "NETHERITE_UPGRADE_SMITHING_TEMPLATE 1"
+  - "BREEZE_ROD 8"
+  - "SPECTRAL_ARROW 64"
+  - "TIPPED_ARROW 16 potion:strong_harming"
+  - "FIREWORK_ROCKET 64"
+  - "CONDUIT 1"
+  - "ANCIENT_DEBRIS 4"

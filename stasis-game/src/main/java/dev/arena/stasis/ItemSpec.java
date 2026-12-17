@@ -40,4 +40,44 @@ public record ItemSpec(String material, int amount, Map<String, Integer> enchant
         }
         return new ItemSpec(material, amount, Collections.unmodifiableMap(enchants), potion);
     }
+
+    /** Inverse of {@link #parse}: {@code parse(spec.format())} equals {@code spec}. Used to save rewards to disk. */
+    public String format() {
+        StringBuilder sb = new StringBuilder(material).append(' ').append(amount);
+        enchantments.forEach((k, v) -> sb.append(' ').append(k).append(':').append(v));
+        if (potion != null) sb.append(" potion:").append(potion);
+        return sb.toString();
+    }
+
+    /** Human readable, e.g. "16x Diamond", "1x Netherite Sword", "3x Splash Potion (Strong Healing)". */
+    public String displayName() {
+        String name = pretty(material);
+        if (potion != null) name += " (" + pretty(potion) + ")";
+        return amount + "x " + name;
+    }
+
+    /** e.g. "Sharpness V, Unbreaking III" or "" when there are no enchantments. */
+    public String enchantSummary() {
+        StringBuilder sb = new StringBuilder();
+        enchantments.forEach((k, v) -> {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(pretty(k)).append(' ').append(roman(v));
+        });
+        return sb.toString();
+    }
+
+    static String pretty(String id) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : id.toLowerCase(Locale.ROOT).split("_")) {
+            if (w.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return sb.toString();
+    }
+
+    static String roman(int n) {
+        String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+        return n >= 0 && n < r.length ? r[n] : String.valueOf(n);
+    }
 }

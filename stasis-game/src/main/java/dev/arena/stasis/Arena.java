@@ -44,4 +44,10 @@ public record Arena(int centerX, int centerZ, int size, int margin) {
         }
         return true;
     }
+
+    /** "5 minutes", "1 minute", "45 seconds". */
+    public static String describeSeconds(int seconds) {
+        if (seconds % 60 == 0 && seconds >= 60) return (seconds / 60) + (seconds == 60 ? " minute" : " minutes");
+        return seconds + " seconds";
+    }
 }

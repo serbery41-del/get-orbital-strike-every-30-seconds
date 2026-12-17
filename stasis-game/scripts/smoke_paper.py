@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parent
 RUN = Path('/tmp/stasis-runtime')
 PORT = 25592
-JAR = ROOT / 'target' / 'StasisGame-1.0.0.jar'
+JAR = ROOT / 'target' / 'StasisGame-1.1.0.jar'
 results = {}
 
 
@@ -91,6 +91,18 @@ class Server:
             m = rx.search(line)
             if m:
                 return m
+        raise RuntimeError('timed out waiting for ' + pattern)
+
+    def wait_log(self, pattern, mark=0, seconds=60):
+        """Like wait(), but searches the full log history from line `mark` (immune to drain())."""
+        rx = re.compile(pattern)
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            for line in self.lines[mark:]:
+                m = rx.search(line)
+                if m:
+                    return m
+            time.sleep(0.5)
         raise RuntimeError('timed out waiting for ' + pattern)
 
     def cmd(self, text):
@@ -217,7 +229,7 @@ def round_one(server):
     m = re.search(r'STASIS_STARTED world=\S+ center=(-?\d+),(-?\d+) size=(\d+) players=(\d+) chambers=(\d+)', text)
     cx, cz = int(m.group(1)), int(m.group(2))
     check('start_two_players_two_chambers', m.group(4) == '2' and m.group(5) == '2', m.group(0))
-    check('border_is_400', server.border() == 400.0)
+    check('border_is_700', server.border() == 700.0)
     scatters = {s.group(1): (int(s.group(2)), int(s.group(3)), int(s.group(4)))
                 for s in re.finditer(r'STASIS_SCATTER (\w+) (-?\d+) (-?\d+) (-?\d+)', text)}
     inside = all(cx - 200 + 12 <= x <= cx + 199 - 12 and cz - 200 + 12 <= z <= cz + 199 - 12 for x, _, z in scatters.values())
@@ -256,6 +268,13 @@ def round_one(server):
                        r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
     counts['strength_8min'] = int(potions.group(2) or 0)
     counts['speed'] = int(speed.group(2) or 0)
+    km = re.search(r'STASIS_KIT Alpha extras=\[([^\]]*)\]', text)
+    extras = [e.strip() for e in km.group(1).split(',') if e.strip()] if km else []
+    check('kit_eleven_random_extras', len(extras) == 11 and len(set(extras)) == 11, str(extras))
+    for e in extras:  # random extras may add golden apples / a totem on top of the fixed kit
+        n, item = e.split('x ', 1)
+        if item in counts:
+            counts[item] -= int(n)
     check('kit_counts', counts == {'golden_apple': 16, 'cobweb': 32, 'tnt': 4, 'water_bucket': 3, 'totem_of_undying': 1,
                                    'strength_8min': 3, 'speed': 2}, str(counts))
     check('kit_replaced_real_inventory', not server.test('execute if items entity Alpha container.* minecraft:dirt'))
@@ -289,7 +308,27 @@ def round_one(server):
     check('second_press_already_used', any('already used' in c for c in bravo.chat[before:]), str(bravo.chat[before:]))
     check('chamber_unbreakable', server.test('execute if block {} {} {} minecraft:polished_blackstone_button'.format(*a['button'])))
 
+    # Someone wins -> winner's reward dialog with 3 of 40 items, kept after the restore.
     server.drain()
+    server.cmd('kill Bravo')
+    w = server.wait(r'STASIS_WINNER (\w+)', 30)
+    check('winner_announced', w.group(1) == 'Alpha', w.group(0))
+    off = server.wait(r'STASIS_REWARD_OFFER Alpha pool=(\d+) options=([^\r\n]+)', 15)
+    opts = off.group(2).strip().split('|')
+    check('reward_offer_3_of_40', off.group(1) == '40' and len(opts) == 3 and len(set(opts)) == 3, off.group(0))
+    server.wait(r'STASIS_REWARD_DIALOG Alpha', 15)
+    check('reward_dialog_shown', True)
+    time.sleep(2)
+    check('winner_client_ok_after_dialog', not any(('BOT_END' in l or 'BOT_KICKED' in l or 'BOT_DISCONNECT' in l) for l in alpha.lines),
+          str([l for l in alpha.lines if 'BOT_ERROR' in l][-3:]))
+    server.cmd('stasis reward choose Alpha 2')
+    ch = server.wait(r'STASIS_REWARD_CHOSEN Alpha ([^\r\n]+?) deferred=(\w+)', 15)
+    check('reward_held_until_game_ends', ch.group(2) == 'true' and ch.group(1).strip() == opts[1].strip(), ch.group(0))
+    reward_item = ch.group(1).split()[0].lower()
+    results['reward_choice'] = ch.group(1).strip()
+
+    server.drain()
+    end_mark = len(server.lines)
     server.cmd('stasis end')
     end = server.wait(r'STASIS_ENDED restoredBlocks=(\d+) removedEntities=(\d+) players=(\d+) pending=(\d+)', 60)
     check('end_restored_both_players', end.group(3) == '2' and end.group(4) == '0', end.group(0))
@@ -306,6 +345,12 @@ def round_one(server):
           and not server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate'))
     alpha.wait_near(home[0], home[1], home[2], 20, tolerance=1.5)
     check('position_restored', True, f'home {home}')
+    given = server.wait_log(r'STASIS_REWARD_GIVEN Alpha (\S+) (\d+)', end_mark, 20)
+    time.sleep(1)
+    check('reward_given_after_restore', given.group(1) == reward_item
+          and server.test(f'execute if items entity Alpha container.* minecraft:{reward_item}')
+          and server.test('execute if items entity Alpha container.* minecraft:dirt'), given.group(0))
+    check('reward_not_offered_twice', 'no reward' in server.ask('stasis reward choose Alpha 1', r'\[Stasis\] ([^\r\n]+)').group(1))
     results['restored_blocks'] = int(end.group(1))
     return bots, home
 
@@ -320,9 +365,22 @@ def main():
     check('start_refuses_empty_server', bool(nobody))
     bots, home = round_one(server)
 
-    # Round 2: server stops in the middle of a game -> plugin must put everything back on disable.
+    # Round 2: border shrinks (delay shortened from 5 min for the test), then the server stops mid-game
+    # -> plugin must put everything back on disable, including the shrunk border.
+    cfg = RUN / 'plugins' / 'StasisGame' / 'config.yml'
+    text_cfg = cfg.read_text()
+    check('default_shrink_after_5_minutes', 'delay-seconds: 300' in text_cfg)
+    text_cfg = text_cfg.replace('delay-seconds: 300', 'delay-seconds: 5').replace('shrink-seconds: 300', 'shrink-seconds: 40')
+    cfg.write_text(text_cfg)
+    server.ask('stasis reload', r'Config reloaded')
+    shrink_mark = len(server.lines)
     start_game(server, bots)
-    check('border_400_again', server.border() == 400.0)
+    check('border_700_again', server.border() == 700.0)
+    sh = server.wait_log(r'STASIS_BORDER_SHRINK from=(\d+) to=(\d+) seconds=(\d+)', shrink_mark, 30)
+    time.sleep(6)
+    size_now = server.border()
+    check('border_shrinking', sh.group(1) == '700' and sh.group(2) == '100' and 100.0 < size_now < 690.0, f'{sh.group(0)} now={size_now}')
+    results['border_during_shrink'] = size_now
     server.drain()
     server.cmd('stop')
     server.wait(r'STASIS_ENDED', 90)

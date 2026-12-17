@@ -25,9 +25,11 @@ import java.util.UUID;
  * /stasis chamber &lt;player&gt;      teleport to a player's chamber (admin peek)
  * /stasis pull &lt;player&gt;         trigger a player's chamber from anywhere (admin)
  * /stasis reload                reload config.yml (kit + settings apply to the next game)
+ * /stasis reward [1|2|3]        winner: open the reward dialog, or pick directly by number (stasis.reward)
+ * /stasis reward choose &lt;player&gt; &lt;1|2|3&gt;   admin/console: pick for a winner
  */
 public final class StasisCommand implements CommandExecutor, TabCompleter {
-    private static final List<String> SUBS = List.of("start", "end", "status", "chamber", "pull", "reload");
+    private static final List<String> SUBS = List.of("start", "end", "status", "chamber", "pull", "reload", "reward");
     private final StasisPlugin plugin;
 
     StasisCommand(StasisPlugin plugin) {
@@ -41,7 +43,16 @@ public final class StasisCommand implements CommandExecutor, TabCompleter {
             help(sender, label);
             return true;
         }
-        switch (args[0].toLowerCase(Locale.ROOT)) {
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("reward")) {
+            reward(sender, args);
+            return true;
+        }
+        if (!sender.hasPermission("stasis.admin")) {
+            sender.sendMessage(Game.msg("You don't have permission for that. Winners can use /" + label + " reward.", NamedTextColor.RED));
+            return true;
+        }
+        switch (sub) {
             case "start" -> start(sender, label, args);
             case "end", "stop" -> game.end(sender);
             case "status" -> game.status(sender);
@@ -121,8 +132,60 @@ public final class StasisCommand implements CommandExecutor, TabCompleter {
             case ALREADY_USED -> c.ownerName + "'s chamber was already used.";
             case OWNER_OFFLINE -> c.ownerName + " is offline.";
             case OWNER_ELIMINATED -> c.ownerName + " is already out.";
+            case OUTSIDE_BORDER -> c.ownerName + "'s chamber is outside the border.";
             case NOT_ACTIVE -> "No game running.";
         }, r == Game.PullResult.PULLED ? NamedTextColor.GREEN : NamedTextColor.RED));
+    }
+
+    private void reward(CommandSender sender, String[] args) {
+        Rewards rewards = plugin.rewards();
+        if (args.length >= 2 && args[1].equalsIgnoreCase("choose")) {
+            if (!sender.hasPermission("stasis.admin")) {
+                sender.sendMessage(Game.msg("Only admins can pick for someone else.", NamedTextColor.RED));
+                return;
+            }
+            if (args.length < 4) {
+                sender.sendMessage(Game.msg("Usage: /stasis reward choose <player> <1|2|3>", NamedTextColor.RED));
+                return;
+            }
+            org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(args[2]);
+            if (target == null) {
+                sender.sendMessage(Game.msg("Unknown player: " + args[2], NamedTextColor.RED));
+                return;
+            }
+            report(sender, rewards.choose(target.getUniqueId(), parseChoice(args[3])), args[2]);
+            return;
+        }
+        if (!sender.hasPermission("stasis.reward")) {
+            sender.sendMessage(Game.msg("You don't have permission for that.", NamedTextColor.RED));
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            sender.sendMessage(Game.msg("Console: /stasis reward choose <player> <1|2|3>", NamedTextColor.RED));
+            return;
+        }
+        if (args.length >= 2) {
+            report(sender, rewards.choose(p.getUniqueId(), parseChoice(args[1])), p.getName());
+            return;
+        }
+        if (!rewards.open(p)) sender.sendMessage(Game.msg("You have no reward to pick. Win a stasis game first!", NamedTextColor.GRAY));
+    }
+
+    private static int parseChoice(String text) {
+        try {
+            return Integer.parseInt(text) - 1;
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+    }
+
+    private static void report(CommandSender sender, Rewards.Result r, String who) {
+        sender.sendMessage(Game.msg(switch (r) {
+            case GIVEN -> "Reward given to " + who + ".";
+            case DEFERRED -> "Reward picked for " + who + "; it is given when the game ends and their inventory is restored.";
+            case NO_OFFER -> who + " has no reward to pick.";
+            case BAD_CHOICE -> "Pick 1, 2 or 3.";
+        }, r == Rewards.Result.GIVEN || r == Rewards.Result.DEFERRED ? NamedTextColor.GREEN : NamedTextColor.RED));
     }
 
     private Chamber findChamber(CommandSender sender, String[] args) {
@@ -145,13 +208,16 @@ public final class StasisCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(Game.msg("/" + label + " start [x z] [world] - start (border centered on you, or on x z)", NamedTextColor.YELLOW));
         sender.sendMessage(Game.msg("/" + label + " end - end the game and put everything back", NamedTextColor.YELLOW));
         sender.sendMessage(Game.msg("/" + label + " status | chamber <player> | pull <player> | reload", NamedTextColor.YELLOW));
+        sender.sendMessage(Game.msg("/" + label + " reward [1|2|3] - winner's reward menu | reward choose <player> <n>", NamedTextColor.YELLOW));
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : SUBS) if (s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
+            for (String s : SUBS) if ((s.equals("reward") || sender.hasPermission("stasis.admin")) && s.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(s);
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("reward")) {
+            for (String s : List.of("1", "2", "3", "choose")) if (s.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(s);
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("chamber") || args[0].equalsIgnoreCase("pull"))) {
             for (String n : plugin.game().participantNames()) if (n.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(n);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("start")) {

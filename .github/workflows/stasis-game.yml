@@ -43,10 +43,10 @@ jobs:
         if: success()
         run: |
           mkdir -p /tmp/stasis-bundle
-          cp stasis-game/target/StasisGame-1.0.0.jar stasis-game/README.md /tmp/stasis-bundle/
+          cp stasis-game/target/StasisGame-1.1.0.jar stasis-game/README.md /tmp/stasis-bundle/
           cp /tmp/stasis-runtime/verification.json /tmp/stasis-bundle/
           grep "^CHECK" /tmp/stasis-smoke.log > /tmp/stasis-bundle/checks.txt
-          cd /tmp/stasis-bundle && zip -r /tmp/StasisGame-1.0.0-Paper-1.21.11.zip .
+          cd /tmp/stasis-bundle && zip -r /tmp/StasisGame-1.1.0-Paper-1.21.11.zip .
       - name: Make bundle retrievable through the GitHub API
         if: success()
         env:
@@ -54,7 +54,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import base64,json,pathlib
-          p=pathlib.Path('/tmp/StasisGame-1.0.0-Paper-1.21.11.zip')
+          p=pathlib.Path('/tmp/StasisGame-1.1.0-Paper-1.21.11.zip')
           pathlib.Path('/tmp/stasis-blob.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(p.read_bytes()).decode()}))
           PY
           sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/stasis-blob.json --jq .sha)
@@ -64,9 +64,9 @@ jobs:
         with:
           name: stasis-game-build-and-tests
           path: |
-            stasis-game/target/StasisGame-1.0.0.jar
+            stasis-game/target/StasisGame-1.1.0.jar
             stasis-game/target/surefire-reports/
-            /tmp/StasisGame-1.0.0-Paper-1.21.11.zip
+            /tmp/StasisGame-1.1.0-Paper-1.21.11.zip
             /tmp/stasis-smoke.log
             /tmp/stasis-runtime/verification.json
             /tmp/stasis-runtime/logs/latest.log
