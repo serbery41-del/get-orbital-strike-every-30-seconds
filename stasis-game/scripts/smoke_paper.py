@@ -246,9 +246,9 @@ def round_one(server):
     for item in ['golden_apple', 'cobweb', 'tnt', 'water_bucket', 'totem_of_undying']:
         mm = server.ask(f'execute if items entity Alpha container.* minecraft:{item}', r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
         counts[item] = int(mm.group(2) or 0)
-    potions = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~{potion:"minecraft:long_strength"}]',
+    potions = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~"minecraft:long_strength"]',
                          r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
-    speed = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~{potion:"minecraft:long_swiftness"}]',
+    speed = server.ask('execute if items entity Alpha container.* minecraft:potion[minecraft:potion_contents~"minecraft:long_swiftness"]',
                        r'Test (passed|failed)(?:[.,] [Cc]ount: (\d+))?')
     counts['strength_8min'] = int(potions.group(2) or 0)
     counts['speed'] = int(speed.group(2) or 0)
