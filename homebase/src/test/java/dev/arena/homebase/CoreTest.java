@@ -1,84 +1,190 @@
 package dev.arena.homebase;
 
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.io.TempDir;
-import java.io.*;
-import java.nio.file.*;
-import java.util.*;
-import org.apache.commons.compress.archivers.zip.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static dev.arena.homebase.Geometry.*;
 
+import dev.arena.homebase.bots.BotMods;
+import dev.arena.homebase.core.*;
+import dev.arena.homebase.edit.*;
+import dev.arena.homebase.modes.*;
+import java.io.*;
+import java.util.*;
+import java.util.zip.GZIPOutputStream;
+import org.junit.jupiter.api.Test;
+
+/** Pure tests: no server needed. The in-game checks live in SelfTest and run in the Paper smoke test. */
 class CoreTest {
-    @TempDir Path temp;
-    Path archive(String name,Map<String,byte[]> files)throws Exception{
-        Path path=temp.resolve(name);try(ZipArchiveOutputStream zip=new ZipArchiveOutputStream(path)){
-            for(var f:files.entrySet()){ZipArchiveEntry e=new ZipArchiveEntry(f.getKey());zip.putArchiveEntry(e);zip.write(f.getValue());zip.closeArchiveEntry();}
-        }return path;
+
+    @Test void registryMatchesTheReferencePanel() {
+        FeatureRegistry r = new FeatureRegistry();
+        assertEquals(32, r.in(Feature.Cat.COMBAT).size());
+        assertEquals(17, r.in(Feature.Cat.ITEMS).size());
+        assertEquals(36, r.in(Feature.Cat.WORLD).size());
+        assertEquals(28, r.in(Feature.Cat.PLAYERS).size());
+        assertEquals(36, r.in(Feature.Cat.STAFF).size());
+        assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
+        int modules = 0;
+        for (Feature.Cat c : Feature.Cat.values()) if (c != Feature.Cat.BOSSES) modules += r.in(c).size();
+        assertEquals(158, modules);
+        assertEquals(161, r.size(), "158 modules + 3 locked bosses");
+        for (Feature f : r.in(Feature.Cat.BOSSES)) { assertTrue(f.locked()); assertFalse(f.implemented()); }
+        for (Feature f : r.in(Feature.Cat.PLUGINS)) { assertTrue(f.implemented(), f.id); assertNotNull(f.setting("bans"), f.id); }
+        long implemented = r.all().stream().filter(Feature::implemented).count();
+        assertTrue(implemented >= 110, "implemented=" + implemented);
     }
-    @Test void rotationAndBounds(){
-        Vec v=new Vec(2,4,7);assertEquals(new Vec(-7,4,2),v.rotate(90));assertEquals(v,v.rotate(90).rotate(90).rotate(90).rotate(90));
-        Box b=new Box(new Vec(0,0,0),new Vec(16,8,16)).transform(new Vec(10,70,20),90);
-        assertEquals(new Vec(-6,70,20),b.min());assertEquals(new Vec(10,78,36),b.max());assertTrue(b.contains(v.rotate(90).add(new Vec(10,70,20))));
-    }
-    @Test void overlapIncludesTouchingBlocks(){Box b=new Box(new Vec(0,0,0),new Vec(2,2,2));assertTrue(b.overlaps(new Box(new Vec(2,2,2),new Vec(3,3,3))));assertFalse(b.overlaps(new Box(new Vec(3,3,3),new Vec(4,4,4))));}
-    @Test void invalidRotationRejected(){assertThrows(IllegalArgumentException.class,()->new Vec(1,2,3).rotate(45));}
-    @Test void originalExamplesParse()throws Exception{
-        MapPackage a=MapPackage.load(Path.of("examples/training-court.zip"),100000,128);MapPackage b=MapPackage.load(Path.of("examples/void-citadel.zip"),100000,128);
-        assertEquals(2601,a.schematic().volume());assertTrue(a.defenders().isEmpty());assertEquals(3,b.defenders().size());assertEquals(2,b.defenders().getLast().wave());assertEquals(2,b.rewards().size());assertEquals(64,b.hash().length());assertNotEquals(a.hash(),b.hash());
-    }
-    @Test void traversalAndAbsolutePathsRejected()throws Exception{
-        for(String name:List.of("../map.yml","/map.yml","C:/map.yml","structures/../../map.yml","structures\\bad.schem","./map.yml")){
-            assertThrows(IOException.class,()->SecureZip.validateName(name));
-            Path zip=archive(UUID.randomUUID()+".zip",Map.of("map.yml",new byte[0],name,new byte[]{1}));
-            if(name.contains("\\")){
-                // ZIP writer normalizes separators; patch BOTH local/central names to raw backslashes.
-                byte[] raw=Files.readAllBytes(zip),needle="structures/bad.schem".getBytes();
-                for(int pos=0;pos<=raw.length-needle.length;pos++){boolean match=true;for(int k=0;k<needle.length;k++)if(raw[pos+k]!=needle[k]){match=false;break;}if(match)raw[pos+10]=(byte)'\\';}
-                Files.write(zip,raw);
+
+    @Test void everySettingDefaultIsInRange() {
+        for (Feature f : new FeatureRegistry().all()) for (Feature.Setting s : f.settings) {
+            switch (s.kind()) {
+                case INT -> { int v = (Integer) s.def(); assertTrue(v >= s.min() && v <= s.max(), f.id + "." + s.key()); }
+                case CHOICE -> assertTrue(s.options().contains((String) s.def()), f.id + "." + s.key());
+                case BOOL -> assertInstanceOf(Boolean.class, s.def());
+                case TEXT -> assertInstanceOf(String.class, s.def());
             }
-            assertThrows(IOException.class,()->SecureZip.read(zip),name);
         }
-        assertFalse(Files.exists(temp.resolve("../map.yml")));
     }
-    @Test void symlinkEntryRejected()throws Exception{
-        Path path=temp.resolve("symlink.zip");try(ZipArchiveOutputStream zip=new ZipArchiveOutputStream(path)){ZipArchiveEntry e=new ZipArchiveEntry("map.yml");e.setUnixMode(0120777);zip.putArchiveEntry(e);zip.write("/etc/passwd".getBytes());zip.closeArchiveEntry();}assertThrows(IOException.class,()->SecureZip.read(path));
+
+    @Test void stackingResolvesConflicts() {
+        assertEquals(1.5, Stacking.damage(List.of(1.3, 1.3, 1.3), 1.5), 1e-9);
+        assertEquals(1 / 1.5, Stacking.damage(List.of(0.5), 1.5), 1e-9);
+        assertEquals(1, Stacking.effect(List.of(0, 2, 1), 2));
+        assertEquals(2, Stacking.effect(List.of(0, 2, 1), 3));
+        assertEquals(-1, Stacking.effect(List.of(), 3));
+        assertArrayEquals(new int[]{1016, 984}, Stacking.elo(1000, 1000, 32));
+        assertTrue(Stacking.elo(800, 1600, 32)[0] - 800 > 16, "upsets earn more");
+        assertFalse(Stacking.rewarded(true, 10, 0, 6, -1, 60_000), "far stronger killer gets nothing");
+        assertFalse(Stacking.rewarded(true, 0, 0, 6, 5_000, 60_000), "same victim too soon");
+        assertTrue(Stacking.rewarded(false, 10, 0, 6, 5_000, 60_000), "guard off");
+        assertEquals(40.0, Stacking.maxHealth(List.of(30.0), 20), 1e-9);
+        assertEquals(2.0, Stacking.maxHealth(List.of(-40.0), 20), 1e-9);
+        assertEquals(Stacking.season(0, 4, 3), Stacking.season(27, 4, 3));
+        assertNotEquals(Stacking.season(0, 4, 3), Stacking.season(28, 4, 3));
+        List<String> n = Stacking.notes(Set.of("lifesteal", "bliss", "unstable"), "lifesteal", 150, false);
+        assertTrue(n.stream().anyMatch(s -> s.contains("snowball")), n.toString());
     }
-    @Test void unsupportedExecutableRejected()throws Exception{Path p=archive("executable.zip",Map.of("map.yml",new byte[0],"plugin.jar",new byte[]{1}));assertThrows(IOException.class,()->SecureZip.read(p));}
-    @Test void compressedBombRejected()throws Exception{byte[] data=new byte[2*1024*1024];Path p=archive("bomb.zip",Map.of("map.yml",new byte[0],"README.txt",data));assertThrows(IOException.class,()->SecureZip.read(p));}
-    @Test void tooManyEntriesRejected()throws Exception{Map<String,byte[]> files=new HashMap<>();files.put("map.yml",new byte[0]);for(int i=0;i<33;i++)files.put("structures/a"+i+".schem",new byte[]{1});Path p=archive("entries.zip",files);assertThrows(IOException.class,()->SecureZip.read(p));}
-    @Test void missingManifestRejected()throws Exception{Path p=archive("missing.zip",Map.of("README.txt",new byte[]{1}));assertThrows(IOException.class,()->SecureZip.read(p));}
-    @Test void corruptNbtAndLimitsRejected()throws Exception{assertThrows(IOException.class,()->Schematic.read(new byte[]{1,2,3},100000,128));byte[] bytes=SecureZip.read(Path.of("examples/training-court.zip")).get("structures/citadel.schem");assertThrows(IOException.class,()->Schematic.read(bytes,100,128));assertThrows(IOException.class,()->Schematic.read(bytes,100000,8));}
-    @Test void journalRoundtripAndDuplicateReject()throws Exception{
-        var a=new InstanceStore.Cell(new Vec(1,70,3),"minecraft:stone","minecraft:air");Path file=temp.resolve("journal.bin");InstanceStore.writeCells(file,List.of(a));assertEquals(List.of(a),InstanceStore.readCells(file,10));InstanceStore.writeCells(file,List.of(a,a));assertThrows(IOException.class,()->InstanceStore.readCells(file,10));
+
+    @Test void parseHelpers() {
+        assertEquals(-1, Parse.duration("perm"));
+        assertEquals(1_800_000L, Parse.duration("30m"));
+        assertEquals(7 * 86_400_000L, Parse.duration("7d"));
+        assertThrows(IllegalArgumentException.class, () -> Parse.duration("soon"));
+        assertEquals("permanent", Parse.human(-1));
+        assertEquals("2h 0m", Parse.human(7_200_000));
+        assertEquals(Map.of("MACE", 1, "TOTEM_OF_UNDYING", 2), Parse.pairs("mace:1, totem_of_undying:2, junk"));
+        assertEquals((2 * 3 + 1) * (2 * 3 + 1), Parse.spiral(0, 0, 3).size());
+        assertEquals(new HashSet<>(List.of("a", "b")), new HashSet<>(Parse.list("a, b,\n")));
     }
-    @Test void requiredBundleMissingAndEmptyRejected()throws Exception{
-        assertThrows(IOException.class,()->RequiredMapArchive.require(temp));Path empty=temp.resolve(RequiredMapArchive.FILE_NAME);Files.createFile(empty);assertThrows(IOException.class,()->RequiredMapArchive.require(temp));
-        // No placeholder or copy of the real archive is used to unlock a server.
-        assertTrue(RequiredMapArchive.isReserved(empty));assertFalse(RequiredMapArchive.isReserved(Path.of("training-court.zip")));
+
+    @Test void shapes() {
+        assertEquals(27, new Shapes.Cuboid(0, 0, 0, 2, 2, 2).count());
+        long solid = new Shapes.Sphere(0, 0, 0, 10, false).count();
+        assertEquals(4.0 / 3 * Math.PI * Math.pow(10.5, 3), solid, solid * 0.03);
+        long hollow = new Shapes.Sphere(0, 0, 0, 10, true).count();
+        assertTrue(hollow < solid / 3 && hollow > 0);
+        assertEquals(5 * 5 + 3 * 3 + 1, new Shapes.Pyramid(0, 0, 0, 3, false).count());
+        assertEquals((5 * 5 - 3 * 3) + (3 * 3 - 1) + 1, new Shapes.Pyramid(0, 0, 0, 3, true).count());
+        Shapes.Cylinder c = new Shapes.Cylinder(0, 64, 0, 4, 10, false);
+        assertEquals(10, c.maxY() - c.minY() + 1);
+        assertTrue(c.contains(4, 70, 0));
+        assertFalse(c.contains(4, 74, 0));
     }
-    @Test void manifestCoordinatesMustBeExactIntegers(){assertThrows(IOException.class,()->MapPackage.vec(List.of(1,2.5,3)));assertThrows(IOException.class,()->MapPackage.vec(List.of(1,2)));}
-    @Test void yamlAliasesRejected(){assertThrows(IOException.class,()->MapPackage.yaml("a: &x [1,2,3]\nb: *x\n".getBytes()));}
-    @Test void packageIdAndMissingStructureRejected()throws Exception{
-        Map<String,byte[]> files=new HashMap<>(SecureZip.read(Path.of("examples/training-court.zip")));String text=new String(files.get("map.yml"));files.put("map.yml",text.replace("id: training-court","id: ../bad").getBytes());Path bad=archive("bad-id.zip",files);assertThrows(Exception.class,()->MapPackage.load(bad,100000,128));
-        files.put("map.yml",text.getBytes());files.remove("structures/citadel.schem");Path missing=archive("no-structure.zip",files);assertThrows(Exception.class,()->MapPackage.load(missing,100000,128));
+
+    @Test void patterns() {
+        List<PatternSpec.Part> p = PatternSpec.parse("70%stone,30%minecraft:cobblestone");
+        assertEquals(2, p.size());
+        assertEquals("minecraft:stone", p.get(0).block());
+        assertEquals(70, p.get(0).weight(), 1e-9);
+        assertEquals("minecraft:oak_stairs[facing=east,half=top]", PatternSpec.parse("oak_stairs[facing=east,half=top]").get(0).block());
+        assertThrows(IllegalArgumentException.class, () -> PatternSpec.parse(" "));
+        assertThrows(IllegalArgumentException.class, () -> PatternSpec.parse("-5%stone"));
     }
-    @Test void cannonSwitchClearsOnlyPearlsInBlastExclusion(){
-        assertTrue(PearlCannonPolicy.blockBlast(true,false,true,16,8));
-        assertFalse(PearlCannonPolicy.blockBlast(true,true,true,16,8));
-        assertFalse(PearlCannonPolicy.blockBlast(false,false,true,16,8));
-        assertFalse(PearlCannonPolicy.blockBlast(true,false,false,16,8));
-        assertFalse(PearlCannonPolicy.blockBlast(true,false,true,100,8));
+
+    @Test void editBudgetIsHardCapped() {
+        assertEquals(30, EditQueue.HARD_CAP_MS);
     }
-    @Test void normalPearlsNotRejectedBySpeedFallback(){
-        assertFalse(PearlCannonPolicy.rejectVelocity(true,false,1.5,.5,0,3));
-        assertFalse(PearlCannonPolicy.rejectVelocity(true,false,3,0,0,3));
-        assertTrue(PearlCannonPolicy.rejectVelocity(true,false,3.1,0,0,3));
-        assertFalse(PearlCannonPolicy.rejectVelocity(true,true,100,0,0,3));
-        assertFalse(PearlCannonPolicy.rejectVelocity(false,false,100,0,0,3));
+
+    @Test void levelCurve() {
+        assertEquals(0, LevelMode.levelFor(24, 20));
+        assertEquals(1, LevelMode.levelFor(25, 20));
+        assertEquals(10, LevelMode.levelFor(2500, 20));
+        assertEquals(20, LevelMode.levelFor(1_000_000, 20));
+        assertEquals(100, LevelMode.pointsFor(2));
     }
-    @Test void invalidPearlVelocityRejectedWhenBlocked(){
-        assertTrue(PearlCannonPolicy.rejectVelocity(true,false,Double.NaN,0,0,3));
-        assertTrue(PearlCannonPolicy.rejectVelocity(true,false,0,Double.POSITIVE_INFINITY,0,3));
+
+    @Test void armyScalesToHost() {
+        assertEquals(0, BotMods.hostCap(60, 40, 40));
+        assertTrue(BotMods.hostCap(60, 40, 0) <= 40);
+        assertTrue(BotMods.hostCap(5, 40, 0) <= 5);
+    }
+
+    @Test void litematicPackedArraySpansLongs() {
+        // 3 bits per entry: entry 21 starts at bit 63 and spans two longs.
+        long[] arr = new long[2];
+        int bits = 3;
+        int[] vals = new int[42];
+        for (int i = 0; i < vals.length; i++) vals[i] = i % 8;
+        for (int i = 0; i < vals.length; i++) {
+            long start = (long) i * bits; int a = (int) (start >> 6), off = (int) (start & 63);
+            arr[a] |= ((long) vals[i]) << off;
+            if (off + bits > 64) arr[a + 1] |= ((long) vals[i]) >>> (64 - off);
+        }
+        for (int i = 0; i < vals.length; i++) assertEquals(vals[i], Litematic_get(arr, i, bits), "index " + i);
+    }
+    private static int Litematic_get(long[] arr, int i, int bits) {
+        try {
+            var m = Litematic.class.getDeclaredMethod("get", long[].class, int.class, int.class, long.class);
+            m.setAccessible(true);
+            return (int) m.invoke(null, arr, i, bits, (1L << bits) - 1);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+
+    @Test void syntheticLitematic() throws IOException {
+        // 2x1x2 region: palette [air, stone, glass]; blocks: stone, air, glass, stone (x fastest, then z).
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        try (DataOutputStream d = new DataOutputStream(new GZIPOutputStream(raw))) {
+            d.writeByte(10); d.writeUTF("");
+            d.writeByte(3); d.writeUTF("Version"); d.writeInt(6);
+            d.writeByte(10); d.writeUTF("Metadata");
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("Test");
+            d.writeByte(8); d.writeUTF("Author"); d.writeUTF("Homebase");
+            d.writeByte(0);
+            d.writeByte(10); d.writeUTF("Regions");
+            d.writeByte(10); d.writeUTF("r");
+            vec(d, "Position", 0, 0, 0); vec(d, "Size", 2, 1, -2);
+            d.writeByte(9); d.writeUTF("BlockStatePalette"); d.writeByte(10); d.writeInt(3);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:air"); d.writeByte(0);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:stone"); d.writeByte(0);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:glass");
+            d.writeByte(10); d.writeUTF("Properties"); d.writeByte(8); d.writeUTF("b"); d.writeUTF("2"); d.writeByte(8); d.writeUTF("a"); d.writeUTF("1"); d.writeByte(0);
+            d.writeByte(0);
+            long packed = 1L | (0L << 2) | (2L << 4) | (1L << 6);
+            d.writeByte(12); d.writeUTF("BlockStates"); d.writeInt(1); d.writeLong(packed);
+            d.writeByte(9); d.writeUTF("TileEntities"); d.writeByte(10); d.writeInt(0);
+            d.writeByte(0);
+            d.writeByte(0);
+            d.writeByte(0);
+        }
+        Litematic l = Litematic.read(new ByteArrayInputStream(raw.toByteArray()));
+        assertEquals("Test", l.name);
+        assertEquals(2, l.sizeX); assertEquals(1, l.sizeY); assertEquals(2, l.sizeZ);
+        assertEquals(3, l.blocks());
+        assertEquals(List.of("minecraft:stone", "minecraft:glass[a=1,b=2]"), l.palette);
+    }
+    private static void vec(DataOutputStream d, String name, int x, int y, int z) throws IOException {
+        d.writeByte(10); d.writeUTF(name);
+        d.writeByte(3); d.writeUTF("x"); d.writeInt(x);
+        d.writeByte(3); d.writeUTF("y"); d.writeInt(y);
+        d.writeByte(3); d.writeUTF("z"); d.writeInt(z);
+        d.writeByte(0);
+    }
+
+    @Test void bundledNullCapitalParses() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/schematics/null_capital.litematic")) {
+            assertNotNull(in, "Null Capital schematic must be bundled");
+            Litematic l = Litematic.read(in);
+            assertEquals(348, l.sizeX); assertEquals(333, l.sizeY); assertEquals(348, l.sizeZ);
+            assertEquals(1_735_752, l.blocks(), "matches the file's own TotalBlocks metadata");
+            assertTrue(l.palette.size() > 1000);
+            assertEquals(4122, l.blockEntities);
+        }
     }
 }

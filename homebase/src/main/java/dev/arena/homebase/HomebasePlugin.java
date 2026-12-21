@@ -1,102 +1,258 @@
 package dev.arena.homebase;
 
-import java.io.*;
-import java.nio.file.*;
-import java.time.Instant;
+import dev.arena.homebase.bots.BotService;
+import dev.arena.homebase.core.*;
+import dev.arena.homebase.edit.EditQueue;
+import dev.arena.homebase.gui.Panel;
+import dev.arena.homebase.gui.PlayerPages;
+import dev.arena.homebase.modes.Mode;
+import dev.arena.homebase.modes.Resolver;
 import java.util.*;
-import java.util.logging.Level;
-import org.bukkit.*;
-import org.bukkit.command.*;
-import org.bukkit.entity.*;
-import org.bukkit.event.*;
-import org.bukkit.event.block.*;
-import org.bukkit.event.entity.*;
-import org.bukkit.event.player.*;
+import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
-import static dev.arena.homebase.InstanceStore.*;
 
-public final class HomebasePlugin extends JavaPlugin implements Listener,CommandExecutor,TabCompleter {
-    MapLibrary library;InstanceStore store;PlacementService placements;EncounterService encounters;ControlPanel panel;ServerTools tools;
-    PearlCannonRules pearlCannons;boolean recoveryBlocked;private String lockReason="Starting";private boolean unlocked;
-    public Path directory(String name)throws IOException{Path p=getDataFolder().toPath().resolve(name);Files.createDirectories(p);return p;}
-    @Override public void onEnable(){
-        try{
-            saveDefaultConfig();getConfig().options().copyDefaults(true);saveConfig();validateConfig();directory("maps");directory("instances");directory("kits");
-            library=new MapLibrary(this);store=new InstanceStore(this);placements=new PlacementService(this);encounters=new EncounterService(this);tools=new ServerTools(this);panel=new ControlPanel(this);pearlCannons=new PearlCannonRules(this);
-            store.load();Objects.requireNonNull(getCommand(Names.COMMAND)).setExecutor(this);Objects.requireNonNull(getCommand(Names.COMMAND)).setTabCompleter(this);
-            Bukkit.getPluginManager().registerEvents(this,this);checkPrerequisite();
-            if(ControlPanel.smokeDialog()==null)throw new IllegalStateException("Native dialog API returned null");
+/**
+ * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
+ */
+public final class HomebasePlugin extends JavaPlugin {
+    public static final String VERSION = "1.0.0";
+
+    public FeatureRegistry registry;
+    public Settings settings;
+    public Store store;
+    public Modules modules;
+    public Commands commands;
+    public Bans bans;
+    public final Tags tags = new Tags();
+    public Resolver resolver;
+    public EditQueue edits;
+    public BotService bots;
+    public Panel panel;
+    public PlayerPages pages;
+    /** Admin "/homebase give <name>" items, registered by running modes. */
+    public final Map<String, Supplier<ItemStack>> givers = new TreeMap<>();
+
+    @Override
+    public void onEnable() {
+        registry = new FeatureRegistry();
+        settings = new Settings(this);
+        settings.writeDefaults(registry.all());
+        settings.writeDefaults(List.of(FeatureRegistry.STACKING));
+        getConfig().addDefault("menu.accent", "purple");
+        getConfig().addDefault("menu.mode_colours", true);
+        getConfig().addDefault("rules", List.of("Be respectful in chat.", "No cheats, x-ray or duping.", "No griefing or stealing from trusted bases.", "Staff decisions are final; appeal politely."));
+        getConfig().options().copyDefaults(true);
+        saveConfig();
+        store = new Store(this);
+        commands = new Commands(this);
+        commands.bindAll();
+        ownCommands();
+        bans = new Bans(this);
+        edits = new EditQueue(this);
+        bots = new BotService(this);
+        panel = new Panel(this);
+        pages = new PlayerPages(this);
+        modules = new Modules(this);
+        resolver = new Resolver(this);
+        modules.startAll();
+        onModulesChanged();
+        try {
+            Class.forName("io.papermc.paper.dialog.Dialog");
             getLogger().info("HOMEBASE_NATIVE_DIALOG_API_OK");
-            Bukkit.getScheduler().runTaskTimer(this,this::checkPrerequisite,100,100);
-            getLogger().info("Independent Homebase prototype 0.2.0 — not affiliated with homebasemc.com. "+(unlocked?"Prerequisite present.":"LOCKED: "+lockReason));
-        }catch(Exception e){getLogger().log(Level.SEVERE,"Cannot initialize Homebase",e);Bukkit.getPluginManager().disablePlugin(this);}
+        } catch (ClassNotFoundException e) {
+            getLogger().severe("This server has no native dialog API. Homebase needs Paper 1.21.11 or newer.");
+        }
+        getLogger().info("Homebase " + VERSION + " enabled: " + enabledCount() + " of " + registry.size() + " features on ("
+            + implementedCount() + " implemented, " + (registry.size() - implementedCount()) + " coming soon). No licence checks, no network calls.");
     }
-    @Override public void onDisable(){if(pearlCannons!=null)pearlCannons.close();if(panel!=null)panel.close();if(placements!=null)placements.shutdown();if(encounters!=null)encounters.close();if(library!=null)library.invalidate();if(tools!=null)tools.close();Bukkit.getScheduler().cancelTasks(this);}
-    private void validateConfig(){
-        bounded("placement.blocks-per-tick",1,2000);bounded("placement.max-volume",1,100000);bounded("placement.max-dimension",1,128);bounded("placement.max-chunks",1,64);bounded("placement.max-instances",1,24);
-        bounded("bots.max-total",1,64);bounded("bots.max-active-encounters",1,8);bounded("bots.tick-interval",1,20);bounded("bots.encounter-timeout-seconds",30,3600);bounded("combat.tag-seconds",0,300);
-        double radius=getConfig().getDouble("combat.pearl-blast-exclusion-radius",16);if(!Double.isFinite(radius)||radius<1||radius>64)throw new IllegalArgumentException("combat.pearl-blast-exclusion-radius must be 1..64");
-        double cap=getConfig().getDouble("combat.blocked-pearl-speed-cap",3.0);if(!Double.isFinite(cap)||cap<2.0||cap>20)throw new IllegalArgumentException("combat.blocked-pearl-speed-cap must be 2.0..20");
-        for(String s:getConfig().getStringList("items.banned-materials"))if(Material.matchMaterial(s)==null)throw new IllegalArgumentException("Unknown banned material: "+s);
+
+    @Override
+    public void onDisable() {
+        if (modules != null) modules.stopAll();
+        if (resolver != null) resolver.shutdown();
+        if (bots != null) bots.removeAll();
+        if (edits != null) edits.cancelAll();
+        if (store != null) store.saveSync();
     }
-    private void bounded(String key,int min,int max){if(!getConfig().isInt(key)||getConfig().getInt(key)<min||getConfig().getInt(key)>max)throw new IllegalArgumentException(key+" must be "+min+".."+max);}
-    private void checkPrerequisite(){
-        try{
-            RequiredMapArchive.require(directory("maps"));lockReason="";
-            if(!unlocked){unlocked=true;if(enabled("bots"))encounters.enable();if(enabled("maps"))library.refresh(()->getLogger().info("Map scan: "+library.packages().size()+" packages, "+library.errors().size()+" errors"));}
-        }catch(Exception e){lockReason=reason(e);if(unlocked){unlocked=false;encounters.close();library.invalidate();panel.clearPreviews();getLogger().warning("Operational modules locked: "+lockReason);}}
+
+    public int enabledCount() { return modules == null ? 0 : modules.count(); }
+    public int implementedCount() { return (int) registry.all().stream().filter(Feature::implemented).count(); }
+
+    public void onModulesChanged() {
+        if (bans == null || modules == null) return;
+        List<Object> sources = new ArrayList<>();
+        for (Feature f : registry.all()) { Mod m = modules.get(f.id, Mod.class); if (m != null) sources.add(m); }
+        bans.refresh(sources);
+        if (resolver != null) resolver.refresh();
     }
-    public boolean operational(){
-        if(!unlocked)return false;
-        try{RequiredMapArchive.require(directory("maps"));return true;}catch(IOException e){return false;}
+
+    /** Tab/display name = nickname (if any) + SMP suffixes. */
+    public void refreshName(Player p) {
+        String base = p.getName();
+        if (modules != null && modules.running("nicknames")) {
+            String nick = store.getString(store.p(p.getUniqueId(), "nick"));
+            if (nick != null && !nick.isBlank()) base = nick;
+        }
+        Component name = Component.text(base);
+        p.displayName(name);
+        Component list = name;
+        if (resolver != null) for (Mode m : resolver.modes()) {
+            String s = m.suffix(p);
+            if (s != null) list = list.append(Component.text(" " + s, Ui.mode(m.feature().id)));
+        }
+        p.playerListName(list);
     }
-    public void requireOperational(){if(!operational())throw new IllegalStateException(lockReason.isBlank()?"Required external map archive was removed":lockReason);}
-    public String status(){return operational()?"External archive present (contents unverified)":"LOCKED: "+lockReason;}
-    public boolean enabled(String module){return operational()&&getConfig().getBoolean("modules."+module,false);}
-    public void toggle(String module)throws Exception{
-        requireOperational();if(!List.of("maps","bots","combat","items","kits","teams","staff").contains(module))throw new IllegalArgumentException("Unknown module");
-        boolean enable=!getConfig().getBoolean("modules."+module);
-        if(!enable&&module.equals("maps")&&placements.busy())throw new IllegalStateException("Cancel the current placement and wait for recovery before disabling Maps");
-        if(!enable&&(module.equals("maps")||module.equals("bots")))encounters.close();
-        if(!enable&&module.equals("maps")){library.invalidate();panel.clearPreviews();}
-        if(!enable&&module.equals("combat"))tools.clearTags();
-        getConfig().set("modules."+module,enable);saveConfig();
-        if(enable&&module.equals("maps"))library.refresh(()->{});
-        if(enable&&(module.equals("maps")||module.equals("bots"))&&enabled("bots")&&enabled("maps"))encounters.enable();
+
+    public String status() {
+        return "Homebase " + VERSION + " · " + enabledCount() + " of " + registry.size() + " features on · TPS " + Ui.tps();
     }
-    public void tell(CommandSender p,String message){p.sendMessage(getConfig().getString("message-prefix","[Homebase] ")+message);}
-    public void audit(UUID actor,String message){
-        String line=Instant.now()+" "+(actor==null?"SYSTEM":actor)+" "+message.replace('\n',' ').replace('\r',' ')+"\n";
-        getLogger().info(line.strip());
-        try{Files.writeString(getDataFolder().toPath().resolve("audit.log"),line,StandardOpenOption.CREATE,StandardOpenOption.APPEND);}catch(IOException e){getLogger().warning("Audit log write failed: "+e.getMessage());}
+
+    private void ownCommands() {
+        commands.register("homebase", null, this::homebase);
+        commands.register("kit", null, (s, a) -> pages.kit(s, a));
     }
-    static String reason(Throwable e){while(e.getCause()!=null&&e.getCause()!=e)e=e.getCause();String s=e.getMessage();return s==null?e.getClass().getSimpleName():s.substring(0,Math.min(400,s.length()));}
-    @Override public boolean onCommand(CommandSender sender,Command cmd,String label,String[] args){
-        if(!sender.hasPermission(Names.PERMISSION+"admin")){tell(sender,"You do not have permission.");return true;}
-        try{
-            if(args.length==0){if(sender instanceof Player p)panel.home(p);else tell(sender,status());return true;}
-            if(args[0].equalsIgnoreCase("status")){tell(sender,status());tell(sender,"Packages="+library.packages().size()+"; instances="+store.instances.size()+"; "+placements.progress()+"; "+encounters.availability());return true;}
-            requireOperational();
-            if(args.length==2&&args[0].equalsIgnoreCase("maps")&&args[1].equalsIgnoreCase("refresh")){require(sender,"maps");library.refresh(()->tell(sender,"Library refreshed: "+library.packages().size()+" valid, "+library.errors().size()+" errors. No structures pasted."));return true;}
-            if(args[0].equalsIgnoreCase("cancel")){require(sender,"maps");placements.cancel();tell(sender,"Cancellation requested; applied blocks will be reversed when possible.");return true;}
-            if(sender instanceof Player p&&tools.command(p,args))return true;
-            tell(sender,"/homebase | status | maps refresh | cancel | kit save <name> | kit give <name> | team <name|leave> | announce <message>");
-        }catch(Exception e){tell(sender,reason(e));}return true;
+
+    private void admin(CommandSender s) { if (!s.hasPermission("homebase.admin")) throw new IllegalStateException("Homebase settings are for admins. Players can use /kit rules."); }
+
+    private void homebase(CommandSender s, String[] a) throws Exception {
+        if (a.length == 0) {
+            if (s instanceof Player p && p.hasPermission("homebase.admin")) { panel.home(p); return; }
+            if (!s.hasPermission("homebase.admin")) { s.sendMessage(Component.text("Server rules: /kit rules", Ui.GREY)); return; }
+            s.sendMessage(Component.text(status())); return;
+        }
+        admin(s);
+        String sub = a[0].toLowerCase(Locale.ROOT);
+        String[] rest = Arrays.copyOfRange(a, 1, a.length);
+        switch (sub) {
+            case "status" -> {
+                s.sendMessage(Component.text(status(), Ui.WHITE));
+                s.sendMessage(Component.text("HOMEBASE_STATUS features_on=" + enabledCount() + " implemented=" + implementedCount() + " total=" + registry.size()
+                    + " modes=" + resolver.ids() + " bots=" + bots.count() + " edits=" + edits.active() + " banned_items=" + bans.view().size(), Ui.GREY));
+            }
+            case "help" -> help(s);
+            case "reload" -> { reloadAll(); Ui.ok(s, "Reloaded config.yml · " + status()); }
+            case "features" -> {
+                for (Feature.Cat c : Feature.Cat.values()) {
+                    if (rest.length > 0 && !c.label.equalsIgnoreCase(rest[0])) continue;
+                    for (Feature f : registry.in(c)) s.sendMessage(Component.text(c.label + " · " + f.id + " · " + (f.implemented() ? (modules.running(f.id) ? "ON" : "off") : "Coming soon"),
+                        f.implemented() ? (modules.running(f.id) ? Ui.ON : Ui.OFF) : Ui.SOON));
+                }
+            }
+            case "toggle" -> {
+                if (rest.length < 1) throw new IllegalArgumentException("/homebase toggle <feature> [on|off]");
+                Feature f = feature(rest[0]);
+                boolean on = rest.length > 1 ? rest[1].equalsIgnoreCase("on") : !settings.enabled(f);
+                setEnabled(f, on);
+                Ui.ok(s, f.name + " is now " + (modules.running(f.id) ? "ON" : "OFF"));
+            }
+            case "set" -> {
+                if (rest.length < 3) throw new IllegalArgumentException("/homebase set <feature> <setting> <value>");
+                Feature f = registry.get(rest[0]);
+                if (f == null) throw new IllegalArgumentException("Unknown feature " + rest[0]);
+                Feature.Setting st = f.setting(rest[1]);
+                if (st == null) throw new IllegalArgumentException("Unknown setting " + rest[1]);
+                String value = String.join(" ", Arrays.copyOfRange(rest, 2, rest.length));
+                settings.set(f, st.key(), coerce(st, value));
+                settings.save();
+                modules.apply(f);
+                onModulesChanged();
+                Ui.ok(s, f.name + " · " + st.label() + " = " + value);
+            }
+            case "rollback" -> {
+                if (rest.length == 0) {
+                    List<java.nio.file.Path> snaps = settings.snapshots();
+                    if (snaps.isEmpty()) Ui.info(s, "No config snapshots yet. One is made every time settings are saved.");
+                    for (int n = 0; n < Math.min(10, snaps.size()); n++) Ui.info(s, "#" + (n + 1) + "  " + snaps.get(n).getFileName());
+                    Ui.info(s, "Restore with /homebase rollback <#>");
+                    return;
+                }
+                settings.rollback(Integer.parseInt(rest[0]));
+                reloadAll();
+                Ui.ok(s, "Restored config snapshot #" + rest[0] + " · " + status());
+            }
+            case "give" -> {
+                if (rest.length < 1) { Ui.info(s, "Items: " + (givers.isEmpty() ? "none (turn on an SMP mode)" : String.join(", ", givers.keySet()))); return; }
+                Supplier<ItemStack> g = givers.get(rest[0].toLowerCase(Locale.ROOT));
+                if (g == null) throw new IllegalArgumentException("Unknown item. Available: " + String.join(", ", givers.keySet()));
+                Player target = rest.length > 1 ? Ui.online(rest[1]) : Ui.player(s);
+                target.getInventory().addItem(g.get()).values().forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
+                Ui.ok(s, "Gave " + rest[0] + " to " + target.getName());
+            }
+            case "selftest" -> new SelfTest(this, s, rest.length > 0 && rest[0].equalsIgnoreCase("quick")).start();
+            default -> {
+                Commands.Handler h = commands.sub(sub);
+                if (h == null) throw new IllegalArgumentException("Unknown subcommand. Try /homebase help");
+                h.run(s, rest);
+            }
+        }
     }
-    void require(CommandSender p,String permission){if(!p.hasPermission(Names.PERMISSION+permission))throw new IllegalStateException("Missing permission: "+Names.PERMISSION+permission);}
-    @Override public List<String> onTabComplete(CommandSender s,Command c,String alias,String[] args){if(!s.hasPermission(Names.PERMISSION+"admin"))return List.of();if(args.length==1)return List.of("status","maps","cancel","kit","team","announce").stream().filter(x->x.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();return List.of();}
-    private boolean editing(Location l){return store!=null&&store.instances.values().stream().anyMatch(i->(i.state==State.INSTALLING||i.state==State.RESETTING||i.state==State.ERROR)&&i.contains(l));}
-    @EventHandler(ignoreCancelled=true) public void move(PlayerMoveEvent e){if(e.hasChangedBlock()&&editing(e.getTo()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void teleport(PlayerTeleportEvent e){if(editing(e.getTo()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void place(BlockPlaceEvent e){if(editing(e.getBlock().getLocation()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void breakBlock(BlockBreakEvent e){if(editing(e.getBlock().getLocation()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void physics(BlockPhysicsEvent e){if(editing(e.getBlock().getLocation()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void flow(BlockFromToEvent e){if(editing(e.getBlock().getLocation())||editing(e.getToBlock().getLocation()))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void piston(BlockPistonExtendEvent e){if(editing(e.getBlock().getLocation())||e.getBlocks().stream().anyMatch(b->editing(b.getLocation())||editing(b.getRelative(e.getDirection()).getLocation())))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void retract(BlockPistonRetractEvent e){if(editing(e.getBlock().getLocation())||e.getBlocks().stream().anyMatch(b->editing(b.getLocation())||editing(b.getRelative(e.getDirection()).getLocation())))e.setCancelled(true);}
-    @EventHandler(ignoreCancelled=true) public void explode(EntityExplodeEvent e){e.blockList().removeIf(b->editing(b.getLocation()));}
-    @EventHandler(ignoreCancelled=true) public void blockExplode(BlockExplodeEvent e){e.blockList().removeIf(b->editing(b.getLocation()));}
-    @EventHandler(ignoreCancelled=true) public void change(EntityChangeBlockEvent e){if(editing(e.getBlock().getLocation()))e.setCancelled(true);}
-    @EventHandler public void quit(PlayerQuitEvent e){panel.forget(e.getPlayer().getUniqueId());}
-    static boolean tileMaterial(Material m){String n=m.name();return n.contains("CHEST")||n.contains("SHULKER_BOX")||n.endsWith("SIGN")||n.endsWith("HANGING_SIGN")||n.contains("BANNER")||n.endsWith("HEAD")||n.endsWith("SKULL")||n.endsWith("BED")||n.contains("FURNACE")||n.contains("CAMPFIRE")||n.contains("COMMAND_BLOCK")||n.contains("SCULK")||Set.of("BARREL","BEACON","BEEHIVE","BEE_NEST","BELL","BREWING_STAND","CHISELED_BOOKSHELF","COMPARATOR","CONDUIT","CRAFTER","DAYLIGHT_DETECTOR","DECORATED_POT","DISPENSER","DROPPER","ENCHANTING_TABLE","END_GATEWAY","END_PORTAL","HOPPER","JIGSAW","JUKEBOX","LECTERN","MOVING_PISTON","PISTON_HEAD","SPAWNER","STRUCTURE_BLOCK","TRIAL_SPAWNER","VAULT").contains(n);}
+
+    public Feature feature(String id) {
+        Feature f = registry.get(id);
+        if (f == null) throw new IllegalArgumentException("Unknown feature " + id);
+        if (!f.implemented()) throw new IllegalArgumentException(f.name + " is coming soon and has no switch yet.");
+        return f;
+    }
+
+    public void setEnabled(Feature f, boolean on) {
+        settings.setEnabled(f, on);
+        settings.save();
+        modules.apply(f);
+        onModulesChanged();
+    }
+
+    public static Object coerce(Feature.Setting st, String value) {
+        return switch (st.kind()) {
+            case BOOL -> Boolean.parseBoolean(value) || value.equalsIgnoreCase("on") || value.equalsIgnoreCase("yes");
+            case INT -> {
+                int v;
+                try { v = (int) Math.round(Double.parseDouble(value.trim())); }
+                catch (NumberFormatException e) { throw new IllegalArgumentException(st.label() + " needs a number"); }
+                yield Math.max(st.min(), Math.min(st.max(), v));
+            }
+            case CHOICE -> {
+                if (!st.options().contains(value)) throw new IllegalArgumentException(st.label() + " must be one of " + st.options());
+                yield value;
+            }
+            case TEXT -> value;
+        };
+    }
+
+    public void reloadAll() {
+        modules.stopAll();
+        reloadConfig();
+        settings.writeDefaults(registry.all());
+        settings.writeDefaults(List.of(FeatureRegistry.STACKING));
+        modules.startAll();
+        onModulesChanged();
+        try {
+            Class.forName("io.papermc.paper.dialog.Dialog");
+            getLogger().info("HOMEBASE_NATIVE_DIALOG_API_OK");
+        } catch (ClassNotFoundException e) {
+            getLogger().severe("This server has no native dialog API. Homebase needs Paper 1.21.11 or newer.");
+        }
+    }
+
+    public void help(CommandSender s) {
+        s.sendMessage(Component.text("Homebase " + VERSION + " commands", NamedTextColor.LIGHT_PURPLE));
+        for (String line : List.of(
+            "/homebase · this panel (admins)",
+            "/homebase status | reload | features [category] | toggle <id> [on|off] | set <id> <key> <value>",
+            "/homebase rollback [#] · restore an earlier config.yml",
+            "/homebase give <item> [player] · SMP items (gems, strikes, hearts...)",
+            "/homebase selftest [quick] · run the built-in checks on this server",
+            "/kit rules · rules, active modes and banned items (everyone)",
+            "/kit save|give|list|delete · kits (admins)",
+            "/bot spawn|army|walk|follow|stay|list|remove|trader · bots",
+            "//wand //pos1 //pos2 //set //replace //copy //paste //undo //sphere //cyl //pyramid //brush //schem")) {
+            s.sendMessage(Component.text(line, Ui.GREY));
+        }
+        if (!commands.subNames().isEmpty()) s.sendMessage(Component.text("Feature subcommands: " + String.join(", ", commands.subNames()), Ui.GREY));
+    }
 }
