@@ -87,6 +87,7 @@ public final class SelfTest {
             for (Feature.Cat c : Feature.Cat.values()) { hb.panel.categoryDialog(fake, c, null); built++; }
             for (Feature f : hb.registry.all()) { hb.panel.featureDialog(fake, f, null); built++; }
             hb.panel.featureDialog(fake, FeatureRegistry.STACKING, null); built++;
+            hb.panel.gamerulesDialog(fake, null); built++;
             check("dialogs_build", true, built + " dialogs");
         } catch (Exception e) { check("dialogs_build", false, "after " + built + ": " + e); }
         done.run();

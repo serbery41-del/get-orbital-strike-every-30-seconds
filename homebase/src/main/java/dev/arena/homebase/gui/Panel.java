@@ -389,9 +389,11 @@ public final class Panel {
     }
 
     /** Every gamerule as a toggle or number box, for one world (or all worlds). */
-    public void gamerules(Player p, Component toast) {
-        UUID viewer = p.getUniqueId();
-        World w = p.getWorld();
+    public void gamerules(Player p, Component toast) { p.showDialog(gamerulesDialog(p.getUniqueId(), p.getWorld(), toast)); }
+
+    public Dialog gamerulesDialog(UUID viewer, Component toast) { return gamerulesDialog(viewer, Bukkit.getWorlds().get(0), toast); }
+
+    public Dialog gamerulesDialog(UUID viewer, World w, Component toast) {
         List<GameRule<?>> rules = Gr.all();
         List<DialogInput> inputs = new ArrayList<>();
         for (int n = 0; n < rules.size(); n++) {
@@ -417,7 +419,7 @@ public final class Panel {
                 gamerules(pl, txt("Saved " + changed + " change(s).", Ui.ON));
             }),
             row(viewer, "‹", "Back", "Gamerules", Ui.GREY, (pl, v) -> feature(pl, f, null)));
-        p.showDialog(dialog(txt("World › ", Ui.GREY).append(txt("Gamerules", accent()).decorate(TextDecoration.BOLD)),
-            header(rules.size() + " gamerules · world " + w.getName(), toast), inputs, sidebar(viewer, Feature.Cat.WORLD.name()), right));
+        return dialog(txt("World › ", Ui.GREY).append(txt("Gamerules", accent()).decorate(TextDecoration.BOLD)),
+            header(rules.size() + " gamerules · world " + w.getName(), toast), inputs, sidebar(viewer, Feature.Cat.WORLD.name()), right);
     }
 }

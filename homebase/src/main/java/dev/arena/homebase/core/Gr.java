@@ -17,11 +17,14 @@ public final class Gr {
         return null;
     }
 
-    /** One entry per distinct rule name, sorted. */
+    /** One entry per distinct rule name that the running server actually accepts, sorted. */
     public static List<GameRule<?>> all() {
+        World probe = org.bukkit.Bukkit.getWorlds().isEmpty() ? null : org.bukkit.Bukkit.getWorlds().get(0);
         Map<String, GameRule<?>> m = new TreeMap<>();
         for (GameRule<?> r : GameRule.values()) {
-            if (r.getType() == Boolean.class || r.getType() == Integer.class) m.putIfAbsent(r.getName(), r);
+            if (r.getType() != Boolean.class && r.getType() != Integer.class) continue;
+            if (probe != null) { try { probe.getGameRuleValue(r); } catch (RuntimeException invalid) { continue; } }
+            m.putIfAbsent(r.getName(), r);
         }
         return new ArrayList<>(m.values());
     }
@@ -36,7 +39,9 @@ public final class Gr {
     }
 
     public static String get(World w, GameRule<?> rule) {
-        Object v = w.getGameRuleValue(rule);
-        return v == null ? "" : String.valueOf(v);
+        try {
+            Object v = w.getGameRuleValue(rule);
+            return v == null ? "" : String.valueOf(v);
+        } catch (RuntimeException invalid) { return ""; }
     }
 }
