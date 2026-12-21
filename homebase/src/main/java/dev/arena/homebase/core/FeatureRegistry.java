@@ -263,7 +263,7 @@ public final class FeatureRegistry {
             num("min", "Lowest strength", -3, -10, 0), num("max", "Highest strength", 5, 1, 20), num("percent", "Damage per level (%)", 6, 1, 25),
             text("bans", "Banned while this mode is on", ""));
         on(PLUGINS, "bliss", "Bliss SMP", "Gems with two tiers, two ultimate gems and energy", "AMETHYST_SHARD", false, BlissMode::new,
-            num("start_energy", "Starting energy", 5, 1, 10), num("cooldown1", "Tier 1 cooldown (s)", 60, 5, 600), num("cooldown2", "Tier 2 cooldown (s)", 40, 5, 600),
+            num("start_energy", "Starting energy", 5, 1, 10), num("cooldown1", "Gem ability cooldown (s)", 60, 5, 600), num("cooldown2", "Ultimate gem cooldown (s)", 90, 5, 600),
             bool("starter", "Give a random gem on first join", true),
             text("bans", "Banned while this mode is on", ""));
         on(PLUGINS, "unstable", "Unstable SMP", "Orbital strikes, Null and the Null Horn, armies and broken worlds", "CRYING_OBSIDIAN", false, UnstableMode::new,
