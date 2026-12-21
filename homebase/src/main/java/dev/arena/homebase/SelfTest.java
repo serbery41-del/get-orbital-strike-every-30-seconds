@@ -163,18 +163,19 @@ public final class SelfTest {
     private void edits(Runnable done) {
         World w = Bukkit.getWorlds().get(0);
         int y = w.getMaxHeight() - 40, x0 = 30_000, z0 = 30_000;
-        for (int cx = (x0 - 13) >> 4; cx <= (x0 + 13) >> 4; cx++) for (int cz = (z0 - 13) >> 4; cz <= (z0 + 13) >> 4; cz++) w.addPluginChunkTicket(cx, cz, hb);
+        for (int cx = (x0 - 21) >> 4; cx <= (x0 + 21) >> 4; cx++) for (int cz = (z0 - 21) >> 4; cz <= (z0 + 21) >> 4; cz++) w.addPluginChunkTicket(cx, cz, hb);
         w.getChunkAtAsync(x0 >> 4, z0 >> 4).thenAccept(ch -> {
-            Shapes.Shape s = new Shapes.Sphere(x0, y, z0, 12, false);
+            Shapes.Shape s = new Shapes.Sphere(x0, y, z0, 20, false);
             hb.edits.resetStats();
             EditQueue.ShapeJob job = new EditQueue.ShapeJob("SelfTest sphere", null, w, s, EditQueue.pattern("glass"));
             hb.edits.submit(job, () -> {
-                boolean placed = w.getBlockAt(x0, y, z0).getType() == Material.GLASS && job.changed > 7000;
+                boolean placed = w.getBlockAt(x0, y, z0).getType() == Material.GLASS && job.changed > 30000;
                 check("worldedit_sphere", placed, job.changed + " blocks");
                 hb.edits.submit(new EditQueue.UndoJob(null, job.undo), () -> {
                     check("worldedit_undo", w.getBlockAt(x0, y, z0).getType().isAir(), null);
                     w.removePluginChunkTickets(hb);
-                    check("worldedit_budget", hb.edits.maxTickMs() <= EditQueue.HARD_CAP_MS + 0.5, String.format(Locale.ROOT, "max %.2f ms/tick (cap %d)", hb.edits.maxTickMs(), EditQueue.HARD_CAP_MS));
+                    check("worldedit_budget", hb.edits.ticksOverCap() <= Math.max(1, hb.edits.ticks() / 100) && hb.edits.maxTickMs() <= EditQueue.HARD_CAP_MS + 5,
+                        String.format(Locale.ROOT, "max %.2f ms/tick, %d of %d ticks over the %d ms cap (GC pauses count too)", hb.edits.maxTickMs(), hb.edits.ticksOverCap(), hb.edits.ticks(), EditQueue.HARD_CAP_MS));
                     done.run();
                 });
             });

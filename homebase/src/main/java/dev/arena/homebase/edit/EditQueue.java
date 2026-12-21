@@ -75,6 +75,7 @@ public final class EditQueue {
     private BukkitTask task;
     private int budgetMs = HARD_CAP_MS;
     private double maxTickMs, lastTickMs;
+    private long ticks, ticksOverCap;
 
     public EditQueue(HomebasePlugin hb) { this.hb = hb; }
 
@@ -83,7 +84,10 @@ public final class EditQueue {
     public int active() { return jobs.size(); }
     public double maxTickMs() { return maxTickMs; }
     public double lastTickMs() { return lastTickMs; }
-    public void resetStats() { maxTickMs = 0; }
+    public void resetStats() { maxTickMs = 0; ticks = 0; ticksOverCap = 0; }
+    public long ticks() { return ticks; }
+    /** Ticks where edit work took longer than the cap (only possible through GC pauses or a slow single block). */
+    public long ticksOverCap() { return ticksOverCap; }
     public Session session(UUID id) { return sessions.computeIfAbsent(id, k -> new Session()); }
 
     public void submit(Job j, Runnable onDone) {
@@ -96,8 +100,8 @@ public final class EditQueue {
 
     private void tick() {
         long start = System.nanoTime();
-        // Stop handing out work 1 ms early: the last batch, bookkeeping and callbacks fit inside the budget.
-        long deadline = start + Math.max(500_000L, budgetMs * 1_000_000L - 1_000_000L);
+        // Stop handing out work 2 ms early so the last block, bookkeeping and callbacks fit inside the budget.
+        long deadline = start + Math.max(500_000L, budgetMs * 1_000_000L - 2_000_000L);
         Iterator<Job> it = jobs.iterator();
         List<Job> finished = new ArrayList<>();
         // Share the budget: each job gets an equal slice, unused time rolls over to the next.
@@ -114,6 +118,8 @@ public final class EditQueue {
         }
         lastTickMs = (System.nanoTime() - start) / 1e6;
         maxTickMs = Math.max(maxTickMs, lastTickMs);
+        ticks++;
+        if (lastTickMs > HARD_CAP_MS) ticksOverCap++;
         for (Job j : finished) {
             if (j.owner != null && !j.cancelled) j.owner.sendMessage(Component.text(String.format(Locale.ROOT, "%s done: %,d blocks in %.1fs.", j.what, j.changed, (System.currentTimeMillis() - j.started) / 1000.0), dev.arena.homebase.core.Ui.ON));
             if (j.onDone != null) j.onDone.run();
@@ -162,7 +168,7 @@ public final class EditQueue {
             int minH = w.getMinHeight(), maxH = w.getMaxHeight();
             int n = 0;
             while (i < total) {
-                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
+                if (System.nanoTime() > deadline) return false;
                 long k = i++;
                 int x = s.minX() + (int) (k % dx), z = s.minZ() + (int) ((k / dx) % dz), y = s.minY() + (int) (k / ((long) dx * dz));
                 if (y < minH || y >= maxH || !s.contains(x, y, z)) continue;
@@ -190,7 +196,7 @@ public final class EditQueue {
             int minH = w.getMinHeight(), maxH = w.getMaxHeight();
             int n = 0;
             while (i < c.pos.length) {
-                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
+                if (System.nanoTime() > deadline) return false;
                 int k = i++;
                 BlockData d = c.palette[c.pal[k]];
                 if (d == null) continue;
@@ -215,7 +221,7 @@ public final class EditQueue {
         @Override boolean step(long deadline) {
             int n = 0;
             while (i >= 0) {
-                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
+                if (System.nanoTime() > deadline) return false;
                 u.world.getBlockAt(u.xs[i], u.ys[i], u.zs[i]).setBlockData(u.old[i], false);
                 i--; changed++;
             }
@@ -239,7 +245,7 @@ public final class EditQueue {
         @Override boolean step(long deadline) {
             int n = 0;
             while (i < pos.length) {
-                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
+                if (System.nanoTime() > deadline) return false;
                 int k = i++;
                 int x = r.minX() + k % sx, z = r.minZ() + (k / sx) % sz, y = r.minY() + k / (sx * sz);
                 BlockData d = w.getBlockAt(x, y, z).getBlockData();
