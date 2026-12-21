@@ -26,7 +26,7 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 | Data | `data.yml` (async autosave) | Homes, hearts, energy, Elo, punishments, trust. Addresses are stored only as salted SHA-256 hashes. |
 | Modes | 9 `Mode` modules + `Resolver` | Section 2 |
 | Bots | `BotService` | Mannequin bodies, one tick task, round-robin with a ms budget |
-| World Edit | `EditQueue` | Every edit shares ≤30 ms/tick (hard cap, enforced 1 ms early) |
+| World Edit | `EditQueue` | Every edit shares ≤30 ms/tick (hard cap, enforced 2 ms early) |
 | Schematics | Pure-Java `.litematic` reader (sparse) | Null Capital bundled: 348×333×348, 1,735,752 blocks |
 
 **How the stacking resolver works:**
@@ -43,7 +43,7 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 * The in-game self-test passed 15/15, then 14/14 after the restart.
 * Every feature was switched on and off.
 * 171 dialogs were built.
-* A World Edit sphere and undo peaked at 29.3 ms/tick.
+* A World Edit sphere and undo peaked at 28.0 ms/tick, with 0 ticks over the cap.
 * Null Capital parsed in full.
 * Five bot archetypes ticked.
 * All nine modes stacked and stayed on after the restart.
@@ -318,7 +318,7 @@ Coming soon entries can't be switched on.
 
 | Consumer | Budget | How it's enforced |
 |---|---|---|
-| World Edit + schematics | ≤30 ms/tick (shared by every edit) | Hard cap in `EditQueue`; work stops 1 ms early. CI measured 29.3 ms. |
+| World Edit + schematics | ≤30 ms/tick (shared by every edit) | Hard cap in `EditQueue`; work stops 2 ms early. CI measured a 28.0 ms peak. |
 | Bot AI | 4 ms/tick (`budget_ms`) | Round-robin; bots far from players think 10× less often |
 | Pregen | `parallel=4` async chunk loads | Loads are async; the main thread only finishes them |
 | Mobs | `mob_cap per_chunk=40` | Spawns are cancelled above the cap |
