@@ -94,8 +94,13 @@ public final class SelfTest {
 
     /** Turns every implemented feature on and off again, 4 per tick, then restores the original config. */
     private void toggles(Runnable done) {
+        // These change the live world or kick players when switched on, so they are only cycled on an empty server.
+        Set<String> sideEffects = Set.of("maintenance", "world_border", "border_shrink", "gamerules", "weather_lock", "sleep_percentage");
+        boolean empty = Bukkit.getOnlinePlayers().isEmpty();
         List<Feature> list = new ArrayList<>();
-        for (Feature f : hb.registry.all()) if (f.implemented()) list.add(f);
+        List<String> skipped = new ArrayList<>();
+        for (Feature f : hb.registry.all()) if (f.implemented()) { if (empty || !sideEffects.contains(f.id)) list.add(f); else skipped.add(f.id); }
+        Runnable restoreWorlds = snapshotWorlds();
         Map<String, Boolean> before = new HashMap<>();
         for (Feature f : list) before.put(f.id, hb.settings.enabled(f));
         List<String> broken = new ArrayList<>();
@@ -115,10 +120,30 @@ public final class SelfTest {
             if (!it.hasNext()) {
                 task.cancel();
                 hb.onModulesChanged();
-                check("toggle_all", broken.isEmpty(), list.size() + " features" + (broken.isEmpty() ? "" : " broken=" + broken));
+                restoreWorlds.run();
+                check("toggle_all", broken.isEmpty(), list.size() + " features" + (skipped.isEmpty() ? "" : ", skipped while players are online: " + skipped) + (broken.isEmpty() ? "" : " broken=" + broken));
                 done.run();
             }
         }, 1L, 1L);
+    }
+
+    /** Captures border, gamerules and weather of every world; the returned runnable puts them back. */
+    private Runnable snapshotWorlds() {
+        List<Runnable> undo = new ArrayList<>();
+        for (World w : Bukkit.getWorlds()) {
+            WorldBorder b = w.getWorldBorder();
+            Location c = b.getCenter();
+            double size = b.getSize();
+            boolean storm = w.hasStorm(), thunder = w.isThundering();
+            Map<GameRule<?>, String> rules = new LinkedHashMap<>();
+            for (GameRule<?> r : Gr.all()) { String v = Gr.get(w, r); if (v != null && !v.isEmpty()) rules.put(r, v); }
+            undo.add(() -> {
+                b.setCenter(c); b.setSize(size);
+                rules.forEach((r, v) -> { if (!v.equals(Gr.get(w, r))) Gr.set(w, r, v); });
+                w.setStorm(storm); w.setThundering(thunder);
+            });
+        }
+        return () -> undo.forEach(Runnable::run);
     }
 
     private void bans(Runnable done) {
@@ -148,7 +173,7 @@ public final class SelfTest {
                 hb.edits.submit(new EditQueue.UndoJob(null, job.undo), () -> {
                     check("worldedit_undo", w.getBlockAt(x0, y, z0).getType().isAir(), null);
                     w.removePluginChunkTickets(hb);
-                    check("worldedit_budget", hb.edits.maxTickMs() <= EditQueue.HARD_CAP_MS + 5, String.format(Locale.ROOT, "max %.2f ms/tick (cap %d)", hb.edits.maxTickMs(), EditQueue.HARD_CAP_MS));
+                    check("worldedit_budget", hb.edits.maxTickMs() <= EditQueue.HARD_CAP_MS + 0.5, String.format(Locale.ROOT, "max %.2f ms/tick (cap %d)", hb.edits.maxTickMs(), EditQueue.HARD_CAP_MS));
                     done.run();
                 });
             });
@@ -179,6 +204,8 @@ public final class SelfTest {
         Location at = w.getSpawnLocation().clone().add(6, 0, 6);
         at.setY(w.getHighestBlockYAt(at) + 1);
         List<Bot> spawned = new ArrayList<>();
+        // Bots are temporary (non-persistent): with nobody nearby their chunk would unload and take them with it.
+        for (int dx = -1; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
         try {
             for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER))
                 spawned.add(hb.bots.spawn(at.clone().add(spawned.size() * 2, 0, 0), a, Bot.Tier.HARD, "selftest-" + (spawned.size() % 2), null, "Test " + a.name()));
@@ -187,6 +214,7 @@ public final class SelfTest {
             long alive = spawned.stream().filter(b -> b.body.isValid()).count();
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 5, alive + "/5 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
             for (Bot b : spawned) hb.bots.remove(b);
+            w.removePluginChunkTickets(hb);
             check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
             done.run();
         }, 60L);

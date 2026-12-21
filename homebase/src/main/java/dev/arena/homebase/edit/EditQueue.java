@@ -96,7 +96,8 @@ public final class EditQueue {
 
     private void tick() {
         long start = System.nanoTime();
-        long deadline = start + budgetMs * 1_000_000L;
+        // Stop handing out work 1 ms early: the last batch, bookkeeping and callbacks fit inside the budget.
+        long deadline = start + Math.max(500_000L, budgetMs * 1_000_000L - 1_000_000L);
         Iterator<Job> it = jobs.iterator();
         List<Job> finished = new ArrayList<>();
         // Share the budget: each job gets an equal slice, unused time rolls over to the next.
@@ -161,7 +162,7 @@ public final class EditQueue {
             int minH = w.getMinHeight(), maxH = w.getMaxHeight();
             int n = 0;
             while (i < total) {
-                if ((++n & 63) == 0 && System.nanoTime() > deadline) return false;
+                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
                 long k = i++;
                 int x = s.minX() + (int) (k % dx), z = s.minZ() + (int) ((k / dx) % dz), y = s.minY() + (int) (k / ((long) dx * dz));
                 if (y < minH || y >= maxH || !s.contains(x, y, z)) continue;
@@ -189,7 +190,7 @@ public final class EditQueue {
             int minH = w.getMinHeight(), maxH = w.getMaxHeight();
             int n = 0;
             while (i < c.pos.length) {
-                if ((++n & 63) == 0 && System.nanoTime() > deadline) return false;
+                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
                 int k = i++;
                 BlockData d = c.palette[c.pal[k]];
                 if (d == null) continue;
@@ -214,7 +215,7 @@ public final class EditQueue {
         @Override boolean step(long deadline) {
             int n = 0;
             while (i >= 0) {
-                if ((++n & 63) == 0 && System.nanoTime() > deadline) return false;
+                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
                 u.world.getBlockAt(u.xs[i], u.ys[i], u.zs[i]).setBlockData(u.old[i], false);
                 i--; changed++;
             }
@@ -238,7 +239,7 @@ public final class EditQueue {
         @Override boolean step(long deadline) {
             int n = 0;
             while (i < pos.length) {
-                if ((++n & 63) == 0 && System.nanoTime() > deadline) return false;
+                if ((++n & 15) == 0 && System.nanoTime() > deadline) return false;
                 int k = i++;
                 int x = r.minX() + k % sx, z = r.minZ() + (k / sx) % sz, y = r.minY() + k / (sx * sz);
                 BlockData d = w.getBlockAt(x, y, z).getBlockData();
