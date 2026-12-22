@@ -23,6 +23,13 @@ public abstract class CraftWorldMixin {
         ci.setReturnValue(Events.ticket(this, x, z, plugin, false));
     }
 
+    // Cardboard hands Minecraft a null filter here, which crashes every nearby-entity search without one.
+    @Inject(method = "getNearbyEntities(Lorg/bukkit/util/BoundingBox;Ljava/util/function/Predicate;)Ljava/util/Collection;",
+        at = @At("HEAD"), cancellable = true, remap = false)
+    private void homebase$nearby(@Coerce Object box, java.util.function.Predicate<Object> filter, CallbackInfoReturnable<java.util.Collection<Object>> ci) {
+        ci.setReturnValue(Events.nearby(this, box, filter));
+    }
+
     @Inject(method = "setChunkForceLoaded(IIZ)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void homebase$force(int x, int z, boolean on, CallbackInfo ci) {
         Events.force(this, x, z, on);

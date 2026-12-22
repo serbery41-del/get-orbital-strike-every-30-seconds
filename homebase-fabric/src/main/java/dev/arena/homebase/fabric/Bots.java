@@ -174,8 +174,10 @@ final class Bots {
         if (b.utilityCd > counter || dist > 6 || !b.body.hasLineOfSight(t)) return;
         BlockPos feet = t.blockPosition();
         BlockState there = level.getBlockState(feet);
-        if (!(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())) return;
         boolean lava = b.utilities % 2 == 1;
+        // Lava goes into the clown's own cobweb: stuck first, then burned.
+        boolean web = lava && placed.removeIf(p -> p.level == level && p.pos.equals(feet) && p.block == Blocks.COBWEB && there.is(Blocks.COBWEB));
+        if (!web && !(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())) return;
         Block block = lava ? Blocks.LAVA : Blocks.COBWEB;
         level.setBlock(feet, block.defaultBlockState(), 2);
         // Lava is gone before its first flow tick.

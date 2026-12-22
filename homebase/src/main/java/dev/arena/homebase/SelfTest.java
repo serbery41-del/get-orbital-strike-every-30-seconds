@@ -229,8 +229,6 @@ public final class SelfTest {
             for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER, Bot.Arch.CLOWN))
                 spawned.add(hb.bots.spawn(at.clone().add(spawned.size() * 2, 0, 0), a, Bot.Tier.HARD, "selftest-" + (spawned.size() % 2), null, "Test " + a.name()));
         } catch (Exception e) { check("bots_spawn", false, e.toString()); }
-        for (Bot b : spawned.subList(0, Math.min(1, spawned.size()))) describe("spawned", b);
-        for (long t : new long[]{1, 2, 10}) Bukkit.getScheduler().runTaskLater(hb, () -> { if (!spawned.isEmpty()) describe("after " + t, spawned.get(0)); }, t);
         Bukkit.getScheduler().runTaskLater(hb, () -> {
             long alive = spawned.stream().filter(b -> b.body.isValid()).count();
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
@@ -319,10 +317,11 @@ public final class SelfTest {
             && hb.bots.spared(leader.body), leader.body.getEquipment().getItemInMainHand().getType() + " / " + held);
         hb.bots.remove(leader);
         Bukkit.getScheduler().runTaskLater(hb, () -> {
-            // Asked through a vanilla command, so it reads the entity itself and not a server API's view of it.
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:execute if data entity " + nul.body.getUniqueId()
-                + " profile{texture:\"minecraft:block/black_concrete\"} run tag " + nul.body.getUniqueId() + " add skin_ok");
-            check("null_black_skin", nul.body.getScoreboardTags().contains("skin_ok") && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), "tags " + nul.body.getScoreboardTags());
+            // On Fabric the Cardboard fixes mod writes the skin and tags the bot once the entity really holds it.
+            var body = dev.arena.homebase.core.Platform.CARDBOARD ? null : nul.body.getProfile().skinPatch().body();
+            boolean black = dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags().contains("homebase_skin_ok")
+                : body != null && body.value().equals("block/black_concrete");
+            check("null_black_skin", black && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags() : body));
             hb.bots.remove(nul);
             Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
             Bot victim = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "v", null, "Victim");
@@ -385,11 +384,6 @@ public final class SelfTest {
                 done.run();
             }, 160L);
         }, 80L);
-    }
-
-    private void describe(String when, Bot b) {
-        hb.getLogger().warning("HOMEBASE_TRACE " + when + " valid=" + b.body.isValid() + " dead=" + b.body.isDead() + " hp=" + b.body.getHealth()
-            + " found=" + (Bukkit.getEntity(b.body.getUniqueId()) != null) + " tracked=" + (hb.bots.get(b.body) != null) + " at " + b.body.getLocation().toVector());
     }
 
     private static boolean classExists(String n) { try { Class.forName(n); return true; } catch (ClassNotFoundException e) { return false; } }

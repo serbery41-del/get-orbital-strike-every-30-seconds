@@ -126,11 +126,8 @@ public final class BotService implements Listener {
 
     /** Solid black all over, using a texture every vanilla client already has (no resource pack). */
     private void blackSkin(Mannequin m) {
-        // Cardboard drops the skin part of a profile, so there the vanilla command writes it directly.
-        if (dev.arena.homebase.core.Platform.CARDBOARD) {
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:data merge entity " + m.getUniqueId() + " {profile:{texture:\"minecraft:block/black_concrete\"}}");
-            return;
-        }
+        // Cardboard drops the skin part of a profile; the Cardboard fixes mod sees the tag and writes it.
+        if (dev.arena.homebase.core.Platform.CARDBOARD) return;
         m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft", "block/black_concrete"))).build());
     }
 
@@ -151,7 +148,9 @@ public final class BotService implements Listener {
         Block feet = t.getLocation().getBlock();
         boolean lava = b.utilities % 2 == 1;
         Material type = lava ? Material.LAVA : Material.COBWEB;
-        if (!(feet.getType().isAir() || feet.isReplaceable() && !feet.isLiquid())) return;
+        // Lava goes into the clown's own cobweb: stuck first, then burned.
+        boolean web = lava && placed.removeIf(p -> p.block.equals(feet) && p.type == Material.COBWEB && feet.getType() == Material.COBWEB);
+        if (!web && !(feet.getType().isAir() || feet.isReplaceable() && !feet.isLiquid())) return;
         // No block update, so the lava stays one block and doesn't flow.
         feet.setType(type, false);
         // Lava is gone before its first flow tick.

@@ -12,6 +12,8 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -122,6 +124,17 @@ public final class Events {
     /** Plugin tickets per chunk, on top of Minecraft's forced chunks (which the server saves). */
     private static final Map<Chunk, Set<Object>> tickets = new HashMap<>();
 
+    public static Collection<Object> nearby(Object craftWorld, Object box, java.util.function.Predicate<Object> filter) {
+        ServerLevel level = (ServerLevel) call(craftWorld, "getHandle");
+        org.bukkit.util.BoundingBox b = (org.bukkit.util.BoundingBox) box;
+        List<Object> out = new ArrayList<>();
+        for (Entity e : level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(b.getMinX(), b.getMinY(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ()), x -> true)) {
+            Object view = bukkit(e);
+            if (filter == null || filter.test(view)) out.add(view);
+        }
+        return out;
+    }
+
     public static boolean ticket(Object craftWorld, int x, int z, Object plugin, boolean add) {
         ServerLevel level = (ServerLevel) call(craftWorld, "getHandle");
         Chunk key = new Chunk(level, x, z);
@@ -192,7 +205,20 @@ public final class Events {
         });
     }
 
+    /** Cardboard drops the skin part of a profile, so the plugin only tags the Null and the vanilla command writes it. */
+    private static void blackSkin(Entity entity) {
+        ServerLevel level = (ServerLevel) entity.level();
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput(),
+            "data merge entity " + entity.getUUID() + " {profile:{texture:\"minecraft:block/black_concrete\"}}");
+        TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        entity.saveWithoutId(saved);
+        if (String.valueOf(saved.buildResult().get("profile")).contains("block/black_concrete")) entity.addTag("homebase_skin_ok");
+    }
+
     static void loaded(Entity entity) {
+        if (entity.getTags().contains("homebase_black_skin")) {
+            synchronized (nextTick) { nextTick.add(() -> { if (!entity.isRemoved()) blackSkin(entity); }); }
+        }
         CreatureSpawnEvent.SpawnReason reason;
         synchronized (reasons) { reason = reasons.remove(entity); }
         // Listeners may remove the entity, which must not happen while it is still being added.
