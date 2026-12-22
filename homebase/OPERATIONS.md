@@ -1,6 +1,6 @@
-# Homebase 1.0.0: Operations Pack
+# Homebase 1.1.0: Operations Pack
 
-Paper 1.21.11+ · one JAR · local storage only · no licence checks, no network calls, no slot caps.
+Paper 1.21.11+ · one JAR · local storage only · no licence checks, no slot caps · no network calls unless you switch on Discord bridge or /skin lookups.
 Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable season**. Every one of them is a switch or a setting in `/homebase`.
 
 ---
@@ -19,9 +19,11 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 
 | Layer | What it is | Notes |
 |---|---|---|
-| Panel | Native Paper dialogs (`/homebase`, admins only) | Sidebar: Home · Combat 32 · Items 17 · World 36 · Players 28 · Staff 36 · Plugins 9 · Bosses (locked). Home has search, favourites, Menu Look (accent colour), Look up (a player's trust list, cooldowns and SMP state), Help and Reload. Each feature page has an on/off switch plus typed inputs (numbers are range-checked). Mode pages use the mode's colour. |
+| Panel | Native Paper dialogs (`/homebase`, admins only) | Sidebar (dark panel, purple accent, item pictures): Home · Combat 34 · Items 17 · World 37 · Players 32 · Staff 36 · Plugins 9 · Kits 161 · Bosses 3. Home has search, favourites, Menu Look (accent colour), Look up (a player's trust list, cooldowns and SMP state), Help and Reload. Each feature page has an on/off switch plus typed inputs (numbers are range-checked). Mode pages use the mode's colour. |
 | Player pages | `/kit rules` dialog | Read-only server rules, active modes in plain words, per-mode Bans pages and the server ban list. No config keys or admin text. |
-| Registry | 161 entries | 158 modules (117 working, 41 Coming soon) + 3 locked bosses. Coming soon entries have no switch. |
+| Registry | 171 entries | All built: 161 from 1.0 (the 44 former Coming soon entries are now real) + 10 new in 1.1 (kits, respawn_kit, bot_kits, vexbot, duels, mob_heads, trash, portable_crafting, death_coords, bounties). |
+| Kits | `KitLibrary` | 161 kits imported from KIts.zip (resources/kits) + kits saved in game. Admin Kits area in the panel; players use `/kits`. |
+| VexBot | `VexBridge` | When VexBot (by Vortexal2, All Rights Reserved, not bundled) is installed, `/bot`, armies and Totem of Null guards are VexBot bots driven by its console commands. Otherwise Homebase's Mannequin bots are used. |
 | Settings | `config.yml` → `features.<id>.<key>` | Every save first snapshots the config to `backups/config/`, so `/homebase rollback <#>` can restore it. |
 | Data | `data.yml` (async autosave) | Homes, hearts, energy, Elo, punishments, trust. Addresses are stored only as salted SHA-256 hashes. |
 | Modes | 9 `Mode` modules + `Resolver` | Section 2 |
@@ -63,7 +65,7 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 |---|---|---|---|---|---|
 | **Lifesteal** | Hearts are the stake; `/withdraw` turns hearts into items; craftable hearts | +1 heart / −1 heart (PvP only); 0 hearts → spectator | Everything | **Owns hearts:** Bliss Life/Astra and Level bonus hearts are ignored. Bans god apples. | **TUNED** (start 10, max 15) |
 | **Bliss** | Carry 1 gem for a passive. Tier 2 adds a right-click ability. Energy 0–10. | +1 energy / −1 energy; 0 energy → gem goes dark | Lifesteal, Unstable, Trim, Ranked | Energy above 5 adds up to +10% damage, below 5 removes it. This counts toward the damage cap. Life gem hearts are ignored under Lifesteal. | **TUNED** |
-| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Null Horn (60 s Null ally); Trader; 3 broken worlds | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** (long cooldowns) |
+| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Totem of Null (the only source of Null: carry it and Null guards you; when it pops Null is gone); Trader; 3 broken worlds | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** (long cooldowns) |
 | **Ranked** | Elo with tiers: Bronze, Silver, Gold, Platinum, Diamond, Netherite | Elo change | All | **Elo always updates**, even when the snowball guard blocks loot. Bans crystals + anchors, which is our crystal decision. | **TUNED** |
 | **Trim** | Each trim pattern gives a perk; 4 pieces of one pattern give level II | — | All | Strength, resistance, invisibility and saturation stay at level I even with a full set. Silence and Host need a full set. | **ON** |
 | Strength | ±1 level per kill/death, ±6% damage each | ±1 | — | Stacks damage on top of Bliss energy and hits the cap constantly | OFF |
@@ -104,18 +106,16 @@ Our counters:
 
 ---
 
-## 3. Loadout for all 161 modules
+## 3. Loadout for all 171 features
 
 Legend:
 * **ON:** on with default settings.
 * **TUNED:** on with the listed settings. (Rows marked TUNED with "OFF until…" or "events only" are switched on only for that window.)
 * **OFF:** switched off.
 
-Coming soon entries can't be switched on.
+**Totals:** 80 ON · 37 TUNED · 54 OFF (= 171). Every entry is built in 1.1; nothing is Coming soon.
 
-**Totals:** 55 ON · 29 TUNED · 33 OFF · 44 Coming soon (= 161).
-
-### Combat (32)
+### Combat (34)
 
 | # | Feature | id | Default | **Loadout** | Settings / reason |
 |---|---|---|---|---|---|
@@ -148,9 +148,11 @@ Coming soon entries can't be switched on.
 | 27 | Wind charge cooldown | `wind_charge_cooldown` | off | **OFF** |  |
 | 28 | Kill streaks | `kill_streaks` | on | **ON** |  |
 | 29 | New player protection | `newbie_protection` | on | **TUNED** | minutes=60 |
-| 30 | Knockback tuning | `knockback` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 31 | 1.8-style PvP | `legacy_pvp` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 32 | Shield tuning | `shield_tuning` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 30 | Knockback tuning | `knockback` | off | **OFF** | vanilla knockback is fine for this season |
+| 31 | 1.8-style PvP | `legacy_pvp` | off | **OFF** | 1.9+ combat suits maces and spears |
+| 32 | Shield tuning | `shield_tuning` | off | **OFF** | vanilla shield timing |
+| 33 | VexBot bots | `vexbot` | on | **ON** | uses VexBot for bots if you install it; Homebase bots otherwise |
+| 34 | Duels | `duels` | off | **ON** | kit=pvp_smp · fair 1v1s without losing gear |
 
 ### Items & Recipes (17)
 
@@ -167,14 +169,14 @@ Coming soon entries can't be switched on.
 | 9 | No netherite upgrades | `netherite_upgrade_off` | off | **OFF** |  |
 | 10 | Tipped arrow ban | `tipped_arrow_ban` | off | **OFF** |  |
 | 11 | Shulker limit | `shulker_limit` | off | **OFF** | storage is fine; item_limits covers PvP items |
-| 12 | Recipe editor | `recipe_editor` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 13 | Custom crafts | `custom_crafts` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 14 | Anvil cost cap | `anvil_cost_cap` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 15 | Dupe patches | `dupe_patches` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 16 | SMP item pictures | `item_pictures` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 17 | Loot tables | `loot_tables` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 12 | Recipe editor | `recipe_editor` | off | **OFF** | switch on while you design recipes |
+| 13 | Custom crafts | `custom_crafts` | off | **OFF** | no extra recipes this season |
+| 14 | Anvil cost cap | `anvil_cost_cap` | off | **TUNED** | cap=39 · no "Too expensive!" on mended gear |
+| 15 | Dupe patches | `dupe_patches` | on | **ON** | storage carts + book size |
+| 16 | SMP item pictures | `item_pictures` | off | **OFF** | needs your own resource pack |
+| 17 | Loot tables | `loot_tables` | off | **TUNED** | remove=ENCHANTED_GOLDEN_APPLE, add empty · god apples stay banned |
 
-### World (36)
+### World (37)
 
 | # | Feature | id | Default | **Loadout** | Settings / reason |
 |---|---|---|---|---|---|
@@ -202,20 +204,21 @@ Coming soon entries can't be switched on.
 | 22 | Weather lock | `weather_lock` | off | **OFF** |  |
 | 23 | Ground item cleanup | `ground_item_cleanup` | off | **TUNED** | ON, minutes=10, warn=true |
 | 24 | Broken worlds | `broken_worlds` | off | **ON** | Unstable: farlands / shattered / null |
-| 25 | Villager discount cap | `villager_discount_cap` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 26 | Villager mover | `villager_mover` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 27 | End opening timer | `end_open_timer` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 28 | Spawn region | `spawn_region` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 29 | Mob stacking | `mob_stacking` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 30 | Hopper limiter | `hopper_limiter` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 31 | Redstone limiter | `redstone_limiter` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 32 | Spawner pickup | `spawner_pickup` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 33 | Chunk loaders | `chunk_loaders` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 34 | Custom ores | `custom_ores` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 35 | Fast leaf decay | `fast_leaf_decay` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 36 | Structure toggles | `structure_toggles` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 25 | Villager discount cap | `villager_discount_cap` | off | **TUNED** | max_percent=50 · stops 1-emerald mending books |
+| 26 | Villager mover | `villager_mover` | off | **ON** | moving traders to a hall is a chore otherwise |
+| 27 | End opening timer | `end_open_timer` | off | **TUNED** | opens_at = week 2 of the season |
+| 28 | Spawn region | `spawn_region` | off | **TUNED** | radius=48 · safe spawn |
+| 29 | Mob stacking | `mob_stacking` | off | **OFF** | vanilla farms expect single mobs |
+| 30 | Hopper limiter | `hopper_limiter` | off | **TUNED** | per_chunk=64 |
+| 31 | Redstone limiter | `redstone_limiter` | off | **ON** | 2000 updates/s per chunk |
+| 32 | Spawner pickup | `spawner_pickup` | off | **OFF** | spawner moving breaks progression |
+| 33 | Chunk loaders | `chunk_loaders` | off | **OFF** | admins only, when needed |
+| 34 | Custom ores | `custom_ores` | off | **OFF** | vanilla ore rates |
+| 35 | Fast leaf decay | `fast_leaf_decay` | on | **ON** |  |
+| 36 | Structure toggles | `structure_toggles` | off | **OFF** |  |
+| 37 | Mob heads | `mob_heads` | off | **OFF** |  |
 
-### Players (28)
+### Players (32)
 
 | # | Feature | id | Default | **Loadout** | Settings / reason |
 |---|---|---|---|---|---|
@@ -238,15 +241,19 @@ Coming soon entries can't be switched on.
 | 17 | Chat format | `chat_format` | off | **ON** |  |
 | 18 | Playtime | `playtime` | on | **ON** |  |
 | 19 | Coordinates HUD | `coords_hud` | off | **OFF** |  |
-| 20 | Overhead nicknames | `overhead_nicks` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 21 | /skin | `skin` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 22 | Teams | `teams` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 23 | AFK | `afk` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 24 | Sit | `sit` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 25 | Sidebar scoreboard | `scoreboard` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 26 | Welcome book | `welcome_book` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 27 | Player shops | `player_shops` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 28 | Private vaults | `private_vaults` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 20 | Overhead nicknames | `overhead_nicks` | off | **OFF** | only with Nicknames on |
+| 21 | /skin | `skin` | off | **OFF** | offline skin lookups would call Mojang |
+| 22 | Teams | `teams` | off | **ON** | max_size=6, friendly_fire=false · matches the trust list |
+| 23 | AFK | `afk` | on | **ON** | 5 min, no kick |
+| 24 | Sit | `sit` | on | **ON** |  |
+| 25 | Sidebar scoreboard | `scoreboard` | off | **ON** | kills, deaths, TPS |
+| 26 | Welcome book | `welcome_book` | off | **ON** | points new players at /kit rules |
+| 27 | Player shops | `player_shops` | off | **ON** | max_shops=5 · diamond economy |
+| 28 | Private vaults | `private_vaults` | off | **TUNED** | vaults=1, rows=3 · keeps loot raidable |
+| 29 | Trash | `trash` | on | **ON** |  |
+| 30 | Portable crafting | `portable_crafting` | off | **OFF** | tables are part of base building |
+| 31 | Death coordinates | `death_coords` | on | **ON** |  |
+| 32 | Bounties | `bounties` | off | **ON** | currency=DIAMOND, min=5 |
 
 ### Staff (36)
 
@@ -277,17 +284,17 @@ Coming soon entries can't be switched on.
 | 23 | Staff list | `staff_list` | on | **ON** |  |
 | 24 | Lag report | `lag_report` | on | **ON** |  |
 | 25 | Backups | `backups` | on | **TUNED** | hours=6, worlds=true, keep=8 |
-| 26 | Anti-cheat: fly | `anticheat_fly` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 27 | Anti-cheat: reach | `anticheat_reach` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 28 | Anti-cheat: speed | `anticheat_speed` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 29 | Anti-cheat: autoclicker | `anticheat_autoclick` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 30 | Events | `events` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 31 | King of the Hill | `koth` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 32 | Reports | `reports` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 33 | IP bans | `ip_bans` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 34 | Block rollback | `block_rollback` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 35 | Discord bridge | `discord_bridge` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 36 | Log export | `log_export` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 26 | Anti-cheat: fly | `anticheat_fly` | off | **ON** | alerts only (setback=false) |
+| 27 | Anti-cheat: reach | `anticheat_reach` | off | **ON** | alerts only |
+| 28 | Anti-cheat: speed | `anticheat_speed` | off | **ON** | alerts only |
+| 29 | Anti-cheat: autoclicker | `anticheat_autoclick` | off | **TUNED** | max_cps=20, alerts only |
+| 30 | Events | `events` | off | **ON** | weekend events |
+| 31 | King of the Hill | `koth` | off | **OFF** | events only |
+| 32 | Reports | `reports` | on | **ON** | 60 s cooldown |
+| 33 | IP bans | `ip_bans` | off | **ON** | for ban evaders; addresses stored as salted hashes |
+| 34 | Block rollback | `block_rollback` | off | **ON** | needs Grief log (on) |
+| 35 | Discord bridge | `discord_bridge` | off | **OFF** | turn on with your webhook URL |
+| 36 | Log export | `log_export` | off | **ON** | for ban appeals |
 
 ### Plugins (SMP modes) (9)
 
@@ -295,7 +302,7 @@ Coming soon entries can't be switched on.
 |---|---|---|---|---|---|
 | 1 | Strength SMP | `strength` | off | **OFF** | second damage stack on top of Bliss; hits the cap constantly |
 | 2 | Bliss SMP | `bliss` | off | **TUNED** | start_energy=5, gem cd 60 s, ultimate cd 90 s, starter=true |
-| 3 | Unstable SMP | `unstable` | off | **TUNED** | nuke_cd=600, stab_cd=300, dogs_cd=300, nuke_tnt=150, dogs=20, horn_cd=900 |
+| 3 | Unstable SMP | `unstable` | off | **TUNED** | nuke_cd=600, stab_cd=300, dogs_cd=300, nuke_tnt=150, stab_tnt=64, dogs=20 · Null only from the Totem of Null |
 | 4 | Glitch SMP | `glitch` | off | **OFF** | event weekends only (minutes=10) |
 | 5 | Infuse SMP | `infuse` | off | **OFF** | duplicates Bliss gems (carried-item perks); pick one |
 | 6 | Lifesteal SMP | `lifesteal` | off | **TUNED** | start=10, max=15, elimination=spectator, natural=false, recipe=true |
@@ -303,13 +310,21 @@ Coming soon entries can't be switched on.
 | 8 | Trim SMP | `trim` | off | **ON** | full_set=true |
 | 9 | Level SMP | `level` | off | **OFF** | its bonus hearts are ignored while Lifesteal owns hearts |
 
-### Bosses (locked) (3)
+### Kits (3)
 
 | # | Feature | id | Default | **Loadout** | Settings / reason |
 |---|---|---|---|---|---|
-| 1 | Wither King | `boss_wither_king` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 2 | Warden Overlord | `boss_warden` | — | **OFF** | Coming soon — no switch (honest placeholder) |
-| 3 | Null Titan | `boss_null_titan` | — | **OFF** | Coming soon — no switch (honest placeholder) |
+| 1 | Kits | `kits` | on | **ON** | allowed=pvp_* · 10 min cooldown, not in combat |
+| 2 | Respawn kit | `respawn_kit` | off | **OFF** | would undo the cost of dying in Lifesteal |
+| 3 | Bot kits | `bot_kits` | off | **ON** | bots wear PvP kits from KIts.zip |
+
+### Bosses (3)
+
+| # | Feature | id | Default | **Loadout** | Settings / reason |
+|---|---|---|---|---|---|
+| 1 | Wither King | `boss_wither_king` | off | **OFF** | events only |
+| 2 | Warden Overlord | `boss_warden` | off | **OFF** | events only |
+| 3 | Null Titan | `boss_null_titan` | off | **OFF** | events only (Unstable finale) |
 ---
 
 ## 4. Bot / Army / World Edit Ops Plan
@@ -339,8 +354,9 @@ Coming soon entries can't be switched on.
 
 **Unstable extras:**
 * `/homebase unstable trader` spawns the Trader at an event hub. Strikes cost 1 nether star + 16 emerald blocks.
-* `/homebase unstable null` spawns a hostile Null boss-lite (60 HP, blinks behind targets, wither and blindness).
-* The Null Horn summons a 60 s Null ally.
+* Null only comes from a **Totem of Null** (`/homebase give unstable_totem_of_null`, or the kit totems named "Totem of Null" in KIts.zip). Carrying one summons Null as your guard (a VexBot bot when VexBot is installed). Each totem works once; when it pops, Null "fell out of the world" and is gone.
+* Orbital strike rods are plain fishing rods (no enchantment glint). The nuke releases every TNT in the same tick, at the same height, with the same 80-tick fuse, laid out in up to 10 Wemmbu-style rings (radii 6, 11 … 51), so the whole strike goes off at once. The stab drops a TNT column (one every 2 blocks, 1-tick fuse) and stops at bedrock-hard blocks.
+* `/homebase nulltitan spawn` (Bosses › Null Titan) is the Unstable finale boss.
 * Kingdoms aren't a separate feature. Use the Trust list plus team names on army bots.
 
 **World Edit SOP (admins only):**

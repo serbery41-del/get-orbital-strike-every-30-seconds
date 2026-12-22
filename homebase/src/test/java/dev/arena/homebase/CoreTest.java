@@ -85,6 +85,16 @@ class CoreTest {
         assertTrue(CombatItemExtras.Recipes.shape(new ArrayList<>(Collections.nCopies(9, "AIR"))).isEmpty());
     }
 
+    @Test void pluginYmlParsesAndDeclaresEveryCommand() throws IOException {
+        String yml;
+        try (InputStream in = CoreTest.class.getResourceAsStream("/plugin.yml")) { yml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        Map<String, Object> root = new org.yaml.snakeyaml.Yaml().load(yml);
+        @SuppressWarnings("unchecked") Map<String, Object> cmds = (Map<String, Object>) root.get("commands");
+        for (String c : List.of("homebase", "kit", "kits", "duel", "bot", "teams", "shop", "pv", "bounty", "report", "event", "afk", "sit", "skin", "trash", "craft", "hipban", "hunipban"))
+            assertTrue(cmds.containsKey(c), "plugin.yml is missing /" + c);
+        assertEquals(List.of("VexBot"), root.get("softdepend"));
+    }
+
     @Test void kitPatterns() {
         assertTrue(KitMods.matches("pvp_smp", "pvp_*"));
         assertTrue(KitMods.matches("spoke", "clown*, spoke"));

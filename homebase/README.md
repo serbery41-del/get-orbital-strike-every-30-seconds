@@ -1,24 +1,26 @@
-# Homebase 1.0.0 (Paper 1.21.11+)
+# Homebase 1.1.0 (Paper 1.21.11+)
 
-An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel has a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes) and a locked Bosses section.
+An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel is a dark rounded menu with a purple accent and item pictures: a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes), Kits and Bosses, a search box, and one row per feature with its picture, name and description.
 
-* **161 entries:** 158 modules plus 3 locked bosses. **117 work today.** The other 44 say **Coming soon** in the panel and can't be switched on.
+* **171 features, all built.** 1.1 finished the 44 that said Coming soon in 1.0 (knockback, 1.8 PvP, shield tuning, recipe editor, custom crafts, anvil cap, dupe patches, item pictures, loot tables, 12 world tools, 9 player tools, 4 anti-cheat checks, events, KOTH, reports, IP bans, block rollback, Discord bridge, log export and 3 bosses) and added 10 new ones: Kits, Respawn kit, Bot kits, VexBot bots, Duels, Mob heads, Trash, Portable crafting, Death coordinates and Bounties.
+* **Kits:** 161 kits imported from KIts.zip (Spoke, Clown, Null, Wemmbu, Law, Mafia, PvP...) plus kits you save in game. Admins get a Kits area in the panel (preview, give, wear, give to everyone, spawn a bot wearing it). Players use `/kits`.
+* **VexBot bots:** install [VexBot](https://modrinth.com/plugin/vexbot) by Vortexal2 next to Homebase and `/bot`, armies and Totem of Null guards become VexBot bots. VexBot is All Rights Reserved and **not bundled**; Homebase only runs its documented commands. Without it, Homebase's own bots are used.
 * **9 stackable SMP modes:** Strength, Bliss, Unstable, Glitch, Infuse, Lifesteal, Ranked, Trim and Level. One resolver combines them:
   * damage boosts are capped
   * when several modes give the same potion effect, the strongest wins and levels never add up
   * one mode owns the base heart count
   * a snowball guard blocks kill rewards for farming
   * seasonal rotation is available
-* **Bots:** practice bots come in stacked, archer, mace, spear and Slayer archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. There are also the Unstable Null and Trader.
+* **Bots:** practice bots come in stacked, archer, mace, spear and Slayer archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. There are also the Unstable Null (from the Totem of Null only) and the Trader.
 * **World Edit:** wooden-axe wand, `//set //replace //copy //paste //undo`, spheres, cylinders and pyramids (solid or hollow), plus brushes. All edits share at most **30 ms per tick**.
 * **Schematics:** `.litematic` files can be loaded and pasted. Null Capital is bundled (348×333×348, 1,735,752 blocks). Sign text and chest contents are not restored.
-* **Local only:** settings live in `config.yml` and player data in `data.yml`. There are no licence checks, no network calls and no player-slot caps.
+* **Local only:** settings live in `config.yml` and player data in `data.yml`. There are no licence checks and no player-slot caps. Homebase makes no network calls unless you turn on Discord bridge (your webhook) or /skin Mojang lookups.
 
 Admins need `homebase.admin`; players only get `/kit rules` (server rules, the active modes and the ban list). Staff tools need `homebase.staff`; `homebase.exempt` bypasses item bans.
 
 ## Install
 1. Use Paper 1.21.11 or newer (or a Paper fork) on Java 21.
-2. Put `Homebase-1.0.0.jar` in `plugins/` and start the server.
+2. Put `Homebase-1.1.0.jar` in `plugins/` (optionally VexBot too) and start the server.
 3. In game, run `/homebase` as an op. Turn features on in the panel. Then run `/homebase selftest` once.
 
 ## Rollback
@@ -27,11 +29,11 @@ Admins need `homebase.admin`; players only get `/kit rules` (server rules, the a
 * To remove the plugin, stop the server and delete the jar. Homebase changes nothing in vanilla data except the world edits you made yourself.
 
 ## Commands (main ones)
-* `/homebase` — panel. Subcommands: `status`, `selftest [quick]`, `toggle`, `set`, `reload`, `rollback`, `give`, `lag`, `backup`, `grief`, `worlds`, `unstable`, `glitch`, `ranked`, `hearts`
+* `/homebase` — panel. Subcommands: `status`, `selftest [quick]`, `toggle`, `set`, `reload`, `rollback`, `give`, `lag`, `backup`, `grief`, `worlds`, `unstable`, `glitch`, `ranked`, `hearts`, `recipe`, `undo`, `event`, `koth`, `reports`, `export`, `chunkloader`, `vexbot`, `witherking`, `warden`, `nulltitan`
 * `/bot spawn|army|walk|follow|stay|list|remove|trader`
 * `//wand //pos1 //pos2 //set //replace //copy //paste //undo //sphere //hsphere //cyl //hcyl //pyramid //hpyramid //brush` and `/schem list|load|paste`
-* Players: `/kit rules`, `/home`, `/sethome`, `/tpa`, `/rtp`, `/spawn`, `/back`, `/trust`, `/nick`, `/withdraw` (Lifesteal)
-* Staff: `/hban /hmute /hkick /hwarn /history /vanish /staffmode /freeze /invsee /endersee /sc /clearchat /bc`
+* Players: `/kit rules`, `/kits`, `/duel`, `/teams`, `/shop`, `/pv`, `/bounty`, `/report`, `/event`, `/afk`, `/sit`, `/trash`, `/skin`, `/home`, `/sethome`, `/tpa`, `/rtp`, `/spawn`, `/back`, `/trust`, `/nick`, `/withdraw` (Lifesteal)
+* Staff: `/hipban /hunipban /hban /hmute /hkick /hwarn /history /vanish /staffmode /freeze /invsee /endersee /sc /clearchat /bc`
 
 ## What is verified
 CI does three things:
