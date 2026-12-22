@@ -259,7 +259,8 @@ final class Bots {
         if (b.attackCd > 0) b.attackCd--;
         if (b.abilityCd > 0) b.abilityCd--;
         LivingEntity me = b.body;
-        if (b.target == null && !b.follow && (counter + me.getId()) % 10 != 0 && level.players().stream().noneMatch(p -> p.distanceToSqr(me) < 64 * 64)) return;
+        // Idle bots far from players only wake to look for a target (the same beat as the search below).
+        if (b.target == null && !b.follow && b.age % 10 != 0 && level.players().stream().noneMatch(p -> p.distanceToSqr(me) < 64 * 64)) return;
         if (b.age % 10 == 0 && !b.guard && !enemy(b, b.target)) b.target = findTarget(b, level);
         if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
         if (b.target == null) {

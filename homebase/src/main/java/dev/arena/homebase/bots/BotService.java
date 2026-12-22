@@ -227,7 +227,8 @@ public final class BotService implements Listener {
             return;
         }
         boolean active = b.target != null || b.walkTo != null || b.follow;
-        if (!active && !nearPlayer(b) && (counter + m.getEntityId()) % 10 != 0) return;
+        // Idle bots far from players only wake to look for a target (the same beat as the search below).
+        if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
         if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 

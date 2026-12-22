@@ -50,6 +50,18 @@ final class SelfTest {
             // The armies fight each other at once, so some may already have fallen.
             check("armies_spawn", alive > ArmyType.ALL.size() * 2, alive + " bots from " + ArmyType.ALL.size() + " armies of 4");
             HomebaseFabric.BOTS.removeAll();
+            duel(server, level, at);
+        });
+    }
+
+    /** Two bots 12 blocks apart, with nobody watching, must find each other, close in and land hits. */
+    private static void duel(MinecraftServer server, ServerLevel level, Vec3 at) {
+        Bots.Bot a = HomebaseFabric.BOTS.spawn(level, at.add(-6, 0, 0), 0, "SPEAR", false, "duel-red", null, "A");
+        Bots.Bot b = HomebaseFabric.BOTS.spawn(level, at.add(6, 0, 0), 0, "MACE", false, "duel-blue", null, "B");
+        HomebaseFabric.SCHEDULER.later(100, () -> {
+            double gap = a.body.distanceTo(b.body), hpA = a.body.getHealth(), hpB = b.body.getHealth();
+            check("bots_duel", gap < 8 && (hpA < 20 || hpB < 20), String.format(Locale.ROOT, "gap %.1f, health %.1f and %.1f", gap, hpA, hpB));
+            HomebaseFabric.BOTS.removeAll();
             war(server, level, at);
         });
     }
@@ -64,7 +76,9 @@ final class SelfTest {
                 int left = HomebaseFabric.BOTS.count();
                 check("bots_crowd", asked == 300 && start > 200 && ai < Bots.BUDGET_MS + 3,
                     String.format(Locale.ROOT, "%d bots, %d left after 200 ticks, AI avg %.2f ms/tick, server %.1f MSPT", start, left, ai, mspt));
-                check("bots_fight", left < start, start + " -> " + left);
+                long engaged = HomebaseFabric.BOTS.all().stream().filter(b -> b.target != null).count();
+                long hurt = HomebaseFabric.BOTS.all().stream().filter(b -> b.body.getHealth() < b.body.getMaxHealth()).count();
+                check("bots_fight", engaged > left / 2 && hurt + (start - left) > 10, engaged + " engaged, " + hurt + " hurt, " + (start - left) + " fallen");
                 HomebaseFabric.BOTS.removeAll();
                 strike(level);
             });
