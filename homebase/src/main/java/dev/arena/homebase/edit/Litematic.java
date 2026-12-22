@@ -22,6 +22,11 @@ public final class Litematic {
 
     public int blocks() { return pos.length; }
 
+    /** A build made in code or read from another format; same layout as a parsed litematic. */
+    public static Litematic of(String name, String author, int sx, int sy, int sz, List<String> palette, int[] pos, int[] pal) {
+        return new Litematic(name, author, sx, sy, sz, palette, pos, pal, 0);
+    }
+
     @SuppressWarnings("unchecked")
     public static Litematic read(InputStream in) throws IOException {
         Map<String, Object> root = Nbt.read(in);

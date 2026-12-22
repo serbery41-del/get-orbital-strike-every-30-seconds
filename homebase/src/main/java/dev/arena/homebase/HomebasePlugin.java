@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.3.0";
+    public static final String VERSION = "1.4.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -38,6 +38,7 @@ public final class HomebasePlugin extends JavaPlugin {
     public VexBridge vex;
     public KitLibrary kits;
     public Panel panel;
+    public dev.arena.homebase.edit.Maps maps;
     public PlayerPages pages;
     /** Admin "/homebase give <name>" items, registered by running modes. */
     public final Map<String, Supplier<ItemStack>> givers = new TreeMap<>();
@@ -56,6 +57,7 @@ public final class HomebasePlugin extends JavaPlugin {
         getConfig().options().copyDefaults(true);
         saveConfig();
         store = new Store(this);
+        maps = new dev.arena.homebase.edit.Maps(this);
         commands = new Commands(this);
         commands.bindAll();
         ownCommands();
@@ -145,6 +147,7 @@ public final class HomebasePlugin extends JavaPlugin {
                     + " modes=" + resolver.ids() + " bots=" + bots.count() + " edits=" + edits.active() + " banned_items=" + bans.view().size(), Ui.GREY));
             }
             case "help" -> help(s);
+            case "maps" -> maps.command(s, rest);
             case "reload" -> { reloadAll(); Ui.ok(s, "Reloaded config.yml · " + status()); }
             case "features" -> {
                 for (Feature.Cat c : Feature.Cat.values()) {
@@ -255,7 +258,7 @@ public final class HomebasePlugin extends JavaPlugin {
      */
     private void upgradeConfig() {
         int from = getConfig().isSet("config_version") ? getConfig().getInt("config_version") : 1;
-        if (from >= 3) return;
+        if (from >= 4) return;
         if (from < 2) for (String id : new String[]{"bots", "bot_armies"})
             if (getConfig().isSet("features." + id + ".enabled")) {
                 getConfig().set("features." + id + ".enabled", true);
@@ -263,7 +266,10 @@ public final class HomebasePlugin extends JavaPlugin {
             }
         for (String key : new String[]{"nuke_cd", "stab_cd", "dogs_cd"})
             if (getConfig().isSet("features.unstable." + key)) getConfig().set("features.unstable." + key, 0);
-        getConfig().set("config_version", 3);
+        // 1.4.0: bots got much cheaper, so raise limits that were still at the old defaults.
+        if (getConfig().getInt("features.bots.max_bots") == 40) getConfig().set("features.bots.max_bots", 500);
+        if (getConfig().getInt("features.bot_armies.army_cap") == 60) getConfig().set("features.bot_armies.army_cap", 200);
+        getConfig().set("config_version", 4);
         saveConfig();
     }
 
@@ -271,6 +277,8 @@ public final class HomebasePlugin extends JavaPlugin {
         s.sendMessage(Component.text("Homebase " + VERSION + " commands", NamedTextColor.LIGHT_PURPLE));
         for (String line : List.of(
             "/homebase · this panel (admins)",
+            "/homebase maps [load <name>] · worlds and schematics from plugins/Homebase/maps",
+            "/bot war <army> <army> [size] [tier] · two armies fight (see the Armies tab)",
             "/homebase status | reload | features [category] | toggle <id> [on|off] | set <id> <key> <value>",
             "/homebase rollback [#] · restore an earlier config.yml",
             "/homebase give <item> [player] · SMP items (gems, strikes, hearts...)",

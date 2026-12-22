@@ -1,5 +1,8 @@
 package dev.arena.homebase.edit;
 
+import dev.arena.homebase.common.Schem;
+import dev.arena.homebase.common.Structures;
+
 import dev.arena.homebase.core.*;
 import java.io.*;
 import java.nio.file.*;
@@ -180,6 +183,9 @@ public final class EditMods {
         String file = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_\\-]", "");
         Path p = hb.getDataFolder().toPath().resolve("schematics").resolve(file + ".litematic");
         if (Files.isRegularFile(p)) try (InputStream in = Files.newInputStream(p)) { return Litematic.read(in); }
+        Path sponge = p.resolveSibling(file + ".schem");
+        if (Files.isRegularFile(sponge)) try (InputStream in = Files.newInputStream(sponge)) { return Schem.read(file, in); }
+        if (Structures.NAMES.contains(file)) return Structures.build(file);
         InputStream res = hb.getResource("schematics/" + file + ".litematic");
         if (res == null) throw new FileNotFoundException("No schematic called " + name + ". Put .litematic files in plugins/Homebase/schematics.");
         try (res) { return Litematic.read(res); }
@@ -195,9 +201,9 @@ public final class EditMods {
             String sub = a.length == 0 ? "list" : a[0].toLowerCase(Locale.ROOT);
             switch (sub) {
                 case "list" -> {
-                    Set<String> names = new TreeSet<>(List.of("null_capital (built in)"));
-                    File[] files = new File(hb.getDataFolder(), "schematics").listFiles((d, n) -> n.endsWith(".litematic"));
-                    if (files != null) for (File f : files) names.add(f.getName().replace(".litematic", ""));
+                    Set<String> names = new TreeSet<>(Maps.BUILT_IN);
+                    File[] files = new File(hb.getDataFolder(), "schematics").listFiles((d, n) -> n.endsWith(".litematic") || n.endsWith(".schem"));
+                    if (files != null) for (File f : files) names.add(f.getName().replaceAll("\\.(litematic|schem)$", ""));
                     Ui.info(s, "Schematics: " + String.join(", ", names));
                 }
                 case "load" -> {

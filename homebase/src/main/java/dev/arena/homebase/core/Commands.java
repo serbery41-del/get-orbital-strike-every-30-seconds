@@ -100,7 +100,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             options.addAll(List.of("status", "reload", "help", "selftest", "rollback", "backup", "features", "toggle", "lag", "give"));
             options.addAll(subs.keySet());
         } else if (name.equals("bot") && args.length == 1) {
-            options.addAll(List.of("spawn", "army", "walk", "follow", "stay", "list", "remove", "trader"));
+            options.addAll(List.of("spawn", "army", "war", "walk", "follow", "stay", "list", "remove", "trader"));
         } else if (name.equals("bot") && args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
             options.addAll(args[0].equalsIgnoreCase("army") ? List.of("10", "20", "40") : List.of("stacked", "archer", "mace", "spear", "slayer", "null", "clown"));
         } else if (name.equals("kit") && args.length == 1) {
@@ -111,7 +111,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("homebase.admin")) options.addAll(hb.kits.names());
             else if (sender instanceof Player p) options.addAll(claimable(p));
         } else if (name.equals("bot") && args.length == 3 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
-            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("mixed", "clown", "null", "stacked", "archer", "mace", "spear", "slayer") : List.of("easy", "normal", "hard"));
+            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("null", "clown", "kingdom", "spears", "archers", "maces", "slayers", "mixed") : List.of("easy", "normal", "hard"));
         } else if (name.equals("duel") && args.length == 1) {
             options.addAll(List.of("accept", "deny"));
             for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());

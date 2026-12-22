@@ -2,7 +2,9 @@ package dev.arena.homebase;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import dev.arena.homebase.bots.Bot;
 import dev.arena.homebase.bots.BotMods;
+import dev.arena.homebase.common.*;
 import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.core.Commands;
 import dev.arena.homebase.core.*;
@@ -11,9 +13,13 @@ import dev.arena.homebase.modes.*;
 import dev.arena.homebase.kits.KitMods;
 import dev.arena.homebase.modules.CombatItemExtras;
 import java.io.*;
+import java.nio.file.*;
 import java.util.*;
 import java.util.zip.GZIPOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Pure tests: no server needed. The in-game checks live in SelfTest and run in the Paper smoke test. */
 class CoreTest {
@@ -297,5 +303,103 @@ class CoreTest {
             assertTrue(l.palette.size() > 1000);
             assertEquals(4122, l.blockEntities);
         }
+    }
+
+    @Test void armyCatalogueAndFormation() {
+        assertNotNull(ArmyType.get("null"));
+        assertNotNull(ArmyType.get("CLOWN"));
+        assertNull(ArmyType.get("nobody"));
+        for (ArmyType a : ArmyType.ALL) for (String arch : a.arches()) Bot.Arch.valueOf(arch);
+        assertEquals("STACKED", ArmyType.get("mixed").arch(4));
+        Set<String> spots = new HashSet<>();
+        for (int i = 0; i < 50; i++) spots.add(Arrays.toString(ArmyType.slot(i, 50)));
+        assertEquals(50, spots.size());
+    }
+
+    @Test void gridFindsTheNearestAcrossCells() {
+        Grid<String> g = new Grid<>();
+        g.add(1, 64, 1, "far-same-cell-edge");
+        g.add(17, 64, 8, "next-cell");
+        g.add(-40, 64, -40, "outside");
+        assertEquals("next-cell", g.nearest(15, 64, 8, 32, x -> true));
+        assertEquals("far-same-cell-edge", g.nearest(15, 64, 8, 32, x -> !x.equals("next-cell")));
+        assertNull(g.nearest(15, 64, 8, 1, x -> true));
+        Random r = new Random(5);
+        Grid<double[]> random = new Grid<>();
+        List<double[]> points = new ArrayList<>();
+        for (int i = 0; i < 400; i++) { double[] p = {r.nextDouble() * 200 - 100, r.nextDouble() * 20, r.nextDouble() * 200 - 100}; points.add(p); random.add(p[0], p[1], p[2], p); }
+        for (int q = 0; q < 100; q++) {
+            double x = r.nextDouble() * 200 - 100, z = r.nextDouble() * 200 - 100, best = 32 * 32;
+            double[] want = null;
+            for (double[] p : points) { double d = (p[0] - x) * (p[0] - x) + (p[1] - 10) * (p[1] - 10) + (p[2] - z) * (p[2] - z); if (d < best) { best = d; want = p; } }
+            assertSame(want, random.nearest(x, 10, z, 32, p -> true));
+        }
+    }
+
+    @Test void builtInStructuresAreFilled() {
+        for (String name : Structures.NAMES) {
+            Litematic l = Structures.build(name);
+            assertTrue(l.blocks() > 500, name);
+            for (int i = 0; i < l.blocks(); i++) {
+                assertTrue(l.pos[i] >= 0 && l.pos[i] < l.sizeX * l.sizeY * l.sizeZ, name);
+                assertTrue(l.pal[i] >= 0 && l.pal[i] < l.palette.size(), name);
+            }
+        }
+    }
+
+    /** A 2x1x1 Sponge v2 file: stone, then air. */
+    private static byte[] tinySchem() throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream d = new DataOutputStream(new GZIPOutputStream(bytes))) {
+            d.writeByte(10); d.writeUTF("Schematic");
+            for (String[] dim : new String[][]{{"Width", "2"}, {"Height", "1"}, {"Length", "1"}}) { d.writeByte(2); d.writeUTF(dim[0]); d.writeShort(Integer.parseInt(dim[1])); }
+            d.writeByte(10); d.writeUTF("Palette");
+            d.writeByte(3); d.writeUTF("minecraft:air"); d.writeInt(0);
+            d.writeByte(3); d.writeUTF("minecraft:stone"); d.writeInt(1);
+            d.writeByte(0);
+            d.writeByte(7); d.writeUTF("BlockData"); d.writeInt(2); d.writeByte(1); d.writeByte(0);
+            d.writeByte(0);
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test void mapPacksFindWorldsAndSchematicsAndExtractSafely(@TempDir Path dir) throws IOException {
+        ByteArrayOutputStream inner = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(inner)) { entry(z, "Sky War/level.dat", new byte[]{1}); entry(z, "Sky War/region/r.0.0.mca", new byte[]{2}); }
+        try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(dir.resolve("all maps in one.zip")))) {
+            entry(z, "maps/Arena One/level.dat", new byte[]{1});
+            entry(z, "maps/Arena One/session.lock", new byte[]{1});
+            entry(z, "maps/builds/hut.schem", tinySchem());
+            entry(z, "more.zip", inner.toByteArray());
+        }
+        List<MapPack.Found> found = MapPack.scan(dir);
+        assertEquals(List.of("arena_one", "hut", "sky_war"), found.stream().map(MapPack.Found::id).sorted().toList());
+        for (MapPack.Found f : found) {
+            if (f.kind() == MapPack.Kind.SCHEMATIC) {
+                Litematic l = Schem.read(f.id(), new ByteArrayInputStream(MapPack.schematicBytes(f)));
+                assertEquals(1, l.blocks());
+                assertEquals(List.of("minecraft:stone"), l.palette);
+            } else {
+                Path out = dir.resolve("out_" + f.id());
+                MapPack.extractWorld(f, out);
+                assertTrue(Files.exists(out.resolve("level.dat")));
+                assertFalse(Files.exists(out.resolve("session.lock")));
+            }
+        }
+        Path evil = dir.resolve("evil");
+        Files.createDirectories(evil);
+        try (ZipOutputStream z = new ZipOutputStream(Files.newOutputStream(evil.resolve("e.zip")))) {
+            entry(z, "w/level.dat", new byte[]{1});
+            entry(z, "w/../../escaped.txt", new byte[]{1});
+        }
+        MapPack.Found bad = MapPack.scan(evil).get(0);
+        assertThrows(IOException.class, () -> MapPack.extractWorld(bad, evil.resolve("x")));
+        assertFalse(Files.exists(dir.resolve("escaped.txt")));
+    }
+
+    private static void entry(ZipOutputStream z, String name, byte[] data) throws IOException {
+        z.putNextEntry(new ZipEntry(name));
+        z.write(data);
+        z.closeEntry();
     }
 }

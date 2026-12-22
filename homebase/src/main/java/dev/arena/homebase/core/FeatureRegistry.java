@@ -43,9 +43,9 @@ public final class FeatureRegistry {
 
     private void combat() {
         on(COMBAT, "bots", "Practice bots", "Fighting bots: stacked, archer, mace, spear, Slayer; easy, normal or hard", "PLAYER_HEAD", true, BotMods.Bots::new,
-            num("max_bots", "Max bots on the server", 40, 1, 300), num("budget_ms", "Bot AI time per tick (ms)", 6, 1, 20));
+            num("max_bots", "Max bots on the server", 500, 1, 2000), num("budget_ms", "Bot AI time per tick (ms)", 6, 1, 20));
         on(COMBAT, "bot_armies", "Bot armies", "Spawn bot armies sized to what the server can handle", "IRON_SWORD", true, BotMods.Armies::new,
-            num("army_cap", "Largest army", 60, 2, 300), num("mspt_limit", "Refuse armies above this MSPT", 40, 10, 50));
+            num("army_cap", "Largest army", 200, 2, 1000), num("mspt_limit", "Refuse armies above this MSPT", 40, 10, 50));
         on(COMBAT, "totem_cooldown", "Totem cooldown", "Seconds before another totem can save you", "TOTEM_OF_UNDYING", false, CombatMods.TotemCooldown::new,
             num("seconds", "Cooldown (seconds)", 10, 1, 300));
         on(COMBAT, "totem_limit", "Totem limit", "Most totems a player can carry", "TOTEM_OF_UNDYING", false, CombatMods.TotemLimit::new,

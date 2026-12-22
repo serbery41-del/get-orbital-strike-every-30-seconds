@@ -92,6 +92,8 @@ public final class SelfTest {
             for (Feature f : hb.registry.all()) { hb.panel.featureDialog(fake, f, null); built++; }
             hb.panel.featureDialog(fake, FeatureRegistry.STACKING, null); built++;
             hb.panel.gamerulesDialog(fake, null); built++;
+            hb.panel.armiesDialog(fake, null); built++;
+            hb.panel.mapsDialog(fake, null, 0); built++;
             hb.panel.kitsDialog(fake, null, 0, null); built++;
             for (String g : hb.kits.groups()) { hb.panel.kitsDialog(fake, g, 0, null); built++; }
             for (String k : hb.kits.names().subList(0, Math.min(12, hb.kits.names().size()))) { hb.panel.kitDialog(fake, k, null); built++; }
@@ -224,7 +226,7 @@ public final class SelfTest {
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
             for (Bot b : spawned) hb.bots.remove(b);
             check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
-            Runnable finish = () -> { w.removePluginChunkTickets(hb); done.run(); };
+            Runnable finish = () -> crowd(w, at, () -> { w.removePluginChunkTickets(hb); done.run(); });
             if (!dev.arena.homebase.bots.VexBridge.installed()) { finish.run(); return; }
             // With VexBot: its NULL must arrive through the same call the Totem of Null uses.
             hb.vex.nulls(at, 15, null, false, names -> {
@@ -233,6 +235,31 @@ public final class SelfTest {
                 Bukkit.getScheduler().runTaskLater(hb, finish, 40L);
             });
         }, 60L);
+    }
+
+    /** Load test: two 150-bot armies fight for 10 seconds, and the real cost is reported. */
+    private void crowd(World w, Location at, Runnable done) {
+        int old = hb.bots.maxBots;
+        hb.bots.maxBots = 1000;
+        for (int dx = -2; dx <= 3; dx++) for (int dz = -2; dz <= 3; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
+        List<Bot> all = new ArrayList<>();
+        try {
+            for (int k = 0; k < 300; k++) {
+                double[] slot = dev.arena.homebase.common.ArmyType.slot(k % 150, 150);
+                boolean red = k < 150;
+                all.add(hb.bots.spawn(at.clone().add(slot[0], 0, red ? -slot[1] : slot[1] + 8), k % 3 == 0 ? Bot.Arch.ARCHER : Bot.Arch.STACKED,
+                    Bot.Tier.NORMAL, red ? "bench-red" : "bench-blue", null, "B" + k));
+            }
+        } catch (Exception e) { check("bots_crowd", false, e.toString()); }
+        hb.bots.resetStats();
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            long alive = all.stream().filter(b -> b.body.isValid() && !b.body.isDead()).count();
+            double ai = hb.bots.averageTickMs(), mspt = Bukkit.getAverageTickTime();
+            check("bots_crowd", all.size() == 300 && ai < hb.bots.budgetMs + 3, String.format(Locale.ROOT, "300 bots, %d alive after 200 ticks, AI avg %.2f ms/tick, server %.1f MSPT", alive, ai, mspt));
+            for (Bot b : all) hb.bots.remove(b);
+            hb.bots.maxBots = old;
+            done.run();
+        }, 200L);
     }
 
     private static boolean classExists(String n) { try { Class.forName(n); return true; } catch (ClassNotFoundException e) { return false; } }

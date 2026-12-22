@@ -3,6 +3,10 @@ package dev.arena.homebase.gui;
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.core.*;
 import dev.arena.homebase.bots.Bot;
+import dev.arena.homebase.bots.BotMods;
+import dev.arena.homebase.common.ArmyType;
+import dev.arena.homebase.common.MapPack;
+import dev.arena.homebase.edit.Maps;
 import dev.arena.homebase.kits.KitLibrary;
 import dev.arena.homebase.modes.Mode;
 import io.papermc.paper.dialog.Dialog;
@@ -43,7 +47,7 @@ public final class Panel {
         extra("pregen", "Pregen this world ›", "Starts pregeneration with the default radius", (p, v) -> p.performCommand("homebase pregen " + p.getWorld().getName()));
         extra("bots", "Spawn a hard spear bot", "Appears where you stand", (p, v) -> p.performCommand("bot spawn spear hard"));
         extra("bots", "Remove all bots", "Despawns every bot", (p, v) -> p.performCommand("bot remove all"));
-        extra("bot_armies", "Mixed army of 10 here", "Scaled down automatically if the server is busy", (p, v) -> p.performCommand("bot army 10 mixed normal red"));
+        extra("bot_armies", "Open the Armies tab", "Null, Clown, Nether Kingdom and more", (p, v) -> hb.panel.armies(p, null));
         extra("broken_worlds", "Go to the Far Lands", "Creates the world the first time", (p, v) -> p.performCommand("homebase worlds go farlands"));
         extra("broken_worlds", "Go to the Shattered world", "Creates the world the first time", (p, v) -> p.performCommand("homebase worlds go shattered"));
         extra("broken_worlds", "Go to the Null world", "Creates the world the first time", (p, v) -> p.performCommand("homebase worlds go null"));
@@ -103,11 +107,81 @@ public final class Panel {
     }
     private ActionButton note(String text) { return ActionButton.create(txt(text, Ui.DIM), null, ROW_W, null); }
 
+    /** The Armies tab: pick a size and difficulty, then raise an army or start a war. */
+    public void armies(Player p, Component toast) { p.showDialog(armiesDialog(p.getUniqueId(), toast)); }
+
+    public Dialog armiesDialog(UUID viewer, Component toast) {
+        List<DialogInput> inputs = List.of(
+            DialogInput.numberRange("size", txt("Army size", Ui.WHITE), 5f, 200f).step(5f).initial(25f).width(ROW_W).build(),
+            DialogInput.bool("hard", txt("Hard bots", Ui.WHITE)).initial(false).build());
+        List<ActionButton> right = new ArrayList<>();
+        for (ArmyType type : ArmyType.ALL)
+            right.add(row(viewer, icon(type.icon(), "⚔", accent()), type.label(), Ui.WHITE, type.description(), (pl, v) -> armyAction(pl, () -> {
+                int n = BotMods.raise(hb, type, size(v), tier(v), type.id() + "-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 4), pl.getLocation().getDirection());
+                return type.label() + ": " + n + " soldiers";
+            })));
+        for (String[] pair : new String[][]{{"null", "clown"}, {"kingdom", "slayers"}, {"spears", "archers"}}) {
+            ArmyType a = ArmyType.get(pair[0]), b = ArmyType.get(pair[1]);
+            right.add(row(viewer, icon("TNT", "✦", Ui.WARN), "War: " + a.label() + " vs " + b.label(), Ui.WHITE, "both sides, same size", (pl, v) ->
+                armyAction(pl, () -> BotMods.war(hb, pl, a, b, size(v), tier(v)) + " bots at war")));
+        }
+        right.add(row(viewer, "◎", "Follow me", "your bots follow you", Ui.ON, (pl, v) -> armyAction(pl, () -> {
+            int n = 0;
+            for (Bot b : hb.bots.all()) if (pl.getUniqueId().equals(b.owner)) { b.follow = true; b.stay = false; b.walkTo = null; n++; }
+            return n + " following";
+        })));
+        right.add(row(viewer, "✕", "Dismiss all armies", "removes every bot", Ui.BAD, (pl, v) -> armyAction(pl, () -> "Removed " + (hb.bots.removeAll() + hb.vex.killAll()) + " bots")));
+        String sub = hb.bots.count() + " / " + hb.bots.maxBots + " bots · AI " + String.format(Locale.ROOT, "%.2f", hb.bots.averageTickMs()) + " ms per tick";
+        return dialog(icon("IRON_SWORD", "⚔", accent()).append(txt(" Armies", Ui.WHITE).decorate(TextDecoration.BOLD)), header(sub, toast), inputs, sidebar(viewer, "armies"), right);
+    }
+
+    private static int size(io.papermc.paper.dialog.DialogResponseView v) {
+        Float f = v.getFloat("size");
+        return f == null ? 25 : Math.round(f);
+    }
+    private static Bot.Tier tier(io.papermc.paper.dialog.DialogResponseView v) { return Boolean.TRUE.equals(v.getBoolean("hard")) ? Bot.Tier.HARD : Bot.Tier.NORMAL; }
+
+    /** Errors and results show on the page itself, never in chat. */
+    private void armyAction(Player p, java.util.function.Supplier<String> action) {
+        try { armies(p, txt(action.get(), Ui.ON)); }
+        catch (IllegalStateException | IllegalArgumentException e) { armies(p, txt(String.valueOf(e.getMessage()), Ui.BAD)); }
+    }
+
+    /** The Maps tab: built-in builds, then whatever is in plugins/Homebase/maps, 20 per page. */
+    public void maps(Player p, Component toast, int page) {
+        if (hb.maps.found() == null) {
+            hb.maps.scan(list -> { if (p.isOnline()) maps(p, null, 0); });
+            p.showDialog(mapsDialog(p.getUniqueId(), txt("Scanning your map packs...", Ui.WARN), 0));
+            return;
+        }
+        p.showDialog(mapsDialog(p.getUniqueId(), toast, page));
+    }
+
+    public Dialog mapsDialog(UUID viewer, Component toast, int page) {
+        List<String[]> all = new ArrayList<>();
+        for (String id : Maps.BUILT_IN) all.add(new String[]{id, "built in · pasted at your feet", "BRICKS"});
+        List<MapPack.Found> found = hb.maps.found();
+        if (found != null) for (MapPack.Found f : found) all.add(f.kind() == MapPack.Kind.WORLD
+            ? new String[]{f.id(), "world · opens and teleports you", "GRASS_BLOCK"} : new String[]{f.id(), "schematic · pasted at your feet", "BRICKS"});
+        int pages = Math.max(1, (all.size() + 19) / 20), shown = Math.max(0, Math.min(page, pages - 1));
+        List<ActionButton> right = new ArrayList<>();
+        for (String[] m : all.subList(shown * 20, Math.min(all.size(), shown * 20 + 20)))
+            right.add(row(viewer, icon(m[2], "▦", accent()), m[0], Ui.WHITE, m[1], (pl, v) ->
+                hb.maps.load(pl, m[0], text -> maps(pl, txt(text, Ui.WARN), shown))));
+        if (shown > 0) right.add(row(viewer, "‹", "Previous page", "", Ui.GREY, (pl, v) -> maps(pl, null, shown - 1)));
+        if (shown < pages - 1) right.add(row(viewer, "›", "Next page", "", Ui.GREY, (pl, v) -> maps(pl, null, shown + 1)));
+        right.add(row(viewer, "⟳", "Rescan maps folder", "after adding zips", Ui.ON, (pl, v) -> hb.maps.scan(list -> maps(pl, txt(list.size() + " maps found", Ui.ON), 0))));
+        String sub = found == null || found.isEmpty() ? "Put map zips or schematics in plugins/Homebase/maps" : found.size() + " from your packs · page " + (shown + 1) + " of " + pages;
+        return dialog(icon("FILLED_MAP", "▦", accent()).append(txt(" Maps", Ui.WHITE).decorate(TextDecoration.BOLD)), header(sub, toast), List.of(), sidebar(viewer, "maps"), right);
+    }
+
     private List<ActionButton> sidebar(UUID viewer, String selected) {
         TextColor a = accent();
         List<ActionButton> out = new ArrayList<>();
         out.add(button(viewer, icon("OAK_DOOR", "⌂", a).append(txt(" Homebase", Ui.WHITE).decorate(TextDecoration.BOLD)), txt("Home", Ui.GREY), SIDE_W, (p, v) -> home(p, null)));
         out.add(side(viewer, icon("COMPASS", "⌂", selected.equals("home") ? a : Ui.GREY), "Home", null, selected.equals("home"), (p, v) -> home(p, null)));
+        out.add(side(viewer, icon("IRON_SWORD", "⚔", selected.equals("armies") ? a : Ui.GREY), "Armies", ArmyType.ALL.size(), selected.equals("armies"), (p, v) -> armies(p, null)));
+        out.add(side(viewer, icon("FILLED_MAP", "▦", selected.equals("maps") ? a : Ui.GREY), "Maps", null, selected.equals("maps"), (p, v) -> maps(p, null, 0)));
         for (Feature.Cat c : Feature.Cat.values()) {
             if (c == Feature.Cat.BOSSES) continue;
             Integer count = c == Feature.Cat.KITS ? hb.kits.count() : hb.registry.in(c).size();

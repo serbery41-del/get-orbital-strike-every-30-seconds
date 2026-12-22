@@ -1,5 +1,7 @@
 package dev.arena.homebase.bots;
 
+import dev.arena.homebase.HomebasePlugin;
+import dev.arena.homebase.common.ArmyType;
 import dev.arena.homebase.core.*;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -8,6 +10,7 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.util.Vector;
 
 /** Panel switches for bots. Armies need Practice bots on as well (they share the same AI and limits). */
@@ -33,13 +36,70 @@ public final class BotMods {
         };
     }
 
-    /** Largest army this host can take right now: config cap, cores, free memory, current MSPT and the global bot limit. */
+    /** Largest army this host can take right now: config cap, cores, free memory and the global bot limit. */
     public static int hostCap(int configCap, int globalMax, int current) {
         Runtime rt = Runtime.getRuntime();
         long freeMb = (rt.maxMemory() - (rt.totalMemory() - rt.freeMemory())) / 1048576;
-        int byCores = rt.availableProcessors() * 15;
-        int byMem = (int) Math.max(0, freeMb / 24);
+        int byCores = rt.availableProcessors() * 150;
+        int byMem = (int) Math.max(0, freeMb / 2);
         return Math.max(0, Math.min(Math.min(configCap, globalMax - current), Math.min(byCores, byMem)));
+    }
+
+    private static TrimMaterial trim(String name) {
+        return switch (name) {
+            case "gold" -> TrimMaterial.GOLD;
+            case "amethyst" -> TrimMaterial.AMETHYST;
+            case "emerald" -> TrimMaterial.EMERALD;
+            case "copper" -> TrimMaterial.COPPER;
+            case "iron" -> TrimMaterial.IRON;
+            default -> TrimMaterial.REDSTONE;
+        };
+    }
+
+    /**
+     * Raises an army in a block formation, a few bots per tick so there is no lag spike. base is the front-left
+     * centre and fwd the direction the ranks stack away from it. Returns how many will spawn.
+     */
+    public static int raise(HomebasePlugin hb, ArmyType type, int want, Bot.Tier tier, String team, UUID owner, Location base, Vector fwd) {
+        Armies cfg = hb.modules.get("bot_armies", Armies.class);
+        if (cfg == null || !hb.modules.running("bot_armies") || !hb.modules.running("bots"))
+            throw new IllegalStateException("Turn on Combat › Practice bots and Bot armies first.");
+        if (Bukkit.getAverageTickTime() > cfg.msptLimit())
+            throw new IllegalStateException(String.format(Locale.ROOT, "Server is busy (%.1f MSPT). Try a smaller army later.", Bukkit.getAverageTickTime()));
+        int n = Math.min(want, hostCap(cfg.cap(), hb.bots.maxBots, hb.bots.count()));
+        if (n <= 0) throw new IllegalStateException("No room for more bots on this host right now.");
+        Vector dir = fwd.clone().setY(0);
+        if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
+        dir.normalize();
+        Vector side = new Vector(-dir.getZ(), 0, dir.getX());
+        for (int k = 0; k < n; k++) {
+            int idx = k;
+            double[] slot = ArmyType.slot(k, n);
+            Location at = base.clone().add(side.clone().multiply(slot[0])).add(dir.clone().multiply(slot[1]));
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                if (!hb.modules.running("bot_armies") || hb.bots.count() >= hb.bots.maxBots) return;
+                Bot.Arch arch = arch(type.arch(idx));
+                Location spot = at.clone();
+                spot.setY(standY(spot, base.getY()));
+                String name = idx == 0 && arch != Bot.Arch.CLOWN && type.commanderTrim() != null ? type.label() + " Commander" : botName(arch, idx);
+                Bot b = hb.bots.spawn(spot, arch, tier, team, owner, name);
+                String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
+                if (material != null) BotService.trim(b.body.getEquipment(), trim(material));
+            }, 1L + k / 8);
+        }
+        return n;
+    }
+
+    /** Two armies facing each other in front of the player; neither attacks its owner unprovoked. */
+    public static int war(HomebasePlugin hb, Player p, ArmyType a, ArmyType b, int each, Bot.Tier tier) {
+        double yaw = Math.toRadians(p.getLocation().getYaw());
+        Vector look = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), side = new Vector(-look.getZ(), 0, look.getX());
+        Location mid = p.getLocation().add(look.clone().multiply(14));
+        String first = a.id() + "-red", second = b.id() + "-blue";
+        // Ranks stack away from the middle, so the front lines start 16 blocks apart.
+        int n = raise(hb, a, each, tier, first, p.getUniqueId(), mid.clone().add(side.clone().multiply(-8)), side.clone().multiply(-1));
+        int m = raise(hb, b, Math.min(each, Math.max(1, n)), tier, second, p.getUniqueId(), mid.clone().add(side.clone().multiply(8)), side);
+        return n + m;
     }
 
     public static class Bots extends Mod {
@@ -71,6 +131,7 @@ public final class BotMods {
                 }
                 case "trader" -> { Player p = Ui.player(s); hb.bots.spawn(front(p, 2), Bot.Arch.TRADER, Bot.Tier.NORMAL, null, null, "Unstable Trader"); Ui.ok(s, "Trader spawned; right-click to trade."); }
                 case "army" -> army(s, a);
+                case "war" -> war(s, a);
                 case "walk" -> {
                     Player p = Ui.player(s);
                     Location to;
@@ -122,66 +183,56 @@ public final class BotMods {
                     }
                     Ui.ok(s, "Removed " + n + " bot(s).");
                 }
-                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <archetype|mixed> [tier] [team] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader");
+                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <army|archetype> [tier] [team] · /bot war <army> <army> [size] [tier] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader");
             }
         }
 
         private void army(CommandSender s, String[] a) {
-            if (!hb.modules.running("bot_armies")) throw new IllegalStateException("Bot armies is turned off (Combat › Bot armies).");
-            Armies cfg = hb.modules.get("bot_armies", Armies.class);
             Player p = Ui.player(s);
-            if (a.length < 3) throw new IllegalArgumentException("/bot army <count> <archetype|mixed> [tier] [team]");
+            if (a.length < 3) throw new IllegalArgumentException("/bot army <count> <" + ArmyType.ids() + "> [tier] [team]");
             int want = Integer.parseInt(a[1]);
-            boolean mixed = a[2].equalsIgnoreCase("mixed");
-            Bot.Arch arch = mixed ? null : arch(a[2]);
+            ArmyType type = ArmyType.get(a[2]);
+            if (type == null) {
+                Bot.Arch one = arch(a[2]);
+                String id = one.name().toLowerCase(Locale.ROOT);
+                type = new ArmyType(id, nice(one), "IRON_SWORD", "", List.of(one.name()), null, null);
+            }
             Bot.Tier tier = a.length > 3 ? tier(a[3]) : Bot.Tier.NORMAL;
-            String team = a.length > 4 ? a[4] : (arch == Bot.Arch.CLOWN ? "clowns-" : arch == Bot.Arch.NULL ? "null-" : "army-") + p.getName();
-            if (Bukkit.getAverageTickTime() > cfg.msptLimit()) throw new IllegalStateException(String.format(Locale.ROOT, "Server is busy (%.1f MSPT). Try a smaller army later.", Bukkit.getAverageTickTime()));
-            int cap = hostCap(cfg.cap(), hb.bots.maxBots, hb.bots.count());
-            int n = Math.min(want, cap);
-            if (n <= 0) throw new IllegalStateException("No room for more bots on this host right now.");
-            if (n < want) Ui.info(s, "Scaled the army down to " + n + " to protect performance.");
+            String team = a.length > 4 ? a[4] : type.id() + "-" + p.getName();
             Location base = front(p, 4);
-            if (hb.vex.active() && arch == Bot.Arch.NULL) {
-                hb.vex.nulls(base, n, p.getUniqueId(), false, names -> Ui.ok(s, names.size() + " VexBot Null arrived. /bot follow to make them follow you."));
+            // Small NULL and Clown armies use VexBot's real players when it is installed; big ones use Homebase's
+            // own lightweight bots, which cost far less per bot.
+            if (hb.vex.active() && want > 0 && want <= 30 && type.id().equals("null")) {
+                hb.vex.nulls(base, want, p.getUniqueId(), false, names -> Ui.ok(s, names.size() + " VexBot Null arrived. /bot follow to make them follow you."));
                 return;
             }
-            // VexBot mass-spawn only offers random gear, so clown armies join one by one with their own names and gear.
-            if (hb.vex.active() && arch == Bot.Arch.CLOWN) {
-                for (int k = 0; k < n; k++) {
+            if (hb.vex.active() && want > 0 && want <= 30 && type.id().equals("clown")) {
+                for (int k = 0; k < want; k++) {
                     int idx = k;
                     later(1 + k * 4, () -> {
-                        String bot = hb.vex.spawn(botName(arch, idx).replace(" ", "").replace("#", ""), base, arch, tier, p.getUniqueId(), false);
+                        String bot = hb.vex.spawn(botName(Bot.Arch.CLOWN, idx).replace(" ", "").replace("#", ""), base, Bot.Arch.CLOWN, tier, p.getUniqueId(), false);
                         if (bot != null && idx == 0) later(20, () -> {
                             Player cmd = Bukkit.getPlayerExact(bot);
-                            if (cmd != null) BotService.trim(cmd.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
+                            if (cmd != null) BotService.trim(cmd.getEquipment(), TrimMaterial.GOLD);
                         });
                     });
                 }
-                Ui.ok(s, "Raising " + n + " Clown VexBot bots. /bot follow to make them follow you.");
+                Ui.ok(s, "Raising " + want + " Clown VexBot bots. /bot follow to make them follow you.");
                 return;
             }
-            if (hb.vex.active() && hb.vex.army(team, n, base, tier, p)) {
-                Ui.ok(s, "VexBot is raising an army of " + n + " (team " + team + ", " + hb.vex.preset(tier) + "). /bot follow to make them follow you.");
-                return;
-            }
-            Vector fwd = p.getLocation().getDirection().setY(0).normalize(), side = new Vector(-fwd.getZ(), 0, fwd.getX());
-            Bot.Arch[] pool = {Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR};
-            int[] spawned = {0};
-            int cols = (int) Math.ceil(Math.sqrt(n));
-            for (int k = 0; k < n; k++) {
-                int idx = k;
-                later(1 + k / 4, () -> {
-                    if (!p.isOnline() || hb.bots.count() >= hb.bots.maxBots) return;
-                    Location at = base.clone().add(side.clone().multiply((idx % cols - cols / 2.0) * 1.6)).add(fwd.clone().multiply((idx / cols) * 1.6));
-                    at.setY(standY(at, base.getY()));
-                    Bot.Arch ar = arch != null ? arch : pool[ThreadLocalRandom.current().nextInt(pool.length)];
-                    Bot b = hb.bots.spawn(at, ar, tier, team, p.getUniqueId(), botName(ar, idx));
-                    if (ar == Bot.Arch.CLOWN && idx == 0) BotService.trim(b.body.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
-                    spawned[0]++;
-                });
-            }
-            Ui.ok(s, "Raising an army of " + n + " (" + (mixed ? "mixed" : arch.name().toLowerCase(Locale.ROOT)) + ", team " + team + "). /bot follow, /bot walk to march, /bot stay to hold.");
+            int n = raise(hb, type, want, tier, team, p.getUniqueId(), base, p.getLocation().getDirection());
+            if (n < want) Ui.info(s, "Scaled the army down to " + n + " to protect performance.");
+            Ui.ok(s, "Raising an army of " + n + " (" + type.label() + ", team " + team + "). /bot follow, /bot walk to march, /bot stay to hold.");
+        }
+
+        private void war(CommandSender s, String[] a) {
+            Player p = Ui.player(s);
+            ArmyType first = a.length > 1 ? ArmyType.get(a[1]) : ArmyType.get("null"), second = a.length > 2 ? ArmyType.get(a[2]) : ArmyType.get("clown");
+            if (first == null || second == null) throw new IllegalArgumentException("/bot war <army> <army> [size each] [tier] · armies: " + ArmyType.ids());
+            int each = a.length > 3 ? Integer.parseInt(a[3]) : 20;
+            Bot.Tier tier = a.length > 4 ? tier(a[4]) : Bot.Tier.NORMAL;
+            int n = BotMods.war(hb, p, first, second, each, tier);
+            Ui.ok(s, first.label() + " vs " + second.label() + ": " + n + " bots.");
         }
 
         private List<Bot> mine(Player p) { List<Bot> l = new ArrayList<>(); for (Bot b : hb.bots.all()) if (p.getUniqueId().equals(b.owner)) l.add(b); return l; }
@@ -202,7 +253,7 @@ public final class BotMods {
         }
     }
 
-    static Location front(Player p, double dist) {
+    public static Location front(Player p, double dist) {
         // Use the yaw only: looking straight up or down must not produce an invalid (NaN) position.
         double yaw = Math.toRadians(p.getLocation().getYaw());
         Location l = p.getLocation().add(-Math.sin(yaw) * dist, 0, Math.cos(yaw) * dist);

@@ -4,6 +4,8 @@ import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.core.Ui;
 import io.papermc.paper.entity.LookAnchor;
 import java.util.*;
+import dev.arena.homebase.common.Grid;
+import org.bukkit.World;
 import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.text.Component;
 import org.bukkit.*;
@@ -36,8 +38,12 @@ public final class BotService implements Listener {
     private int cursor, counter;
     private BukkitTask task;
     private boolean listening;
-    private double lastTickMs;
-    public int maxBots = 40, budgetMs = 6;
+    private double lastTickMs, totalMs;
+    private long ticks;
+    /** Bots bucketed by world and team, rebuilt every 10 ticks, so target searches only look at nearby enemies. */
+    private final Map<World, Map<String, Grid<Bot>>> grids = new HashMap<>();
+    private int gridAge = -100;
+    public int maxBots = 500, budgetMs = 6;
     /** Set by Kits › Bot kits: dresses new bots in a kit instead of the default gear. */
     public java.util.function.BiConsumer<Bot.Arch, EntityEquipment> dresser;
 
@@ -45,6 +51,9 @@ public final class BotService implements Listener {
 
     public int count() { return bots.size(); }
     public double lastTickMs() { return lastTickMs; }
+    /** Average AI time per tick since the last reset (used by the self-test benchmark). */
+    public double averageTickMs() { return ticks == 0 ? 0 : totalMs / ticks; }
+    public void resetStats() { ticks = 0; totalMs = 0; }
     public boolean isBot(Entity e) { return e != null && bots.containsKey(e.getUniqueId()); }
     public Bot get(Entity e) { return e == null ? null : bots.get(e.getUniqueId()); }
     public Collection<Bot> all() { return Collections.unmodifiableCollection(bots.values()); }
@@ -150,6 +159,8 @@ public final class BotService implements Listener {
             try { think(b); } catch (Exception e) { hb.getLogger().warning("Bot AI error: " + e); remove(b); }
         }
         lastTickMs = (System.nanoTime() - start) / 1e6;
+        totalMs += lastTickMs;
+        ticks++;
     }
 
     private boolean nearPlayer(Bot b) {
@@ -179,12 +190,27 @@ public final class BotService implements Listener {
             if (d < bestD && enemy(b, p)) { bestD = d; best = p; }
         }
         if (b.team == null) return best;
-        for (Bot o : order) {
-            if (o == b || o.team == null || o.team.equals(b.team) || !o.body.getWorld().equals(here.getWorld())) continue;
+        if (counter - gridAge >= 10) rebuildGrids();
+        Map<String, Grid<Bot>> teams = grids.get(here.getWorld());
+        if (teams == null) return best;
+        for (Map.Entry<String, Grid<Bot>> team : teams.entrySet()) {
+            if (team.getKey().equals(b.team)) continue;
+            Bot o = team.getValue().nearest(here.getX(), here.getY(), here.getZ(), Math.sqrt(bestD), x -> x != b && enemy(b, x.body));
+            if (o == null) continue;
             double d = o.body.getLocation().distanceSquared(here);
-            if (d < bestD && enemy(b, o.body)) { bestD = d; best = o.body; }
+            if (d < bestD) { bestD = d; best = o.body; }
         }
         return best;
+    }
+
+    private void rebuildGrids() {
+        gridAge = counter;
+        grids.clear();
+        for (Bot o : order) {
+            if (o.team == null || !o.body.isValid()) continue;
+            Location l = o.body.getLocation();
+            grids.computeIfAbsent(l.getWorld(), w -> new HashMap<>()).computeIfAbsent(o.team, t -> new Grid<>()).add(l.getX(), l.getY(), l.getZ(), o);
+        }
     }
 
     private void think(Bot b) {
@@ -333,6 +359,8 @@ public final class BotService implements Listener {
         Arrow a = m.launchProjectile(Arrow.class, v);
         a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
         a.setDamage(2.0 * b.tier.damage);
+        // Stuck arrows would otherwise pile up for a minute each and lag big archer armies.
+        Bukkit.getScheduler().runTaskLater(hb, a::remove, 100L);
         m.getWorld().playSound(m.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 1f);
         b.abilityCd = b.tier == Bot.Tier.HARD ? 14 : b.tier == Bot.Tier.NORMAL ? 22 : 34;
     }
@@ -425,6 +453,9 @@ public final class BotService implements Listener {
         Bot b = get(e.getEntity());
         if (b != null) {
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
+            // No friendly fire: archer lines and sweeps must not wipe out their own army.
+            Bot mate = get(src);
+            if (mate != null && mate != b && b.team != null && b.team.equals(mate.team)) { e.setCancelled(true); return; }
             if (b.blocking() && src instanceof LivingEntity le) {
                 Vector facing = b.body.getLocation().getDirection().setY(0);
                 Vector toAttacker = le.getLocation().toVector().subtract(b.body.getLocation().toVector()).setY(0);
@@ -456,7 +487,7 @@ public final class BotService implements Listener {
         Bot b = get(e.getEntity());
         if (b == null) return;
         if (e.getCause() == EntityDamageEvent.DamageCause.FALL) { e.setCancelled(true); return; }
-        if (b.totems > 0 && e.getFinalDamage() >= b.body.getHealth() + b.body.getAbsorptionAmount()) {
+        if (b.totems > 0 && e.getFinalDamage() >= b.body.getHealth()) {
             e.setCancelled(true);
             b.totems--;
             b.body.setHealth(1);
