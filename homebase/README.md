@@ -1,4 +1,4 @@
-# Homebase 1.6.0 (Paper 1.21.11+)
+# Homebase 1.7.0 (Paper 1.21.11+)
 
 An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel is a dark rounded menu with a purple accent and item pictures: a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes), Kits and Bosses, a search box, and one row per feature with its picture, name and description.
 
@@ -20,6 +20,13 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
 
 Admins need `homebase.admin`; players only get `/kit rules` (server rules, the active modes and the ban list). Staff tools need `homebase.staff`; `homebase.exempt` bypasses item bans.
 
+## New in 1.7.0
+* **Mirror bots:** `/bot watch` spawns a safe sparring copy that records how you fight; `/bot confirm` releases it with your kit and style (`/bot cancel`, `/bot style`, `/bot rematch`, `/bot record`).
+* **Null watch:** `/homebase null watch` puts five Null in observation mode; `/homebase null stop` turns them into a guarding squad fighting in your style.
+* **Training dummy, saved styles & squad orders:** `/bot dummy [remove]`, `/bot save|load|styles|forget <name>`, `/bot formation <circle|line|wall|wedge|off>`, and `/bot attack [player]`.
+* **Guard & shield fixes** in bot combat.
+* **Cardboard compatibility fixes:** particles, Adventure tab list names, location line-of-sight, titled inventories, broadcasts, offline lookups, Unstable Trader chest shop, blast resistance, shield clearing, invulnerability ticks, temporary entities, sun-proof zombie bosses, and fire spread, ice melt and enderman grief events.
+
 ## New in 1.6.0
 * **Orbital TNT Minecart Cannon.**
 * **Null** are solid black, using a vanilla texture (no resource pack).
@@ -31,8 +38,8 @@ This is a compatibility layer, not a Fabric port: [Cardboard](https://modrinth.c
 on Fabric, and the **Homebase Cardboard fixes** mod fills the gaps Homebase hits.
 
 1. Minecraft 1.21.11, Fabric Loader 0.18.6, Java 21.
-2. In `mods/`: Fabric API, Cardboard `1.21.11-18`, iCommon `108` and `Homebase-1.6.0-Cardboard-fixes-1.21.11.jar`.
-3. In `plugins/`: the Paper jar, `Homebase-1.6.0.jar`. Do not also install the native Homebase Fabric mod.
+2. In `mods/`: Fabric API, Cardboard `1.21.11-18`, iCommon `108` and `Homebase-1.7.0-Cardboard-fixes-1.21.11.jar`.
+3. In `plugins/`: the Paper jar, `Homebase-1.7.0.jar`. Do not also install the native Homebase Fabric mod.
 
 Fixed by Homebase Cardboard fixes:
 * Particles, Adventure tab list names (nicknames, mode suffixes, AFK tag), location line-of-sight checks, titled chest/menu
@@ -67,7 +74,7 @@ Known limits on Cardboard:
 
 ## Install
 1. Use Paper 1.21.11 or newer (or a Paper fork) on Java 21.
-2. Put `Homebase-1.6.0.jar` in `plugins/` (optionally VexBot too) and start the server.
+2. Put `Homebase-1.7.0.jar` in `plugins/` (optionally VexBot too) and start the server.
 3. In game, run `/homebase` as an op. Turn features on in the panel. Then run `/homebase selftest` once.
 
 ## Rollback

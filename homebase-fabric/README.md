@@ -10,7 +10,7 @@ loading extracted worlds without a restart. These are not Fabric limits; they ar
 
 ## Install
 1. Fabric Loader 0.18.1 or newer on a Minecraft 1.21.11 server, Java 21.
-2. Put Fabric API and `Homebase-1.6.0-Fabric-1.21.11.jar` in `mods/`.
+2. Put Fabric API and `Homebase-1.7.0-Fabric-1.21.11.jar` in `mods/`.
 3. Don't run the Paper plugin on the same server; pick one.
 
 ## Use (operators only)
