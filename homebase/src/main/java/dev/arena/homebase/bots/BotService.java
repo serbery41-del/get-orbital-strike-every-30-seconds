@@ -513,11 +513,8 @@ public final class BotService implements Listener {
         if (pot.getItemMeta() instanceof PotionMeta pm) { pm.setBasePotionType(type); pot.setItemMeta(pm); }
         m.swingMainHand();
         m.getWorld().playSound(from, Sound.ENTITY_SPLASH_POTION_THROW, 0.8f, 1.0f);
-        dev.arena.homebase.core.Platform.spawn(from, SplashPotion.class, p -> {
-            p.setItem(pot);
-            p.setShooter(m);
-            p.setVelocity(vel);
-        });
+        SplashPotion thrown = m.launchProjectile(SplashPotion.class, vel);
+        thrown.setItem(pot);
         lastNullPotion = type;
         nullPotionsThrown++;
     }
