@@ -30,11 +30,11 @@ jobs:
           open('/tmp/vexbot-version.txt','w').write(v['version_number']+' '+f['filename']+' '+f['url'])
           PY
           cd /tmp && mkdir -p x && cd x && unzip -q -o ../vexbot.jar
-          { echo "== version"; cat /tmp/vexbot-version.txt; echo
-            echo "== command and setting strings mentioning null/portal/horn"
-            for c in $(find . -name '*.class' | grep -iE 'command|null|settings' | sed 's|^\./||; s|\.class$||' | head -60); do
-              javap -p -c -constants -cp /tmp/vexbot.jar "$c" | grep -oE '(ldc|ldc_w) .*// String .*' | sed 's/.*\/\/ String //' | grep -iE 'null|portal|^[a-z_]{2,30}$' | awk -v c="$c" '{print c": "$0}'
-            done | awk '!seen[$0]++' | grep -iE 'null|portal' | head -300
+          { javap -p -c -constants -cp /tmp/vexbot.jar vexbot.command.VexBotCommand > /tmp/cmd.txt
+            echo "== around portalspawn / null config"
+            grep -nE 'ldc.*// String|invoke(static|virtual|interface).*(literal|argument|executes|integer|word|greedyString|blockPos|vec3|getInteger|getVec3|Vec3Argument)|REF_invokeStatic|Method (lambda)' /tmp/cmd.txt | sed 's/invoke[a-z]* *#[0-9, ]*//; s/ldc[_w]* *#[0-9]*//' | awk '/String (null|portalspawn|nullportalspawn|totemofnull|pearlorbitalrod)$/{p=60} p>0{print; p--}' | head -400
+            echo "== config method names"; javap -p -cp /tmp/vexbot.jar vexbot.command.VexBotCommand | grep -iE 'null'
+            echo "== settings"; javap -p -cp /tmp/vexbot.jar vexbot.BotSettings | grep -i null
           } > /tmp/report.txt 2>&1
           wc -c /tmp/report.txt
           python3 -c "import base64,json,pathlib;pathlib.Path('/tmp/req.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(pathlib.Path('/tmp/report.txt').read_bytes()).decode()}))"
