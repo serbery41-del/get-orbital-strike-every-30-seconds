@@ -255,6 +255,14 @@ public class AutoMace extends Module {
         .build()
     );
 
+    private final Setting<Boolean> silentUseFov = sgAim.add(new BoolSetting.Builder()
+        .name("silent-use-fov")
+        .description("Restricts Silent flicks to the FOV setting instead of snapping 360 degrees.")
+        .defaultValue(false)
+        .visible(() -> aimMode.get() == AimMode.Silent)
+        .build()
+    );
+
     private final Setting<Double> fov = sgAim.add(new DoubleSetting.Builder()
         .name("fov")
         .description("Total FOV cone in degrees (e.g. 90 means +/- 45 degrees from your crosshair).")
@@ -263,14 +271,6 @@ public class AutoMace extends Module {
         .max(360.0)
         .sliderRange(10.0, 180.0)
         .visible(() -> aimMode.get() == AimMode.Legit || silentUseFov.get())
-        .build()
-    );
-
-    private final Setting<Boolean> silentUseFov = sgAim.add(new BoolSetting.Builder()
-        .name("silent-use-fov")
-        .description("Restricts Silent flicks to the FOV setting instead of snapping 360 degrees.")
-        .defaultValue(false)
-        .visible(() -> aimMode.get() == AimMode.Silent)
         .build()
     );
 
