@@ -1,0 +1,69 @@
+name: probe - full Paper plugin on Fabric through Cardboard
+on:
+  push:
+    paths: ['.github/workflows/cardboard-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Run Homebase (Paper jar) on Fabric 1.21.11 with Cardboard
+        run: |
+          cat > probe.py <<'PY'
+          import json,urllib.request,urllib.parse,subprocess,threading,time,re,queue,pathlib
+          def get(u):
+              return urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'homebase-ci-probe'}),timeout=120).read()
+          d=pathlib.Path('srv'); (d/'mods').mkdir(parents=True); (d/'plugins').mkdir()
+          (d/'installer.jar').write_bytes(get('https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.0/fabric-installer-1.1.0.jar'))
+          def mr(slug):
+              q=urllib.parse.urlencode({'loaders':json.dumps(['fabric']),'game_versions':json.dumps(['1.21.11'])})
+              v=json.loads(get(f'https://api.modrinth.com/v2/project/{slug}/version?{q}'))
+              print('NOTE',slug,len(v),[x['version_number'] for x in v[:4]],flush=True)
+              f=next((f for f in v[0]['files'] if f.get('primary')),v[0]['files'][0])
+              (d/'mods'/f['filename']).write_bytes(get(f['url']))
+              for dep in v[0].get('dependencies',[]): print('NOTE dep',dep.get('project_id'),dep['dependency_type'])
+          mr('fabric-api'); mr('cardboard')
+          try: mr('icommon-api')
+          except Exception as e: print('NOTE icommon',e)
+          (d/'plugins/Homebase.jar').write_bytes(get('https://github.com/${{ github.repository }}/releases/download/homebase-v1.5.0-paper-1.21.11/Homebase-1.5.0.jar'))
+          subprocess.run(['java','-jar','installer.jar','server','-mcversion','1.21.11','-loader','0.18.6','-downloadMinecraft'],cwd=d,check=True)
+          (d/'eula.txt').write_text('eula=true\n')
+          (d/'server.properties').write_text('online-mode=false\nlevel-type=minecraft:flat\nview-distance=4\nsimulation-distance=4\npause-when-empty-seconds=0\n')
+          p=subprocess.Popen(['java','-Xmx3G','-jar','fabric-server-launch.jar','nogui'],cwd=d,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+          lines=[];q=queue.Queue()
+          def rd():
+              for l in p.stdout: print(l,end='',flush=True);lines.append(l);q.put(l)
+          threading.Thread(target=rd,daemon=True).start()
+          def wait(pat,t):
+              end=time.time()+t
+              while time.time()<end:
+                  try: l=q.get(timeout=1)
+                  except queue.Empty:
+                      if p.poll() is not None: return False
+                      continue
+                  if re.search(pat,l): return True
+              return False
+          up=wait(r'Done \(',400)
+          print('NOTE started',up)
+          if up:
+              p.stdin.write('homebase selftest\n');p.stdin.flush()
+              print('NOTE finished',wait(r'HOMEBASE_SELFTEST_DONE',500))
+              p.stdin.write('stop\n');p.stdin.flush()
+              try:p.wait(90)
+              except Exception:pass
+          if p.poll() is None:p.kill()
+          keep=[l.strip()[:220] for l in lines if re.search(r'SELFTEST|Homebase|NOTE|Exception|Error|Incompatible|Caused by|requires',l)]
+          t='\n'.join(keep[:60])
+          for i in range(0,min(len(t),15000),3800):
+              print('::notice::'+t[i:i+3800].replace('%','%25').replace('\n','%0A'))
+          PY
+          python3 probe.py > out.log 2>&1 || true
+          cat out.log
+          grep '^::' out.log || python3 -c 'print("::notice::"+open("out.log").read()[-3500:].replace("%","%25").replace("\n","%0A"))'
+          grep NOTE out.log | head -20 | python3 -c 'import sys; print("::notice::"+sys.stdin.read().replace("%","%25").replace("\n","%0A"))'
