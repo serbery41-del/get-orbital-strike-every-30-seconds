@@ -1,0 +1,7 @@
+.gradle/
+build/
+run/
+out/
+relay/node_modules/
+relay/dist/
+*.log

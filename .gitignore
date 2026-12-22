@@ -7,3 +7,6 @@ run/
 scripts/node_modules/
 __pycache__/
 *.pyc
+
+# User-supplied large source is handled explicitly below.
+google_drive/

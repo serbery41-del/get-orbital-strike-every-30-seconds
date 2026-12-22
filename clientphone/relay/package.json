@@ -1,0 +1,25 @@
+{
+  "name": "clientphone-relay",
+  "version": "1.0.0",
+  "description": "Self-hostable Ed25519-authenticated WebSocket relay server for the ClientPhone Minecraft 26.2 mod (DMs, group chats, call signaling, Mode B Opus voice, and low-FPS FaceTime frames).",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "node --experimental-strip-types src/server.ts",
+    "test": "npm run build && node --test dist/test/relay.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
+}

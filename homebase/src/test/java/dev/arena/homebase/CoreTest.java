@@ -1,0 +1,262 @@
+package dev.arena.homebase;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import dev.arena.homebase.bots.BotMods;
+import dev.arena.homebase.core.*;
+import dev.arena.homebase.edit.*;
+import dev.arena.homebase.modes.*;
+import dev.arena.homebase.kits.KitMods;
+import dev.arena.homebase.modules.CombatItemExtras;
+import java.io.*;
+import java.util.*;
+import java.util.zip.GZIPOutputStream;
+import org.junit.jupiter.api.Test;
+
+/** Pure tests: no server needed. The in-game checks live in SelfTest and run in the Paper smoke test. */
+class CoreTest {
+
+    @Test void registryMatchesTheReferencePanel() {
+        FeatureRegistry r = new FeatureRegistry();
+        assertEquals(34, r.in(Feature.Cat.COMBAT).size());
+        assertEquals(17, r.in(Feature.Cat.ITEMS).size());
+        assertEquals(37, r.in(Feature.Cat.WORLD).size());
+        assertEquals(32, r.in(Feature.Cat.PLAYERS).size());
+        assertEquals(36, r.in(Feature.Cat.STAFF).size());
+        assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
+        assertEquals(3, r.in(Feature.Cat.KITS).size());
+        assertEquals(3, r.in(Feature.Cat.BOSSES).size());
+        assertEquals(171, r.size(), "161 from 1.0 + 10 new in 1.1");
+        for (Feature f : r.all()) assertTrue(f.implemented(), f.id + " should be built in 1.1");
+        for (Feature f : r.in(Feature.Cat.BOSSES)) assertFalse(f.locked(), f.id);
+        for (Feature f : r.in(Feature.Cat.PLUGINS)) assertNotNull(f.setting("bans"), f.id);
+        for (String id : List.of("kits", "respawn_kit", "bot_kits", "vexbot", "duels", "mob_heads", "trash", "portable_crafting", "death_coords", "bounties"))
+            assertNotNull(r.get(id), id);
+        Feature unstable = r.get("unstable");
+        assertNull(unstable.setting("horn_cd"), "the Null Horn is gone: Null only comes from the Totem of Null");
+        assertNotNull(unstable.setting("stab_tnt"));
+        assertFalse(unstable.description.toLowerCase(Locale.ROOT).contains("horn"));
+    }
+
+    @Test void orbitalNukeRings() {
+        List<Strike.Charge> c = Strike.nuke(300, 42);
+        assertEquals(300, c.size(), "uses the whole TNT cap");
+        assertEquals(0, c.get(0).ring());
+        assertEquals(10, Strike.rings(300));
+        Set<Integer> rings = new TreeSet<>();
+        for (Strike.Charge ch : c) {
+            if (ch.ring() == 0) continue;
+            rings.add(ch.ring());
+            double want = Strike.FIRST + Strike.GAP * (ch.ring() - 1), got = Math.hypot(ch.dx(), ch.dz());
+            assertTrue(Math.abs(got - want) <= 0.81, "ring " + ch.ring() + " radius " + got);
+        }
+        assertEquals(10, rings.size());
+        // outer rings hold more TNT than inner ones
+        long inner = c.stream().filter(x -> x.ring() == 1).count(), outer = c.stream().filter(x -> x.ring() == 10).count();
+        assertTrue(outer > inner * 4, inner + " vs " + outer);
+        assertEquals(c, Strike.nuke(300, 42), "same seed, same layout");
+        assertTrue(Strike.nuke(20, 1).size() <= 20);
+        assertTrue(Strike.nuke(0, 1).isEmpty());
+    }
+
+    @Test void orbitalStabColumn() {
+        List<Integer> ys = Strike.stab(64, -63, 96);
+        assertEquals(64, ys.get(0));
+        assertEquals(2, ys.get(0) - ys.get(1));
+        assertTrue(ys.size() <= 96);
+        assertEquals(64, Strike.stab(64, -63, 999).size());
+        assertTrue(ys.stream().allMatch(y -> y > -63));
+    }
+
+    @Test void recipeLines() {
+        Optional<Object[]> t = CombatItemExtras.Recipes.parseLine("TRIDENT=  P/ P /S  ;P=PRISMARINE_SHARD;S=STICK");
+        assertTrue(t.isPresent());
+        assertEquals("TRIDENT", t.get()[0]);
+        assertEquals(1, t.get()[1]);
+        @SuppressWarnings("unchecked") List<String> cells = (List<String>) t.get()[2];
+        assertEquals(List.of("AIR", "AIR", "PRISMARINE_SHARD", "AIR", "PRISMARINE_SHARD", "AIR", "STICK", "AIR", "AIR"), cells);
+        assertEquals(List.of("  c", " e ", "g  "), CombatItemExtras.Recipes.shape(cells));
+        Optional<Object[]> n = CombatItemExtras.Recipes.parseLine("ARROW:8=F/S;F=FLINT;S=STICK");
+        assertEquals(8, n.get()[1]);
+        @SuppressWarnings("unchecked") List<String> small = (List<String>) n.get()[2];
+        assertEquals(List.of("a", "d"), CombatItemExtras.Recipes.shape(small));
+        assertTrue(CombatItemExtras.Recipes.parseLine("no equals sign").isEmpty());
+        assertTrue(CombatItemExtras.Recipes.parseLine("STONE=XX;Y=DIRT").isEmpty(), "unknown key letter");
+        assertTrue(CombatItemExtras.Recipes.shape(new ArrayList<>(Collections.nCopies(9, "AIR"))).isEmpty());
+    }
+
+    @Test void pluginYmlParsesAndDeclaresEveryCommand() throws IOException {
+        String yml;
+        try (InputStream in = CoreTest.class.getResourceAsStream("/plugin.yml")) { yml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        Map<String, Object> root = new org.yaml.snakeyaml.Yaml().load(yml);
+        @SuppressWarnings("unchecked") Map<String, Object> cmds = (Map<String, Object>) root.get("commands");
+        for (String c : List.of("homebase", "kit", "kits", "duel", "bot", "teams", "shop", "pv", "bounty", "report", "event", "afk", "sit", "skin", "trash", "craft", "hipban", "hunipban"))
+            assertTrue(cmds.containsKey(c), "plugin.yml is missing /" + c);
+        assertEquals(List.of("VexBot"), root.get("softdepend"));
+    }
+
+    @Test void kitPatterns() {
+        assertTrue(KitMods.matches("pvp_smp", "pvp_*"));
+        assertTrue(KitMods.matches("spoke", "clown*, spoke"));
+        assertFalse(KitMods.matches("spokenull", "spoke"));
+        assertFalse(KitMods.matches("anything", ""));
+        assertTrue(KitMods.matches("null_____", "*"));
+        assertFalse(KitMods.matches("a.b", "a?b"));
+    }
+
+    @Test void everySettingDefaultIsInRange() {
+        for (Feature f : new FeatureRegistry().all()) for (Feature.Setting s : f.settings) {
+            switch (s.kind()) {
+                case INT -> { int v = (Integer) s.def(); assertTrue(v >= s.min() && v <= s.max(), f.id + "." + s.key()); }
+                case CHOICE -> assertTrue(s.options().contains((String) s.def()), f.id + "." + s.key());
+                case BOOL -> assertInstanceOf(Boolean.class, s.def());
+                case TEXT -> assertInstanceOf(String.class, s.def());
+            }
+        }
+    }
+
+    @Test void stackingResolvesConflicts() {
+        assertEquals(1.5, Stacking.damage(List.of(1.3, 1.3, 1.3), 1.5), 1e-9);
+        assertEquals(1 / 1.5, Stacking.damage(List.of(0.5), 1.5), 1e-9);
+        assertEquals(1, Stacking.effect(List.of(0, 2, 1), 2));
+        assertEquals(2, Stacking.effect(List.of(0, 2, 1), 3));
+        assertEquals(-1, Stacking.effect(List.of(), 3));
+        assertArrayEquals(new int[]{1016, 984}, Stacking.elo(1000, 1000, 32));
+        assertTrue(Stacking.elo(800, 1600, 32)[0] - 800 > 16, "upsets earn more");
+        assertFalse(Stacking.rewarded(true, 10, 0, 6, -1, 60_000), "far stronger killer gets nothing");
+        assertFalse(Stacking.rewarded(true, 0, 0, 6, 5_000, 60_000), "same victim too soon");
+        assertTrue(Stacking.rewarded(false, 10, 0, 6, 5_000, 60_000), "guard off");
+        assertEquals(40.0, Stacking.maxHealth(List.of(30.0), 20), 1e-9);
+        assertEquals(2.0, Stacking.maxHealth(List.of(-40.0), 20), 1e-9);
+        assertEquals(Stacking.season(0, 4, 3), Stacking.season(27, 4, 3));
+        assertNotEquals(Stacking.season(0, 4, 3), Stacking.season(28, 4, 3));
+        List<String> n = Stacking.notes(Set.of("lifesteal", "bliss", "unstable"), "lifesteal", 150, false);
+        assertTrue(n.stream().anyMatch(s -> s.contains("snowball")), n.toString());
+    }
+
+    @Test void parseHelpers() {
+        assertEquals(-1, Parse.duration("perm"));
+        assertEquals(1_800_000L, Parse.duration("30m"));
+        assertEquals(7 * 86_400_000L, Parse.duration("7d"));
+        assertThrows(IllegalArgumentException.class, () -> Parse.duration("soon"));
+        assertEquals("permanent", Parse.human(-1));
+        assertEquals("2h 0m", Parse.human(7_200_000));
+        assertEquals(Map.of("MACE", 1, "TOTEM_OF_UNDYING", 2), Parse.pairs("mace:1, totem_of_undying:2, junk"));
+        assertEquals((2 * 3 + 1) * (2 * 3 + 1), Parse.spiral(0, 0, 3).size());
+        assertEquals(new HashSet<>(List.of("a", "b")), new HashSet<>(Parse.list("a, b,\n")));
+    }
+
+    @Test void shapes() {
+        assertEquals(27, new Shapes.Cuboid(0, 0, 0, 2, 2, 2).count());
+        long solid = new Shapes.Sphere(0, 0, 0, 10, false).count();
+        assertEquals(4.0 / 3 * Math.PI * Math.pow(10.5, 3), solid, solid * 0.03);
+        long hollow = new Shapes.Sphere(0, 0, 0, 10, true).count();
+        assertTrue(hollow < solid / 3 && hollow > 0);
+        assertEquals(5 * 5 + 3 * 3 + 1, new Shapes.Pyramid(0, 0, 0, 3, false).count());
+        assertEquals((5 * 5 - 3 * 3) + (3 * 3 - 1) + 1, new Shapes.Pyramid(0, 0, 0, 3, true).count());
+        Shapes.Cylinder c = new Shapes.Cylinder(0, 64, 0, 4, 10, false);
+        assertEquals(10, c.maxY() - c.minY() + 1);
+        assertTrue(c.contains(4, 70, 0));
+        assertFalse(c.contains(4, 74, 0));
+    }
+
+    @Test void patterns() {
+        List<PatternSpec.Part> p = PatternSpec.parse("70%stone,30%minecraft:cobblestone");
+        assertEquals(2, p.size());
+        assertEquals("minecraft:stone", p.get(0).block());
+        assertEquals(70, p.get(0).weight(), 1e-9);
+        assertEquals("minecraft:oak_stairs[facing=east,half=top]", PatternSpec.parse("oak_stairs[facing=east,half=top]").get(0).block());
+        assertThrows(IllegalArgumentException.class, () -> PatternSpec.parse(" "));
+        assertThrows(IllegalArgumentException.class, () -> PatternSpec.parse("-5%stone"));
+    }
+
+    @Test void editBudgetIsHardCapped() {
+        assertEquals(30, EditQueue.HARD_CAP_MS);
+    }
+
+    @Test void levelCurve() {
+        assertEquals(0, LevelMode.levelFor(24, 20));
+        assertEquals(1, LevelMode.levelFor(25, 20));
+        assertEquals(10, LevelMode.levelFor(2500, 20));
+        assertEquals(20, LevelMode.levelFor(1_000_000, 20));
+        assertEquals(100, LevelMode.pointsFor(2));
+    }
+
+    @Test void armyScalesToHost() {
+        assertEquals(0, BotMods.hostCap(60, 40, 40));
+        assertTrue(BotMods.hostCap(60, 40, 0) <= 40);
+        assertTrue(BotMods.hostCap(5, 40, 0) <= 5);
+    }
+
+    @Test void litematicPackedArraySpansLongs() {
+        // 3 bits per entry: entry 21 starts at bit 63 and spans two longs.
+        long[] arr = new long[2];
+        int bits = 3;
+        int[] vals = new int[42];
+        for (int i = 0; i < vals.length; i++) vals[i] = i % 8;
+        for (int i = 0; i < vals.length; i++) {
+            long start = (long) i * bits; int a = (int) (start >> 6), off = (int) (start & 63);
+            arr[a] |= ((long) vals[i]) << off;
+            if (off + bits > 64) arr[a + 1] |= ((long) vals[i]) >>> (64 - off);
+        }
+        for (int i = 0; i < vals.length; i++) assertEquals(vals[i], Litematic_get(arr, i, bits), "index " + i);
+    }
+    private static int Litematic_get(long[] arr, int i, int bits) {
+        try {
+            var m = Litematic.class.getDeclaredMethod("get", long[].class, int.class, int.class, long.class);
+            m.setAccessible(true);
+            return (int) m.invoke(null, arr, i, bits, (1L << bits) - 1);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+
+    @Test void syntheticLitematic() throws IOException {
+        // 2x1x2 region: palette [air, stone, glass]; blocks: stone, air, glass, stone (x fastest, then z).
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        try (DataOutputStream d = new DataOutputStream(new GZIPOutputStream(raw))) {
+            d.writeByte(10); d.writeUTF("");
+            d.writeByte(3); d.writeUTF("Version"); d.writeInt(6);
+            d.writeByte(10); d.writeUTF("Metadata");
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("Test");
+            d.writeByte(8); d.writeUTF("Author"); d.writeUTF("Homebase");
+            d.writeByte(0);
+            d.writeByte(10); d.writeUTF("Regions");
+            d.writeByte(10); d.writeUTF("r");
+            vec(d, "Position", 0, 0, 0); vec(d, "Size", 2, 1, -2);
+            d.writeByte(9); d.writeUTF("BlockStatePalette"); d.writeByte(10); d.writeInt(3);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:air"); d.writeByte(0);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:stone"); d.writeByte(0);
+            d.writeByte(8); d.writeUTF("Name"); d.writeUTF("minecraft:glass");
+            d.writeByte(10); d.writeUTF("Properties"); d.writeByte(8); d.writeUTF("b"); d.writeUTF("2"); d.writeByte(8); d.writeUTF("a"); d.writeUTF("1"); d.writeByte(0);
+            d.writeByte(0);
+            long packed = 1L | (0L << 2) | (2L << 4) | (1L << 6);
+            d.writeByte(12); d.writeUTF("BlockStates"); d.writeInt(1); d.writeLong(packed);
+            d.writeByte(9); d.writeUTF("TileEntities"); d.writeByte(10); d.writeInt(0);
+            d.writeByte(0);
+            d.writeByte(0);
+            d.writeByte(0);
+        }
+        Litematic l = Litematic.read(new ByteArrayInputStream(raw.toByteArray()));
+        assertEquals("Test", l.name);
+        assertEquals(2, l.sizeX); assertEquals(1, l.sizeY); assertEquals(2, l.sizeZ);
+        assertEquals(3, l.blocks());
+        assertEquals(List.of("minecraft:stone", "minecraft:glass[a=1,b=2]"), l.palette);
+    }
+    private static void vec(DataOutputStream d, String name, int x, int y, int z) throws IOException {
+        d.writeByte(10); d.writeUTF(name);
+        d.writeByte(3); d.writeUTF("x"); d.writeInt(x);
+        d.writeByte(3); d.writeUTF("y"); d.writeInt(y);
+        d.writeByte(3); d.writeUTF("z"); d.writeInt(z);
+        d.writeByte(0);
+    }
+
+    @Test void bundledNullCapitalParses() throws IOException {
+        try (InputStream in = getClass().getResourceAsStream("/schematics/null_capital.litematic")) {
+            assertNotNull(in, "Null Capital schematic must be bundled");
+            Litematic l = Litematic.read(in);
+            assertEquals(348, l.sizeX); assertEquals(333, l.sizeY); assertEquals(348, l.sizeZ);
+            assertEquals(1_735_752, l.blocks(), "matches the file's own TotalBlocks metadata");
+            assertTrue(l.palette.size() > 1000);
+            assertEquals(4122, l.blockEntities);
+        }
+    }
+}

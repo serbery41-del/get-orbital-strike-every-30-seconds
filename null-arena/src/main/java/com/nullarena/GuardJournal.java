@@ -34,13 +34,14 @@ final class GuardJournal {
         try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) { properties.load(reader); }
         try {
             for (String name : properties.stringPropertyNames()) {
-                if (!name.matches("NG[0-9a-f]{12}")) throw new IllegalArgumentException("Invalid guard name");
+                if (!GuardNames.validJournalName(name)) throw new IllegalArgumentException("Invalid guard name");
                 String uuid = properties.getProperty(name);
                 roster.put(name, uuid.equals("pending") ? null : UUID.fromString(uuid));
             }
         } catch (RuntimeException error) { throw new IOException("Invalid guard roster; refusing to spawn", error); }
     }
     boolean healthy() { return healthy; }
+    boolean reserved(String name) { return roster.containsKey(name); }
     static String tag(String name) { return "nullarena_guard_" + name; }
     boolean reserve(String name) { roster.put(name, null); return persist(); }
     boolean confirm(String name, UUID uuid) { roster.put(name, uuid); return persist(); }

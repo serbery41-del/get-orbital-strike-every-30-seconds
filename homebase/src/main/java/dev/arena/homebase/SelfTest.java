@@ -1,0 +1,233 @@
+package dev.arena.homebase;
+
+import dev.arena.homebase.bots.Bot;
+import dev.arena.homebase.core.*;
+import dev.arena.homebase.edit.*;
+import dev.arena.homebase.modes.Stacking;
+import java.util.*;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import org.bukkit.*;
+import org.bukkit.command.CommandSender;
+
+/**
+ * In-game checks against the real server: registry, every switch on/off, dialogs, bans, World Edit (with the
+ * 30 ms budget), the bundled schematic and bots. Prints HOMEBASE_SELFTEST lines for the smoke test to grep.
+ */
+public final class SelfTest {
+    private final HomebasePlugin hb;
+    private final CommandSender out;
+    private final boolean quick;
+    private final Deque<Consumer<Runnable>> steps = new ArrayDeque<>();
+    private int pass, fail;
+
+    public SelfTest(HomebasePlugin hb, CommandSender out, boolean quick) { this.hb = hb; this.out = out; this.quick = quick; }
+
+    private void check(String name, boolean ok, String detail) {
+        if (ok) pass++; else fail++;
+        String line = "HOMEBASE_SELFTEST " + (ok ? "PASS " : "FAIL ") + name + (detail == null || detail.isEmpty() ? "" : " · " + detail);
+        hb.getLogger().info(line);
+        if (!(out instanceof org.bukkit.command.ConsoleCommandSender)) out.sendMessage(Component.text(line, ok ? Ui.ON : Ui.BAD));
+    }
+    private void step(Consumer<Runnable> s) { steps.add(s); }
+    private void next() {
+        Consumer<Runnable> s = steps.poll();
+        if (s == null) { finish(); return; }
+        try { s.accept(() -> Bukkit.getScheduler().runTaskLater(hb, this::next, 1L)); }
+        catch (Throwable t) { check("step", false, t.toString()); Bukkit.getScheduler().runTaskLater(hb, this::next, 1L); }
+    }
+    private void finish() {
+        String line = "HOMEBASE_SELFTEST_DONE pass=" + pass + " fail=" + fail;
+        hb.getLogger().info(line);
+        out.sendMessage(Component.text(line, fail == 0 ? Ui.ON : Ui.BAD));
+    }
+
+    public void start() {
+        step(this::registry);
+        step(this::stacking);
+        step(this::dialogs);
+        if (!quick) step(this::toggles);
+        step(this::bans);
+        step(this::edits);
+        step(this::schematic);
+        step(this::bots);
+        out.sendMessage(Component.text("Running Homebase self-test" + (quick ? " (quick)" : "") + "...", Ui.GREY));
+        next();
+    }
+
+    private void registry(Runnable done) {
+        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 34, Feature.Cat.ITEMS, 17, Feature.Cat.WORLD, 37, Feature.Cat.PLAYERS, 32, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9,
+            Feature.Cat.KITS, 3, Feature.Cat.BOSSES, 3);
+        int modules = 0;
+        for (var e : want.entrySet()) modules += hb.registry.in(e.getKey()).size();
+        boolean counts = want.entrySet().stream().allMatch(e -> hb.registry.in(e.getKey()).size() == e.getValue());
+        check("registry_counts", counts && modules == 171 && hb.registry.size() == 171, "modules=" + modules + " total=" + hb.registry.size());
+        check("all_built", hb.implementedCount() == hb.registry.size(), hb.implementedCount() + " of " + hb.registry.size() + " built");
+        int[] kits = hb.kits.verifyAll();
+        check("kits_load", kits[0] >= 161 && kits[3] == 0, kits[0] + " kits, " + kits[1] + " stacks, " + kits[2] + " unreadable items, " + kits[3] + " missing");
+        boolean settingsOk = true;
+        for (Feature f : hb.registry.all()) for (Feature.Setting st : f.settings) {
+            try { if (st.kind() == Feature.Kind.INT) hb.settings.i(f, st.key()); else if (st.kind() == Feature.Kind.BOOL) hb.settings.b(f, st.key()); else hb.settings.s(f, st.key()); }
+            catch (Exception ex) { settingsOk = false; check("setting " + f.id + "." + st.key(), false, ex.toString()); }
+        }
+        check("settings_readable", settingsOk, null);
+        check("dialog_api", classExists("io.papermc.paper.dialog.Dialog"), null);
+        done.run();
+    }
+
+    private void stacking(Runnable done) {
+        check("stacking_damage_cap", Math.abs(Stacking.damage(List.of(1.3, 1.3, 1.3), 1.5) - 1.5) < 1e-9, null);
+        check("stacking_effect_max", Stacking.effect(List.of(0, 2, 1), 2) == 1, null);
+        int[] elo = Stacking.elo(1000, 1000, 32);
+        check("stacking_elo", elo[0] == 1016 && elo[1] == 984, Arrays.toString(elo));
+        done.run();
+    }
+
+    private void dialogs(Runnable done) {
+        UUID fake = new UUID(0, 0);
+        int built = 0;
+        try {
+            hb.panel.homeDialog(fake, null); built++;
+            for (Feature.Cat c : Feature.Cat.values()) { hb.panel.categoryDialog(fake, c, null); built++; }
+            for (Feature f : hb.registry.all()) { hb.panel.featureDialog(fake, f, null); built++; }
+            hb.panel.featureDialog(fake, FeatureRegistry.STACKING, null); built++;
+            hb.panel.gamerulesDialog(fake, null); built++;
+            hb.panel.kitsDialog(fake, null, 0, null); built++;
+            for (String g : hb.kits.groups()) { hb.panel.kitsDialog(fake, g, 0, null); built++; }
+            for (String k : hb.kits.names().subList(0, Math.min(12, hb.kits.names().size()))) { hb.panel.kitDialog(fake, k, null); built++; }
+            check("dialogs_build", true, built + " dialogs");
+        } catch (Exception e) { check("dialogs_build", false, "after " + built + ": " + e); }
+        done.run();
+    }
+
+    /** Turns every implemented feature on and off again, 4 per tick, then restores the original config. */
+    private void toggles(Runnable done) {
+        // These change the live world or kick players when switched on, so they are only cycled on an empty server.
+        Set<String> sideEffects = Set.of("maintenance", "world_border", "border_shrink", "gamerules", "weather_lock", "sleep_percentage");
+        boolean empty = Bukkit.getOnlinePlayers().isEmpty();
+        List<Feature> list = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (Feature f : hb.registry.all()) if (f.implemented()) { if (empty || !sideEffects.contains(f.id)) list.add(f); else skipped.add(f.id); }
+        Runnable restoreWorlds = snapshotWorlds();
+        Map<String, Boolean> before = new HashMap<>();
+        for (Feature f : list) before.put(f.id, hb.settings.enabled(f));
+        List<String> broken = new ArrayList<>();
+        Iterator<Feature> it = list.iterator();
+        Bukkit.getScheduler().runTaskTimer(hb, task -> {
+            for (int k = 0; k < 4 && it.hasNext(); k++) {
+                Feature f = it.next();
+                try {
+                    hb.settings.setEnabled(f, true); hb.modules.apply(f);
+                    boolean on = hb.modules.running(f.id);
+                    hb.settings.setEnabled(f, false); hb.modules.apply(f);
+                    boolean off = !hb.modules.running(f.id);
+                    if (!on || !off) broken.add(f.id);
+                } catch (Exception e) { broken.add(f.id + "(" + e.getClass().getSimpleName() + ")"); }
+                hb.settings.setEnabled(f, before.get(f.id)); hb.modules.apply(f);
+            }
+            if (!it.hasNext()) {
+                task.cancel();
+                hb.onModulesChanged();
+                restoreWorlds.run();
+                check("toggle_all", broken.isEmpty(), list.size() + " features" + (skipped.isEmpty() ? "" : ", skipped while players are online: " + skipped) + (broken.isEmpty() ? "" : " broken=" + broken));
+                done.run();
+            }
+        }, 1L, 1L);
+    }
+
+    /** Captures border, gamerules and weather of every world; the returned runnable puts them back. */
+    private Runnable snapshotWorlds() {
+        List<Runnable> undo = new ArrayList<>();
+        for (World w : Bukkit.getWorlds()) {
+            WorldBorder b = w.getWorldBorder();
+            Location c = b.getCenter();
+            double size = b.getSize();
+            boolean storm = w.hasStorm(), thunder = w.isThundering();
+            Map<GameRule<?>, String> rules = new LinkedHashMap<>();
+            for (GameRule<?> r : Gr.all()) { String v = Gr.get(w, r); if (v != null && !v.isEmpty()) rules.put(r, v); }
+            undo.add(() -> {
+                b.setCenter(c); b.setSize(size);
+                rules.forEach((r, v) -> { if (!v.equals(Gr.get(w, r))) Gr.set(w, r, v); });
+                w.setStorm(storm); w.setThundering(thunder);
+            });
+        }
+        return () -> undo.forEach(Runnable::run);
+    }
+
+    private void bans(Runnable done) {
+        Feature f = hb.registry.get("banned_items");
+        boolean was = hb.settings.enabled(f);
+        String items = hb.settings.s(f, "items");
+        hb.settings.set(f, "items", "BEDROCK");
+        hb.settings.setEnabled(f, true); hb.modules.apply(f);
+        boolean banned = hb.bans.banned(Material.BEDROCK);
+        hb.settings.set(f, "items", items);
+        hb.settings.setEnabled(f, was); hb.modules.apply(f);
+        check("bans_union", banned && (was || !hb.bans.banned(Material.BEDROCK) || !items.contains("BEDROCK")), null);
+        done.run();
+    }
+
+    private void edits(Runnable done) {
+        World w = Bukkit.getWorlds().get(0);
+        int y = w.getMaxHeight() - 40, x0 = 30_000, z0 = 30_000;
+        for (int cx = (x0 - 21) >> 4; cx <= (x0 + 21) >> 4; cx++) for (int cz = (z0 - 21) >> 4; cz <= (z0 + 21) >> 4; cz++) w.addPluginChunkTicket(cx, cz, hb);
+        w.getChunkAtAsync(x0 >> 4, z0 >> 4).thenAccept(ch -> {
+            Shapes.Shape s = new Shapes.Sphere(x0, y, z0, 20, false);
+            hb.edits.resetStats();
+            EditQueue.ShapeJob job = new EditQueue.ShapeJob("SelfTest sphere", null, w, s, EditQueue.pattern("glass"));
+            hb.edits.submit(job, () -> {
+                boolean placed = w.getBlockAt(x0, y, z0).getType() == Material.GLASS && job.changed > 30000;
+                check("worldedit_sphere", placed, job.changed + " blocks");
+                hb.edits.submit(new EditQueue.UndoJob(null, job.undo), () -> {
+                    check("worldedit_undo", w.getBlockAt(x0, y, z0).getType().isAir(), null);
+                    w.removePluginChunkTickets(hb);
+                    check("worldedit_budget", hb.edits.ticksOverCap() <= Math.max(1, hb.edits.ticks() / 100) && hb.edits.maxTickMs() <= EditQueue.HARD_CAP_MS + 5,
+                        String.format(Locale.ROOT, "max %.2f ms/tick, %d of %d ticks over the %d ms cap (GC pauses count too)", hb.edits.maxTickMs(), hb.edits.ticksOverCap(), hb.edits.ticks(), EditQueue.HARD_CAP_MS));
+                    done.run();
+                });
+            });
+        });
+    }
+
+    private void schematic(Runnable done) {
+        Bukkit.getScheduler().runTaskAsynchronously(hb, () -> {
+            try {
+                long t = System.nanoTime();
+                Litematic l = EditMods.load(hb, "null_capital");
+                long ms = (System.nanoTime() - t) / 1_000_000;
+                Bukkit.getScheduler().runTask(hb, () -> {
+                    int[] unknown = {0};
+                    EditQueue.Clipboard c = EditMods.clipboard(l, unknown);
+                    check("schematic_null_capital", l.blocks() > 1000 && c.blocks() == l.blocks(),
+                        l.sizeX + "x" + l.sizeY + "x" + l.sizeZ + " blocks=" + l.blocks() + " palette=" + l.palette.size() + " unknown=" + unknown[0] + " parse=" + ms + "ms");
+                    done.run();
+                });
+            } catch (Exception e) {
+                Bukkit.getScheduler().runTask(hb, () -> { check("schematic_null_capital", false, e.toString()); done.run(); });
+            }
+        });
+    }
+
+    private void bots(Runnable done) {
+        World w = Bukkit.getWorlds().get(0);
+        Location at = w.getSpawnLocation().clone().add(6, 0, 6);
+        at.setY(w.getHighestBlockYAt(at) + 1);
+        List<Bot> spawned = new ArrayList<>();
+        // Bots are temporary (non-persistent): with nobody nearby their chunk would unload and take them with it.
+        for (int dx = -1; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
+        try {
+            for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER))
+                spawned.add(hb.bots.spawn(at.clone().add(spawned.size() * 2, 0, 0), a, Bot.Tier.HARD, "selftest-" + (spawned.size() % 2), null, "Test " + a.name()));
+        } catch (Exception e) { check("bots_spawn", false, e.toString()); }
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            long alive = spawned.stream().filter(b -> b.body.isValid()).count();
+            check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 5, alive + "/5 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
+            for (Bot b : spawned) hb.bots.remove(b);
+            w.removePluginChunkTickets(hb);
+            check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
+            done.run();
+        }, 60L);
+    }
+
+    private static boolean classExists(String n) { try { Class.forName(n); return true; } catch (ClassNotFoundException e) { return false; } }
+}

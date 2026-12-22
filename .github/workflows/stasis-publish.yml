@@ -1,0 +1,57 @@
+name: Publish StasisGame release
+on:
+  push:
+    paths: ['.github/workflows/stasis-publish.yml']
+  workflow_dispatch:
+    inputs:
+      blob:
+        description: Git blob SHA of the CI-tested bundle (STASIS_BUNDLE_BLOB notice)
+        required: true
+      commit:
+        description: Source commit the bundle was built and tested from
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BLOB: ${{ inputs.blob }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - name: Recover and verify the exact CI-tested bundle
+        run: |
+          gh api repos/$GH_REPO/git/blobs/$BLOB > /tmp/blob.json
+          python3 - <<'PY'
+          import base64,hashlib,json,os,pathlib,zipfile
+          blob=os.environ['BLOB'];commit=os.environ['COMMIT']
+          data=base64.b64decode(json.loads(pathlib.Path('/tmp/blob.json').read_text())['content'])
+          assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==blob
+          out=pathlib.Path('/tmp/stasis-release');out.mkdir()
+          bundle=out/'StasisGame-1.1.0-Paper-1.21.11.zip';bundle.write_bytes(data)
+          with zipfile.ZipFile(bundle) as z:
+              assert z.testzip() is None
+              for n in ['StasisGame-1.1.0.jar','verification.json','checks.txt']:(out/n).write_bytes(z.read(n))
+          report=json.loads((out/'verification.json').read_text())
+          assert report['source_commit']==commit, report['source_commit']
+          assert hashlib.sha256((out/'StasisGame-1.1.0.jar').read_bytes()).hexdigest()==report['plugin_sha256']
+          bools=[k for k,v in report.items() if isinstance(v,bool)]
+          assert bools and all(report[k] for k in bools), [k for k in bools if not report[k]]
+          (out/'checks.txt').unlink()
+          (out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in [bundle,out/'StasisGame-1.1.0.jar']))
+          print('checks passed:',len(bools))
+          PY
+      - name: Upload to release
+        run: |
+          tag=stasis-game-v1.1.0-paper-1.21.11
+          for attempt in 1 2 3 4; do
+            if { gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$COMMIT" --title "StasisGame v1.1.0 - Paper 1.21.11" --notes "See README in the repo (stasis-game/)."; } \
+               && for a in /tmp/stasis-release/*; do gh release upload "$tag" "$a" --clobber || exit 9; done; then break; fi
+            [ "$attempt" = 4 ] && exit 1
+            sleep $((attempt*10))
+          done
+          gh release view "$tag" --json url,assets --jq '.url, (.assets[]|.name+" "+(.size|tostring))'

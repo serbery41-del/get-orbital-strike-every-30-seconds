@@ -1,0 +1,531 @@
+package dev.arena.homebase.bots;
+
+import dev.arena.homebase.HomebasePlugin;
+import dev.arena.homebase.core.Ui;
+import io.papermc.paper.entity.LookAnchor;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import net.kyori.adventure.text.Component;
+import org.bukkit.*;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.*;
+import org.bukkit.event.*;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.*;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.*;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+/**
+ * Bot AI. All bots tick inside one task with a hard time budget (round-robin), so a big army degrades to slower
+ * reactions instead of lagging the server. Bots far from any player think 10x less often.
+ */
+public final class BotService implements Listener {
+    private final HomebasePlugin hb;
+    private final NamespacedKey key;
+    private final Map<UUID, Bot> bots = new LinkedHashMap<>();
+    private final List<Bot> order = new ArrayList<>();
+    private int cursor, counter;
+    private BukkitTask task;
+    private boolean listening;
+    private double lastTickMs;
+    public int maxBots = 40, budgetMs = 6;
+    /** Set by Kits › Bot kits: dresses new bots in a kit instead of the default gear. */
+    public java.util.function.BiConsumer<Bot.Arch, EntityEquipment> dresser;
+
+    public BotService(HomebasePlugin hb) { this.hb = hb; this.key = new NamespacedKey(hb, "bot"); }
+
+    public int count() { return bots.size(); }
+    public double lastTickMs() { return lastTickMs; }
+    public boolean isBot(Entity e) { return e != null && bots.containsKey(e.getUniqueId()); }
+    public Bot get(Entity e) { return e == null ? null : bots.get(e.getUniqueId()); }
+    public Collection<Bot> all() { return Collections.unmodifiableCollection(bots.values()); }
+
+    private static ItemStack item(Material m, Object... enchants) {
+        ItemStack i = new ItemStack(m);
+        for (int n = 0; n + 1 < enchants.length; n += 2) i.addUnsafeEnchantment((Enchantment) enchants[n], (Integer) enchants[n + 1]);
+        return i;
+    }
+    private static Material spear(Bot.Tier t) {
+        Material m = Material.matchMaterial(t == Bot.Tier.HARD ? "NETHERITE_SPEAR" : t == Bot.Tier.NORMAL ? "DIAMOND_SPEAR" : "IRON_SPEAR");
+        return m == null ? Material.TRIDENT : m;
+    }
+
+    public Bot spawn(Location at, Bot.Arch arch, Bot.Tier tier, String team, UUID owner, String name) {
+        if (bots.size() >= maxBots) throw new IllegalStateException("Bot limit reached (" + maxBots + "). Raise it in Combat › Practice bots.");
+        listen();
+        Mannequin m = at.getWorld().spawn(at, Mannequin.class, b -> {
+            b.setPersistent(false);
+            b.customName(Component.text(name, arch == Bot.Arch.NULL ? Ui.mode("unstable") : tier == Bot.Tier.HARD ? Ui.BAD : tier == Bot.Tier.NORMAL ? Ui.WARN : Ui.ON));
+            b.setCustomNameVisible(true);
+            b.setDescription(Component.text(arch.name().toLowerCase(Locale.ROOT) + " · " + tier.name().toLowerCase(Locale.ROOT) + (team != null ? " · " + team : ""), Ui.GREY));
+            b.getPersistentDataContainer().set(key, PersistentDataType.STRING, arch.name());
+            equip(b.getEquipment(), arch, tier);
+            if (dresser != null) { try { dresser.accept(arch, b.getEquipment()); } catch (Exception ex) { hb.getLogger().warning("Bot kit failed: " + ex); } }
+            double hp = switch (arch) { case SLAYER, NULL -> 60; case STACKED -> 24; case TRADER -> 40; default -> 20; };
+            var attr = b.getAttribute(Attribute.MAX_HEALTH);
+            if (attr != null) attr.setBaseValue(hp);
+            b.setHealth(hp);
+            if (arch == Bot.Arch.SLAYER || arch == Bot.Arch.NULL) b.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false));
+            if (arch == Bot.Arch.TRADER) b.setImmovable(true);
+        });
+        Bot bot = new Bot(m, arch, tier, team, owner);
+        bots.put(m.getUniqueId(), bot);
+        order.add(bot);
+        return bot;
+    }
+
+    /** Default gear for an archetype and tier (also used for VexBot bots, which are real players). */
+    public void equip(EntityEquipment eq, Bot.Arch arch, Bot.Tier t) {
+        boolean neth = t == Bot.Tier.HARD || arch == Bot.Arch.STACKED;
+        int prot = t == Bot.Tier.HARD ? 4 : t == Bot.Tier.NORMAL ? 2 : 0;
+        Material helm = neth ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET, chest = neth ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE,
+            legs = neth ? Material.NETHERITE_LEGGINGS : Material.DIAMOND_LEGGINGS, boots = neth ? Material.NETHERITE_BOOTS : Material.DIAMOND_BOOTS;
+        if (t == Bot.Tier.EASY && arch != Bot.Arch.STACKED) { helm = Material.IRON_HELMET; chest = Material.IRON_CHESTPLATE; legs = Material.IRON_LEGGINGS; boots = Material.IRON_BOOTS; }
+        if (arch == Bot.Arch.TRADER) { eq.setHelmet(item(Material.LEATHER_HELMET)); eq.setItemInMainHand(item(Material.EMERALD)); return; }
+        eq.setHelmet(prot > 0 ? item(helm, Enchantment.PROTECTION, prot) : item(helm));
+        eq.setChestplate(prot > 0 ? item(chest, Enchantment.PROTECTION, prot) : item(chest));
+        eq.setLeggings(prot > 0 ? item(legs, Enchantment.PROTECTION, prot) : item(legs));
+        eq.setBoots(prot > 0 ? item(boots, Enchantment.PROTECTION, prot) : item(boots));
+        Material sword = neth ? Material.NETHERITE_SWORD : t == Bot.Tier.EASY ? Material.IRON_SWORD : Material.DIAMOND_SWORD;
+        switch (arch) {
+            case ARCHER -> eq.setItemInMainHand(item(Material.BOW, Enchantment.POWER, t == Bot.Tier.HARD ? 4 : 2));
+            case MACE -> eq.setItemInMainHand(item(Material.MACE));
+            case SPEAR -> eq.setItemInMainHand(item(spear(t)));
+            default -> eq.setItemInMainHand(item(sword, Enchantment.SHARPNESS, t == Bot.Tier.HARD ? 5 : 2));
+        }
+        if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED)) eq.setItemInOffHand(item(Material.SHIELD));
+        else if (arch == Bot.Arch.STACKED) eq.setItemInOffHand(item(Material.TOTEM_OF_UNDYING));
+    }
+
+    private void listen() {
+        if (listening) return;
+        Bukkit.getPluginManager().registerEvents(this, hb);
+        task = Bukkit.getScheduler().runTaskTimer(hb, this::tick, 1L, 1L);
+        listening = true;
+    }
+
+    public void remove(Bot b) {
+        bots.remove(b.body.getUniqueId());
+        order.remove(b);
+        if (b.body.isValid()) b.body.remove();
+    }
+
+    public int removeAll() {
+        int n = bots.size();
+        for (Bot b : new ArrayList<>(bots.values())) remove(b);
+        return n;
+    }
+
+    // ---------------- tick ----------------
+
+    private void tick() {
+        long start = System.nanoTime(), budget = budgetMs * 1_000_000L;
+        counter++;
+        int n = order.size();
+        for (int done = 0; done < n && !order.isEmpty(); done++) {
+            if (System.nanoTime() - start > budget) break;
+            if (cursor >= order.size()) cursor = 0;
+            Bot b = order.get(cursor++);
+            if (!b.body.isValid() || b.body.isDead() || (b.expiresAt > 0 && System.currentTimeMillis() > b.expiresAt)) { remove(b); cursor = Math.max(0, cursor - 1); continue; }
+            try { think(b); } catch (Exception e) { hb.getLogger().warning("Bot AI error: " + e); remove(b); }
+        }
+        lastTickMs = (System.nanoTime() - start) / 1e6;
+    }
+
+    private boolean nearPlayer(Bot b) {
+        for (Player p : b.body.getWorld().getPlayers()) if (p.getLocation().distanceSquared(b.body.getLocation()) < 64 * 64) return true;
+        return false;
+    }
+
+    private boolean enemy(Bot b, LivingEntity e) {
+        if (e == null || !e.isValid() || e.isDead() || e.equals(b.body) || !e.getWorld().equals(b.body.getWorld())) return false;
+        if (e instanceof Player p) {
+            if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return false;
+            if (p.getUniqueId().equals(b.owner)) return false;
+            return true;
+        }
+        Bot o = get(e);
+        if (o != null) return b.team != null && o.team != null && !b.team.equals(o.team) && o.arch != Bot.Arch.TRADER;
+        return false;
+    }
+
+    private LivingEntity findTarget(Bot b) {
+        LivingEntity best = null;
+        double bestD = 32 * 32;
+        for (Entity e : b.body.getNearbyEntities(32, 16, 32)) {
+            if (!(e instanceof LivingEntity le) || !enemy(b, le)) continue;
+            double d = le.getLocation().distanceSquared(b.body.getLocation());
+            if (d < bestD) { bestD = d; best = le; }
+        }
+        return best;
+    }
+
+    private void think(Bot b) {
+        b.age++;
+        if (b.attackCd > 0) b.attackCd--;
+        if (b.abilityCd > 0) b.abilityCd--;
+        if (b.blockTicks > 0 && --b.blockTicks == 0) b.body.clearActiveItem();
+        if (b.shieldOff > 0) b.shieldOff--;
+        if (b.gappleCd > 0) b.gappleCd--;
+        if (b.critWindow > 0) b.critWindow--;
+        Mannequin m = b.body;
+        if (b.arch == Bot.Arch.TRADER) {
+            if (b.age % 20 == 0) { Player p = nearestPlayer(m, 8); if (p != null) m.lookAt(p.getEyeLocation().getX(), p.getEyeLocation().getY(), p.getEyeLocation().getZ(), LookAnchor.EYES); }
+            return;
+        }
+        boolean active = b.target != null || b.walkTo != null || b.follow;
+        if (!active && !nearPlayer(b) && counter % 10 != 0) return;
+        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
+
+        if (b.walkTo != null && b.target == null) {
+            Vector to = b.walkTo.toVector().subtract(m.getLocation().toVector());
+            if (!b.walkTo.getWorld().equals(m.getWorld()) || horizontal(to) < 1.2) { b.walkTo = null; return; }
+            face(m, b.walkTo.clone().add(0, 1.6, 0));
+            move(b, to, b.tier.speed * 0.8);
+            return;
+        }
+        if (b.target == null) {
+            Player owner = b.owner == null ? null : Bukkit.getPlayer(b.owner);
+            if (b.follow && owner != null && owner.getWorld().equals(m.getWorld())) {
+                Vector to = owner.getLocation().toVector().subtract(m.getLocation().toVector());
+                if (horizontal(to) > 40) m.teleport(owner.getLocation());
+                else if (horizontal(to) > 3.5) { face(m, owner.getEyeLocation()); move(b, to, b.tier.speed); }
+            }
+            return;
+        }
+        LivingEntity t = b.target;
+        face(m, t.getEyeLocation());
+        Vector to = t.getLocation().toVector().subtract(m.getLocation().toVector());
+        double dist = to.length();
+        if (b.arch == Bot.Arch.STACKED && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
+        switch (b.arch) {
+            case ARCHER -> archer(b, t, to, dist);
+            case MACE -> mace(b, t, to, dist);
+            case SPEAR -> spear(b, t, to, dist);
+            case SLAYER, NULL -> slayer(b, t, to, dist);
+            default -> melee(b, t, to, dist, 3.0);
+        }
+    }
+
+    private LivingEntity findTargetWithin(Bot b, double r) {
+        LivingEntity t = findTarget(b);
+        return t != null && t.getLocation().distance(b.body.getLocation()) <= r ? t : null;
+    }
+
+    private static Player nearestPlayer(Entity e, double r) {
+        Player best = null;
+        double bd = r * r;
+        for (Player p : e.getWorld().getPlayers()) { double d = p.getLocation().distanceSquared(e.getLocation()); if (d < bd) { bd = d; best = p; } }
+        return best;
+    }
+
+    private static double horizontal(Vector v) { return Math.sqrt(v.getX() * v.getX() + v.getZ() * v.getZ()); }
+    private static void face(Mannequin m, Location eye) { m.lookAt(eye.getX(), eye.getY(), eye.getZ(), LookAnchor.EYES); }
+
+    /** Walk/sprint along dir (horizontal), auto-jumping 1-block steps; hard bots strafe when close. */
+    private void move(Bot b, Vector dir, double speed) {
+        Mannequin m = b.body;
+        Vector d = dir.clone().setY(0);
+        if (d.lengthSquared() < 1e-4) return;
+        d.normalize();
+        Vector v = m.getVelocity();
+        v.setX(d.getX() * speed);
+        v.setZ(d.getZ() * speed);
+        if (m.isOnGround()) {
+            Block ahead = m.getLocation().add(d.getX() * 0.9, 0.1, d.getZ() * 0.9).getBlock();
+            if (ahead.getType().isSolid() && !ahead.getRelative(0, 1, 0).getType().isSolid() && !m.getLocation().getBlock().getRelative(0, 2, 0).getType().isSolid()) v.setY(0.42);
+        }
+        m.setVelocity(v);
+    }
+
+    private void strafe(Bot b, Vector to, double speed) {
+        if (--b.strafeTimer <= 0) { b.strafeDir = -b.strafeDir; b.strafeTimer = 12 + ThreadLocalRandom.current().nextInt(20); }
+        Vector side = new Vector(-to.getZ(), 0, to.getX());
+        if (side.lengthSquared() < 1e-4) return;
+        side.normalize().multiply(b.strafeDir);
+        Vector fwd = to.clone().setY(0).normalize().multiply(0.35);
+        move(b, side.add(fwd), speed * 0.85);
+    }
+
+    private double weapon(Bot b) {
+        Material m = b.body.getEquipment().getItemInMainHand().getType();
+        return switch (m) {
+            case NETHERITE_SWORD -> 8 + 3; case DIAMOND_SWORD -> 7 + 1.5; case IRON_SWORD -> 6; case MACE -> 6; case BOW -> 2;
+            default -> m.name().endsWith("_SPEAR") || m == Material.TRIDENT ? 6 : 4;
+        };
+    }
+
+    private void hit(Bot b, LivingEntity t, double damage, boolean crit) {
+        Mannequin m = b.body;
+        m.swingMainHand();
+        t.damage(damage * (crit ? 1.5 : 1.0) * b.tier.damage, m);
+        if (crit) m.getWorld().spawnParticle(Particle.CRIT, t.getLocation().add(0, 1, 0), 12, 0.3, 0.4, 0.3, 0.1);
+        if (b.arch == Bot.Arch.NULL) { t.addPotionEffect(new PotionEffect(PotionEffectType.WITHER, 40, 0)); t.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 20, 0)); }
+        b.attackCd = b.tier.attackCd;
+    }
+
+    /** Sword fighting. Hard bots jump-crit and strafe. */
+    private void melee(Bot b, LivingEntity t, Vector to, double dist, double reach) {
+        Mannequin m = b.body;
+        boolean hard = b.tier == Bot.Tier.HARD;
+        if (dist > reach - 0.4) move(b, to, b.tier.speed);
+        else if (hard) strafe(b, to, b.tier.speed);
+        if (dist <= reach && b.attackCd <= 0 && m.hasLineOfSight(t)) {
+            boolean falling = !m.isOnGround() && m.getVelocity().getY() < -0.05;
+            boolean crit = falling || b.critWindow > 0;
+            if (hard && !crit && m.isOnGround() && b.critWait < 10) {
+                if (b.critWait == 0) { Vector v = m.getVelocity(); v.setY(0.42); m.setVelocity(v); }
+                b.critWait++;
+                return;
+            }
+            b.critWait = 0;
+            hit(b, t, weapon(b), crit && b.tier != Bot.Tier.EASY);
+        }
+    }
+
+    private void archer(Bot b, LivingEntity t, Vector to, double dist) {
+        Mannequin m = b.body;
+        if (b.tier == Bot.Tier.HARD && dist < 3) { melee(b, t, to, dist, 3.0); return; }
+        if (dist < 7) move(b, to.clone().multiply(-1), b.tier.speed);
+        else if (dist > 15) move(b, to, b.tier.speed);
+        else if (b.tier != Bot.Tier.EASY) strafe(b, to, b.tier.speed * 0.7);
+        if (b.abilityCd > 0 || !m.hasLineOfSight(t) || dist > 24) return;
+        if (b.drawTicks == 0) { m.startUsingItem(EquipmentSlot.HAND); b.drawTicks = 1; return; }
+        if (++b.drawTicks < 18) return;
+        b.drawTicks = 0;
+        m.clearActiveItem();
+        double speed = b.tier == Bot.Tier.HARD ? 3.0 : 2.6;
+        Location eye = m.getEyeLocation();
+        double flight = dist / speed;
+        Vector aim = t.getLocation().add(0, t.getHeight() * 0.6, 0).toVector().add(t.getVelocity().clone().multiply(flight)).subtract(eye.toVector());
+        Vector v = aim.normalize().multiply(speed);
+        v.setY(v.getY() + 0.025 * flight);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        v.add(new Vector(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).multiply(b.tier.aimError * speed));
+        Arrow a = m.launchProjectile(Arrow.class, v);
+        a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+        a.setDamage(2.0 * b.tier.damage);
+        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 1f);
+        b.abilityCd = b.tier == Bot.Tier.HARD ? 14 : b.tier == Bot.Tier.NORMAL ? 22 : 34;
+    }
+
+    /** Wind-burst jump, then a smash that scales with fall distance like a real mace. */
+    private void mace(Bot b, LivingEntity t, Vector to, double dist) {
+        Mannequin m = b.body;
+        if (b.smashing) {
+            move(b, to, b.tier.speed * 1.2);
+            if (!m.isOnGround() && m.getVelocity().getY() < 0 && dist <= 2.8) {
+                float fall = m.getFallDistance();
+                double bonus = Math.min(fall, 3) * 4 + Math.max(0, Math.min(fall - 3, 5)) * 2 + Math.max(0, fall - 8);
+                hit(b, t, 6 + bonus, false);
+                m.getWorld().spawnParticle(Particle.EXPLOSION, t.getLocation(), 1);
+                m.getWorld().playSound(t.getLocation(), Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1f, 1f);
+                m.setFallDistance(0);
+                b.smashing = false;
+            } else if (m.isOnGround() && m.getVelocity().getY() <= 0 && b.abilityCd < 50) b.smashing = false;
+            return;
+        }
+        if (m.isOnGround() && dist >= 3 && dist <= 9 && b.abilityCd <= 0 && m.hasLineOfSight(t)) {
+            Vector v = to.clone().setY(0).normalize().multiply(0.45);
+            v.setY(1.15);
+            m.setVelocity(v);
+            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f);
+            m.getWorld().spawnParticle(Particle.GUST_EMITTER_SMALL, m.getLocation(), 1);
+            b.smashing = true;
+            b.abilityCd = b.tier == Bot.Tier.HARD ? 50 : b.tier == Bot.Tier.NORMAL ? 70 : 100;
+            return;
+        }
+        melee(b, t, to, dist, 3.0);
+    }
+
+    /** Spear lunge: a fast dash with longer reach; damage grows with speed. */
+    private void spear(Bot b, LivingEntity t, Vector to, double dist) {
+        Mannequin m = b.body;
+        if (b.lunge > 0) {
+            b.lunge--;
+            if (!b.lungeHit && dist <= 4.5) {
+                double speed = horizontal(m.getVelocity());
+                hit(b, t, 4 + speed * 6, false);
+                b.lungeHit = true;
+            }
+            return;
+        }
+        if (m.isOnGround() && dist >= 3 && dist <= 7 && b.abilityCd <= 0 && m.hasLineOfSight(t)) {
+            Vector v = to.clone().setY(0).normalize().multiply(1.1);
+            v.setY(0.15);
+            m.setVelocity(v);
+            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1f, 0.7f);
+            b.lunge = 8; b.lungeHit = false;
+            b.abilityCd = b.tier == Bot.Tier.HARD ? 40 : b.tier == Bot.Tier.NORMAL ? 60 : 90;
+            return;
+        }
+        melee(b, t, to, dist, 4.0);
+    }
+
+    /** Slayer / Null: semi-invisible, blinks behind the target and crits. */
+    private void slayer(Bot b, LivingEntity t, Vector to, double dist) {
+        Mannequin m = b.body;
+        if (b.abilityCd <= 0 && dist > 3 && dist < 20) {
+            Vector back = t.getLocation().getDirection().setY(0);
+            if (back.lengthSquared() < 1e-4) back = to.clone().setY(0);
+            Location behind = t.getLocation().subtract(back.normalize().multiply(2));
+            if (!behind.getBlock().getType().isSolid() && !behind.clone().add(0, 1, 0).getBlock().getType().isSolid()) {
+                m.getWorld().spawnParticle(Particle.PORTAL, m.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.5);
+                m.teleport(behind);
+                m.getWorld().playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, b.arch == Bot.Arch.NULL ? 0.5f : 1f);
+                b.critWindow = 12;
+                b.attackCd = Math.min(b.attackCd, 3);
+            }
+            b.abilityCd = b.tier == Bot.Tier.HARD ? 60 : b.tier == Bot.Tier.NORMAL ? 90 : 140;
+        }
+        melee(b, t, to, dist, 3.0);
+    }
+
+    private void gapple(Bot b) {
+        Mannequin m = b.body;
+        m.setHealth(Math.min(m.getHealth() + 4, m.getAttribute(Attribute.MAX_HEALTH).getValue()));
+        m.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
+        m.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
+        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_GENERIC_EAT, 1f, 1f);
+        b.gappleCd = b.tier == Bot.Tier.HARD ? 200 : 400;
+    }
+
+    // ---------------- events ----------------
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void damaged(EntityDamageByEntityEvent e) {
+        Bot b = get(e.getEntity());
+        if (b != null) {
+            Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
+            if (b.blocking() && src instanceof LivingEntity le) {
+                Vector facing = b.body.getLocation().getDirection().setY(0);
+                Vector toAttacker = le.getLocation().toVector().subtract(b.body.getLocation().toVector()).setY(0);
+                if (facing.lengthSquared() > 0 && toAttacker.lengthSquared() > 0 && facing.normalize().dot(toAttacker.normalize()) > 0.3) {
+                    e.setCancelled(true);
+                    if (le instanceof Player pl && pl.getInventory().getItemInMainHand().getType().name().endsWith("_AXE")) {
+                        b.shieldOff = 100; b.blockTicks = 0; b.body.clearActiveItem();
+                        b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_SHIELD_BREAK, 1f, 1f);
+                    } else b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);
+                    return;
+                }
+            }
+            if (src instanceof LivingEntity le && enemy(b, le)) b.target = le;
+            if (b.arch == Bot.Arch.TRADER) e.setCancelled(true);
+        }
+        // Defend owners: their bots go after whoever hit them.
+        if (e.getEntity() instanceof Player owner) {
+            Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
+            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null && enemy(o, le)) o.target = le;
+        }
+        // Guards join in when their owner attacks something.
+        Entity hitter = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
+        if (hitter instanceof Player owner && e.getEntity() instanceof LivingEntity victim)
+            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner) && enemy(o, victim)) o.target = victim;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void anyDamage(EntityDamageEvent e) {
+        Bot b = get(e.getEntity());
+        if (b == null) return;
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL) { e.setCancelled(true); return; }
+        if (b.totems > 0 && e.getFinalDamage() >= b.body.getHealth() + b.body.getAbsorptionAmount()) {
+            e.setCancelled(true);
+            b.totems--;
+            b.body.setHealth(1);
+            b.body.playEffect(EntityEffect.PROTECTED_FROM_DEATH);
+            b.body.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 900, 1));
+            b.body.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 100, 1));
+            b.body.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 800, 0));
+            b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 1f);
+        }
+    }
+
+    /** Hard bots (and some normal ones) raise their shield when a nearby enemy swings at them. */
+    @EventHandler
+    public void swing(PlayerAnimationEvent e) {
+        Player p = e.getPlayer();
+        for (Entity n : p.getNearbyEntities(5, 3, 5)) {
+            Bot b = get(n);
+            if (b == null || !b.hasShield() || b.shieldOff > 0 || b.blockTicks > 0 || !enemy(b, p)) continue;
+            if (b.tier == Bot.Tier.NORMAL && ThreadLocalRandom.current().nextDouble() > 0.4) continue;
+            Vector look = p.getLocation().getDirection();
+            Vector toBot = b.body.getLocation().toVector().subtract(p.getLocation().toVector()).normalize();
+            if (look.dot(toBot) < 0.7) continue;
+            b.target = p;
+            face(b.body, p.getEyeLocation());
+            b.body.startUsingItem(EquipmentSlot.OFF_HAND);
+            b.blockTicks = 10;
+        }
+    }
+
+    /** Hard bots chase pearls: they follow the thrower to where the pearl landed after its flight time. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void pearl(PlayerTeleportEvent e) {
+        if (e.getCause() != PlayerTeleportEvent.TeleportCause.ENDER_PEARL || e.getTo() == null) return;
+        Location land = e.getTo().clone();
+        for (Bot b : bots.values()) {
+            if (b.tier != Bot.Tier.HARD || !e.getPlayer().equals(b.target) || !b.body.getWorld().equals(land.getWorld())) continue;
+            double d = b.body.getLocation().distance(land);
+            if (d < 8 || d > 60) continue;
+            b.body.swingMainHand();
+            b.body.getWorld().playSound(b.body.getLocation(), Sound.ENTITY_ENDER_PEARL_THROW, 1f, 1f);
+            Location from = b.body.getLocation();
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                if (!b.body.isValid()) return;
+                Location to = land.clone().add(ThreadLocalRandom.current().nextDouble(-1.5, 1.5), 0, ThreadLocalRandom.current().nextDouble(-1.5, 1.5));
+                if (to.getBlock().getType().isSolid()) to = land.clone();
+                b.body.getWorld().spawnParticle(Particle.PORTAL, from, 20);
+                b.body.teleport(to);
+                b.body.getWorld().playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1.2f);
+            }, Math.max(8, (long) (d / 1.5)));
+        }
+    }
+
+    @EventHandler
+    public void death(EntityDeathEvent e) {
+        Bot b = get(e.getEntity());
+        if (b == null) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        bots.remove(b.body.getUniqueId());
+        order.remove(b);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void trade(PlayerInteractEntityEvent e) {
+        Bot b = get(e.getRightClicked());
+        if (b == null || b.arch != Bot.Arch.TRADER) return;
+        e.setCancelled(true);
+        Merchant merchant = Bukkit.createMerchant(Component.text("Unstable Trader", Ui.mode("unstable")));
+        List<MerchantRecipe> list = new ArrayList<>();
+        list.add(recipe(new ItemStack(Material.ENDER_PEARL, 4), new ItemStack(Material.EMERALD, 8)));
+        list.add(recipe(new ItemStack(Material.WIND_CHARGE, 16), new ItemStack(Material.EMERALD, 6)));
+        list.add(recipe(new ItemStack(Material.TOTEM_OF_UNDYING), new ItemStack(Material.EMERALD, 24)));
+        list.add(recipe(new ItemStack(Material.NETHERITE_SCRAP), new ItemStack(Material.DIAMOND, 6)));
+        list.add(recipe(new ItemStack(Material.CRYING_OBSIDIAN, 8), new ItemStack(Material.EMERALD, 4)));
+        for (Map.Entry<String, java.util.function.Supplier<ItemStack>> g : hb.givers.entrySet())
+            if (g.getKey().startsWith("unstable_strike")) list.add(recipe(g.getValue().get(), new ItemStack(Material.NETHER_STAR), new ItemStack(Material.EMERALD_BLOCK, 16)));
+        list.removeIf(r -> hb.bans.banned(r.getResult().getType()));
+        merchant.setRecipes(list);
+        e.getPlayer().openMerchant(merchant, true);
+    }
+
+    private static MerchantRecipe recipe(ItemStack result, ItemStack... cost) {
+        MerchantRecipe r = new MerchantRecipe(result, 9999);
+        for (ItemStack c : cost) r.addIngredient(c);
+        return r;
+    }
+
+    public void shutdown() {
+        removeAll();
+        if (task != null) task.cancel();
+        HandlerList.unregisterAll(this);
+        listening = false;
+    }
+}

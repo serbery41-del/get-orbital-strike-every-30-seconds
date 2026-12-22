@@ -3,3 +3,5 @@ node_modules/
 data/*.sqlite*
 *.tsbuildinfo
 .env*
+
+dist/
