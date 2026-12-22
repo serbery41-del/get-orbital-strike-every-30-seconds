@@ -18,14 +18,24 @@ jobs:
       run:
         working-directory: meteor-client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v4
       - name: Build Meteor Client
-        run: ./gradlew build --no-daemon -Pcommit=${{ github.sha }} -Pbuild_number=local
+        run: |
+          set -o pipefail
+          ./gradlew build --no-daemon -Pcommit=${{ github.sha }} -Pbuild_number=local 2>&1 | tee /tmp/build.log
+      - name: Report failure summary
+        if: failure()
+        run: |
+          grep -nE "error:|ERROR|FAILURE:|What went wrong|Caused by:|Execution failed|Could not|symbol:|location:|incompatible|cannot find" -A2 /tmp/build.log | head -80 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
       - uses: actions/upload-artifact@v4
         if: success()
         with:
