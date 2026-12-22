@@ -1,0 +1,22 @@
+{
+  "required": false,
+  "package": "meteordevelopment.meteorclient.mixin.sodium",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "meteordevelopment.meteorclient.MixinPlugin",
+  "client": [
+    "AbstractBlockRenderContextMixin",
+    "SodiumBlockRendererMixin",
+    "SodiumChunkBuilderMeshingTaskMixin",
+    "SodiumDefaultFluidRendererMixin",
+    "SodiumFluidRendererImplDefaultRenderContextMixin",
+    "SodiumFluidRendererImplMixin",
+    "SodiumLightDataAccessMixin",
+    "SodiumWorldRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  }
+}
