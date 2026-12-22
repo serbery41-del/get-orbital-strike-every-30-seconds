@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "homebase",
+  "version": "${version}",
+  "name": "Homebase",
+  "description": "Server-side bot armies, orbital cannons, NULL and map packs. Players need no client mod.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.arena.homebase.fabric.HomebaseFabric"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "fabric-api": "*",
+    "minecraft": "1.21.11",
+    "java": ">=21"
+  }
+}

@@ -1,0 +1,405 @@
+package dev.arena.homebase.fabric;
+
+import dev.arena.homebase.bots.Names;
+import dev.arena.homebase.common.ArmyType;
+import dev.arena.homebase.common.Grid;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimMaterial;
+import net.minecraft.world.item.equipment.trim.TrimMaterials;
+import net.minecraft.world.item.equipment.trim.TrimPatterns;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Bots are vanilla Mannequins (player-shaped, no client mod needed) driven by a small brain. Think time is capped
+ * per tick, target searches use a grid, and bots far from players and fights mostly sleep.
+ */
+final class Bots {
+    static final String TAG = "homebase_bot";
+    static final int MAX = 500, BUDGET_MS = 6;
+
+    static final class Bot {
+        final LivingEntity body;
+        final String arch, team;
+        final boolean hard;
+        final UUID owner;
+        LivingEntity target;
+        boolean follow, guard;
+        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1;
+        Bot(LivingEntity body, String arch, String team, boolean hard, UUID owner) {
+            this.body = body; this.arch = arch; this.team = team; this.hard = hard; this.owner = owner;
+            totems = arch.equals("STACKED") ? (hard ? 3 : 2) : arch.equals("CLOWN") ? 1 : 0;
+        }
+    }
+
+    private final Map<UUID, Bot> bots = new HashMap<>();
+    private final List<Bot> order = new ArrayList<>();
+    private final Map<ServerLevel, Map<String, Grid<Bot>>> grids = new HashMap<>();
+    private int cursor, counter, gridAge = -100;
+    private double totalMs;
+    private long ticks;
+
+    int count() { return bots.size(); }
+    boolean isBot(Entity e) { return e != null && bots.containsKey(e.getUUID()); }
+    Collection<Bot> all() { return order; }
+    double averageTickMs() { return ticks == 0 ? 0 : totalMs / ticks; }
+    void resetStats() { ticks = 0; totalMs = 0; }
+
+    int removeAll() {
+        int n = order.size();
+        for (Bot b : order) b.body.discard();
+        order.clear();
+        bots.clear();
+        grids.clear();
+        return n;
+    }
+
+    void remove(Bot b) {
+        bots.remove(b.body.getUUID());
+        order.remove(b);
+        b.body.discard();
+    }
+
+    static Vec3 front(Vec3 from, float yaw, double dist) {
+        double r = Math.toRadians(yaw);
+        return from.add(-Math.sin(r) * dist, 0, Math.cos(r) * dist);
+    }
+
+    /** A free two-block space near the wanted height. */
+    static double standY(ServerLevel level, double x, double y, double z) {
+        int base = (int) Math.floor(y);
+        for (int d : new int[]{0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6}) {
+            BlockPos feet = BlockPos.containing(x, base + d, z);
+            if (solid(level, feet.below()) && !solid(level, feet) && !solid(level, feet.above())) return base + d;
+        }
+        return y;
+    }
+
+    private static boolean solid(ServerLevel level, BlockPos p) { return level.getBlockState(p).blocksMotion(); }
+
+    Bot spawn(ServerLevel level, Vec3 at, float yaw, String arch, boolean hard, String team, UUID owner, String name) {
+        if (bots.size() >= MAX) return null;
+        Entity raw = EntityType.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
+        if (!(raw instanceof LivingEntity body)) return null;
+        body.snapTo(at.x, at.y, at.z, yaw, 0);
+        body.addTag(TAG);
+        body.setCustomName(Component.literal(name).withStyle(arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
+        body.setCustomNameVisible(true);
+        equip(level, body, arch, hard);
+        double hp = switch (arch) { case "SLAYER", "NULL" -> 60; case "STACKED", "CLOWN" -> 24; default -> 20; };
+        AttributeInstance max = body.getAttribute(Attributes.MAX_HEALTH);
+        if (max != null) max.setBaseValue(hp);
+        body.setHealth((float) hp);
+        if (arch.equals("SLAYER") || arch.equals("NULL"))
+            body.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+        Bot bot = new Bot(body, arch, team, hard, owner);
+        bot.age = ThreadLocalRandom.current().nextInt(10);
+        bots.put(body.getUUID(), bot);
+        order.add(bot);
+        if (!level.addFreshEntity(body)) { remove(bot); return null; }
+        return bot;
+    }
+
+    private static ItemStack enchanted(ServerLevel level, Item item, ResourceKey<Enchantment> ench, int power) {
+        ItemStack s = new ItemStack(item);
+        if (power > 0) s.enchant(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(ench), power);
+        return s;
+    }
+
+    private static Item item(String id) { return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)); }
+
+    private static void equip(ServerLevel level, LivingEntity body, String arch, boolean hard) {
+        boolean neth = hard || arch.equals("STACKED") || arch.equals("CLOWN");
+        int prot = hard ? 4 : 2;
+        body.setItemSlot(EquipmentSlot.HEAD, enchanted(level, neth ? Items.NETHERITE_HELMET : Items.DIAMOND_HELMET, Enchantments.PROTECTION, prot));
+        body.setItemSlot(EquipmentSlot.CHEST, enchanted(level, neth ? Items.NETHERITE_CHESTPLATE : Items.DIAMOND_CHESTPLATE, Enchantments.PROTECTION, prot));
+        body.setItemSlot(EquipmentSlot.LEGS, enchanted(level, neth ? Items.NETHERITE_LEGGINGS : Items.DIAMOND_LEGGINGS, Enchantments.PROTECTION, prot));
+        body.setItemSlot(EquipmentSlot.FEET, enchanted(level, neth ? Items.NETHERITE_BOOTS : Items.DIAMOND_BOOTS, Enchantments.PROTECTION, prot));
+        body.setItemSlot(EquipmentSlot.MAINHAND, switch (arch) {
+            case "ARCHER" -> enchanted(level, Items.BOW, Enchantments.POWER, hard ? 4 : 2);
+            case "MACE" -> new ItemStack(Items.MACE);
+            case "SPEAR" -> new ItemStack(item(hard ? "netherite_spear" : "diamond_spear"));
+            default -> enchanted(level, neth ? Items.NETHERITE_SWORD : Items.DIAMOND_SWORD, Enchantments.SHARPNESS, hard ? 5 : 2);
+        });
+        if (arch.equals("STACKED") || arch.equals("CLOWN")) body.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+    }
+
+    private static void trim(ServerLevel level, LivingEntity body, String material) {
+        ResourceKey<TrimMaterial> key = switch (material) {
+            case "gold" -> TrimMaterials.GOLD;
+            case "amethyst" -> TrimMaterials.AMETHYST;
+            case "emerald" -> TrimMaterials.EMERALD;
+            case "copper" -> TrimMaterials.COPPER;
+            case "iron" -> TrimMaterials.IRON;
+            default -> TrimMaterials.REDSTONE;
+        };
+        ArmorTrim armorTrim = new ArmorTrim(level.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(key),
+            level.registryAccess().lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(TrimPatterns.SILENCE));
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET})
+            body.getItemBySlot(slot).set(DataComponents.TRIM, armorTrim);
+    }
+
+    /** Raises an army in ranks behind base, eight bots per tick. Returns how many will spawn. */
+    int raise(ServerLevel level, Vec3 base, float yaw, ArmyType type, int want, boolean hard, String team, UUID owner) {
+        int n = Math.max(0, Math.min(want, MAX - bots.size()));
+        double r = Math.toRadians(yaw);
+        Vec3 dir = new Vec3(-Math.sin(r), 0, Math.cos(r)), side = new Vec3(-dir.z, 0, dir.x);
+        for (int k = 0; k < n; k++) {
+            int idx = k;
+            double[] slot = ArmyType.slot(k, n);
+            Vec3 at = base.add(side.scale(slot[0])).add(dir.scale(slot[1]));
+            HomebaseFabric.SCHEDULER.later(1 + k / 8, () -> {
+                String arch = type.arch(idx);
+                String name = arch.equals("NULL") ? Names.nullName()
+                    : idx == 0 && arch.equals("CLOWN") ? Names.clownCommander()
+                    : idx == 0 && type.commanderTrim() != null ? type.label() + " Commander"
+                    : type.label().replace(" Army", "") + " #" + (idx + 1);
+                Bot b = spawn(level, new Vec3(at.x, standY(level, at.x, base.y, at.z), at.z), yaw, arch, hard, team, owner, name);
+                String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
+                if (b != null && material != null) trim(level, b.body, material);
+            });
+        }
+        return n;
+    }
+
+    /** Two armies facing each other 14 blocks ahead; neither attacks the owner unprovoked. */
+    int war(ServerLevel level, Vec3 from, float yaw, ArmyType a, ArmyType b, int each, boolean hard, UUID owner) {
+        Vec3 mid = front(from, yaw, 14);
+        int n = raise(level, front(mid, yaw + 90, 8), yaw + 90, a, each, hard, a.id() + "-red", owner);
+        int m = raise(level, front(mid, yaw - 90, 8), yaw - 90, b, Math.min(each, MAX - bots.size() - n), hard, b.id() + "-blue", owner);
+        return n + m;
+    }
+
+    // ---------------- tick ----------------
+
+    void tick(MinecraftServer server) {
+        long start = System.nanoTime(), budget = BUDGET_MS * 1_000_000L;
+        counter++;
+        int n = order.size();
+        for (int done = 0; done < n && !order.isEmpty(); done++) {
+            if (System.nanoTime() - start > budget) break;
+            if (cursor >= order.size()) cursor = 0;
+            Bot b = order.get(cursor++);
+            if (b.body.isRemoved() || !b.body.isAlive()) {
+                bots.remove(b.body.getUUID());
+                order.remove(--cursor);
+                continue;
+            }
+            think(server, b, (ServerLevel) b.body.level());
+        }
+        totalMs += (System.nanoTime() - start) / 1e6;
+        ticks++;
+    }
+
+    private boolean enemy(Bot b, LivingEntity e) {
+        if (e == null || e.isRemoved() || !e.isAlive() || e == b.body || e.level() != b.body.level()) return false;
+        if (e instanceof ServerPlayer p) return !p.isCreative() && !p.isSpectator() && !p.getUUID().equals(b.owner);
+        Bot o = bots.get(e.getUUID());
+        return o != null && !o.team.equals(b.team);
+    }
+
+    private LivingEntity findTarget(Bot b, ServerLevel level) {
+        LivingEntity best = null;
+        double bestD = 32 * 32;
+        for (ServerPlayer p : level.players()) {
+            double d = p.distanceToSqr(b.body);
+            if (d < bestD && enemy(b, p)) { bestD = d; best = p; }
+        }
+        if (counter - gridAge >= 10) {
+            gridAge = counter;
+            grids.clear();
+            for (Bot o : order) grids.computeIfAbsent((ServerLevel) o.body.level(), l -> new HashMap<>())
+                .computeIfAbsent(o.team, t -> new Grid<>()).add(o.body.getX(), o.body.getY(), o.body.getZ(), o);
+        }
+        for (Map.Entry<String, Grid<Bot>> team : grids.getOrDefault(level, Map.of()).entrySet()) {
+            if (team.getKey().equals(b.team)) continue;
+            Bot o = team.getValue().nearest(b.body.getX(), b.body.getY(), b.body.getZ(), Math.sqrt(bestD), x -> enemy(b, x.body));
+            if (o != null && o.body.distanceToSqr(b.body) < bestD) { bestD = o.body.distanceToSqr(b.body); best = o.body; }
+        }
+        return best;
+    }
+
+    private void think(MinecraftServer server, Bot b, ServerLevel level) {
+        b.age++;
+        if (b.attackCd > 0) b.attackCd--;
+        if (b.abilityCd > 0) b.abilityCd--;
+        LivingEntity me = b.body;
+        if (b.target == null && !b.follow && (counter + me.getId()) % 10 != 0 && level.players().stream().noneMatch(p -> p.distanceToSqr(me) < 64 * 64)) return;
+        if (b.age % 10 == 0 && !b.guard && !enemy(b, b.target)) b.target = findTarget(b, level);
+        if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
+        if (b.target == null) {
+            if (b.follow && b.owner != null) {
+                ServerPlayer owner = server.getPlayerList().getPlayer(b.owner);
+                if (owner != null && owner.level() == level) {
+                    Vec3 to = owner.position().subtract(me.position());
+                    double h = to.horizontalDistance();
+                    if (h > 40) me.teleportTo(owner.getX(), owner.getY(), owner.getZ());
+                    else if (h > 3.5) { face(me, owner.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
+                }
+            }
+            return;
+        }
+        LivingEntity t = b.target;
+        face(me, t.getEyePosition());
+        Vec3 to = t.position().subtract(me.position());
+        double dist = to.length(), speed = b.hard ? 0.31 : 0.27;
+        if (b.arch.equals("ARCHER")) { archer(b, level, t, to, dist, speed); return; }
+        if ((b.arch.equals("SLAYER") || b.arch.equals("NULL")) && b.abilityCd <= 0 && dist > 3 && dist < 20) blink(b, level, t);
+        if (b.arch.equals("MACE") && me.onGround() && dist >= 3 && dist <= 9 && b.abilityCd <= 0) {
+            Vec3 v = new Vec3(to.x, 0, to.z).normalize().scale(0.45);
+            me.setDeltaMovement(v.x, 1.0, v.z);
+            sound(level, me, SoundEvents.WIND_CHARGE_BURST.value());
+            b.abilityCd = b.hard ? 50 : 80;
+            return;
+        }
+        if (b.arch.equals("SPEAR") && me.onGround() && dist >= 3.5 && dist <= 7 && b.abilityCd <= 0) {
+            Vec3 v = new Vec3(to.x, 0, to.z).normalize().scale(1.1);
+            me.setDeltaMovement(v.x, 0.15, v.z);
+            b.abilityCd = b.hard ? 40 : 70;
+            return;
+        }
+        double reach = b.arch.equals("SPEAR") ? 4.0 : 3.0;
+        if (dist > reach - 0.4) { if (me.onGround() || !b.arch.equals("MACE")) move(b, level, to, speed); }
+        else if (b.hard) {
+            if (b.age % 24 == 0) b.strafe = -b.strafe;
+            move(b, level, new Vec3(-to.z * b.strafe, 0, to.x * b.strafe).add(to.scale(0.35)), speed * 0.85);
+        }
+        if (dist <= reach && b.attackCd <= 0 && me.hasLineOfSight(t)) {
+            float damage = switch (b.arch) { case "MACE" -> me.onGround() ? 6 : 16; case "SPEAR" -> 7; default -> b.hard ? 11 : 8; };
+            me.swing(InteractionHand.MAIN_HAND, true);
+            t.hurtServer(level, level.damageSources().mobAttack(me), damage);
+            if (b.arch.equals("NULL")) {
+                t.addEffect(new MobEffectInstance(MobEffects.WITHER, 40, 0));
+                t.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20, 0));
+            }
+            b.attackCd = b.hard ? 11 : 14;
+        }
+    }
+
+    private void archer(Bot b, ServerLevel level, LivingEntity t, Vec3 to, double dist, double speed) {
+        LivingEntity me = b.body;
+        if (dist < 7) move(b, level, to.scale(-1), speed);
+        else if (dist > 15) move(b, level, to, speed);
+        if (b.abilityCd > 0 || dist > 24 || !me.hasLineOfSight(t)) return;
+        if (++b.drawTicks < 18) { if (b.drawTicks == 1) me.startUsingItem(InteractionHand.MAIN_HAND); return; }
+        b.drawTicks = 0;
+        me.stopUsingItem();
+        double v = b.hard ? 3.0 : 2.6, flight = dist / v;
+        Vec3 aim = t.position().add(0, t.getBbHeight() * 0.6, 0).subtract(me.getEyePosition());
+        Arrow a = new Arrow(level, me.getX(), me.getEyeY() - 0.1, me.getZ(), new ItemStack(Items.ARROW), null);
+        a.setOwner(me);
+        a.shoot(aim.x, aim.y + 0.025 * flight * aim.length() / v, aim.z, (float) v, b.hard ? 0.5f : 2f);
+        a.setBaseDamage(2.0);
+        a.pickup = AbstractArrow.Pickup.DISALLOWED;
+        level.addFreshEntity(a);
+        // Stuck arrows would otherwise pile up and lag big archer armies.
+        HomebaseFabric.SCHEDULER.later(100, a::discard);
+        sound(level, me, SoundEvents.ARROW_SHOOT);
+        b.abilityCd = b.hard ? 14 : 22;
+    }
+
+    private void blink(Bot b, ServerLevel level, LivingEntity t) {
+        Vec3 look = t.getLookAngle();
+        Vec3 back = new Vec3(look.x, 0, look.z);
+        if (back.lengthSqr() < 1e-4) return;
+        Vec3 behind = t.position().subtract(back.normalize().scale(2));
+        BlockPos p = BlockPos.containing(behind);
+        if (solid(level, p) || solid(level, p.above())) return;
+        level.sendParticles(ParticleTypes.PORTAL, b.body.getX(), b.body.getY() + 1, b.body.getZ(), 20, 0.3, 0.6, 0.3, 0.5);
+        b.body.teleportTo(behind.x, behind.y, behind.z);
+        sound(level, b.body, SoundEvents.ENDERMAN_TELEPORT);
+        b.abilityCd = b.hard ? 60 : 100;
+    }
+
+    static void sound(ServerLevel level, Entity at, SoundEvent sound) {
+        level.playSound(null, at.getX(), at.getY(), at.getZ(), sound, SoundSource.HOSTILE, 1f, 1f);
+    }
+
+    private static void face(LivingEntity me, Vec3 point) {
+        Vec3 d = point.subtract(me.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance()));
+        me.setYRot(yaw);
+        me.setXRot(pitch);
+        me.setYHeadRot(yaw);
+        me.setYBodyRot(yaw);
+    }
+
+    private void move(Bot b, ServerLevel level, Vec3 dir, double speed) {
+        LivingEntity me = b.body;
+        double len = dir.horizontalDistance();
+        if (len < 0.01) return;
+        double dx = dir.x / len, dz = dir.z / len, y = me.getDeltaMovement().y;
+        if (me.onGround()) {
+            BlockPos ahead = BlockPos.containing(me.getX() + dx * 0.9, me.getY() + 0.1, me.getZ() + dz * 0.9);
+            if (solid(level, ahead) && !solid(level, ahead.above()) && !solid(level, me.blockPosition().above(2))) y = 0.42;
+        }
+        me.setDeltaMovement(dx * speed, y, dz * speed);
+    }
+
+    // ---------------- events ----------------
+
+    boolean allowDamage(LivingEntity victim, DamageSource source, float amount) {
+        Entity attacker = source.getEntity();
+        Bot b = bots.get(victim.getUUID());
+        if (b != null) {
+            if (source.is(DamageTypeTags.IS_FALL)) return false;
+            Bot mate = attacker == null ? null : bots.get(attacker.getUUID());
+            // No friendly fire inside an army.
+            if (mate != null && mate != b && mate.team.equals(b.team)) return false;
+            if (attacker instanceof LivingEntity le && enemy(b, le)) b.target = le;
+        }
+        if (victim instanceof ServerPlayer owner && attacker instanceof LivingEntity le)
+            for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) o.target = le;
+        if (attacker instanceof ServerPlayer owner)
+            for (Bot o : order) if (o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) o.target = victim;
+        return true;
+    }
+
+    boolean allowDeath(LivingEntity victim, DamageSource source, float amount) {
+        Bot b = bots.get(victim.getUUID());
+        if (b == null || b.totems <= 0) return true;
+        b.totems--;
+        victim.setHealth(1);
+        victim.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
+        victim.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
+        victim.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0));
+        victim.level().broadcastEntityEvent(victim, (byte) 35);
+        return false;
+    }
+}

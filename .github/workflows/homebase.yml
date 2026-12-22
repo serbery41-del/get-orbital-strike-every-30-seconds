@@ -1,12 +1,44 @@
 name: Homebase Paper build and verification
 on:
   push:
-    paths: ['homebase/**', '.github/workflows/homebase.yml']
+    paths: ['homebase/**', 'homebase-fabric/**', '.github/workflows/homebase.yml']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
+  fabric:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the Fabric mod
+        working-directory: homebase-fabric
+        run: |
+          set -o pipefail
+          ./gradlew build 2>&1 | tee /tmp/fabric-build.log || {
+            python3 -c 'import pathlib,re; s=pathlib.Path("/tmp/fabric-build.log").read_text(); l=s.splitlines(); e=[]; [e.extend(l[i:i+4]) for i,x in enumerate(l) if "error:" in x or "What went wrong" in x]; t="\n".join(e) or s[-3500:]; t=re.sub(r"/home/runner/\S*?/dev/arena/homebase/","",t); [print("::error::"+t[i:i+3800].replace("%","%25").replace("\r","%0D").replace("\n","%0A")) for i in range(0,min(len(t),30000),3800)]'
+            exit 1
+          }
+      - name: Real Fabric 1.21.11 server self-test
+        run: |
+          set -o pipefail
+          python3 homebase-fabric/scripts/smoke_fabric.py 2>&1 | tee /tmp/fabric-smoke.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/fabric-smoke.log").read_text(); l=[x for x in s.splitlines() if "HOMEBASE_SELFTEST" in x or "Exception" in x or "Error" in x or "at dev.arena" in x][:40]; t="\n".join(l)+"\n----\n"+s[-2000:]; print("::error::"+t[:3900].replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          python3 -c 'import pathlib; print("::notice::FABRIC_RUNTIME="+pathlib.Path("homebase-fabric/build/verification-fabric.json").read_text().replace("\n"," ")[:3900])'
+      - uses: actions/upload-artifact@v5
+        with:
+          name: homebase-fabric
+          path: |
+            homebase-fabric/build/libs/homebase-fabric-*.jar
+            homebase-fabric/build/verification-fabric.json
   build:
+    needs: fabric
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,6 +97,10 @@ jobs:
             /tmp/homebase-runtime/verification.json
             /tmp/homebase-runtime/logs/latest.log
           if-no-files-found: warn
+      - uses: actions/download-artifact@v5
+        with:
+          name: homebase-fabric
+          path: /tmp/fabric/build
       - name: Publish the release (only when homebase/release/v<version>.md exists and is not yet released)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -74,7 +110,9 @@ jobs:
           TAG=homebase-v$V-paper-1.21.11
           if [ ! -f homebase/release/v$V.md ] || gh release view "$TAG" >/dev/null 2>&1; then echo "Nothing to publish"; exit 0; fi
           mkdir -p /tmp/rel
+          cp /tmp/fabric/build/libs/homebase-fabric-$V.jar /tmp/rel/Homebase-$V-Fabric-1.21.11.jar
+          cp /tmp/fabric/build/verification-fabric.json /tmp/rel/
           cp homebase/target/Homebase-$V.jar /tmp/Homebase-$V-Paper-1.21.11.zip /tmp/homebase-runtime/verification.json /tmp/rel/
-          (cd /tmp/rel && sha256sum Homebase-* verification.json > SHA256SUMS.txt)
-          gh release create "$TAG" /tmp/rel/* --target "$GITHUB_SHA" --title "Homebase $V (Paper 1.21.11)" --notes-file homebase/release/v$V.md --latest
+          (cd /tmp/rel && sha256sum Homebase-* verification*.json > SHA256SUMS.txt)
+          gh release create "$TAG" /tmp/rel/* --target "$GITHUB_SHA" --title "Homebase $V (Paper plugin and Fabric mod, 1.21.11)" --notes-file homebase/release/v$V.md --latest
           echo "::notice::HOMEBASE_RELEASE=$(gh release view "$TAG" --json url --jq .url)"
