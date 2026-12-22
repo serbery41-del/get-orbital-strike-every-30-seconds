@@ -311,6 +311,7 @@ public final class WorldMods {
         public static World create(String n) {
             World w = Bukkit.getWorld("homebase_" + n);
             if (w != null) return w;
+            if (dev.arena.homebase.core.Platform.CARDBOARD) throw new IllegalStateException("Custom worlds need Paper: the Cardboard layer on Fabric can't create worlds.");
             ChunkGenerator g = switch (n) { case "farlands" -> new FarLands(); case "shattered" -> new Shattered();
                 case "warfront" -> new Warfront(); case "kingdom" -> new Kingdom(); case "skylands" -> new Skylands(); default -> new NullVoid(); };
             w = new WorldCreator("homebase_" + n).generator(g).environment(n.equals("null") ? World.Environment.THE_END : n.equals("kingdom") ? World.Environment.NETHER : World.Environment.NORMAL).generateStructures(false).createWorld();

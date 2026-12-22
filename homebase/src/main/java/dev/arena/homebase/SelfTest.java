@@ -83,14 +83,24 @@ public final class SelfTest {
     }
 
     private void events(Runnable done) {
-        org.bukkit.event.HandlerList.unregisterAll(watcher);
-        check("events", fired.containsAll(List.of("new chunk", "projectile", "knockback", "explosion")), fired.toString());
-        done.run();
+        // One of each is provoked here; knockback and explosions already happened in the fights and cannons.
+        World w = Bukkit.getWorlds().get(0);
+        int far = 2000 + java.util.concurrent.ThreadLocalRandom.current().nextInt(100000);
+        w.getChunkAt(far, far);
+        Location at = new Location(w, 8.5, w.getHighestBlockYAt(8, 8) + 1, 8.5);
+        var shooter = dev.arena.homebase.core.Platform.spawn(at, org.bukkit.entity.ArmorStand.class, a -> a.setGravity(false));
+        var arrow = shooter.launchProjectile(org.bukkit.entity.Arrow.class, new org.bukkit.util.Vector(0, 1, 0));
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            arrow.remove(); shooter.remove();
+            org.bukkit.event.HandlerList.unregisterAll(watcher);
+            check("events", fired.containsAll(List.of("new chunk", "projectile", "knockback", "explosion")), fired.toString());
+            done.run();
+        }, 5L);
     }
 
     /** A custom world is created while the server runs, and each boss can be spawned in the main one. */
     private void worldsAndBosses(Runnable done) {
-        try {
+        if (!dev.arena.homebase.core.Platform.CARDBOARD) try {
             World made = dev.arena.homebase.modules.WorldMods.BrokenWorlds.create("skylands");
             made.getChunkAt(0, 0);
             check("world_create", made.getName().equals("homebase_skylands") && Bukkit.getWorld("homebase_skylands") != null, made.getName());

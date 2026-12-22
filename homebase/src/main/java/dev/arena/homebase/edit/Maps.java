@@ -86,6 +86,7 @@ public final class Maps {
         String name = "hbmap_" + map.id();
         World loaded = Bukkit.getWorld(name);
         if (loaded != null) { p.teleport(loaded.getSpawnLocation()); return; }
+        if (dev.arena.homebase.core.Platform.CARDBOARD) { status.accept("Loading map worlds needs Paper: the Cardboard layer on Fabric can't create worlds."); return; }
         if (!loading.add(name)) { status.accept(map.id() + " is already loading"); return; }
         status.accept("Unpacking " + map.id() + " (first time only)...");
         Bukkit.getScheduler().runTaskAsynchronously(hb, () -> {
