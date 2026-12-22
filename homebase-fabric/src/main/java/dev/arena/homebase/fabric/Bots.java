@@ -7,6 +7,7 @@ import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.common.ArmyType;
 import dev.arena.homebase.common.ClownRule;
 import dev.arena.homebase.common.Grid;
+import dev.arena.homebase.common.PlayStyle;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.ChatFormatting;
@@ -68,12 +69,17 @@ final class Bots {
         final boolean hard;
         final UUID owner;
         LivingEntity target;
-        boolean follow, guard;
+        boolean follow, guard, stay, dummy;
         /** Who attacked this bot (or its owner) first: fought even if the clown rule would spare them. */
-        UUID provoker;
-        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1, utilities, utilityCd, potionCd, wanderTicks, sneakTicks;
-        Vec3 wanderTo;
+        UUID provoker, mimicOwner;
+        Vec3 walkTo, wanderTo;
+        double[] slot;
+        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1, utilities, utilityCd, potionCd, wanderTicks, sneakTicks, blockTicks, shieldOff, gappleCd;
+        long dummyStartMs;
+        double dummyDamage;
         float wanderYaw;
+        boolean hasShield() { return !arch.equals("ARCHER") && !arch.equals("NULL") && (hard || arch.equals("STACKED") || arch.equals("CLOWN")); }
+        boolean blocking() { return blockTicks > 0 && shieldOff <= 0; }
         Bot(LivingEntity body, String arch, String team, boolean hard, UUID owner) {
             this.body = body; this.arch = arch; this.team = team; this.hard = hard; this.owner = owner;
             totems = arch.equals("STACKED") ? (hard ? 3 : 2) : arch.equals("CLOWN") ? 1 : 0;
@@ -227,6 +233,7 @@ final class Bots {
         });
         if (arch.equals("STACKED") || arch.equals("CLOWN")) body.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
         if (arch.equals("NULL")) nullKit(level, body);
+        else if (hard && (arch.equals("MACE") || arch.equals("SPEAR"))) body.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
     }
 
     /** The Null always wear the bundled Null kit ("nullsolider"): armour, sword and shield. */
@@ -375,7 +382,7 @@ final class Bots {
             return true;
         }
         Bot o = bots.get(e.getUUID());
-        if (o == null) return false;
+        if (o == null || o.dummy) return false;
         if (b.arch.equals("NULL")) return !o.arch.equals("NULL");
         return !o.team.equals(b.team);
     }
@@ -437,6 +444,91 @@ final class Bots {
         sound(level, me, SoundEvents.SPLASH_POTION_THROW);
     }
 
+    private LivingEntity findTargetWithin(Bot b, ServerLevel level, double r) {
+        LivingEntity t = findTarget(b, level);
+        return t != null && t.distanceToSqr(b.body) <= r * r ? t : null;
+    }
+
+    private void gapple(Bot b, ServerLevel level) {
+        b.gappleCd = 240;
+        b.body.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
+        b.body.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 0));
+        sound(level, b.body, SoundEvents.PLAYER_BURP);
+    }
+
+    private static Vec3 formationSpot(ServerPlayer owner, double[] slot) {
+        double yaw = Math.toRadians(owner.getYRot());
+        Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 right = new Vec3(-forward.z, 0, forward.x);
+        return owner.position().add(right.scale(slot[0])).add(forward.scale(slot[1]));
+    }
+
+    // ---------------- orders & training dummy ----------------
+
+    private List<Bot> controlled(ServerPlayer p) {
+        List<Bot> mine = new ArrayList<>();
+        for (Bot b : order) if (!b.dummy && p.getUUID().equals(b.owner)) mine.add(b);
+        if (!mine.isEmpty()) return mine;
+        for (Bot b : order) if (!b.dummy && b.owner == null && b.body.level() == p.level() && b.body.distanceToSqr(p) <= 64 * 64) mine.add(b);
+        return mine;
+    }
+
+    int orderFollow(ServerPlayer p) {
+        List<Bot> list = controlled(p);
+        for (Bot b : list) { b.follow = true; b.stay = false; b.walkTo = null; b.target = null; }
+        return list.size();
+    }
+
+    int orderStay(ServerPlayer p) {
+        List<Bot> list = controlled(p);
+        for (Bot b : list) { b.follow = false; b.stay = true; b.walkTo = null; b.slot = null; b.target = null; }
+        return list.size();
+    }
+
+    int orderWalk(ServerPlayer p, double dist) {
+        List<Bot> list = controlled(p);
+        Vec3 dest = front(p.position(), p.getYRot(), dist);
+        for (Bot b : list) { b.follow = false; b.stay = false; b.slot = null; b.walkTo = dest; b.target = null; }
+        return list.size();
+    }
+
+    int orderFormation(ServerPlayer p, String shape) {
+        List<Bot> list = controlled(p);
+        for (int i = 0; i < list.size(); i++) {
+            Bot b = list.get(i);
+            b.slot = shape.equals("off") ? null : PlayStyle.formation(shape, i, list.size());
+            b.follow = true; b.stay = false; b.walkTo = null; b.target = null;
+        }
+        return list.size();
+    }
+
+    int orderAttack(ServerPlayer p, LivingEntity target) {
+        List<Bot> list = controlled(p);
+        for (Bot b : list) { b.stay = false; b.walkTo = null; b.provoker = target.getUUID(); b.target = target; }
+        return list.size();
+    }
+
+    Bot spawnDummy(ServerLevel level, Vec3 at, float yaw, ServerPlayer owner) {
+        Bot b = spawn(level, at, yaw, "STACKED", false, "dummy-" + owner.getUUID(), null, "Training Dummy");
+        if (b == null) return null;
+        b.dummy = true;
+        b.mimicOwner = owner.getUUID();
+        b.totems = 0;
+        EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+        for (EquipmentSlot s : slots) b.body.setItemSlot(s, owner.getItemBySlot(s).copy());
+        b.body.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        b.body.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        b.body.setCustomName(Component.literal("Training Dummy").withStyle(ChatFormatting.GOLD));
+        return b;
+    }
+
+    int removeDummies(UUID owner) {
+        List<Bot> drop = new ArrayList<>();
+        for (Bot b : order) if (b.dummy && (owner == null || owner.equals(b.mimicOwner))) drop.add(b);
+        drop.forEach(this::remove);
+        return drop.size();
+    }
+
     private LivingEntity findTarget(Bot b, ServerLevel level) {
         LivingEntity best = null;
         double bestD = 32 * 32;
@@ -465,16 +557,28 @@ final class Bots {
         if (b.potionCd > 0) b.potionCd--;
         if (b.wanderTicks > 0) b.wanderTicks--;
         if (b.sneakTicks > 0 && --b.sneakTicks == 0) b.body.setShiftKeyDown(false);
+        if (b.blockTicks > 0 && --b.blockTicks == 0) b.body.stopUsingItem();
+        if (b.shieldOff > 0) b.shieldOff--;
+        if (b.gappleCd > 0) b.gappleCd--;
         LivingEntity me = b.body;
+        if (b.dummy) return;
         ServerPlayer leader = b.owner == null ? null : server.getPlayerList().getPlayer(b.owner);
         if (b.arch.equals("NULL") && leader != null && leader.isAlive() && leader.level() == level) supportLeader(b, level, leader);
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (b.target == null && !b.follow && b.age % 10 != 0 && !nearPlayer(level, me)) return;
-        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN") || b.arch.equals("NULL")) && !enemy(b, b.target)) b.target = findTarget(b, level);
+        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN") || b.arch.equals("NULL")) && !enemy(b, b.target))
+            b.target = b.stay ? findTargetWithin(b, level, 8) : findTarget(b, level);
         // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
         if (b.arch.equals("CLOWN") && b.target != null && !b.target.getUUID().equals(b.provoker) && spared(b.target)) b.target = null;
         if (b.arch.equals("NULL") && b.target != null && hasNullTotem(b.target)) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
+        if (b.walkTo != null && b.target == null) {
+            Vec3 to = b.walkTo.subtract(me.position());
+            if (to.horizontalDistance() < 1.2) { b.walkTo = null; return; }
+            face(me, b.walkTo.add(0, 1.6, 0));
+            move(b, level, to, (b.hard ? 0.31 : 0.27) * 0.8);
+            return;
+        }
         if (b.target == null) {
             if (b.arch.equals("NULL")) {
                 boolean far = leader == null || leader.level() != level || leader.distanceToSqr(me) > 100 * 100;
@@ -484,6 +588,11 @@ final class Bots {
                 Vec3 to = leader.position().subtract(me.position());
                 double h = to.horizontalDistance();
                 if (h > 40) me.teleportTo(leader.getX(), leader.getY(), leader.getZ());
+                else if (b.slot != null) {
+                    Vec3 spot = formationSpot(leader, b.slot).subtract(me.position());
+                    double sh = spot.horizontalDistance();
+                    if (sh > 0.8) { face(me, leader.getEyePosition()); move(b, level, spot, Math.min(b.hard ? 0.31 : 0.27, 0.1 + sh * 0.1)); }
+                }
                 else if (h > 3.5) { face(me, leader.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
             }
             return;
@@ -492,6 +601,11 @@ final class Bots {
         face(me, t.getEyePosition());
         Vec3 to = t.position().subtract(me.position());
         double dist = to.length(), speed = b.hard ? 0.31 : 0.27;
+        if ((b.arch.equals("STACKED") || b.arch.equals("CLOWN")) && me.getHealth() < 8f && b.gappleCd <= 0) gapple(b, level);
+        if (b.hasShield() && b.shieldOff <= 0 && b.blockTicks <= 0 && dist < 4.5 && b.attackCd > 4 && b.age % 30 == 0) {
+            me.startUsingItem(InteractionHand.OFF_HAND);
+            b.blockTicks = 12;
+        }
         if (b.arch.equals("CLOWN")) utility(b, level, t, dist);
         if (b.arch.equals("ARCHER")) { archer(b, level, t, to, dist, speed); return; }
         if ((b.arch.equals("SLAYER") || b.arch.equals("NULL")) && b.abilityCd <= 0 && dist > 3 && dist < 20) blink(b, level, t);
@@ -593,10 +707,33 @@ final class Bots {
         Entity attacker = source.getEntity();
         Bot b = bots.get(victim.getUUID());
         if (b != null) {
+            if (b.dummy) {
+                if (attacker instanceof ServerPlayer sp) {
+                    long now = System.currentTimeMillis();
+                    if (b.dummyStartMs == 0 || now - b.dummyStartMs > 5000) { b.dummyStartMs = now; b.dummyDamage = 0; }
+                    b.dummyDamage += amount;
+                    double secs = Math.max(0.5, (now - b.dummyStartMs) / 1000.0);
+                    sp.displayClientMessage(Component.literal(String.format(Locale.ROOT, "Dummy: %.1f dmg · %.1f DPS", amount, b.dummyDamage / secs))
+                        .withStyle(ChatFormatting.GOLD), true);
+                }
+                return false;
+            }
             if (source.is(DamageTypeTags.IS_FALL)) return false;
             Bot mate = attacker == null ? null : bots.get(attacker.getUUID());
             // No friendly fire inside an army.
             if (mate != null && mate != b && mate.team.equals(b.team)) return false;
+            if (b.blocking() && attacker instanceof LivingEntity le) {
+                Vec3 facing = Vec3.directionFromRotation(0, b.body.getYRot()).normalize();
+                Vec3 toAtk = le.position().subtract(b.body.position());
+                Vec3 flat = new Vec3(toAtk.x, 0, toAtk.z);
+                if (flat.lengthSqr() > 0 && facing.dot(flat.normalize()) > 0.3) {
+                    if (le instanceof ServerPlayer sp && sp.getMainHandItem().getItem().toString().endsWith("_axe")) {
+                        b.shieldOff = 100; b.blockTicks = 0; b.body.stopUsingItem();
+                        sound((ServerLevel) b.body.level(), b.body, SoundEvents.SHIELD_BREAK.value());
+                    } else sound((ServerLevel) b.body.level(), b.body, SoundEvents.SHIELD_BLOCK.value());
+                    return false;
+                }
+            }
             if (attacker instanceof LivingEntity le && enemy(b, le)) { b.target = le; b.provoker = le.getUUID(); }
         }
         if (victim instanceof ServerPlayer owner) {

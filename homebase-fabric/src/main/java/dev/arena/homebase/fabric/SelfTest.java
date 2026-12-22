@@ -202,6 +202,33 @@ final class SelfTest {
                 for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) if (level.getBlockState(new BlockPos(x, 249, z)).isAir()) broken++;
                 check("sulfur_cannon", wounded && broken > 10, "target hurt=" + wounded + " floor blocks broken=" + broken);
                 HomebaseFabric.BOTS.removeAll();
+                // Verify ported native Fabric features
+                boolean wasSmelt = HomebaseFabric.FEATURES.enabled("auto_smelt");
+                HomebaseFabric.FEATURES.setEnabled("auto_smelt", !wasSmelt);
+                boolean toggled = HomebaseFabric.FEATURES.enabled("auto_smelt") == !wasSmelt;
+                HomebaseFabric.FEATURES.setEnabled("auto_smelt", wasSmelt);
+                check("feature_toggles", toggled, "auto_smelt round-trip");
+
+                HomebaseFabric.FEATURES.startBloodMoon(level.getServer(), 5);
+                boolean moonOn = HomebaseFabric.FEATURES.isBloodMoon();
+                HomebaseFabric.FEATURES.stopBloodMoon(level.getServer());
+                check("blood_moon", moonOn && !HomebaseFabric.FEATURES.isBloodMoon(), "start/stop");
+
+                BlockPos drop = HomebaseFabric.FEATURES.supplyDrop(level.getServer(), level, new BlockPos(0, 250, 0));
+                boolean hasChest = level.getBlockState(drop).is(Blocks.CHEST);
+                level.setBlock(drop, Blocks.AIR.defaultBlockState(), 3);
+                HomebaseFabric.FEATURES.clearTemp();
+                check("supply_drop", hasChest, drop.getX() + "," + drop.getY() + "," + drop.getZ());
+
+                double[] fslot = dev.arena.homebase.common.PlayStyle.formation("circle", 0, 5);
+                check("bot_formation_math", fslot != null && fslot.length == 2, fslot[0] + "," + fslot[1]);
+
+                Bots.Bot d = HomebaseFabric.BOTS.spawn(level, at, 0, "STACKED", false, "dummy-test", null, "Dummy");
+                d.dummy = true;
+                boolean shield = d.hasShield();
+                HomebaseFabric.BOTS.remove(d);
+                check("dummy_and_shield", shield, "hasShield=" + shield);
+
                 HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail);
             });
         });

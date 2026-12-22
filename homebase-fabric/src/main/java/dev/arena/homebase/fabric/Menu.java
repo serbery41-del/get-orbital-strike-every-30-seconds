@@ -66,9 +66,10 @@ final class Menu {
 
     static void home(ServerPlayer p) {
         Page page = new Page();
-        page.put(20, "iron_sword", "Armies", "Null, Clown, Nether Kingdom and more", () -> armies(p));
-        page.put(22, "filled_map", "Maps", "Arenas, the NULL Capital and your map packs", () -> maps(p, 0));
-        page.put(24, "fishing_rod", "Cannons and Null items", "One-shot rods, horn and totem", () -> items(p));
+        page.put(19, "iron_sword", "Armies", "Null, Clown, Nether Kingdom and more", () -> armies(p));
+        page.put(21, "filled_map", "Maps", "Arenas, the NULL Capital and your map packs", () -> maps(p, 0));
+        page.put(23, "fishing_rod", "Cannons and Null items", "One-shot rods, horn and totem", () -> items(p));
+        page.put(25, "redstone", "SMP & Tools", "Blood moon, Last stand, Auto smelt, Supply drops & dummy", () -> tools(p));
         page.put(49, "barrier", "Close", null, p::closeContainer);
         page.open(p, "Homebase");
     }
@@ -153,5 +154,37 @@ final class Menu {
         }
         page.put(49, "arrow", "Back", null, () -> home(p));
         page.open(p, "Cannons and Null items");
+    }
+
+    static void tools(ServerPlayer p) {
+        Page page = new Page();
+        int slot = 10;
+        String[] icons = {"redstone", "golden_apple", "blast_furnace", "chest", "red_bed", "ender_pearl"};
+        String[] labels = {"Blood moon", "Last stand", "Auto smelt", "Supply drops", "Homes", "Player warps"};
+        for (int i = 0; i < Features.TOGGLE_IDS.size(); i++) {
+            String id = Features.TOGGLE_IDS.get(i);
+            boolean on = HomebaseFabric.FEATURES.enabled(id);
+            page.put(slot + i, icons[i], labels[i] + (on ? " [ON]" : " [OFF]"), "Click to toggle", () -> {
+                HomebaseFabric.FEATURES.setEnabled(id, !on);
+                tools(p);
+            });
+        }
+        page.put(28, "clock", "Start Blood moon", "10 minute blood moon right now", () -> {
+            HomebaseFabric.FEATURES.startBloodMoon(p.level().getServer(), 10);
+            p.closeContainer();
+        });
+        page.put(30, "firework_rocket", "Drop supply crate", "Spawns a loot crate near you", () -> {
+            var pos = HomebaseFabric.FEATURES.supplyDrop(p.level().getServer(), p.level(), p.blockPosition());
+            p.closeContainer();
+            note(p, "Supply drop at " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
+        });
+        page.put(32, "armor_stand", "Spawn training dummy", "Measure hit damage and DPS", () -> {
+            HomebaseFabric.BOTS.spawnDummy(p.level(), Bots.front(p.position(), p.getYRot(), 3), p.getYRot() + 180, p);
+            p.closeContainer();
+            note(p, "Training dummy placed");
+        });
+        page.put(34, "composter", "Open trash bin", "Items placed here are deleted", () -> HomebaseFabric.FEATURES.openTrash(p));
+        page.put(49, "arrow", "Back", null, () -> home(p));
+        page.open(p, "SMP & Tools");
     }
 }
