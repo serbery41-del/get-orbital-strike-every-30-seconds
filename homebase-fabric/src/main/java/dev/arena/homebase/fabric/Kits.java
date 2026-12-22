@@ -10,6 +10,8 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,7 +51,8 @@ final class Kits {
         if (cached != null) return cached;
         JsonObject root = read("/kits/" + name + ".json");
         if (root == null) return null;
-        RegistryOps<JsonElement> ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
+        // Parsed as NBT: the kit files write some booleans as 1, which only NBT accepts.
+        RegistryOps<Tag> ops = level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
         ItemStack[] inv = new ItemStack[41];
         int failed = 0;
         for (Map.Entry<String, JsonElement> e : root.entrySet()) {
@@ -59,7 +62,7 @@ final class Kits {
             JsonObject item = e.getValue().getAsJsonObject().deepCopy();
             item.remove("vexbot:nbt");
             if (!item.has("count")) item.addProperty("count", 1);
-            var parsed = ItemStack.CODEC.parse(ops, item);
+            var parsed = ItemStack.CODEC.parse(ops, JsonOps.INSTANCE.convertTo(NbtOps.INSTANCE, item));
             ItemStack stack = parsed.result().orElse(null);
             if (stack == null) {
                 failed++;
