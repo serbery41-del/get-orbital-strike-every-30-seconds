@@ -126,6 +126,7 @@ public final class BotService implements Listener {
 
     /** Solid black all over, using a texture every vanilla client already has (no resource pack). */
     private void blackSkin(Mannequin m) {
+        m.addScoreboardTag("homebase_black_skin");
         // Cardboard drops the skin part of a profile; the Cardboard fixes mod sees the tag and writes it.
         if (dev.arena.homebase.core.Platform.CARDBOARD) return;
         m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft", "block/black_concrete"))).build());
