@@ -34,12 +34,19 @@ on Fabric, and the **Homebase Cardboard fixes** mod fills the gaps Homebase hits
 2. In `mods/`: Fabric API, Cardboard `1.21.11-18`, iCommon `108` and `Homebase-1.6.0-Cardboard-fixes-1.21.11.jar`.
 3. In `plugins/`: the Paper jar, `Homebase-1.6.0.jar`. Do not also install the native Homebase Fabric mod.
 
+Fixed by Homebase Cardboard fixes:
+* Particles, Adventure tab list names (nicknames, mode suffixes, AFK tag), location line-of-sight checks, titled chest/menu
+  inventories, offline-player lookups, broadcasts, blast resistance lookups, shield-cancel/invulnerability/temporary-entity
+  methods, sun-proof zombie bosses, the Unstable Trader (chest shop on Cardboard), and block events for fire burn/spread,
+  ice melting and enderman griefing.
+
 Known limits on Cardboard:
 * **Custom worlds don't work:** `/homebase worlds` (the six broken worlds) and loading a world from a map zip need Paper.
   Schematics still paste.
 * Some events are filled in only for the cases Homebase meets: creature spawn and projectile launch arrive one tick late,
   chunk load fires only for new chunks, explosion priming only for wither skulls, entity interaction only for farmland,
-  and knockback only for normal mob knockback.
+  knockback only for normal mob knockback, and redstone updates only for chests.
+* Custom recipe syncing (`updateRecipes`) and `setPlayerProfile` skins aren't bridged on Cardboard.
 * The anvil menu is emulated.
 * Only the versions above are tested, and only by the self-test with no players. Try it on a copy of your world first.
   VexBot on Cardboard is untested.
@@ -69,8 +76,9 @@ Known limits on Cardboard:
 * To remove the plugin, stop the server and delete the jar. Homebase changes nothing in vanilla data except the world edits you made yourself.
 
 ## Commands (main ones)
-* `/homebase` — panel. Subcommands: `status`, `selftest [quick]`, `toggle`, `set`, `reload`, `rollback`, `give`, `lag`, `backup`, `grief`, `worlds`, `unstable`, `glitch`, `ranked`, `hearts`, `recipe`, `undo`, `event`, `koth`, `reports`, `export`, `chunkloader`, `vexbot`, `witherking`, `warden`, `nulltitan`
-* `/bot spawn|army|walk|follow|stay|list|remove|trader`
+* `/homebase` — panel. Subcommands: `status`, `selftest [quick]`, `toggle`, `set`, `reload`, `rollback`, `give`, `lag`, `backup`, `grief`, `worlds`, `unstable`, `glitch`, `ranked`, `hearts`, `recipe`, `undo`, `event`, `koth`, `reports`, `export`, `chunkloader`, `vexbot`, `null watch|stop`, `witherking`, `warden`, `nulltitan`
+* `/bot spawn|army|war|walk|follow|stay|list|remove|trader`
+* Mirror bots & drills: `/bot watch|confirm|cancel`, `/bot style|rematch|record`, `/bot save|load|styles|forget`, `/bot dummy [remove]`, `/bot formation <circle|line|wall|wedge|off>`, `/bot attack [player]`, and `/homebase null watch|stop` (five Null learn how you fight and then guard you)
 * `//wand //pos1 //pos2 //set //replace //copy //paste //undo //sphere //hsphere //cyl //hcyl //pyramid //hpyramid //brush` and `/schem list|load|paste`
 * Players: `/kit rules`, `/kits`, `/duel`, `/teams`, `/shop`, `/pv`, `/bounty`, `/report`, `/event`, `/afk`, `/sit`, `/trash`, `/skin`, `/home`, `/sethome`, `/tpa`, `/rtp`, `/spawn`, `/back`, `/trust`, `/nick`, `/withdraw` (Lifesteal)
 * Staff: `/hipban /hunipban /hban /hmute /hkick /hwarn /history /vanish /staffmode /freeze /invsee /endersee /sc /clearchat /bc`
