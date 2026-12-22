@@ -46,7 +46,7 @@ public final class UnstableMode extends Mode {
     private Cannons cannons;
     private static final NamespacedKey USED = new NamespacedKey("homebase", "null_totem_used");
     /** How many Null answer a Totem of Null. */
-    static final int NULL_GUARD = 15;
+    public static final int NULL_GUARD = 50;
     /** One player's Null: VexBot bots by name, or Homebase bots when VexBot isn't there. */
     private static final class Guard {
         final List<String> vex = new ArrayList<>();

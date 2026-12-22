@@ -99,6 +99,11 @@ public final class FeatureRegistry {
             choice("hard_preset", "VexBot preset for hard bots", "hard", "medium", "hard", "expert", "professional", "perfect"), bool("stats_off", "Turn VexBot's anonymous stats off", true));
         on(COMBAT, "duels", "Duels", "/duel a player with a kit; your inventory comes back after", "DIAMOND_SWORD", false, CombatItemExtras.Duels::new,
             text("kit", "Default duel kit (blank = own gear)", "pvp_smp"));
+        on(COMBAT, "blood_moon", "Blood moon", "Stronger, faster monsters with extra loot: /homebase bloodmoon", "REDSTONE", false, ExtraMods.BloodMoon::new,
+            num("chance", "Night chance (%)", 15, 0, 100), num("minutes", "Duration (minutes)", 10, 1, 60),
+            num("damage_bonus", "Extra mob damage (%)", 35, 0, 200), num("loot_multiplier", "Loot multiplier", 2, 1, 5));
+        on(COMBAT, "last_stand", "Last stand", "Brief Speed and Resistance burst at low health", "GOLDEN_APPLE", false, ExtraMods.LastStand::new,
+            num("health", "Trigger health (half-hearts)", 8, 2, 18), num("seconds", "Burst length (s)", 5, 1, 30), num("cooldown", "Cooldown (s)", 45, 5, 600));
     }
 
     private void items() {
@@ -110,6 +115,10 @@ public final class FeatureRegistry {
             text("limits", "ENCHANT:max, ...", "PROTECTION:3,SHARPNESS:4,POWER:4"));
         on(ITEMS, "disable_recipes", "Disabled recipes", "Items that can't be crafted", "CRAFTING_TABLE", false, ItemMods.DisableRecipes::new,
             text("items", "Items", "RESPAWN_ANCHOR"));
+        on(ITEMS, "grappling_hook", "Grappling hook", "Fishing rod that pulls you forward: /homebase give grappling_hook", "FISHING_ROD", false, ExtraMods.GrapplingHook::new,
+            num("cooldown", "Cooldown (s)", 3, 0, 60), num("power", "Pull power (tenths)", 12, 8, 25), bool("no_fall", "Block fall damage after launch", true));
+        on(ITEMS, "auto_smelt", "Auto smelt", "Ores mined with a pickaxe drop smelted ingots with extra XP", "BLAST_FURNACE", false, ExtraMods.AutoSmelt::new,
+            num("bonus_xp", "Bonus XP per ore", 1, 0, 10), bool("skip_silk", "Respect Silk Touch", true));
         on(ITEMS, "one_time_crafts", "One-time crafts", "Items that can only ever be crafted once on the server", "HEAVY_CORE", true, ItemMods.OneTimeCrafts::new,
             text("items", "Items", "MACE"));
         on(ITEMS, "potion_limits", "Potion limits", "Banned potion types", "POTION", true, ItemMods.PotionLimits::new,
@@ -195,6 +204,9 @@ public final class FeatureRegistry {
             text("blocked", "Blocked structures (ids)", "ancient_city"));
         on(WORLD, "mob_heads", "Mob heads", "Zombies, skeletons, creepers and more can drop their heads", "CREEPER_HEAD", false, WorldExtras.MobHeads::new,
             num("percent", "Drop chance (%)", 5, 1, 100));
+        on(WORLD, "supply_drops", "Supply drops", "Loot crates drop from the sky with flare particles: /homebase supplydrop", "CHEST", false, ExtraMods.SupplyDrops::new,
+            num("minutes", "Every (minutes)", 30, 1, 360), num("radius", "Radius from spawn (blocks)", 250, 20, 5000),
+            text("loot", "Loot ITEM:max, ...", "DIAMOND:6,GOLDEN_APPLE:6,ENDER_PEARL:8,TOTEM_OF_UNDYING:1,NETHERITE_INGOT:1"));
     }
 
     private void players() {
@@ -251,6 +263,8 @@ public final class FeatureRegistry {
         on(PLAYERS, "death_coords", "Death coordinates", "Tells you where you died", "RECOVERY_COMPASS", true, PlayerExtras.DeathCoords::new);
         on(PLAYERS, "bounties", "Bounties", "/bounty <player> <amount>: the killer collects", "SKELETON_SKULL", false, PlayerExtras.Bounties::new,
             text("currency", "Currency item", "DIAMOND"), num("min", "Smallest bounty", 5, 1, 1000));
+        on(PLAYERS, "player_warps", "Player warps", "Public warps players share: /pwarp set|del|list|<name>", "ENDER_PEARL", false, ExtraMods.PlayerWarps::new,
+            num("max_per_player", "Max warps per player", 3, 1, 50), num("cooldown", "Teleport cooldown (s)", 10, 0, 300));
     }
 
     private void staff() {

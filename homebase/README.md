@@ -2,7 +2,7 @@
 
 An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel is a dark rounded menu with a purple accent and item pictures: a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes), Kits and Bosses, a search box, and one row per feature with its picture, name and description.
 
-* **171 features, all built.** 1.1 finished the 44 that said Coming soon in 1.0 (knockback, 1.8 PvP, shield tuning, recipe editor, custom crafts, anvil cap, dupe patches, item pictures, loot tables, 12 world tools, 9 player tools, 4 anti-cheat checks, events, KOTH, reports, IP bans, block rollback, Discord bridge, log export and 3 bosses) and added 10 new ones: Kits, Respawn kit, Bot kits, VexBot bots, Duels, Mob heads, Trash, Portable crafting, Death coordinates and Bounties.
+* **177 features, all built.** 1.1 finished the 44 that said Coming soon in 1.0 (knockback, 1.8 PvP, shield tuning, recipe editor, custom crafts, anvil cap, dupe patches, item pictures, loot tables, 12 world tools, 9 player tools, 4 anti-cheat checks, events, KOTH, reports, IP bans, block rollback, Discord bridge, log export and 3 bosses) and added 10 new ones: Kits, Respawn kit, Bot kits, VexBot bots, Duels, Mob heads, Trash, Portable crafting, Death coordinates and Bounties.
 * **Kits:** 161 kits imported from KIts.zip (Spoke, Clown, Null, Wemmbu, Law, Mafia, PvP...) plus kits you save in game. Admins get a Kits area in the panel (preview, give, wear, give to everyone, spawn a bot wearing it). Players use `/kits`.
 * **VexBot bots:** install [VexBot](https://modrinth.com/plugin/vexbot) by Vortexal2 next to Homebase and `/bot`, armies and Totem of Null guards become VexBot bots. VexBot is All Rights Reserved and **not bundled**; Homebase only runs its documented commands. Without it, Homebase's own bots are used.
 * **9 stackable SMP modes:** Strength, Bliss, Unstable, Glitch, Infuse, Lifesteal, Ranked, Trim and Level. One resolver combines them:
@@ -11,7 +11,7 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
   * one mode owns the base heart count
   * a snowball guard blocks kill rewards for farming
   * seasonal rotation is available
-* **Bots:** practice bots come in stacked, archer, mace, spear, Slayer and Clown archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. A Totem of Null brings 15 Null (VexBot's own Null when VexBot is installed) that guard you; the Null Horn (Dream goat horn) calls them and the Orbital Pearl Cannon sends them. Other bots hold position until `/bot follow`. There is also the Trader. `/bot army 20 clown` raises a Clown army (ClownSoldier kit, Silence-trimmed netherite, a gold-trimmed commander); NULL bots get random NULL names. `/bot` is on by default, and `/bot follow`, `walk` and `stay` also order unowned bots near you.
+* **Bots:** practice bots come in stacked, archer, mace, spear, Slayer and Clown archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. A Totem of Null brings 50 Null (VexBot's own Null when VexBot is installed) that guard you; the Null Horn (Dream goat horn) calls them and the Orbital Pearl Cannon sends them. Other bots hold position until `/bot follow`. There is also the Trader. `/bot army 20 clown` raises a Clown army (ClownSoldier kit, Silence-trimmed netherite, a gold-trimmed commander); NULL bots get random NULL names. `/bot` is on by default, and `/bot follow`, `walk` and `stay` also order unowned bots near you.
 * **Cannons:** one-use rods besides nuke, stab and dogs: orbital pearl (drops your team and bots on the target), wither, mob, arrow, orbital arrow, ender pearl and wind charge. `/homebase unstable cannons` gives one of each and a Null Horn. Rods have one durability and no cooldown. The nuke fires from high above like a TNT cannon and its rings open as they fall.
 * **Maps:** `/homebase worlds go <farlands|shattered|null|warfront|kingdom|skylands>` (turn on World › Broken worlds first).
 * **World Edit:** wooden-axe wand, `//set //replace //copy //paste //undo`, spheres, cylinders and pyramids (solid or hollow), plus brushes. All edits share at most **30 ms per tick**.
@@ -19,6 +19,20 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
 * **Local only:** settings live in `config.yml` and player data in `data.yml`. There are no licence checks and no player-slot caps. Homebase makes no network calls unless you turn on Discord bridge (your webhook) or /skin Mojang lookups.
 
 Admins need `homebase.admin`; players only get `/kit rules` (server rules, the active modes and the ban list). Staff tools need `homebase.staff`; `homebase.exempt` bypasses item bans.
+
+## New (unreleased)
+* **Null overhaul (Paper & native Fabric):**
+  * Totem of Null spawns **50 Null** by default (was 15).
+  * Null attack any player or non-Null bot **except** their leader, anyone carrying a Totem of Null, and other Null.
+  * If their leader goes over **100 blocks** away (or leaves the world / logs out), Null wander around doing random stuff (walking, jumping, sneaking, swinging) and attack any player without a Totem of Null who approaches.
+  * Null throw splash **Instant Health II** and **Turtle Master** potions to support their leader in range (with shared squad cooldowns so all 50 don't spam at once).
+* **6 new features (177 total):**
+  * **Blood moon** (`blood_moon`, `/homebase bloodmoon [minutes|stop]`): stronger, faster monsters that drop extra loot and XP.
+  * **Last stand** (`last_stand`): brief Speed and Resistance burst at low health with a cooldown.
+  * **Grappling hook** (`grappling_hook`, `/homebase give grappling_hook`): fishing rod that pulls you forward with optional fall-damage immunity.
+  * **Auto smelt** (`auto_smelt`): mined ores drop smelted ingots/scraps with bonus XP (respecting Fortune & Silk Touch).
+  * **Supply drops** (`supply_drops`, `/homebase supplydrop`): periodic or manual loot crates with broadcast coordinates and flare particles.
+  * **Player warps** (`player_warps`, `/pwarp set|del|list|<name>`): public player-owned warps with a per-player cap and cooldown.
 
 ## New in 1.7.0
 * **Mirror bots:** `/bot watch` spawns a safe sparring copy that records how you fight; `/bot confirm` releases it with your kit and style (`/bot cancel`, `/bot style`, `/bot rematch`, `/bot record`).

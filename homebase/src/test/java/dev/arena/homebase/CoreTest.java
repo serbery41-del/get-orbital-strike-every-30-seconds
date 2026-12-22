@@ -26,15 +26,15 @@ class CoreTest {
 
     @Test void registryMatchesTheReferencePanel() {
         FeatureRegistry r = new FeatureRegistry();
-        assertEquals(34, r.in(Feature.Cat.COMBAT).size());
-        assertEquals(17, r.in(Feature.Cat.ITEMS).size());
-        assertEquals(37, r.in(Feature.Cat.WORLD).size());
-        assertEquals(32, r.in(Feature.Cat.PLAYERS).size());
+        assertEquals(36, r.in(Feature.Cat.COMBAT).size());
+        assertEquals(19, r.in(Feature.Cat.ITEMS).size());
+        assertEquals(38, r.in(Feature.Cat.WORLD).size());
+        assertEquals(33, r.in(Feature.Cat.PLAYERS).size());
         assertEquals(36, r.in(Feature.Cat.STAFF).size());
         assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
         assertEquals(3, r.in(Feature.Cat.KITS).size());
         assertEquals(3, r.in(Feature.Cat.BOSSES).size());
-        assertEquals(171, r.size(), "161 from 1.0 + 10 new in 1.1");
+        assertEquals(177, r.size(), "161 from 1.0 + 10 new in 1.1 + 6 new in 1.8");
         for (Feature f : r.all()) assertTrue(f.implemented(), f.id + " should be built in 1.1");
         for (Feature f : r.in(Feature.Cat.BOSSES)) assertFalse(f.locked(), f.id);
         for (Feature f : r.in(Feature.Cat.PLUGINS)) assertNotNull(f.setting("bans"), f.id);

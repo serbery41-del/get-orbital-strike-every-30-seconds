@@ -22,7 +22,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         "bots:bot", "world_edit:/wand,/pos1,/pos2,/set,/replace,/copy,/paste,/undo,/sphere,/hsphere,/cyl,/hcyl,/pyramid,/hpyramid,/brush",
         "schematics:schem", "kits:kits", "lifesteal:withdraw", "duels:duel", "skin:skin", "teams:teams", "afk:afk", "sit:sit",
         "player_shops:shop", "private_vaults:pv", "trash:trash", "portable_crafting:craft,anvil,stonecutter,smithing,enderchest",
-        "bounties:bounty", "homes:sethome,home,delhome,homes", "spawn:spawn,setspawn", "tpa:tpa,tpaccept,tpdeny", "back:back",
+        "bounties:bounty", "player_warps:pwarp", "homes:sethome,home,delhome,homes", "spawn:spawn,setspawn", "tpa:tpa,tpaccept,tpdeny", "back:back",
         "trust:trust,untrust", "nicknames:nick", "playtime:playtime", "coords_hud:coords", "events:event", "reports:report",
         "ip_bans:hipban,hunipban", "bans:hban,hunban", "mutes:hmute,hunmute", "kicks:hkick", "warnings:hwarn", "history:history",
         "vanish:vanish", "staff_mode:staffmode", "freeze:freeze", "invsee:invsee", "endersee:endersee", "staff_chat:sc",
@@ -30,7 +30,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
     /** The same for /homebase subcommands. */
     public static final Map<String, String> SUB_FEATURE = byFeature(
         "vexbot:vexbot", "glitch:glitch", "lifesteal:hearts", "ranked:ranked", "unstable:unstable", "recipe_editor:recipe", "events:event",
-        "koth:koth", "reports:reports", "block_rollback:undo", "log_export:export", "grief_log:grief", "lag_report:lag", "backups:backup",
+        "koth:koth", "blood_moon:bloodmoon", "supply_drops:supplydrop", "reports:reports", "block_rollback:undo", "log_export:export", "grief_log:grief", "lag_report:lag", "backups:backup",
         "chunk_loaders:chunkloader", "pregen:pregen", "broken_worlds:worlds", "boss_wither_king:witherking", "boss_warden:warden", "boss_null_titan:nulltitan");
 
     private static Map<String, String> byFeature(String... entries) {
@@ -137,6 +137,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
                 case "recipe" -> options.addAll(List.of("new", "edit", "delete", "list"));
                 case "vexbot" -> options.add("run");
                 case "event", "koth" -> options.addAll(List.of("set", "start", "stop"));
+                case "bloodmoon" -> options.addAll(List.of("10", "stop"));
                 case "reports" -> options.add("clear");
                 case "chunkloader" -> options.addAll(List.of("add", "remove", "list"));
                 case "witherking", "warden", "nulltitan" -> options.addAll(List.of("spawn", "kill"));

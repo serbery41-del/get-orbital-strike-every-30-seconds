@@ -73,6 +73,7 @@ commands:
   smithing: {description: Portable smithing table}
   enderchest: {description: Open your ender chest, aliases: [ec]}
   bounty: {description: Put a bounty on a player, usage: '/bounty <player> <amount> | list'}
+  pwarp: {description: Create or visit public player warps, usage: '/pwarp [set|del|list|<name>]'}
   event: {description: Join or leave the current server event, usage: '/event join | leave'}
   report: {description: Report a player to staff, usage: '/report <player> <reason>'}
   hipban: {description: Ban a connection, permission: homebase.staff}

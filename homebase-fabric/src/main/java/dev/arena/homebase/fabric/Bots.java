@@ -38,6 +38,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -66,7 +71,9 @@ final class Bots {
         boolean follow, guard;
         /** Who attacked this bot (or its owner) first: fought even if the clown rule would spare them. */
         UUID provoker;
-        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1, utilities, utilityCd;
+        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1, utilities, utilityCd, potionCd, wanderTicks, sneakTicks;
+        Vec3 wanderTo;
+        float wanderYaw;
         Bot(LivingEntity body, String arch, String team, boolean hard, UUID owner) {
             this.body = body; this.arch = arch; this.team = team; this.hard = hard; this.owner = owner;
             totems = arch.equals("STACKED") ? (hard ? 3 : 2) : arch.equals("CLOWN") ? 1 : 0;
@@ -240,6 +247,23 @@ final class Bots {
 
     private record Spared(boolean value, int until) {}
     private final Map<UUID, Spared> spared = new HashMap<>();
+    private final Map<UUID, Spared> totemHolders = new HashMap<>();
+    private final Map<UUID, Integer> leaderHealCd = new HashMap<>();
+    private final Map<UUID, Integer> leaderTurtleCd = new HashMap<>();
+    private final Map<UUID, Integer> leaderHurtAt = new HashMap<>();
+
+    boolean hasNullTotem(LivingEntity e) {
+        if (!(e instanceof ServerPlayer p)) return false;
+        Spared s = totemHolders.get(p.getUUID());
+        if (s != null && s.until > counter) return s.value;
+        boolean has = false;
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            if (Cannons.kind(p.getInventory().getItem(i)).equals("totem")) { has = true; break; }
+        }
+        if (totemHolders.size() > 512) totemHolders.clear();
+        totemHolders.put(p.getUUID(), new Spared(has, counter + 10));
+        return has;
+    }
 
     /** Invisible, or wearing the clown trims on all four armour pieces. Remembered for half a second. */
     boolean spared(LivingEntity e) {
@@ -345,9 +369,72 @@ final class Bots {
 
     private boolean enemy(Bot b, LivingEntity e) {
         if (e == null || e.isRemoved() || !e.isAlive() || e == b.body || e.level() != b.body.level()) return false;
-        if (e instanceof ServerPlayer p) return !p.isCreative() && !p.isSpectator() && !p.getUUID().equals(b.owner);
+        if (e instanceof ServerPlayer p) {
+            if (p.isCreative() || p.isSpectator() || p.getUUID().equals(b.owner)) return false;
+            if (b.arch.equals("NULL") && hasNullTotem(p)) return false;
+            return true;
+        }
         Bot o = bots.get(e.getUUID());
-        return o != null && !o.team.equals(b.team);
+        if (o == null) return false;
+        if (b.arch.equals("NULL")) return !o.arch.equals("NULL");
+        return !o.team.equals(b.team);
+    }
+
+    private void wander(Bot b, ServerLevel level) {
+        LivingEntity me = b.body;
+        var rng = ThreadLocalRandom.current();
+        if (b.wanderTicks <= 0 || b.wanderTo == null) {
+            double ang = rng.nextDouble(Math.PI * 2), r = rng.nextDouble(4, 14);
+            double tx = me.getX() + Math.cos(ang) * r, tz = me.getZ() + Math.sin(ang) * r;
+            b.wanderTo = new Vec3(tx, standY(level, tx, me.getY(), tz), tz);
+            b.wanderTicks = rng.nextInt(60, 160);
+            b.wanderYaw = (float) rng.nextDouble(360);
+            if (rng.nextInt(4) == 0) me.swing(InteractionHand.MAIN_HAND, true);
+            if (rng.nextInt(5) == 0) { me.setShiftKeyDown(true); b.sneakTicks = rng.nextInt(12, 28); }
+        }
+        Vec3 to = b.wanderTo.subtract(me.position());
+        if (to.horizontalDistance() > 1.4) {
+            face(me, b.wanderTo.add(0, 1.6, 0));
+            move(b, level, to, (b.hard ? 0.31 : 0.27) * 0.45);
+            if (me.onGround() && rng.nextInt(45) == 0) me.setDeltaMovement(me.getDeltaMovement().x, 0.42, me.getDeltaMovement().z);
+        } else if (b.age % 25 == 0) {
+            me.setYRot(b.wanderYaw + (float) rng.nextDouble(-40, 40));
+            me.setYHeadRot(me.getYRot());
+        }
+    }
+
+    private void supportLeader(Bot b, ServerLevel level, ServerPlayer leader) {
+        if (b.potionCd > 0 || leader.distanceToSqr(b.body) > 16 * 16) return;
+        UUID id = leader.getUUID();
+        if (leader.getHealth() < leader.getMaxHealth() * 0.75 && counter >= leaderHealCd.getOrDefault(id, 0)) {
+            throwSplash(b, level, leader, Potions.STRONG_HEALING);
+            leaderHealCd.put(id, counter + 100);
+            b.potionCd = 160;
+            return;
+        }
+        boolean inFight = b.target != null || counter - leaderHurtAt.getOrDefault(id, -10000) < 100;
+        var res = leader.getEffect(MobEffects.RESISTANCE);
+        boolean hasTurtle = res != null && res.getAmplifier() >= 2;
+        if (inFight && !hasTurtle && counter >= leaderTurtleCd.getOrDefault(id, 0)) {
+            throwSplash(b, level, leader, Potions.TURTLE_MASTER);
+            leaderTurtleCd.put(id, counter + 400);
+            b.potionCd = 160;
+        }
+    }
+
+    private void throwSplash(Bot b, ServerLevel level, LivingEntity to, Holder<Potion> potion) {
+        LivingEntity me = b.body;
+        Vec3 from = me.getEyePosition(), d = to.position().add(0, 0.5, 0).subtract(from);
+        double len = d.length();
+        Vec3 vel = len < 1.5 ? new Vec3(0, 0.15, 0) : d.normalize().scale(Math.min(0.9, 0.35 + len * 0.045));
+        vel = new Vec3(vel.x, 0.28, vel.z);
+        ItemStack stack = PotionContents.createItemStack(Items.SPLASH_POTION, potion);
+        ThrownSplashPotion pot = new ThrownSplashPotion(level, me, stack);
+        pot.setPos(from.x, from.y, from.z);
+        pot.setDeltaMovement(vel);
+        level.addFreshEntity(pot);
+        me.swing(InteractionHand.MAIN_HAND, true);
+        sound(level, me, SoundEvents.SPLASH_POTION_THROW);
     }
 
     private LivingEntity findTarget(Bot b, ServerLevel level) {
@@ -375,22 +462,29 @@ final class Bots {
         b.age++;
         if (b.attackCd > 0) b.attackCd--;
         if (b.abilityCd > 0) b.abilityCd--;
+        if (b.potionCd > 0) b.potionCd--;
+        if (b.wanderTicks > 0) b.wanderTicks--;
+        if (b.sneakTicks > 0 && --b.sneakTicks == 0) b.body.setShiftKeyDown(false);
         LivingEntity me = b.body;
+        ServerPlayer leader = b.owner == null ? null : server.getPlayerList().getPlayer(b.owner);
+        if (b.arch.equals("NULL") && leader != null && leader.isAlive() && leader.level() == level) supportLeader(b, level, leader);
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (b.target == null && !b.follow && b.age % 10 != 0 && !nearPlayer(level, me)) return;
-        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN")) && !enemy(b, b.target)) b.target = findTarget(b, level);
+        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN") || b.arch.equals("NULL")) && !enemy(b, b.target)) b.target = findTarget(b, level);
         // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
         if (b.arch.equals("CLOWN") && b.target != null && !b.target.getUUID().equals(b.provoker) && spared(b.target)) b.target = null;
+        if (b.arch.equals("NULL") && b.target != null && hasNullTotem(b.target)) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
         if (b.target == null) {
-            if (b.follow && b.owner != null) {
-                ServerPlayer owner = server.getPlayerList().getPlayer(b.owner);
-                if (owner != null && owner.level() == level) {
-                    Vec3 to = owner.position().subtract(me.position());
-                    double h = to.horizontalDistance();
-                    if (h > 40) me.teleportTo(owner.getX(), owner.getY(), owner.getZ());
-                    else if (h > 3.5) { face(me, owner.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
-                }
+            if (b.arch.equals("NULL")) {
+                boolean far = leader == null || leader.level() != level || leader.distanceToSqr(me) > 100 * 100;
+                if (far) { wander(b, level); return; }
+            }
+            if (b.follow && leader != null && leader.level() == level) {
+                Vec3 to = leader.position().subtract(me.position());
+                double h = to.horizontalDistance();
+                if (h > 40) me.teleportTo(leader.getX(), leader.getY(), leader.getZ());
+                else if (h > 3.5) { face(me, leader.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
             }
             return;
         }
@@ -505,8 +599,11 @@ final class Bots {
             if (mate != null && mate != b && mate.team.equals(b.team)) return false;
             if (attacker instanceof LivingEntity le && enemy(b, le)) { b.target = le; b.provoker = le.getUUID(); }
         }
-        if (victim instanceof ServerPlayer owner && attacker instanceof LivingEntity le)
-            for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUUID(); }
+        if (victim instanceof ServerPlayer owner) {
+            leaderHurtAt.put(owner.getUUID(), counter);
+            if (attacker instanceof LivingEntity le)
+                for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUUID(); }
+        }
         if (attacker instanceof ServerPlayer owner)
             for (Bot o : order) if (o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUUID(); }
         return true;

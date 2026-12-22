@@ -62,7 +62,7 @@ final class Cannons {
         ITEMS.put("totem", "Totem of Null");
     }
     private static final String KEY = "homebase";
-    static final int GUARD = 15;
+    static final int GUARD = 50;
 
     private record Skull(WitherSkull skull, ServerLevel level) {}
     private final List<Skull> skulls = new ArrayList<>();

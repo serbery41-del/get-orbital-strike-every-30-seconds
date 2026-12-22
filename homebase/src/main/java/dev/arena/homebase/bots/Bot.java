@@ -30,6 +30,10 @@ public final class Bot {
     public boolean smashing, lungeHit;
     /** Clown cobweb and lava: ticks until the next one, and how many were used. */
     public int utilityCd, utilities;
+    /** Null potion support and idle wandering when far from the leader. */
+    public int potionCd, wanderTicks, sneakTicks;
+    public Location wanderTo;
+    public float wanderYaw;
     public long expiresAt;
     /** Set when this bot fights like a particular player. */
     public Mimic mimic;

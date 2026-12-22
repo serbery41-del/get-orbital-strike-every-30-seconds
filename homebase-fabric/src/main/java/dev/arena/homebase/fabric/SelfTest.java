@@ -136,6 +136,12 @@ final class SelfTest {
         TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
         nul.body.saveWithoutId(saved);
         String profile = String.valueOf(saved.buildResult().get("profile"));
+        Bots.Bot nulB = HomebaseFabric.BOTS.spawn(level, at.add(4, 0, 6), 0, "NULL", true, "other-null", null, "NB");
+        Bots.Bot foe = HomebaseFabric.BOTS.spawn(level, at.add(10, 0, 6), 0, "STACKED", false, "foe", null, "Foe");
+        LivingEntity pick = HomebaseFabric.BOTS.scan(nul);
+        check("null_rules", Cannons.GUARD == 50 && foe.body.equals(pick) && !nulB.body.equals(pick), "guard=" + Cannons.GUARD + " pick=" + (pick == null ? "null" : pick.getName().getString()));
+        HomebaseFabric.BOTS.remove(nulB);
+        HomebaseFabric.BOTS.remove(foe);
         check("null_black_skin", profile.contains("block/black_concrete") && !nul.body.hasEffect(MobEffects.INVISIBILITY), profile);
         HomebaseFabric.BOTS.remove(nul);
 

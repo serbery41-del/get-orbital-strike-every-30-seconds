@@ -126,12 +126,12 @@ public final class SelfTest {
     }
 
     private void registry(Runnable done) {
-        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 34, Feature.Cat.ITEMS, 17, Feature.Cat.WORLD, 37, Feature.Cat.PLAYERS, 32, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9,
+        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 36, Feature.Cat.ITEMS, 19, Feature.Cat.WORLD, 38, Feature.Cat.PLAYERS, 33, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9,
             Feature.Cat.KITS, 3, Feature.Cat.BOSSES, 3);
         int modules = 0;
         for (var e : want.entrySet()) modules += hb.registry.in(e.getKey()).size();
         boolean counts = want.entrySet().stream().allMatch(e -> hb.registry.in(e.getKey()).size() == e.getValue());
-        check("registry_counts", counts && modules == 171 && hb.registry.size() == 171, "modules=" + modules + " total=" + hb.registry.size());
+        check("registry_counts", counts && modules == 177 && hb.registry.size() == 177, "modules=" + modules + " total=" + hb.registry.size());
         check("all_built", hb.implementedCount() == hb.registry.size(), hb.implementedCount() + " of " + hb.registry.size() + " built");
         int[] kits = hb.kits.verifyAll();
         check("kits_load", kits[0] >= 161 && kits[3] == 0, kits[0] + " kits, " + kits[1] + " stacks, " + kits[2] + " unreadable items, " + kits[3] + " missing");
@@ -299,8 +299,8 @@ public final class SelfTest {
             Runnable finish = () -> crowd(w, at, () -> extras(w, at, () -> { w.removePluginChunkTickets(hb); done.run(); }));
             if (!dev.arena.homebase.bots.VexBridge.installed()) { finish.run(); return; }
             // With VexBot: its NULL must arrive through the same call the Totem of Null uses.
-            hb.vex.nulls(at, 15, null, false, names -> {
-                check("vex_null", names.size() == 15, names.size() + "/15 " + names);
+            hb.vex.nulls(at, 50, null, false, names -> {
+                check("vex_null", names.size() == 50, names.size() + "/50 " + names);
                 hb.vex.killAll();
                 Bukkit.getScheduler().runTaskLater(hb, finish, 40L);
             });
@@ -443,7 +443,18 @@ public final class SelfTest {
             var body = dev.arena.homebase.core.Platform.CARDBOARD ? null : nul.body.getProfile().skinPatch().body();
             boolean black = dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags().contains("homebase_skin_ok")
                 : body != null && body.value().equals("block/black_concrete");
-            check("null_black_skin", black && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags() : body));
+            Bot nullB = hb.bots.spawn(at.clone().add(2, 0, 0), Bot.Arch.NULL, Bot.Tier.HARD, "null-b", null, "NullB");
+        Bot foe = hb.bots.spawn(at.clone().add(6, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "foe", null, "Foe");
+        org.bukkit.entity.LivingEntity picked = hb.bots.scan(nul);
+        boolean sparesNull = foe.body.equals(picked) && !nullB.body.equals(picked);
+        int thrownBefore = hb.bots.nullPotionsThrown;
+        hb.bots.throwPotion(nul, foe.body, org.bukkit.potion.PotionType.STRONG_HEALING);
+        hb.bots.throwPotion(nul, foe.body, org.bukkit.potion.PotionType.TURTLE_MASTER);
+        boolean potionsOk = hb.bots.nullPotionsThrown == thrownBefore + 2;
+        check("null_rules", sparesNull && potionsOk, "sparesNull=" + sparesNull + " potions=" + potionsOk + " picked=" + (picked == null ? "null" : picked.getName()));
+        hb.bots.remove(nullB); hb.bots.remove(foe);
+        check("null_totem_default", dev.arena.homebase.modes.UnstableMode.NULL_GUARD == 50, "count=" + dev.arena.homebase.modes.UnstableMode.NULL_GUARD);
+        check("null_black_skin", black && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags() : body));
             hb.bots.remove(nul);
             Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
             Bot victim = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "v", null, "Victim");

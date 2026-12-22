@@ -24,6 +24,7 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ArmorMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
@@ -187,6 +188,30 @@ public final class BotService implements Listener {
 
     private record Spared(boolean value, int until) {}
     private final Map<UUID, Spared> spared = new HashMap<>();
+    private final Map<UUID, Spared> totemHolders = new HashMap<>();
+    private final Map<UUID, Integer> leaderHealCd = new HashMap<>();
+    private final Map<UUID, Integer> leaderTurtleCd = new HashMap<>();
+    private final Map<UUID, Integer> leaderHurtAt = new HashMap<>();
+    /** Last supportive potion type thrown by a Null (used by the self-test). */
+    public volatile PotionType lastNullPotion;
+    public volatile int nullPotionsThrown;
+
+    /** True when e is a player carrying a Totem of Null anywhere in their inventory. Cached briefly. */
+    public boolean hasNullTotem(LivingEntity e) {
+        if (!(e instanceof Player p)) return false;
+        Spared s = totemHolders.get(p.getUniqueId());
+        if (s != null && s.until > counter) return s.value;
+        boolean has = false;
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (dev.arena.homebase.modes.UnstableMode.isTotem(it)) { has = true; break; }
+        }
+        if (totemHolders.size() > 512) totemHolders.clear();
+        totemHolders.put(p.getUniqueId(), new Spared(has, counter + 10));
+        return has;
+    }
+
+    /** Clears the Totem of Null cache so tests and immediate checks see inventory changes right away. */
+    public void clearNullCache() { totemHolders.clear(); }
 
     /** Invisible, or wearing the clown trims on all four armour pieces. Remembered for half a second. */
     public boolean spared(LivingEntity e) {
@@ -290,11 +315,14 @@ public final class BotService implements Listener {
         if (e instanceof Player p) {
             if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return false;
             if (p.getUniqueId().equals(b.owner)) return false;
+            if (b.arch == Bot.Arch.NULL && hasNullTotem(p)) return false;
             return true;
         }
         Bot o = get(e);
         if (o != null) {
             if (o.arch == Bot.Arch.TRADER || o.dummy) return false;
+            // Null never fight other Null, and go after every other bot.
+            if (b.arch == Bot.Arch.NULL) return o.arch != Bot.Arch.NULL;
             // Sent after it, or it attacked the owner: team or no team.
             if (b.owner != null && !b.owner.equals(o.owner) && e.getUniqueId().equals(b.provoker)) return true;
             // The clown army goes for everyone who isn't a clown, whether or not either side has a team.
@@ -314,7 +342,7 @@ public final class BotService implements Listener {
             double d = p.getLocation().distanceSquared(here);
             if (d < bestD && picks(b, p)) { bestD = d; best = p; }
         }
-        if (b.team == null && b.arch != Bot.Arch.CLOWN) return best;
+        if (b.team == null && b.arch != Bot.Arch.CLOWN && b.arch != Bot.Arch.NULL) return best;
         if (counter - gridAge >= 10) rebuildGrids();
         Map<String, Grid<Bot>> teams = grids.get(here.getWorld());
         if (teams == null) return best;
@@ -346,6 +374,9 @@ public final class BotService implements Listener {
         if (b.shieldOff > 0) b.shieldOff--;
         if (b.gappleCd > 0) b.gappleCd--;
         if (b.utilityCd > 0) b.utilityCd--;
+        if (b.potionCd > 0) b.potionCd--;
+        if (b.wanderTicks > 0) b.wanderTicks--;
+        if (b.sneakTicks > 0 && --b.sneakTicks == 0) b.body.setSneaking(false);
         if (b.critWindow > 0) b.critWindow--;
         Mannequin m = b.body;
         if (b.dummy) return;
@@ -357,9 +388,13 @@ public final class BotService implements Listener {
         boolean active = b.target != null || b.walkTo != null || b.follow;
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
-        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard && b.arch != Bot.Arch.CLOWN ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        Player leader = b.owner == null ? null : Bukkit.getPlayer(b.owner);
+        if (b.arch == Bot.Arch.NULL && leader != null && leader.isOnline() && !leader.isDead()) supportLeader(b, leader);
+        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard && b.arch != Bot.Arch.CLOWN && b.arch != Bot.Arch.NULL ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
         // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
         if (b.arch == Bot.Arch.CLOWN && b.target != null && !b.target.getUniqueId().equals(b.provoker) && spared(b.target)) b.target = null;
+        // Null immediately spare anyone who picks up a Totem of Null.
+        if (b.arch == Bot.Arch.NULL && b.target != null && hasNullTotem(b.target)) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 
         if (b.walkTo != null && b.target == null) {
@@ -370,7 +405,23 @@ public final class BotService implements Listener {
             return;
         }
         if (b.target == null) {
-            Player owner = b.owner == null ? null : Bukkit.getPlayer(b.owner);
+            if (b.arch == Bot.Arch.NULL) {
+                boolean far = leader == null || !leader.isOnline() || !leader.getWorld().equals(m.getWorld())
+                    || leader.getLocation().distanceSquared(m.getLocation()) > 100 * 100;
+                if (far) { wander(b); return; }
+                if (b.follow) {
+                    Vector to = leader.getLocation().toVector().subtract(m.getLocation().toVector());
+                    if (horizontal(to) > 40) m.teleport(leader.getLocation());
+                    else if (b.slot != null) {
+                        Vector spot = formationSpot(leader, b.slot).toVector().subtract(m.getLocation().toVector());
+                        if (horizontal(spot) > 0.8) { face(m, leader.getEyeLocation()); move(b, spot, Math.min(b.tier.speed, 0.1 + horizontal(spot) * 0.1)); }
+                        else { Location out = m.getLocation().add(leader.getLocation().getDirection().setY(0).multiply(5)); face(m, out.add(0, 1.6, 0)); }
+                    }
+                    else if (horizontal(to) > 3.5) { face(m, leader.getEyeLocation()); move(b, to, b.tier.speed); }
+                }
+                return;
+            }
+            Player owner = leader;
             if (b.follow && owner != null && owner.getWorld().equals(m.getWorld())) {
                 Vector to = owner.getLocation().toVector().subtract(m.getLocation().toVector());
                 if (horizontal(to) > 40) m.teleport(owner.getLocation());
@@ -397,6 +448,78 @@ public final class BotService implements Listener {
             case SLAYER, NULL -> slayer(b, t, to, dist);
             default -> melee(b, t, to, dist, 3.0);
         }
+    }
+
+    /** When a Null's leader is over 100 blocks away, they roam and do random stuff until someone approaches. */
+    private void wander(Bot b) {
+        Mannequin m = b.body;
+        var rng = ThreadLocalRandom.current();
+        if (b.wanderTicks <= 0 || b.wanderTo == null || !b.wanderTo.getWorld().equals(m.getWorld())) {
+            double ang = rng.nextDouble(Math.PI * 2), r = rng.nextDouble(4, 14);
+            Location here = m.getLocation();
+            double tx = here.getX() + Math.cos(ang) * r, tz = here.getZ() + Math.sin(ang) * r;
+            b.wanderTo = new Location(here.getWorld(), tx, BotMods.standY(new Location(here.getWorld(), tx, here.getY(), tz), here.getY()), tz);
+            b.wanderTicks = rng.nextInt(60, 160);
+            b.wanderYaw = (float) rng.nextDouble(360);
+            if (rng.nextInt(4) == 0) { m.swingMainHand(); }
+            if (rng.nextInt(5) == 0) { m.setSneaking(true); b.sneakTicks = rng.nextInt(12, 28); }
+        }
+        Vector to = b.wanderTo.toVector().subtract(m.getLocation().toVector());
+        if (horizontal(to) > 1.4) {
+            face(m, b.wanderTo.clone().add(0, 1.6, 0));
+            move(b, to, b.tier.speed * 0.45);
+            if (m.isOnGround() && rng.nextInt(45) == 0) m.setVelocity(m.getVelocity().setY(0.42));
+        } else if (b.age % 25 == 0) {
+            m.setRotation(b.wanderYaw + (float) rng.nextDouble(-40, 40), (float) rng.nextDouble(-15, 15));
+        }
+    }
+
+    /** Null throw splash Instant Health II and Turtle Master potions to support their leader. */
+    private void supportLeader(Bot b, Player leader) {
+        if (b.potionCd > 0) return;
+        Mannequin m = b.body;
+        if (!leader.getWorld().equals(m.getWorld())) return;
+        double d2 = leader.getLocation().distanceSquared(m.getLocation());
+        if (d2 > 16 * 16) return;
+        UUID id = leader.getUniqueId();
+        var max = leader.getAttribute(Attribute.MAX_HEALTH);
+        double maxHp = max == null ? 20.0 : max.getValue();
+        int healReady = leaderHealCd.getOrDefault(id, 0);
+        if (leader.getHealth() < maxHp * 0.75 && counter >= healReady) {
+            throwPotion(b, leader, PotionType.STRONG_HEALING);
+            leaderHealCd.put(id, counter + 100);
+            b.potionCd = 160;
+            return;
+        }
+        int hurtAt = leaderHurtAt.getOrDefault(id, -10000);
+        boolean inFight = b.target != null || counter - hurtAt < 100;
+        var res = leader.getPotionEffect(PotionEffectType.RESISTANCE);
+        boolean hasTurtle = res != null && res.getAmplifier() >= 2;
+        int turtleReady = leaderTurtleCd.getOrDefault(id, 0);
+        if (inFight && !hasTurtle && counter >= turtleReady) {
+            throwPotion(b, leader, PotionType.TURTLE_MASTER);
+            leaderTurtleCd.put(id, counter + 400);
+            b.potionCd = 160;
+        }
+    }
+
+    public void throwPotion(Bot b, LivingEntity to, PotionType type) {
+        Mannequin m = b.body;
+        Location from = m.getEyeLocation();
+        Vector d = to.getLocation().add(0, 0.5, 0).toVector().subtract(from.toVector());
+        double len = d.length();
+        Vector vel = len < 1.5 ? new Vector(0, 0.15, 0) : d.normalize().multiply(Math.min(0.9, 0.35 + len * 0.045)).setY(0.28);
+        ItemStack pot = new ItemStack(Material.SPLASH_POTION);
+        if (pot.getItemMeta() instanceof PotionMeta pm) { pm.setBasePotionType(type); pot.setItemMeta(pm); }
+        m.swingMainHand();
+        m.getWorld().playSound(from, Sound.ENTITY_SPLASH_POTION_THROW, 0.8f, 1.0f);
+        dev.arena.homebase.core.Platform.spawn(from, ThrownPotion.class, p -> {
+            p.setItem(pot);
+            p.setShooter(m);
+            p.setVelocity(vel);
+        });
+        lastNullPotion = type;
+        nullPotionsThrown++;
     }
 
     private LivingEntity findTargetWithin(Bot b, double r) {
@@ -736,6 +859,7 @@ public final class BotService implements Listener {
         }
         // Defend owners: their bots go after whoever hit them.
         if (e.getEntity() instanceof Player owner) {
+            leaderHurtAt.put(owner.getUniqueId(), counter);
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
             if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null) defend(o, le);
         }
