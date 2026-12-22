@@ -17,7 +17,6 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
-import meteordevelopment.meteorclient.utils.entity.Target;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
@@ -104,7 +103,7 @@ public class AutoMace extends Module {
     private final Setting<Integer> attackDelay = sgGeneral.add(new IntSetting.Builder()
         .name("attack-delay")
         .description("Minimum ticks between smash attacks.")
-        .defaultValue(4)
+        .defaultValue(5)
         .min(0)
         .sliderRange(0, 20)
         .build()
@@ -167,7 +166,7 @@ public class AutoMace extends Module {
     private final Setting<Integer> swapBackDelay = sgGeneral.add(new IntSetting.Builder()
         .name("swap-back-delay")
         .description("Ticks to wait before swapping back (0 swaps back immediately).")
-        .defaultValue(1)
+        .defaultValue(2)
         .min(0)
         .sliderRange(0, 10)
         .visible(swapBack::get)
@@ -327,23 +326,23 @@ public class AutoMace extends Module {
 
     private final Setting<AimMode> aimMode = sgAim.add(new EnumSetting.Builder<AimMode>()
         .name("aim-mode")
-        .description("Silent flicks your server-side head rotation completely; Legit limits aiming to your chosen FOV.")
-        .defaultValue(AimMode.Silent)
+        .description("Legit moves smoothly inside your FOV with mouse-GCD steps; Silent rotates server-side only.")
+        .defaultValue(AimMode.Legit)
         .build()
     );
 
     private final Setting<Boolean> silentUseFov = sgAim.add(new BoolSetting.Builder()
         .name("silent-use-fov")
         .description("Restricts Silent flicks to the FOV setting instead of snapping 360 degrees.")
-        .defaultValue(false)
+        .defaultValue(true)
         .visible(() -> aimMode.get() == AimMode.Silent)
         .build()
     );
 
     private final Setting<Double> fov = sgAim.add(new DoubleSetting.Builder()
         .name("fov")
-        .description("Total FOV cone in degrees (360 = full circle around you, 90 = +/- 45 degrees from your crosshair).")
-        .defaultValue(360.0)
+        .description("Total FOV cone in degrees (360 = full circle around you, 120 = +/- 60 degrees from your crosshair).")
+        .defaultValue(120.0)
         .min(1.0)
         .max(360.0)
         .sliderRange(10.0, 360.0)
@@ -362,7 +361,7 @@ public class AutoMace extends Module {
     private final Setting<Double> legitTurnSpeed = sgAim.add(new DoubleSetting.Builder()
         .name("legit-turn-speed")
         .description("Maximum degrees per tick your camera turns toward a target in Legit mode.")
-        .defaultValue(55.0)
+        .defaultValue(28.0)
         .min(1.0)
         .max(180.0)
         .sliderRange(5.0, 180.0)
@@ -373,7 +372,7 @@ public class AutoMace extends Module {
     private final Setting<Double> legitHitFov = sgAim.add(new DoubleSetting.Builder()
         .name("legit-hit-fov")
         .description("Angle tolerance in degrees before attacking in Legit mode with camera movement.")
-        .defaultValue(18.0)
+        .defaultValue(14.0)
         .min(1.0)
         .max(90.0)
         .sliderRange(2.0, 45.0)
@@ -381,10 +380,10 @@ public class AutoMace extends Module {
         .build()
     );
 
-    private final Setting<Target> aimPoint = sgAim.add(new EnumSetting.Builder<Target>()
+    private final Setting<AimPart> aimPoint = sgAim.add(new EnumSetting.Builder<AimPart>()
         .name("aim-point")
-        .description("Body part to flick your aim toward.")
-        .defaultValue(Target.Body)
+        .description("Player body part to target. NearestPart picks whichever part (head, chest, torso, waist, legs) is closest to your eyes.")
+        .defaultValue(AimPart.NearestPart)
         .build()
     );
 
@@ -398,7 +397,7 @@ public class AutoMace extends Module {
     private final Setting<Double> predictFactor = sgAim.add(new DoubleSetting.Builder()
         .name("predict-factor")
         .description("Multiplier for velocity prediction.")
-        .defaultValue(1.0)
+        .defaultValue(0.85)
         .min(0.0)
         .sliderRange(0.0, 3.0)
         .visible(predictMovement::get)
@@ -415,12 +414,57 @@ public class AutoMace extends Module {
         .build()
     );
 
+    // Stealth / Anti-Cheat
+
+    private final Setting<Boolean> gcdMouseFix = sgStealth.add(new BoolSetting.Builder()
+        .name("gcd-mouse-fix")
+        .description("Snaps rotation steps to your real Minecraft mouse sensitivity GCD so aim deltas match genuine mouse input.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> humanAimJitter = sgStealth.add(new BoolSetting.Builder()
+        .name("human-aim-jitter")
+        .description("Adds tiny natural angle jitter around the targeted body part instead of robotic pixel-exact lock.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Double> jitterStrength = sgStealth.add(new DoubleSetting.Builder()
+        .name("jitter-strength")
+        .description("Maximum subtle aim jitter in degrees.")
+        .defaultValue(0.35)
+        .min(0.05)
+        .max(3.0)
+        .sliderRange(0.05, 2.0)
+        .visible(humanAimJitter::get)
+        .build()
+    );
+
+    private final Setting<Boolean> randomDelayJitter = sgStealth.add(new BoolSetting.Builder()
+        .name("random-delay-jitter")
+        .description("Adds small random tick variation between attacks so timing is not a flat constant rhythm.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> extraRandomDelay = sgStealth.add(new IntSetting.Builder()
+        .name("extra-random-delay")
+        .description("Maximum extra random ticks added to attack-delay.")
+        .defaultValue(2)
+        .min(1)
+        .max(8)
+        .sliderRange(1, 6)
+        .visible(randomDelayJitter::get)
+        .build()
+    );
+
     // Accuracy
 
     private final Setting<Double> accuracy = sgAccuracy.add(new DoubleSetting.Builder()
         .name("accuracy")
-        .description("Target hit accuracy percentage. 100% never misses; lower values intentionally miss proportionally.")
-        .defaultValue(100.0)
+        .description("Target hit accuracy percentage. Lower values miss proportionally so gameplay feels more human.")
+        .defaultValue(94.0)
         .min(0.0)
         .max(100.0)
         .sliderRange(0.0, 100.0)
@@ -429,15 +473,15 @@ public class AutoMace extends Module {
 
     private final Setting<Boolean> closestHitboxLock = sgAccuracy.add(new BoolSetting.Builder()
         .name("closest-hitbox-lock")
-        .description("Locks onto the closest safe point inside the target's hitbox instead of just the center so fast dives never miss the edge.")
+        .description("When aim-point is ClosestPoint, clamps tightly inside the nearest face of the target's hitbox.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Boolean> noMissOnClick = sgAccuracy.add(new BoolSetting.Builder()
         .name("no-miss-on-click")
-        .description("When you left-click air near a target in range, snaps silently onto the target (respecting accuracy %) and swaps to your Breach/Density mace.")
-        .defaultValue(true)
+        .description("When you left-click air near a target in range, snaps onto the target (respecting accuracy % and FOV).")
+        .defaultValue(false)
         .build()
     );
 
@@ -453,17 +497,41 @@ public class AutoMace extends Module {
 
     private final Setting<Boolean> stunSlam = sgStun.add(new BoolSetting.Builder()
         .name("stun-slam")
-        .description("Hits blocking targets with a hotbar axe to break their shield, then follows up with a mace slam.")
+        .description("Hits blocking targets with a hotbar axe to break their shield, then follows up cleanly with a mace slam.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<Integer> stunDelay = sgStun.add(new IntSetting.Builder()
         .name("stun-delay")
-        .description("Ticks to wait after the axe stun before swapping to the mace and slamming.")
-        .defaultValue(1)
+        .description("Ticks to wait after the axe stun before the follow-up mace slam (2+ avoids same-tick double-attack flags and ensures the shield breaks first).")
+        .defaultValue(2)
         .min(0)
         .sliderRange(0, 10)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunWaitShieldDrop = sgStun.add(new BoolSetting.Builder()
+        .name("stun-wait-shield-drop")
+        .description("Waits until the target's shield actually drops after the axe hit before firing the follow-up mace slam.")
+        .defaultValue(true)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunPreSwapMace = sgStun.add(new BoolSetting.Builder()
+        .name("stun-pre-swap-mace")
+        .description("Swaps from the axe to the follow-up mace during stun-delay so the slam connects immediately when ready.")
+        .defaultValue(true)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunDisableCooldown = sgStun.add(new BoolSetting.Builder()
+        .name("stun-disable-cooldown")
+        .description("Tracks recently stunned targets (~4.75s) so AutoMace never wastes another axe swap while their shield is already disabled.")
+        .defaultValue(true)
         .visible(stunSlam::get)
         .build()
     );
@@ -532,8 +600,8 @@ public class AutoMace extends Module {
 
     private final Setting<Double> range = sgTargeting.add(new DoubleSetting.Builder()
         .name("range")
-        .description("Maximum reach distance to attack targets.")
-        .defaultValue(4.5)
+        .description("Maximum reach distance to attack targets (vanilla survival reach is ~3.0 blocks).")
+        .defaultValue(3.05)
         .min(1.0)
         .sliderRange(1.0, 6.0)
         .build()
@@ -556,7 +624,7 @@ public class AutoMace extends Module {
     private final Setting<Boolean> onlyVisible = sgTargeting.add(new BoolSetting.Builder()
         .name("only-visible")
         .description("Only targets entities you have line of sight to.")
-        .defaultValue(false)
+        .defaultValue(true)
         .build()
     );
 
@@ -634,9 +702,11 @@ public class AutoMace extends Module {
     private int stunWaitTicks;
     private int stunTimeoutTicks;
     private boolean stunForceBreach;
+    private long tickCounter;
+    private final Map<Integer, Long> stunDisabledUntilTick = new HashMap<>();
 
     public AutoMace() {
-        super(Categories.Combat, "auto-mace", "Breach/Density mace swapper with Silent/Legit FOV flick aiming and Stun Slams.");
+        super(Categories.Combat, "auto-mace", "Breach/Density mace swapper with GCD-smoothed Legit/Silent aiming, NearestPart targeting, and Stun Slams.");
     }
 
     @Override
@@ -657,7 +727,31 @@ public class AutoMace extends Module {
         attackTimer = 0;
         pendingSwapBackSlot = -1;
         swapBackTimer = 0;
+        stunDisabledUntilTick.clear();
+        tickCounter = 0;
         clearPendingStun();
+    }
+
+    private boolean isShieldDisabled(LivingEntity target) {
+        if (!stunDisableCooldown.get()) return false;
+        Long until = stunDisabledUntilTick.get(target.getId());
+        if (until == null) return false;
+        if (tickCounter >= until) {
+            stunDisabledUntilTick.remove(target.getId());
+            return false;
+        }
+        return true;
+    }
+
+    private void markShieldDisabled(LivingEntity target) {
+        // Vanilla axe shield disable lasts 100 ticks (5s); track 95 ticks to stay safely in sync.
+        stunDisabledUntilTick.put(target.getId(), tickCounter + 95L);
+    }
+
+    private int nextAttackDelay() {
+        int base = attackDelay.get();
+        if (!randomDelayJitter.get()) return base;
+        return base + ThreadLocalRandom.current().nextInt(extraRandomDelay.get() + 1);
     }
 
     private void clearPendingStun() {
@@ -684,10 +778,11 @@ public class AutoMace extends Module {
         boolean isFalling = isPlayerFalling(minFall.get());
         if (onlyOnFall.get() && !isFalling) return;
 
-        if (stunSlam.get() && living.isBlocking()) {
+        if (stunSlam.get() && living.isBlocking() && !isShieldDisabled(living)) {
             int axeSlot = findUsableAxeSlot();
             if (axeSlot != -1) {
                 prepareSwapSlot(axeSlot, stunSwapBack.get());
+                markShieldDisabled(living);
                 pendingStunTargetId = living.getId();
                 stunWaitTicks = stunDelay.get();
                 stunTimeoutTicks = stunMaxComboTicks.get();
@@ -728,12 +823,12 @@ public class AutoMace extends Module {
             return;
         }
 
-        if (stunSlam.get() && target.isBlocking()) {
+        if (stunSlam.get() && target.isBlocking() && !isShieldDisabled(target)) {
             int axeSlot = findUsableAxeSlot();
             if (axeSlot != -1) {
                 if (!rollAccuracy()) {
                     lastModeLabel = "MISS";
-                    attackTimer = attackDelay.get();
+                    attackTimer = nextAttackDelay();
                     return;
                 }
                 int slotBeforeStun = mc.player.getInventory().getSelectedSlot();
@@ -741,6 +836,7 @@ public class AutoMace extends Module {
                     if (swapBack.get() && pendingSwapBackSlot == -1) {
                         pendingSwapBackSlot = slotBeforeStun;
                     }
+                    markShieldDisabled(target);
                     pendingStunTargetId = target.getId();
                     stunWaitTicks = stunDelay.get();
                     stunTimeoutTicks = stunMaxComboTicks.get();
@@ -782,13 +878,13 @@ public class AutoMace extends Module {
         if (!rollAccuracy()) {
             // Let vanilla's normal miss swing go through.
             lastModeLabel = "MISS";
-            attackTimer = attackDelay.get();
+            attackTimer = nextAttackDelay();
             return;
         }
 
         boolean doSwapBack = swapBack.get() && !(onGround && preSwapGround.get());
         if (tryAimAndAttack(target, pick.slot, doSwapBack, pick.label)) {
-            attackTimer = attackDelay.get();
+            attackTimer = nextAttackDelay();
             event.cancel();
         }
     }
@@ -796,6 +892,7 @@ public class AutoMace extends Module {
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        tickCounter++;
 
         if (attackTimer > 0) attackTimer--;
         if (swapBackTimer > 0) {
@@ -818,15 +915,34 @@ public class AutoMace extends Module {
             Entity entity = mc.level.getEntity(pendingStunTargetId);
             if (!(entity instanceof LivingEntity stunTarget) || !isValidTarget(stunTarget) || stunTimeoutTicks <= 0) {
                 clearPendingStun();
+                if (swapBack.get() && pendingSwapBackSlot != -1) {
+                    restorePendingSwap();
+                }
             } else {
                 activeTarget = stunTarget;
+                boolean stunOnGround = mc.player.onGround();
+                MacePick pick = findBestMace(stunTarget, !stunOnGround, stunForceBreach);
+                if (pick.slot == -1) {
+                    clearPendingStun();
+                    return;
+                }
+
+                // Pre-swap to the follow-up mace during stun-delay so the slam fires cleanly right when ready.
+                if (stunPreSwapMace.get() && stunWaitTicks > 0 && mc.player.getInventory().getSelectedSlot() != pick.slot) {
+                    InvUtils.swap(pick.slot, false);
+                }
+
+                // Keep camera smoothly tracking the target during stun-delay in Legit mode.
+                if (aimMode.get() == AimMode.Legit && legitMoveCamera.get()) {
+                    smoothRotateToward(getAimPosition(stunTarget));
+                }
+
                 lastModeLabel = "STUN SLAM";
-                if (stunWaitTicks <= 0) {
-                    boolean stunOnGround = mc.player.onGround();
-                    MacePick pick = findBestMace(stunTarget, !stunOnGround, stunForceBreach);
-                    if (pick.slot != -1 && tryAimAndAttack(stunTarget, pick.slot, swapBack.get(), pick.label)) {
+                boolean shieldStillUp = stunWaitShieldDrop.get() && stunTarget.isBlocking() && stunTimeoutTicks > 2;
+                if (stunWaitTicks <= 0 && !shieldStillUp) {
+                    if (tryAimAndAttack(stunTarget, pick.slot, swapBack.get(), pick.label)) {
                         clearPendingStun();
-                        attackTimer = attackDelay.get();
+                        attackTimer = nextAttackDelay();
                     }
                 }
                 return;
@@ -849,7 +965,7 @@ public class AutoMace extends Module {
         if (onlyOnFall.get() && !isFalling) return;
 
         // Stun slam opening: axe hit against blocking shield.
-        if (stunSlam.get() && target.isBlocking() && attackTimer <= 0) {
+        if (stunSlam.get() && target.isBlocking() && !isShieldDisabled(target) && attackTimer <= 0) {
             boolean fallOk = !stunOnlyFalling.get() ? mc.player.fallDistance >= stunMinFall.get()
                 : isPlayerFalling(Math.max(stunMinFall.get(), minFall.get()));
             if (fallOk) {
@@ -862,14 +978,15 @@ public class AutoMace extends Module {
                             if (swapBack.get() && pendingSwapBackSlot == -1) {
                                 pendingSwapBackSlot = slotBeforeStun;
                             }
-                            if (stunDelay.get() == 0 && instantOnRange.get() && target.isAlive()) {
-                                // Zero-delay stun slam: follow up immediately with the mace on the same tick.
+                            markShieldDisabled(target);
+                            if (stunDelay.get() == 0 && instantOnRange.get() && !stunWaitShieldDrop.get() && target.isAlive()) {
+                                // Only executes same-tick double attack when user explicitly sets stun-delay=0, instant-on-range=ON, wait-shield-drop=OFF.
                                 executeHit(target, followUp.slot, swapBack.get(), followUp.label);
                                 clearPendingStun();
-                                attackTimer = attackDelay.get();
+                                attackTimer = nextAttackDelay();
                             } else {
                                 pendingStunTargetId = target.getId();
-                                stunWaitTicks = stunDelay.get();
+                                stunWaitTicks = Math.max(1, stunDelay.get());
                                 stunTimeoutTicks = stunMaxComboTicks.get();
                                 stunForceBreach = stunPreferBreachAfter.get();
                                 attackTimer = Math.max(1, stunDelay.get());
@@ -914,13 +1031,13 @@ public class AutoMace extends Module {
         if (!rollAccuracy()) {
             if (missSwing.get()) performMissSwing(target);
             lastModeLabel = "MISS";
-            attackTimer = attackDelay.get();
+            attackTimer = nextAttackDelay();
             return;
         }
 
         boolean doSwapBack = swapBack.get() && !(onGround && preSwapGround.get());
         if (tryAimAndAttack(target, pick.slot, doSwapBack, pick.label)) {
-            attackTimer = attackDelay.get();
+            attackTimer = nextAttackDelay();
         }
     }
 
@@ -937,15 +1054,65 @@ public class AutoMace extends Module {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         double yawOffset = (rng.nextBoolean() ? 1.0 : -1.0) * rng.nextDouble(10.0, 22.0);
         double pitchOffset = (rng.nextBoolean() ? 1.0 : -1.0) * rng.nextDouble(5.0, 12.0);
-        float missYaw = (float) (Rotations.getYaw(aimVec) + yawOffset);
-        float missPitch = (float) Mth.clamp(Rotations.getPitch(aimVec) + pitchOffset, -90.0, 90.0);
+        float[] missRot = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(),
+            Rotations.getYaw(aimVec) + yawOffset,
+            Mth.clamp(Rotations.getPitch(aimVec) + pitchOffset, -90.0, 90.0),
+            false);
 
         if (mc.getConnection() != null) {
             mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
-                missYaw, missPitch, mc.player.onGround(), mc.player.horizontalCollision
+                missRot[0], missRot[1], mc.player.onGround(), mc.player.horizontalCollision
             ));
         }
         if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
+    }
+
+    private float[] applyGcdAndJitter(float currentYaw, float currentPitch, double targetYaw, double targetPitch, boolean applyJitter) {
+        double yaw = targetYaw;
+        double pitch = targetPitch;
+
+        if (applyJitter && humanAimJitter.get()) {
+            double strength = jitterStrength.get();
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            yaw += rng.nextDouble(-strength, strength);
+            pitch += rng.nextDouble(-strength * 0.7, strength * 0.7);
+        }
+
+        float finalYaw = (float) yaw;
+        float finalPitch = (float) Mth.clamp(pitch, -90.0, 90.0);
+
+        if (gcdMouseFix.get() && mc.options != null) {
+            double sens = mc.options.sensitivity().get();
+            double f = sens * 0.6 + 0.2;
+            double gcd = f * f * f * 1.2;
+            if (gcd > 1e-6) {
+                double dYaw = Mth.wrapDegrees((float) (finalYaw - currentYaw));
+                double dPitch = finalPitch - currentPitch;
+                dYaw = Math.round(dYaw / gcd) * gcd;
+                dPitch = Math.round(dPitch / gcd) * gcd;
+                finalYaw = currentYaw + (float) dYaw;
+                finalPitch = (float) Mth.clamp(currentPitch + dPitch, -90.0, 90.0);
+            }
+        }
+
+        return new float[]{finalYaw, finalPitch};
+    }
+
+    private float[] smoothRotateToward(Vec3 aimVec) {
+        if (mc.player == null) return new float[]{0f, 0f};
+        double targetYaw = Rotations.getYaw(aimVec);
+        double targetPitch = Rotations.getPitch(aimVec);
+        double maxStep = legitTurnSpeed.get();
+        double yawDelta = Mth.wrapDegrees((float) (targetYaw - mc.player.getYRot()));
+        double pitchDelta = targetPitch - mc.player.getXRot();
+
+        double steppedYaw = mc.player.getYRot() + Mth.clamp(yawDelta, -maxStep, maxStep);
+        double steppedPitch = Mth.clamp(mc.player.getXRot() + Mth.clamp(pitchDelta, -maxStep, maxStep), -90.0, 90.0);
+
+        float[] quantized = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(), steppedYaw, steppedPitch, true);
+        mc.player.setYRot(quantized[0]);
+        mc.player.setXRot(quantized[1]);
+        return quantized;
     }
 
     private boolean tryAimAndAttack(LivingEntity target, int slot, boolean doSwapBack, String label) {
@@ -959,27 +1126,21 @@ public class AutoMace extends Module {
             if (!isWithinFov(aimVec, fov.get())) return false;
 
             if (legitMoveCamera.get()) {
-                double maxStep = legitTurnSpeed.get();
-                double yawDelta = Mth.wrapDegrees((float) (targetYaw - mc.player.getYRot()));
-                double pitchDelta = targetPitch - mc.player.getXRot();
-
-                float newYaw = mc.player.getYRot() + (float) Mth.clamp(yawDelta, -maxStep, maxStep);
-                float newPitch = (float) Mth.clamp(mc.player.getXRot() + Mth.clamp(pitchDelta, -maxStep, maxStep), -90.0, 90.0);
-                mc.player.setYRot(newYaw);
-                mc.player.setXRot(newPitch);
-
-                if (getAngleBetween(newYaw, newPitch, aimVec) > legitHitFov.get()) return false;
+                float[] rot = smoothRotateToward(aimVec);
+                if (getAngleBetween(rot[0], rot[1], aimVec) > legitHitFov.get()) return false;
                 executeHit(target, slot, doSwapBack, label);
                 return true;
             }
 
-            // Legit FOV cone with silent packet flick inside the cone.
-            return dispatchSilentAttack(target, slot, doSwapBack, label, targetYaw, targetPitch);
+            // Legit FOV cone with GCD-quantized silent packet inside the cone.
+            float[] quantized = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(), targetYaw, targetPitch, true);
+            return dispatchSilentAttack(target, slot, doSwapBack, label, quantized[0], quantized[1]);
         }
 
         // Silent mode: completely flicks server-side head rotation (unless silent-use-fov is enabled).
         if (silentUseFov.get() && !isWithinFov(aimVec, fov.get())) return false;
-        return dispatchSilentAttack(target, slot, doSwapBack, label, targetYaw, targetPitch);
+        float[] quantized = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(), targetYaw, targetPitch, true);
+        return dispatchSilentAttack(target, slot, doSwapBack, label, quantized[0], quantized[1]);
     }
 
     private boolean dispatchSilentAttack(LivingEntity target, int slot, boolean doSwapBack, String label, double yaw, double pitch) {
@@ -1168,29 +1329,81 @@ public class AutoMace extends Module {
             predOffset = new Vec3(vel.x * predictFactor.get(), vel.y * predictFactor.get() * 0.5, vel.z * predictFactor.get());
         }
 
-        if (closestHitboxLock.get() && mc.player != null) {
-            AABB box = target.getBoundingBox().move(predOffset);
-            double shrinkX = Math.min(0.08, box.getXsize() * 0.15);
-            double shrinkY = Math.min(0.1, box.getYsize() * 0.15);
-            double shrinkZ = Math.min(0.08, box.getZsize() * 0.15);
-            AABB safeBox = new AABB(
-                box.minX + shrinkX, box.minY + shrinkY, box.minZ + shrinkZ,
-                box.maxX - shrinkX, box.maxY - shrinkY, box.maxZ - shrinkZ
-            );
+        AABB box = target.getBoundingBox().move(predOffset);
+        double h = box.getYsize();
+        double cx = (box.minX + box.maxX) * 0.5;
+        double cz = (box.minZ + box.maxZ) * 0.5;
+
+        if (mc.player != null && (aimPoint.get() == AimPart.ClosestPoint || (closestHitboxLock.get() && aimPoint.get() == AimPart.NearestPart))) {
+            // Check named anatomy points (head, chest, torso, waist, legs) AND the closest safe interior point, picking the nearest one.
             Vec3 eye = mc.player.getEyePosition(1.0f);
-            return new Vec3(
-                Mth.clamp(eye.x, safeBox.minX, safeBox.maxX),
-                Mth.clamp(eye.y, safeBox.minY, safeBox.maxY),
-                Mth.clamp(eye.z, safeBox.minZ, safeBox.maxZ)
-            );
+            if (aimPoint.get() == AimPart.ClosestPoint) {
+                return clampInsideBox(eye, box);
+            }
+
+            Vec3[] parts = new Vec3[]{
+                new Vec3(cx, box.maxY - Math.min(0.18, h * 0.12), cz), // Head
+                new Vec3(cx, box.minY + h * 0.72, cz),                  // Chest
+                new Vec3(cx, box.minY + h * 0.50, cz),                  // Body / Torso
+                new Vec3(cx, box.minY + h * 0.35, cz),                  // Waist
+                new Vec3(cx, box.minY + Math.min(0.22, h * 0.16), cz),  // Legs
+                clampInsideBox(eye, box)                                // Nearest hitbox edge/limb point
+            };
+
+            Vec3 nearest = parts[0];
+            double bestDistSq = eye.distanceToSqr(nearest);
+            for (int i = 1; i < parts.length; i++) {
+                double dSq = eye.distanceToSqr(parts[i]);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    nearest = parts[i];
+                }
+            }
+            return nearest;
+        }
+
+        if (aimPoint.get() == AimPart.NearestPart && mc.player != null) {
+            Vec3 eye = mc.player.getEyePosition(1.0f);
+            Vec3[] parts = new Vec3[]{
+                new Vec3(cx, box.maxY - Math.min(0.18, h * 0.12), cz),
+                new Vec3(cx, box.minY + h * 0.72, cz),
+                new Vec3(cx, box.minY + h * 0.50, cz),
+                new Vec3(cx, box.minY + h * 0.35, cz),
+                new Vec3(cx, box.minY + Math.min(0.22, h * 0.16), cz)
+            };
+
+            Vec3 nearest = parts[0];
+            double bestDistSq = eye.distanceToSqr(nearest);
+            for (int i = 1; i < parts.length; i++) {
+                double dSq = eye.distanceToSqr(parts[i]);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    nearest = parts[i];
+                }
+            }
+            return nearest;
         }
 
         double y = switch (aimPoint.get()) {
-            case Head -> target.getEyeY();
-            case Body -> target.getY() + target.getBbHeight() * 0.5;
-            case Feet -> target.getY() + 0.1;
+            case Head -> box.maxY - Math.min(0.18, h * 0.12);
+            case Chest -> box.minY + h * 0.72;
+            case Body, NearestPart, ClosestPoint -> box.minY + h * 0.50;
+            case Waist -> box.minY + h * 0.35;
+            case Legs -> box.minY + Math.min(0.22, h * 0.16);
+            case Feet -> box.minY + 0.1;
         };
-        return new Vec3(target.getX(), y, target.getZ()).add(predOffset);
+        return new Vec3(cx, y, cz);
+    }
+
+    private Vec3 clampInsideBox(Vec3 eye, AABB box) {
+        double shrinkX = Math.min(0.08, box.getXsize() * 0.15);
+        double shrinkY = Math.min(0.1, box.getYsize() * 0.15);
+        double shrinkZ = Math.min(0.08, box.getZsize() * 0.15);
+        return new Vec3(
+            Mth.clamp(eye.x, box.minX + shrinkX, box.maxX - shrinkX),
+            Mth.clamp(eye.y, box.minY + shrinkY, box.maxY - shrinkY),
+            Mth.clamp(eye.z, box.minZ + shrinkZ, box.maxZ - shrinkZ)
+        );
     }
 
     private boolean isWithinFov(Vec3 targetPos, double coneDegrees) {
@@ -1282,5 +1495,16 @@ public class AutoMace extends Module {
     public enum AimMode {
         Silent,
         Legit
+    }
+
+    public enum AimPart {
+        NearestPart,
+        ClosestPoint,
+        Head,
+        Chest,
+        Body,
+        Waist,
+        Legs,
+        Feet
     }
 }
