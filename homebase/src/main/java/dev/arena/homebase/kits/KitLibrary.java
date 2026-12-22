@@ -133,12 +133,23 @@ public final class KitLibrary {
         try { int s = Integer.parseInt(key); return s >= 0 && s < size ? s : -1; } catch (NumberFormatException e) { return -1; }
     }
 
+    /** Some kit files write true as 1 (also inside shulker boxes and bundles), which the JSON codec rejects. */
+    private static void booleans(JsonElement el) {
+        if (el.isJsonArray()) el.getAsJsonArray().forEach(KitLibrary::booleans);
+        if (!el.isJsonObject()) return;
+        JsonObject o = el.getAsJsonObject();
+        JsonElement glint = o.get("minecraft:enchantment_glint_override");
+        if (glint != null && glint.isJsonPrimitive() && glint.getAsJsonPrimitive().isNumber()) o.addProperty("minecraft:enchantment_glint_override", glint.getAsInt() != 0);
+        o.entrySet().forEach(e -> booleans(e.getValue()));
+    }
+
     /** One kit item, through Paper's JSON item codec (the same component format as /give). */
     public static ItemStack item(JsonElement el) {
         if (el == null || !el.isJsonObject()) return null;
         try {
             JsonObject o = el.getAsJsonObject().deepCopy();
             o.remove("vexbot:nbt");
+            booleans(o);
             if (!o.has("count")) o.addProperty("count", 1);
             o.addProperty("DataVersion", Bukkit.getUnsafe().getDataVersion());
             return Bukkit.getUnsafe().deserializeItemFromJson(o);

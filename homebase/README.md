@@ -1,4 +1,4 @@
-# Homebase 1.4.0 (Paper 1.21.11+)
+# Homebase 1.5.0 (Paper 1.21.11+)
 
 An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel is a dark rounded menu with a purple accent and item pictures: a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes), Kits and Bosses, a search box, and one row per feature with its picture, name and description.
 
@@ -20,6 +20,11 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
 
 Admins need `homebase.admin`; players only get `/kit rules` (server rules, the active modes and the ban list). Staff tools need `homebase.staff`; `homebase.exempt` bypasses item bans.
 
+## New in 1.5.0
+* **Clown army:** attacks any player or bot on its own unless it is invisible or wears redstone Flow/Silence trim on all four armour pieces (the `clownsoldier` kit). The owner is safe; whoever attacks the clowns is fought anyway. Clown bots are always Homebase bots, never VexBot bots.
+* **Null** wear the `nullsolider` kit.
+* **Orbital Anvil Cannon** (49 falling anvils, none left behind) and **Sulfur Cube Cannon** (nine bouncing TNT-filled lookalike cubes). Neither adds sounds, particles or messages; vanilla hurt sounds on whoever is hit still happen. Get them with `/homebase unstable cannons`.
+
 ## New in 1.4.0
 * **Armies tab:** Null, Clown, Nether Kingdom, Spear Legion, Archer Guard, Mace Brigade, Slayer Squad and Grand Army. `/bot army 50 clown`, `/bot war null clown 100`.
 * **Maps tab:** `/homebase maps` and `/homebase maps load <name>`. Built in: `war_arena`, `null_fort`, `clown_circus`, `null_capital`, `blue_null_capital`. Put your own zips, `.schem` or `.litematic` files in `plugins/Homebase/maps/`; worlds inside a zip are unpacked and loaded.
@@ -31,7 +36,7 @@ Admins need `homebase.admin`; players only get `/kit rules` (server rules, the a
 
 ## Install
 1. Use Paper 1.21.11 or newer (or a Paper fork) on Java 21.
-2. Put `Homebase-1.4.0.jar` in `plugins/` (optionally VexBot too) and start the server.
+2. Put `Homebase-1.5.0.jar` in `plugins/` (optionally VexBot too) and start the server.
 3. In game, run `/homebase` as an op. Turn features on in the panel. Then run `/homebase selftest` once.
 
 ## Rollback
