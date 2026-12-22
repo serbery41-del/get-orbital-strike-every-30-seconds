@@ -31,7 +31,7 @@ Admins need `homebase.admin`; players only get `/kit rules` (server rules, the a
 
 ## Install
 1. Use Paper 1.21.11 or newer (or a Paper fork) on Java 21.
-2. Put `Homebase-1.4.0-Paper-1.21.11.jar` in `plugins/` (optionally VexBot too) and start the server.
+2. Put `Homebase-1.4.0.jar` in `plugins/` (optionally VexBot too) and start the server.
 3. In game, run `/homebase` as an op. Turn features on in the panel. Then run `/homebase selftest` once.
 
 ## Rollback
