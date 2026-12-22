@@ -44,7 +44,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -55,6 +57,7 @@ public class AutoMace extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgEnchants = settings.createGroup("Breach & Density");
     private final SettingGroup sgAim = settings.createGroup("Aim & FOV");
+    private final SettingGroup sgStealth = settings.createGroup("Stealth / Anti-Cheat");
     private final SettingGroup sgAccuracy = settings.createGroup("Accuracy");
     private final SettingGroup sgStun = settings.createGroup("Stun Slam");
     private final SettingGroup sgTargeting = settings.createGroup("Targeting");
@@ -71,8 +74,8 @@ public class AutoMace extends Module {
 
     private final Setting<Boolean> instantOnRange = sgGeneral.add(new BoolSetting.Builder()
         .name("instant-on-range")
-        .description("Fires the silent rotation and smash packet immediately on the exact tick a target enters range.")
-        .defaultValue(true)
+        .description("Sends a raw silent rotation packet on the exact tick a target enters range. Leave OFF for smoother tick-synced rotations.")
+        .defaultValue(false)
         .visible(autoAttack::get)
         .build()
     );
