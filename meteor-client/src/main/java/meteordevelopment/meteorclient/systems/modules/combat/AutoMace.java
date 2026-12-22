@@ -24,6 +24,7 @@ import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -55,6 +57,21 @@ public class AutoMace extends Module {
     private final SettingGroup sgRender = settings.createGroup("Render");
 
     // General
+
+    private final Setting<Boolean> autoAttack = sgGeneral.add(new BoolSetting.Builder()
+        .name("auto-attack")
+        .description("Automatically flicks, swaps to your Breach/Density mace, and attacks as soon as a target enters range.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> instantOnRange = sgGeneral.add(new BoolSetting.Builder()
+        .name("instant-on-range")
+        .description("Fires the silent rotation and smash packet immediately on the exact tick a target enters range.")
+        .defaultValue(true)
+        .visible(autoAttack::get)
+        .build()
+    );
 
     private final Setting<SwapMode> swapMode = sgGeneral.add(new EnumSetting.Builder<SwapMode>()
         .name("swap-mode")
@@ -85,6 +102,25 @@ public class AutoMace extends Module {
         .defaultValue(1)
         .min(0)
         .sliderRange(0, 20)
+        .build()
+    );
+
+    private final Setting<Boolean> respectCooldown = sgGeneral.add(new BoolSetting.Builder()
+        .name("respect-attack-cooldown")
+        .description("Waits for your attack cooldown bar before auto-hitting (leave off for instant range slams).")
+        .defaultValue(false)
+        .visible(autoAttack::get)
+        .build()
+    );
+
+    private final Setting<Double> minCooldown = sgGeneral.add(new DoubleSetting.Builder()
+        .name("min-cooldown")
+        .description("Minimum attack cooldown charge (0.1 - 1.0) required before attacking.")
+        .defaultValue(0.85)
+        .min(0.1)
+        .max(1.0)
+        .sliderRange(0.1, 1.0)
+        .visible(() -> autoAttack.get() && respectCooldown.get())
         .build()
     );
 
@@ -421,10 +457,17 @@ public class AutoMace extends Module {
 
     private final Setting<Double> range = sgTargeting.add(new DoubleSetting.Builder()
         .name("range")
-        .description("Maximum distance to attack targets.")
+        .description("Maximum reach distance to attack targets.")
         .defaultValue(4.5)
         .min(1.0)
         .sliderRange(1.0, 6.0)
+        .build()
+    );
+
+    private final Setting<Boolean> hitboxRange = sgTargeting.add(new BoolSetting.Builder()
+        .name("hitbox-range")
+        .description("Measures reach from your eyes to the closest point on the target's hitbox (much better for diving slams).")
+        .defaultValue(true)
         .build()
     );
 
@@ -601,6 +644,7 @@ public class AutoMace extends Module {
         }
 
         activeTarget = null;
+        if (!autoAttack.get()) return;
         if (pauseOnUse.get() && mc.player.isUsingItem()) return;
         if (onlyHoldingMace.get() && !(mc.player.getMainHandItem().getItem() instanceof MaceItem)) return;
 
@@ -630,10 +674,13 @@ public class AutoMace extends Module {
         // Regular target selection.
         targets.clear();
         TargetUtils.getList(targets, this::isValidTarget, priority.get(), 1);
-        if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) return;
+        if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) {
+            return;
+        }
 
         activeTarget = target;
         if (attackTimer > 0) return;
+        if (respectCooldown.get() && mc.player.getAttackStrengthScale(0.5f) < minCooldown.get()) return;
 
         boolean isFalling = isPlayerFalling(minFall.get());
         if (onlyOnFall.get() && !isFalling) return;
@@ -645,15 +692,27 @@ public class AutoMace extends Module {
             if (fallOk) {
                 int axeSlot = findUsableAxeSlot();
                 if (axeSlot != -1) {
-                    // Only prime the combo if we actually have a valid mace to follow up with.
                     MacePick followUp = findBestMace(target, isFalling, stunPreferBreachAfter.get());
-                    if (followUp.slot != -1 && tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
-                        pendingStunTargetId = target.getId();
-                        stunWaitTicks = stunDelay.get();
-                        stunTimeoutTicks = stunMaxComboTicks.get();
-                        stunForceBreach = stunPreferBreachAfter.get();
-                        attackTimer = Math.max(1, stunDelay.get());
-                        return;
+                    if (followUp.slot != -1) {
+                        int slotBeforeStun = mc.player.getInventory().getSelectedSlot();
+                        if (tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
+                            if (swapBack.get() && pendingSwapBackSlot == -1) {
+                                pendingSwapBackSlot = slotBeforeStun;
+                            }
+                            if (stunDelay.get() == 0 && instantOnRange.get() && target.isAlive()) {
+                                // Zero-delay stun slam: follow up immediately with the mace on the same tick.
+                                executeHit(target, followUp.slot, swapBack.get(), followUp.label);
+                                clearPendingStun();
+                                attackTimer = attackDelay.get();
+                            } else {
+                                pendingStunTargetId = target.getId();
+                                stunWaitTicks = stunDelay.get();
+                                stunTimeoutTicks = stunMaxComboTicks.get();
+                                stunForceBreach = stunPreferBreachAfter.get();
+                                attackTimer = Math.max(1, stunDelay.get());
+                            }
+                            return;
+                        }
                     }
                 } else if (stunRequireAxe.get()) {
                     return;
@@ -691,19 +750,34 @@ public class AutoMace extends Module {
                 mc.player.setYRot(newYaw);
                 mc.player.setXRot(newPitch);
 
-                if (getAngleTo(aimVec) > legitHitFov.get()) return false;
+                if (getAngleBetween(newYaw, newPitch, aimVec) > legitHitFov.get()) return false;
                 executeHit(target, slot, doSwapBack, label);
                 return true;
             }
 
             // Legit FOV cone with silent packet flick inside the cone.
-            Rotations.rotate(targetYaw, targetPitch, rotationPriority.get(), false, () -> executeHit(target, slot, doSwapBack, label));
-            return true;
+            return dispatchSilentAttack(target, slot, doSwapBack, label, targetYaw, targetPitch);
         }
 
         // Silent mode: completely flicks server-side head rotation (unless silent-use-fov is enabled).
         if (silentUseFov.get() && !isWithinFov(aimVec, fov.get())) return false;
-        Rotations.rotate(targetYaw, targetPitch, rotationPriority.get(), false, () -> executeHit(target, slot, doSwapBack, label));
+        return dispatchSilentAttack(target, slot, doSwapBack, label, targetYaw, targetPitch);
+    }
+
+    private boolean dispatchSilentAttack(LivingEntity target, int slot, boolean doSwapBack, String label, double yaw, double pitch) {
+        if (mc.player == null) return false;
+
+        if (instantOnRange.get() && mc.getConnection() != null) {
+            // Send silent look packet and strike immediately so fast dives never miss the range window.
+            mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
+                (float) yaw, (float) pitch, mc.player.onGround(), mc.player.horizontalCollision
+            ));
+            Rotations.setCamRotation(yaw, pitch);
+            executeHit(target, slot, doSwapBack, label);
+            return true;
+        }
+
+        Rotations.rotate(yaw, pitch, rotationPriority.get(), false, () -> executeHit(target, slot, doSwapBack, label));
         return true;
     }
 
@@ -871,12 +945,33 @@ public class AutoMace extends Module {
 
     private double getAngleTo(Vec3 targetPos) {
         if (mc.player == null) return 180.0;
+        return getAngleBetween(mc.player.getYRot(), mc.player.getXRot(), targetPos);
+    }
+
+    private double getAngleBetween(float yaw, float pitch, Vec3 targetPos) {
+        if (mc.player == null) return 180.0;
         Vec3 eye = mc.player.getEyePosition(1.0f);
         Vec3 dir = targetPos.subtract(eye);
         if (dir.lengthSqr() < 1e-6) return 0.0;
-        Vec3 look = mc.player.getViewVector(1.0f);
+        double yawRad = Math.toRadians(yaw);
+        double pitchRad = Math.toRadians(pitch);
+        Vec3 look = new Vec3(-Math.sin(yawRad) * Math.cos(pitchRad), -Math.sin(pitchRad), Math.cos(yawRad) * Math.cos(pitchRad));
         double dot = Mth.clamp(look.normalize().dot(dir.normalize()), -1.0, 1.0);
         return Math.toDegrees(Math.acos(dot));
+    }
+
+    private boolean isInAttackRange(Entity entity, double maxRange) {
+        if (mc.player == null) return false;
+        if (!hitboxRange.get()) return PlayerUtils.isWithin(entity, maxRange);
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        AABB box = entity.getBoundingBox();
+        double cx = Mth.clamp(eye.x, box.minX, box.maxX);
+        double cy = Mth.clamp(eye.y, box.minY, box.maxY);
+        double cz = Mth.clamp(eye.z, box.minZ, box.maxZ);
+        double dx = eye.x - cx;
+        double dy = eye.y - cy;
+        double dz = eye.z - cz;
+        return (dx * dx + dy * dy + dz * dz) <= maxRange * maxRange;
     }
 
     private boolean isValidTarget(Entity entity) {
@@ -884,7 +979,7 @@ public class AutoMace extends Module {
         if (entity.equals(mc.player) || entity.equals(mc.getCameraEntity())) return false;
         if (!living.isAlive() || living.getHealth() <= 0) return false;
         if (!entities.get().contains(entity.getType())) return false;
-        if (!PlayerUtils.isWithin(entity, range.get())) return false;
+        if (!isInAttackRange(entity, range.get())) return false;
         if (onlyVisible.get() && !mc.player.hasLineOfSight(entity)) return false;
         if (ignoreBabies.get() && entity instanceof AgeableMob mob && mob.isBaby()) return false;
         if (ignoreNamed.get() && entity.hasCustomName()) return false;
