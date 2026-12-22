@@ -105,6 +105,13 @@ public final class Events {
     /** Fires and says whether a listener cancelled it. */
     private static <T extends Event & Cancellable> boolean cancels(T e) { fire(e); return e.isCancelled(); }
 
+    public static Object equipment(Object craftEntity) {
+        try {
+            Class<?> type = Class.forName("org.bukkit.craftbukkit.inventory.CraftEntityEquipment", true, Events.class.getClassLoader());
+            return type.getConstructors()[0].newInstance(craftEntity);
+        } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+    }
+
     // ---------------- menus ----------------
 
     /** Runs the callback behind a clicked dialog button. */

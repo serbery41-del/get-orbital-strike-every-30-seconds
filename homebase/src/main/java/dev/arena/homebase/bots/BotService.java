@@ -154,7 +154,8 @@ public final class BotService implements Listener {
         if (!(feet.getType().isAir() || feet.isReplaceable() && !feet.isLiquid())) return;
         // No block update, so the lava stays one block and doesn't flow.
         feet.setType(type, false);
-        placed.add(new Placed(feet, type, counter + (lava ? 60 : 120)));
+        // Lava is gone before its first flow tick.
+        placed.add(new Placed(feet, type, counter + (lava ? 28 : 120)));
         b.utilities++;
         b.utilityCd = lava ? 100 : 60;
         b.body.swingMainHand();

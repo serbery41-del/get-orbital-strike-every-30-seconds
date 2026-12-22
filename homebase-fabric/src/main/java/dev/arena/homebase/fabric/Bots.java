@@ -1,5 +1,8 @@
 package dev.arena.homebase.fabric;
 
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.common.ArmyType;
 import dev.arena.homebase.common.ClownRule;
@@ -63,7 +66,7 @@ final class Bots {
         boolean follow, guard;
         /** Who attacked this bot (or its owner) first: fought even if the clown rule would spare them. */
         UUID provoker;
-        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1;
+        int age, attackCd, abilityCd, drawTicks, totems, strafe = 1, utilities, utilityCd;
         Bot(LivingEntity body, String arch, String team, boolean hard, UUID owner) {
             this.body = body; this.arch = arch; this.team = team; this.hard = hard; this.owner = owner;
             totems = arch.equals("STACKED") ? (hard ? 3 : 2) : arch.equals("CLOWN") ? 1 : 0;
@@ -86,6 +89,7 @@ final class Bots {
     /** Also cancels soldiers still queued to spawn. */
     int removeAll() {
         generation++;
+        expireUtilities(true);
         int n = order.size();
         for (Bot b : order) b.body.discard();
         order.clear();
@@ -132,14 +136,63 @@ final class Bots {
         AttributeInstance max = body.getAttribute(Attributes.MAX_HEALTH);
         if (max != null) max.setBaseValue(hp);
         body.setHealth((float) hp);
-        if (arch.equals("SLAYER") || arch.equals("NULL"))
+        if (arch.equals("SLAYER"))
             body.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, MobEffectInstance.INFINITE_DURATION, 0, false, false));
+        // Clowns fight in their own lava.
+        if (arch.equals("CLOWN")) body.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, MobEffectInstance.INFINITE_DURATION, 0, false, false));
         Bot bot = new Bot(body, arch, team, hard, owner);
         bot.age = ThreadLocalRandom.current().nextInt(10);
         bots.put(body.getUUID(), bot);
         order.add(bot);
         if (!level.addFreshEntity(body)) { remove(bot); return null; }
+        if (arch.equals("NULL")) blackSkin(level, body);
         return bot;
+    }
+
+    /** Solid black all over, using a texture every vanilla client already has (no resource pack). */
+    private static void blackSkin(ServerLevel level, LivingEntity body) {
+        MinecraftServer server = level.getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+            "data merge entity " + body.getUUID() + " {profile:{texture:\"minecraft:block/black_concrete\"}}");
+    }
+
+    /** The clown army's leader wears the bundled "clown" kit. */
+    void dressLeader(ServerLevel level, LivingEntity body) {
+        Kits.Kit k = Kits.load(level, "clown");
+        if (k != null) wear(body, k);
+    }
+
+    // ---------------- clown utilities: cobwebs and lava ----------------
+
+    private record Placed(ServerLevel level, BlockPos pos, Block block, int until) {}
+    private final List<Placed> placed = new ArrayList<>();
+
+    int utilityBlocks() { return placed.size(); }
+
+    /** A cobweb, then lava, at the feet of a clown's target. Both disappear again after a few seconds. */
+    private void utility(Bot b, ServerLevel level, LivingEntity t, double dist) {
+        if (b.utilityCd > counter || dist > 6 || !b.body.hasLineOfSight(t)) return;
+        BlockPos feet = t.blockPosition();
+        BlockState there = level.getBlockState(feet);
+        if (!(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())) return;
+        boolean lava = b.utilities % 2 == 1;
+        Block block = lava ? Blocks.LAVA : Blocks.COBWEB;
+        level.setBlock(feet, block.defaultBlockState(), 2);
+        // Lava is gone before its first flow tick.
+        placed.add(new Placed(level, feet, block, counter + (lava ? 28 : 120)));
+        b.utilities++;
+        b.utilityCd = counter + (lava ? 100 : 60);
+        b.body.swing(InteractionHand.MAIN_HAND, true);
+    }
+
+    private void expireUtilities(boolean all) {
+        placed.removeIf(p -> {
+            if (!all && counter < p.until) return false;
+            BlockState now = p.level.getBlockState(p.pos);
+            // Water may have turned the lava to obsidian in the meantime.
+            if (now.is(p.block) || p.block == Blocks.LAVA && now.is(Blocks.OBSIDIAN)) p.level.setBlock(p.pos, Blocks.AIR.defaultBlockState(), 3);
+            return true;
+        });
     }
 
     private static ItemStack enchanted(ServerLevel level, Item item, ResourceKey<Enchantment> ench, int power) {
@@ -170,7 +223,10 @@ final class Bots {
     /** The Null always wear the bundled Null kit ("nullsolider"): armour, sword and shield. */
     private static void nullKit(ServerLevel level, LivingEntity body) {
         Kits.Kit k = Kits.load(level, "nullsolider");
-        if (k == null) return;
+        if (k != null) wear(body, k);
+    }
+
+    private static void wear(LivingEntity body, Kits.Kit k) {
         EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.OFFHAND};
         for (int i = 0; i < slots.length; i++) if (k.inv()[36 + i] != null) body.setItemSlot(slots[i], k.inv()[36 + i].copy());
         ItemStack hand = k.inv()[0];
@@ -247,7 +303,9 @@ final class Bots {
                     : type.label().replace(" Army", "") + " #" + (idx + 1);
                 Bot b = spawn(level, new Vec3(at.x, standY(level, at.x, base.y, at.z), at.z), yaw, arch, hard, team, owner, name);
                 String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
-                if (b != null && material != null) trim(level, b.body, material);
+                if (b == null) return;
+                if (idx == 0 && arch.equals("CLOWN")) dressLeader(level, b.body);
+                else if (material != null) trim(level, b.body, material);
             });
         }
         return n;
@@ -266,6 +324,7 @@ final class Bots {
     void tick(MinecraftServer server) {
         long start = System.nanoTime(), budget = BUDGET_MS * 1_000_000L;
         counter++;
+        if (!placed.isEmpty()) expireUtilities(false);
         int n = order.size();
         for (int done = 0; done < n && !order.isEmpty(); done++) {
             if (System.nanoTime() - start > budget) break;
@@ -337,6 +396,7 @@ final class Bots {
         face(me, t.getEyePosition());
         Vec3 to = t.position().subtract(me.position());
         double dist = to.length(), speed = b.hard ? 0.31 : 0.27;
+        if (b.arch.equals("CLOWN")) utility(b, level, t, dist);
         if (b.arch.equals("ARCHER")) { archer(b, level, t, to, dist, speed); return; }
         if ((b.arch.equals("SLAYER") || b.arch.equals("NULL")) && b.abilityCd <= 0 && dist > 3 && dist < 20) blink(b, level, t);
         if (b.arch.equals("MACE") && me.onGround() && dist >= 3 && dist <= 9 && b.abilityCd <= 0) {

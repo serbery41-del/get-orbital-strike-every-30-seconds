@@ -39,6 +39,38 @@ final class SilentCannons {
         return out;
     }
 
+    /** 25 TNT minecarts fired straight down. Each ends in the silent blast, never in its own loud explosion. */
+    static List<Entity> minecarts(ServerLevel level, ServerPlayer shooter, Vec3 at) {
+        List<Entity> out = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            Vec3 from = new Vec3(at.x + (i % 5 - 2) * 1.5, Math.min(level.getMaxY() - 1, at.y + 25 + i % 4 * 2), at.z + (i / 5 - 2) * 1.5);
+            if (level.getBlockState(BlockPos.containing(from)).blocksMotion()) continue;
+            Entity cart = EntityType.TNT_MINECART.create(level, EntitySpawnReason.COMMAND);
+            if (cart == null) continue;
+            cart.setPos(from.x, from.y, from.z);
+            cart.setSilent(true);
+            cart.setDeltaMovement(0, -0.8, 0);
+            level.addFreshEntity(cart);
+            out.add(cart);
+            Cannons.keep(cart);
+            HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, 0, from.y));
+        }
+        return out;
+    }
+
+    private static void fall(ServerLevel level, Entity cart, ServerPlayer shooter, int age, double lastY) {
+        if (cart.isRemoved()) return;
+        // Vanilla would blow the cart up after a 3 block fall, so the fall is forgotten every tick.
+        cart.resetFallDistance();
+        double y = cart.getY();
+        if (cart.onGround() || age > 2 && lastY - y < 0.05 || age > 200) {
+            blast(level, shooter, cart.position().add(0, 0.5, 0));
+            cart.discard();
+            return;
+        }
+        HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, age + 1, y));
+    }
+
     private record Live(Silent.Cube cube, Entity shell, Entity core) {}
 
     static void sulfur(ServerLevel level, ServerPlayer shooter, Vec3 at) {

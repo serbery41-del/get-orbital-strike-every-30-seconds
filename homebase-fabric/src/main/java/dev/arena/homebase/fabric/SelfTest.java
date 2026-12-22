@@ -1,5 +1,7 @@
 package dev.arena.homebase.fabric;
 
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 import dev.arena.homebase.common.ArmyType;
 import dev.arena.homebase.common.Structures;
 import dev.arena.homebase.edit.Litematic;
@@ -125,6 +127,56 @@ final class SelfTest {
             HomebaseFabric.BOTS.removeAll();
         } catch (Exception e) { check("clown_rule", false, e.toString()); }
 
+        newBehaviour(level, at, () -> anvilAndCubes(level, at));
+    }
+
+    /** Black Null skin, the clown leader's kit, cobwebs and lava, and the TNT minecart cannon. */
+    private static void newBehaviour(ServerLevel level, Vec3 at, Runnable done) {
+        Bots.Bot nul = HomebaseFabric.BOTS.spawn(level, at.add(6, 0, 6), 0, "NULL", true, "skin", null, "N");
+        TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        nul.body.saveWithoutId(saved);
+        String profile = String.valueOf(saved.buildResult().get("profile"));
+        check("null_black_skin", profile.contains("block/black_concrete") && !nul.body.hasEffect(MobEffects.INVISIBILITY), profile);
+        HomebaseFabric.BOTS.remove(nul);
+
+        Bots.Bot leader = HomebaseFabric.BOTS.spawn(level, at.add(-6, 0, -6), 0, "CLOWN", false, "lead", null, "Leader");
+        HomebaseFabric.BOTS.dressLeader(level, leader.body);
+        check("clown_leader_kit", leader.body.getMainHandItem().is(Items.NETHERITE_SWORD) && leader.body.getOffhandItem().is(Items.TOTEM_OF_UNDYING)
+            && HomebaseFabric.BOTS.spared(leader.body), leader.body.getMainHandItem() + " / " + leader.body.getOffhandItem());
+        HomebaseFabric.BOTS.remove(leader);
+
+        HomebaseFabric.BOTS.spawn(level, at, 0, "CLOWN", false, "c", null, "Clown");
+        HomebaseFabric.BOTS.spawn(level, at.add(3, 0, 0), 0, "STACKED", false, "v", null, "Victim");
+        boolean[] seen = new boolean[2];
+        for (int tick = 1; tick < 160; tick += 2) HomebaseFabric.SCHEDULER.later(tick, () -> {
+            for (BlockPos p : BlockPos.betweenClosed(-7, 250, -7, 7, 252, 7)) {
+                if (level.getBlockState(p).is(Blocks.COBWEB)) seen[0] = true;
+                if (level.getBlockState(p).is(Blocks.LAVA)) seen[1] = true;
+            }
+        });
+        HomebaseFabric.SCHEDULER.later(160, () -> {
+            HomebaseFabric.BOTS.removeAll();
+            int left = 0;
+            for (BlockPos p : BlockPos.betweenClosed(-8, 250, -8, 8, 252, 8))
+                if (level.getBlockState(p).is(Blocks.COBWEB) || level.getBlockState(p).is(Blocks.LAVA)) left++;
+            check("clown_utilities", seen[0] && seen[1] && left == 0 && HomebaseFabric.BOTS.utilityBlocks() == 0, "cobweb=" + seen[0] + " lava=" + seen[1] + " left after=" + left);
+            Bots.Bot target = HomebaseFabric.BOTS.spawn(level, at, 0, "STACKED", false, "t", null, "Cart target");
+            List<Entity> carts = SilentCannons.minecarts(level, null, at);
+            boolean quiet = carts.size() == 25 && carts.stream().allMatch(Entity::isSilent);
+            HomebaseFabric.SCHEDULER.later(100, () -> {
+                boolean hurt = !target.body.isAlive() || target.body.getHealth() < 24 || target.totems < 2;
+                long flying = carts.stream().filter(c -> !c.isRemoved()).count();
+                int broken = 0;
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) if (level.getBlockState(new BlockPos(x, 249, z)).isAir()) broken++;
+                check("minecart_cannon", quiet && hurt && flying == 0 && broken > 10, "silent=" + quiet + " hurt=" + hurt + " carts left=" + flying + " floor blocks broken=" + broken);
+                HomebaseFabric.BOTS.removeAll();
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) level.setBlock(new BlockPos(x, 249, z), Builder.state("minecraft:stone"), 2);
+                done.run();
+            });
+        });
+    }
+
+    private static void anvilAndCubes(ServerLevel level, Vec3 at) {
         Bots.Bot target = HomebaseFabric.BOTS.spawn(level, at, 0, "STACKED", false, "t", null, "Anvil target");
         List<FallingBlockEntity> anvils = SilentCannons.anvil(level, at);
         boolean silent = anvils.size() == 49 && anvils.stream().allMatch(Entity::isSilent);

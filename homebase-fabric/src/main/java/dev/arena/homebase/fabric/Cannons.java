@@ -57,6 +57,7 @@ final class Cannons {
         ITEMS.put("wind", "Orbital Wind Charge Cannon");
         ITEMS.put("anvil", "Orbital Anvil Cannon");
         ITEMS.put("sulfur", "Sulfur Cube Cannon");
+        ITEMS.put("minecart", "Orbital TNT Minecart Cannon");
         ITEMS.put("horn", "Null Horn");
         ITEMS.put("totem", "Totem of Null");
     }
@@ -114,7 +115,7 @@ final class Cannons {
         }
         boolean aimed = kind.equals("arrows") || kind.equals("enderpearl");
         if (hit.getType() == HitResult.Type.MISS && !aimed) {
-            if (kind.equals("anvil") || kind.equals("sulfur")) return InteractionResult.SUCCESS;
+            if (kind.equals("anvil") || kind.equals("sulfur") || kind.equals("minecart")) return InteractionResult.SUCCESS;
             p.displayClientMessage(Component.literal("Look at a block within 160 blocks"), true);
             return InteractionResult.SUCCESS;
         }
@@ -131,6 +132,7 @@ final class Cannons {
             case "wind" -> wind(world, p, target);
             case "anvil" -> SilentCannons.anvil(world, target);
             case "sulfur" -> SilentCannons.sulfur(world, p, target);
+            case "minecart" -> SilentCannons.minecarts(world, p, target);
             default -> { return InteractionResult.PASS; }
         }
         held.shrink(1);
