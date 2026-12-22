@@ -1,0 +1,31 @@
+package dev.arena.homebase.cardboard.mixin;
+
+import dev.arena.homebase.cardboard.Events;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Chunk tickets and force loading are empty stubs in Cardboard; bots and cannons need them. */
+@Pseudo
+@Mixin(targets = "org.cardboardpowered.impl.world.CraftWorld", remap = false)
+public abstract class CraftWorldMixin {
+    @Inject(method = "addPluginChunkTicket(IILorg/bukkit/plugin/Plugin;)Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void homebase$ticket(int x, int z, @Coerce Object plugin, CallbackInfoReturnable<Boolean> ci) {
+        ci.setReturnValue(Events.ticket(this, x, z, plugin, true));
+    }
+
+    @Inject(method = "removePluginChunkTicket(IILorg/bukkit/plugin/Plugin;)Z", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    private void homebase$untick(int x, int z, @Coerce Object plugin, CallbackInfoReturnable<Boolean> ci) {
+        ci.setReturnValue(Events.ticket(this, x, z, plugin, false));
+    }
+
+    @Inject(method = "setChunkForceLoaded(IIZ)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void homebase$force(int x, int z, boolean on, CallbackInfo ci) {
+        Events.force(this, x, z, on);
+        ci.cancel();
+    }
+}

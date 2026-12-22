@@ -113,8 +113,45 @@ public final class Events {
     }
 
     public static boolean inWorld(Object craftEntity) {
+        // Not looked up by id: an entity in a chunk that is still loading isn't findable yet, but it is there.
         Entity e = (Entity) call(craftEntity, "getHandle");
-        return !e.isRemoved() && e.isAlive() && e.level() instanceof ServerLevel level && level.getEntity(e.getUUID()) == e;
+        return !e.isRemoved() && e.isAlive();
+    }
+
+    private record Chunk(ServerLevel level, int x, int z) {}
+    /** Plugin tickets per chunk, on top of Minecraft's forced chunks (which the server saves). */
+    private static final Map<Chunk, Set<Object>> tickets = new HashMap<>();
+
+    public static boolean ticket(Object craftWorld, int x, int z, Object plugin, boolean add) {
+        ServerLevel level = (ServerLevel) call(craftWorld, "getHandle");
+        Chunk key = new Chunk(level, x, z);
+        if (add) {
+            // Bukkit loads the chunk as soon as the ticket is added.
+            level.getChunk(x, z);
+            Set<Object> holders = tickets.get(key);
+            if (holders == null) {
+                // A chunk someone force loaded by hand stays that way.
+                holders = new HashSet<>();
+                if (level.setChunkForced(x, z, true)) tickets.put(key, holders);
+                else return true;
+            }
+            return holders.add(plugin);
+        }
+        Set<Object> holders = tickets.get(key);
+        if (holders == null || !holders.remove(plugin)) return false;
+        if (holders.isEmpty()) { tickets.remove(key); level.setChunkForced(x, z, false); }
+        return true;
+    }
+
+    public static void force(Object craftWorld, int x, int z, boolean on) {
+        ServerLevel level = (ServerLevel) call(craftWorld, "getHandle");
+        if (on) level.getChunk(x, z);
+        level.setChunkForced(x, z, on);
+    }
+
+    static void releaseTickets() {
+        for (Chunk c : tickets.keySet()) c.level().setChunkForced(c.x(), c.z(), false);
+        tickets.clear();
     }
 
     // ---------------- menus ----------------
