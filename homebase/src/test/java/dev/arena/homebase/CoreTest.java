@@ -46,6 +46,29 @@ class CoreTest {
         assertFalse(unstable.description.toLowerCase(Locale.ROOT).contains("horn"));
     }
 
+    @Test void clownArmySparesOnlyInvisibleAndFullyTrimmed() {
+        assertTrue(dev.arena.homebase.common.ClownRule.spares(true, 0));
+        assertTrue(dev.arena.homebase.common.ClownRule.spares(false, 4));
+        assertFalse(dev.arena.homebase.common.ClownRule.spares(false, 3));
+        assertFalse(dev.arena.homebase.common.ClownRule.piece(false, true, false));
+    }
+
+    @Test void silentCannonsMaths() {
+        assertEquals(49, dev.arena.homebase.common.Silent.anvils().size());
+        assertEquals(0f, dev.arena.homebase.common.Silent.damage(9));
+        assertTrue(dev.arena.homebase.common.Silent.damage(0) >= 20);
+        var cube = dev.arena.homebase.common.Silent.Cube.of(0, 0.5, 12, 0.5);
+        double lowest = 12, highestAfter = 0;
+        boolean landed = false;
+        for (int i = 0; i < dev.arena.homebase.common.Silent.FUSE; i++) {
+            cube.step((x, y, z) -> y < 0);
+            lowest = Math.min(lowest, cube.y);
+            if (cube.y < 0.01) landed = true;
+            if (landed) highestAfter = Math.max(highestAfter, cube.y);
+        }
+        assertTrue(landed && highestAfter > 1 && lowest >= 0, "bounces: " + lowest + " " + highestAfter);
+    }
+
     @Test void botCommandWorksOutOfTheBox() {
         FeatureRegistry r = new FeatureRegistry();
         assertTrue(r.get("bots").defaultOn);

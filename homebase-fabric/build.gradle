@@ -32,6 +32,7 @@ sourceSets {
             srcDir '../homebase/src/main/resources'
             include 'fabric.mod.json'
             include 'schematics/**'
+            include 'kits/**'
         }
     }
 }

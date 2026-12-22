@@ -123,7 +123,8 @@ public final class BotMods {
                         hb.vex.nulls(front(p, 3), 1, p.getUniqueId(), false, names -> { if (names.isEmpty()) Ui.err(s, "VexBot couldn't open a Null portal here."); });
                         return;
                     }
-                    if (hb.vex.active()) {
+                    // Clown bots are always Homebase bots: VexBot's own targeting can't follow the clown rule.
+                    if (hb.vex.active() && arch != Bot.Arch.CLOWN) {
                         String n = hb.vex.spawn(name.replace(" ", ""), front(p, 3), arch, tier, null);
                         if (n != null) { Ui.ok(s, "VexBot bot " + n + " joined (" + hb.vex.preset(tier) + ", " + arch.name().toLowerCase(Locale.ROOT) + " gear)."); return; }
                     }
@@ -201,24 +202,10 @@ public final class BotMods {
             Bot.Tier tier = a.length > 3 ? tier(a[3]) : Bot.Tier.NORMAL;
             String team = a.length > 4 ? a[4] : type.id() + "-" + p.getName();
             Location base = front(p, 4);
-            // Small NULL and Clown armies use VexBot's real players when it is installed; big ones use Homebase's
+            // Small NULL armies use VexBot's real players when it is installed; big ones use Homebase's
             // own lightweight bots, which cost far less per bot.
             if (hb.vex.active() && want > 0 && want <= 30 && type.id().equals("null")) {
                 hb.vex.nulls(base, want, p.getUniqueId(), false, names -> Ui.ok(s, names.size() + " VexBot Null arrived. /bot follow to make them follow you."));
-                return;
-            }
-            if (hb.vex.active() && want > 0 && want <= 30 && type.id().equals("clown")) {
-                for (int k = 0; k < want; k++) {
-                    int idx = k;
-                    later(1 + k * 4, () -> {
-                        String bot = hb.vex.spawn(botName(Bot.Arch.CLOWN, idx).replace(" ", "").replace("#", ""), base, Bot.Arch.CLOWN, tier, p.getUniqueId(), false);
-                        if (bot != null && idx == 0) later(20, () -> {
-                            Player cmd = Bukkit.getPlayerExact(bot);
-                            if (cmd != null) BotService.trim(cmd.getEquipment(), TrimMaterial.GOLD);
-                        });
-                    });
-                }
-                Ui.ok(s, "Raising " + want + " Clown VexBot bots. /bot follow to make them follow you.");
                 return;
             }
             int n = raise(hb, type, want, tier, team, p.getUniqueId(), base, p.getLocation().getDirection());

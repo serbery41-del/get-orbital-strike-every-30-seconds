@@ -114,8 +114,45 @@ public final class BotService implements Listener {
             default -> eq.setItemInMainHand(item(sword, Enchantment.SHARPNESS, t == Bot.Tier.HARD ? 5 : 2));
         }
         if (arch == Bot.Arch.CLOWN) trim(eq, TrimMaterial.REDSTONE);
+        if (arch == Bot.Arch.NULL) nullKit(eq);
         if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED || arch == Bot.Arch.CLOWN)) eq.setItemInOffHand(item(Material.SHIELD));
         else if (arch == Bot.Arch.STACKED) eq.setItemInOffHand(item(Material.TOTEM_OF_UNDYING));
+    }
+
+    /** The Null always wear the server owner's Null kit (the bundled "nullsolider"): armour, sword and shield. */
+    private void nullKit(EntityEquipment eq) {
+        dev.arena.homebase.kits.KitLibrary.Kit k = hb.kits.nullKit();
+        if (k != null) hb.kits.wear(eq, k);
+    }
+
+    // ---------------- who the clown army leaves alone ----------------
+
+    private record Spared(boolean value, int until) {}
+    private final Map<UUID, Spared> spared = new HashMap<>();
+
+    /** Invisible, or wearing the clown trims on all four armour pieces. Remembered for half a second. */
+    public boolean spared(LivingEntity e) {
+        Spared s = spared.get(e.getUniqueId());
+        if (s != null && s.until > counter) return s.value;
+        int pieces = 0;
+        EntityEquipment eq = e.getEquipment();
+        if (eq != null) for (ItemStack i : eq.getArmorContents())
+            if (i != null && i.getItemMeta() instanceof ArmorMeta m && m.getTrim() != null && dev.arena.homebase.common.ClownRule.piece(
+                m.getTrim().getMaterial() == TrimMaterial.REDSTONE, m.getTrim().getPattern() == TrimPattern.FLOW, m.getTrim().getPattern() == TrimPattern.SILENCE)) pieces++;
+        boolean value = dev.arena.homebase.common.ClownRule.spares(e.isInvisible() || e.hasPotionEffect(PotionEffectType.INVISIBILITY), pieces);
+        if (spared.size() > 2048) spared.clear();
+        spared.put(e.getUniqueId(), new Spared(value, counter + 10));
+        return value;
+    }
+
+    /** May this bot start a fight with e on its own? */
+    private boolean picks(Bot b, LivingEntity e) { return enemy(b, e) && (b.arch != Bot.Arch.CLOWN || !spared(e)); }
+
+    /** The target a bot would choose right now (used by the self-test). */
+    public LivingEntity scan(Bot b) {
+        spared.clear();
+        rebuildGrids();
+        return findTarget(b);
     }
 
     /** Nether Kingdom look: Silence-trimmed netherite, redstone for soldiers and gold for commanders. */
@@ -155,6 +192,7 @@ public final class BotService implements Listener {
     private void tick() {
         long start = System.nanoTime(), budget = budgetMs * 1_000_000L;
         counter++;
+        playerSpots.clear();
         int n = order.size();
         for (int done = 0; done < n && !order.isEmpty(); done++) {
             if (System.nanoTime() - start > budget) break;
@@ -168,8 +206,22 @@ public final class BotService implements Listener {
         ticks++;
     }
 
+    /** Player positions, read once per tick instead of once per idle bot. */
+    private final Map<World, List<double[]>> playerSpots = new HashMap<>();
+    private final Location scratch = new Location(null, 0, 0, 0);
+
     private boolean nearPlayer(Bot b) {
-        for (Player p : b.body.getWorld().getPlayers()) if (p.getLocation().distanceSquared(b.body.getLocation()) < 64 * 64) return true;
+        List<double[]> players = playerSpots.computeIfAbsent(b.body.getWorld(), w -> {
+            List<double[]> l = new ArrayList<>();
+            for (Player p : w.getPlayers()) { p.getLocation(scratch); l.add(new double[]{scratch.getX(), scratch.getY(), scratch.getZ()}); }
+            return l;
+        });
+        if (players.isEmpty()) return false;
+        b.body.getLocation(scratch);
+        for (double[] p : players) {
+            double x = p[0] - scratch.getX(), y = p[1] - scratch.getY(), z = p[2] - scratch.getZ();
+            if (x * x + y * y + z * z < 64 * 64) return true;
+        }
         return false;
     }
 
@@ -181,7 +233,12 @@ public final class BotService implements Listener {
             return true;
         }
         Bot o = get(e);
-        if (o != null) return b.team != null && o.team != null && !b.team.equals(o.team) && o.arch != Bot.Arch.TRADER;
+        if (o != null) {
+            if (o.arch == Bot.Arch.TRADER) return false;
+            // The clown army goes for everyone who isn't a clown, whether or not either side has a team.
+            if (b.arch == Bot.Arch.CLOWN && o.arch != Bot.Arch.CLOWN) return b.team == null || !b.team.equals(o.team);
+            return b.team != null && o.team != null && !b.team.equals(o.team);
+        }
         return false;
     }
 
@@ -192,15 +249,15 @@ public final class BotService implements Listener {
         Location here = b.body.getLocation();
         for (Player p : b.body.getWorld().getPlayers()) {
             double d = p.getLocation().distanceSquared(here);
-            if (d < bestD && enemy(b, p)) { bestD = d; best = p; }
+            if (d < bestD && picks(b, p)) { bestD = d; best = p; }
         }
-        if (b.team == null) return best;
+        if (b.team == null && b.arch != Bot.Arch.CLOWN) return best;
         if (counter - gridAge >= 10) rebuildGrids();
         Map<String, Grid<Bot>> teams = grids.get(here.getWorld());
         if (teams == null) return best;
         for (Map.Entry<String, Grid<Bot>> team : teams.entrySet()) {
-            if (team.getKey().equals(b.team)) continue;
-            Bot o = team.getValue().nearest(here.getX(), here.getY(), here.getZ(), Math.sqrt(bestD), x -> x != b && enemy(b, x.body));
+            if (b.team != null && team.getKey().equals(b.team)) continue;
+            Bot o = team.getValue().nearest(here.getX(), here.getY(), here.getZ(), Math.sqrt(bestD), x -> x != b && picks(b, x.body));
             if (o == null) continue;
             double d = o.body.getLocation().distanceSquared(here);
             if (d < bestD) { bestD = d; best = o.body; }
@@ -212,9 +269,9 @@ public final class BotService implements Listener {
         gridAge = counter;
         grids.clear();
         for (Bot o : order) {
-            if (o.team == null || !o.body.isValid()) continue;
+            if (!o.body.isValid()) continue;
             Location l = o.body.getLocation();
-            grids.computeIfAbsent(l.getWorld(), w -> new HashMap<>()).computeIfAbsent(o.team, t -> new Grid<>()).add(l.getX(), l.getY(), l.getZ(), o);
+            grids.computeIfAbsent(l.getWorld(), w -> new HashMap<>()).computeIfAbsent(o.team == null ? "" : o.team, t -> new Grid<>()).add(l.getX(), l.getY(), l.getZ(), o);
         }
     }
 
@@ -234,7 +291,9 @@ public final class BotService implements Listener {
         boolean active = b.target != null || b.walkTo != null || b.follow;
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
-        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard && b.arch != Bot.Arch.CLOWN ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
+        if (b.arch == Bot.Arch.CLOWN && b.target != null && !b.target.getUniqueId().equals(b.provoker) && spared(b.target)) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 
         if (b.walkTo != null && b.target == null) {
@@ -474,18 +533,18 @@ public final class BotService implements Listener {
                     return;
                 }
             }
-            if (src instanceof LivingEntity le && enemy(b, le)) b.target = le;
+            if (src instanceof LivingEntity le && enemy(b, le)) { b.target = le; b.provoker = le.getUniqueId(); }
             if (b.arch == Bot.Arch.TRADER) e.setCancelled(true);
         }
         // Defend owners: their bots go after whoever hit them.
         if (e.getEntity() instanceof Player owner) {
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
-            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null && enemy(o, le)) o.target = le;
+            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUniqueId(); }
         }
         // Guards join in when their owner attacks something.
         Entity hitter = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
         if (hitter instanceof Player owner && e.getEntity() instanceof LivingEntity victim)
-            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner) && enemy(o, victim)) o.target = victim;
+            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUniqueId(); }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

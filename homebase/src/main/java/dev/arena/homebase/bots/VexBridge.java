@@ -94,6 +94,12 @@ public final class VexBridge {
                 if (!near && (group == null || !group.hasEntry(n))) continue;
                 found.add(n);
                 bots.add(n);
+                // Real-player Null get the whole Null kit once VexBot has finished gearing them.
+                Bukkit.getScheduler().runTaskLater(hb, () -> {
+                    Player nul = Bukkit.getPlayerExact(n);
+                    var kit = hb.kits.nullKit();
+                    if (nul != null && kit != null) hb.kits.apply(nul, kit, true, false);
+                }, 10L);
                 if (owner != null) owners.put(n, owner);
             }
             if (found.size() < count && ticks[0] < 300) return;

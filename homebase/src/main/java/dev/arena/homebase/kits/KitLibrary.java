@@ -184,13 +184,22 @@ public final class KitLibrary {
         return new int[]{given, banned};
     }
 
+    /** The bundled Null kit, even if bundled kits are switched off; a saved kit with the same name wins. */
+    public Kit nullKit() {
+        return isCustom("nullsolider") ? fromStore("nullsolider") : cache.computeIfAbsent("nullsolider", this::fromResource);
+    }
+
     /** Armour, main hand (slot 0) and offhand of a kit onto any living thing (bots, mannequins). */
     public void wear(EntityEquipment eq, Kit k) {
         if (k.inv()[39] != null) eq.setHelmet(k.inv()[39].clone());
         if (k.inv()[38] != null) eq.setChestplate(k.inv()[38].clone());
         if (k.inv()[37] != null) eq.setLeggings(k.inv()[37].clone());
         if (k.inv()[36] != null) eq.setBoots(k.inv()[36].clone());
-        if (k.inv()[0] != null) eq.setItemInMainHand(k.inv()[0].clone());
+        ItemStack hand = k.inv()[0];
+        // Kits with an empty first slot: take the first weapon on the hotbar.
+        for (int slot = 1; hand == null && slot < 9; slot++)
+            if (k.inv()[slot] != null && (k.inv()[slot].getType().name().endsWith("_SWORD") || k.inv()[slot].getType().name().endsWith("_AXE") || k.inv()[slot].getType() == Material.MACE)) hand = k.inv()[slot];
+        if (hand != null) eq.setItemInMainHand(hand.clone());
         if (k.inv()[40] != null) eq.setItemInOffHand(k.inv()[40].clone());
     }
 

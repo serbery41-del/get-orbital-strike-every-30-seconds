@@ -18,6 +18,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
+import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -41,6 +50,13 @@ final class Cannons {
         ITEMS.put("wither", "Wither Cannon");
         ITEMS.put("arrows", "Arrow Cannon");
         ITEMS.put("pearl", "Orbital Pearl Cannon");
+        ITEMS.put("dogs", "Dogs Cannon");
+        ITEMS.put("mob", "Orbital Mob Cannon");
+        ITEMS.put("arrowrain", "Orbital Arrow Cannon");
+        ITEMS.put("enderpearl", "Ender Pearl Cannon");
+        ITEMS.put("wind", "Orbital Wind Charge Cannon");
+        ITEMS.put("anvil", "Orbital Anvil Cannon");
+        ITEMS.put("sulfur", "Sulfur Cube Cannon");
         ITEMS.put("horn", "Null Horn");
         ITEMS.put("totem", "Totem of Null");
     }
@@ -77,6 +93,8 @@ final class Cannons {
     }
 
     void clear() {
+        TEMP.forEach(Entity::discard);
+        TEMP.clear();
         skulls.clear();
         guards.clear();
     }
@@ -94,7 +112,9 @@ final class Cannons {
             gather(p, world, p.position(), true);
             return InteractionResult.SUCCESS;
         }
-        if (hit.getType() == HitResult.Type.MISS) {
+        boolean aimed = kind.equals("arrows") || kind.equals("enderpearl");
+        if (hit.getType() == HitResult.Type.MISS && !aimed) {
+            if (kind.equals("anvil") || kind.equals("sulfur")) return InteractionResult.SUCCESS;
             p.displayClientMessage(Component.literal("Look at a block within 160 blocks"), true);
             return InteractionResult.SUCCESS;
         }
@@ -104,6 +124,13 @@ final class Cannons {
             case "wither" -> wither(world, p, target);
             case "arrows" -> arrows(world, p);
             case "pearl" -> gather(p, world, target, false);
+            case "dogs" -> dogs(world, p, target);
+            case "mob" -> mobs(world, p, target);
+            case "arrowrain" -> arrowRain(world, p, target);
+            case "enderpearl" -> enderPearl(world, p);
+            case "wind" -> wind(world, p, target);
+            case "anvil" -> SilentCannons.anvil(world, target);
+            case "sulfur" -> SilentCannons.sulfur(world, p, target);
             default -> { return InteractionResult.PASS; }
         }
         held.shrink(1);
@@ -183,6 +210,107 @@ final class Cannons {
                     HomebaseFabric.SCHEDULER.later(100, a::discard);
                 }
             });
+    }
+
+    private static LivingEntity victim(ServerLevel level, ServerPlayer p, Vec3 at) {
+        ServerPlayer best = null;
+        double d = 400;
+        for (ServerPlayer o : level.players())
+            if (o != p && !o.isCreative() && !o.isSpectator() && o.position().distanceToSqr(at) < d) { d = o.position().distanceToSqr(at); best = o; }
+        return best;
+    }
+
+    private static double rnd(double r) { return ThreadLocalRandom.current().nextDouble(-r, r); }
+
+    /** Temporary entities, so a server stop never saves them into the world. */
+    private static final Set<Entity> TEMP = new HashSet<>();
+    static void keep(Entity e) {
+        TEMP.removeIf(Entity::isRemoved);
+        TEMP.add(e);
+    }
+
+    /** Spawns a temporary entity that removes itself after some seconds. */
+    private static Entity temporary(ServerLevel level, EntityType<?> type, double x, double y, double z, int seconds) {
+        Entity e = type.create(level, EntitySpawnReason.COMMAND);
+        if (e == null) return null;
+        e.snapTo(x, y, z, 0, 0);
+        level.addFreshEntity(e);
+        keep(e);
+        HomebaseFabric.SCHEDULER.later(seconds * 20L, e::discard);
+        return e;
+    }
+
+    private void dogs(ServerLevel level, ServerPlayer p, Vec3 at) {
+        LivingEntity victim = victim(level, p, at);
+        for (int k = 0; k < 20; k++) {
+            double x = at.x + rnd(4), y = at.y + 20 + k % 5, z = at.z + rnd(4);
+            HomebaseFabric.SCHEDULER.later(1 + k / 10, () -> {
+                Entity e = temporary(level, EntityType.WOLF, x, y, z, 60);
+                if (e instanceof TamableAnimal wolf) {
+                    wolf.tame(p);
+                    wolf.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+                    if (victim != null) wolf.setTarget(victim);
+                }
+            });
+        }
+    }
+
+    private void mobs(ServerLevel level, ServerPlayer p, Vec3 at) {
+        LivingEntity victim = victim(level, p, at);
+        List<EntityType<?>> types = List.of(EntityType.WARDEN, EntityType.WARDEN, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING,
+            EntityType.CREAKING, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE);
+        for (int k = 0; k < types.size(); k++) {
+            EntityType<?> type = types.get(k);
+            double x = at.x + rnd(4), z = at.z + rnd(4);
+            HomebaseFabric.SCHEDULER.later(1 + k * 2L, () -> {
+                Entity e = temporary(level, type, x, at.y + 4, z, 60);
+                if (e instanceof AbstractPiglin piglin) piglin.setImmuneToZombification(true);
+                if (e instanceof Mob m && victim != null) {
+                    if (m instanceof Warden w) w.increaseAngerAt(victim, 150, false);
+                    m.setTarget(victim);
+                }
+            });
+        }
+    }
+
+    private void arrowRain(ServerLevel level, ServerPlayer p, Vec3 at) {
+        double top = Math.min(level.getMaxY() - 1, at.y + 30);
+        for (int k = 0; k < 360; k++) {
+            double x = at.x + rnd(5), y = top + rnd(2), z = at.z + rnd(5);
+            HomebaseFabric.SCHEDULER.later(1 + k / 18, () -> {
+                Arrow a = new Arrow(level, x, y, z, new ItemStack(Items.ARROW), null);
+                a.setOwner(p);
+                a.shoot(0, -1, 0, 4f, 0f);
+                a.setBaseDamage(2.5);
+                a.pickup = AbstractArrow.Pickup.DISALLOWED;
+                level.addFreshEntity(a);
+                HomebaseFabric.SCHEDULER.later(160, a::discard);
+            });
+        }
+    }
+
+    private void enderPearl(ServerLevel level, ServerPlayer p) {
+        Vec3 dir = p.getLookAngle(), from = p.getEyePosition().add(dir);
+        Entity e = EntityType.ENDER_PEARL.create(level, EntitySpawnReason.COMMAND);
+        if (!(e instanceof Projectile pearl)) return;
+        pearl.snapTo(from.x, from.y, from.z, 0, 0);
+        pearl.setOwner(p);
+        pearl.setDeltaMovement(dir.scale(4.5));
+        level.addFreshEntity(pearl);
+    }
+
+    private void wind(ServerLevel level, ServerPlayer p, Vec3 at) {
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 4, r = k < 8 ? 1.5 : 3.5;
+            double x = at.x + Math.cos(a) * r, y = at.y + 12, z = at.z + Math.sin(a) * r;
+            HomebaseFabric.SCHEDULER.later(1 + k / 4, () -> {
+                Entity e = temporary(level, EntityType.WIND_CHARGE, x, y, z, 8);
+                if (e instanceof Projectile charge) {
+                    charge.setOwner(p);
+                    charge.setDeltaMovement(0, -1.2, 0);
+                }
+            });
+        }
     }
 
     /** Brings the player's bots to a spot: around them for the horn, into the fight for the pearl cannon. */

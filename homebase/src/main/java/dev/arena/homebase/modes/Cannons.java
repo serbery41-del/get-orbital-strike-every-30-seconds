@@ -25,7 +25,11 @@ final class Cannons {
         new Info("arrow", "Arrow Cannon", "A fast volley straight where you look"),
         new Info("arrow_orbital", "Orbital Arrow Cannon", "Arrows pour down on the target"),
         new Info("enderpearl", "Ender Pearl Cannon", "Flings you far where you look"),
-        new Info("wind", "Orbital Wind Charge Cannon", "Launches everyone at the target"));
+        new Info("wind", "Orbital Wind Charge Cannon", "Launches everyone at the target"),
+        new Info("anvil", "Orbital Anvil Cannon", "49 silent anvils fall on the target"),
+        new Info("sulfur", "Sulfur Cube Cannon", "Bouncing TNT-filled cubes, silent blast"));
+    /** These make no sound, no particles and no message at all. */
+    static final Set<String> SILENT = Set.of("anvil", "sulfur");
     /** These fire along your view, so they don't need a block in range. */
     static final Set<String> AIMED = Set.of("arrow", "enderpearl");
     static final String PEARL = "homebase_cannon_pearl", ARROW = "homebase_cannon_arrow";
@@ -35,7 +39,12 @@ final class Cannons {
     private final BiConsumer<Long, Runnable> later;
     private final List<Entity> temp;
 
-    Cannons(HomebasePlugin hb, BiConsumer<Long, Runnable> later, List<Entity> temp) { this.hb = hb; this.later = later; this.temp = temp; }
+    private final SilentCannons silent;
+
+    Cannons(HomebasePlugin hb, BiConsumer<Long, Runnable> later, List<Entity> temp) {
+        this.hb = hb; this.later = later; this.temp = temp;
+        silent = new SilentCannons(hb, later, temp);
+    }
 
     void fire(String kind, Player p, Location at) {
         switch (kind) {
@@ -46,6 +55,8 @@ final class Cannons {
             case "arrow_orbital" -> arrowRain(p, at);
             case "enderpearl" -> enderPearl(p);
             case "wind" -> wind(p, at);
+            case "anvil" -> silent.anvil(at);
+            case "sulfur" -> silent.sulfur(p, at);
             default -> {}
         }
     }

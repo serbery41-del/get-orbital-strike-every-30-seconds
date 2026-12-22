@@ -226,7 +226,7 @@ public final class SelfTest {
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
             for (Bot b : spawned) hb.bots.remove(b);
             check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
-            Runnable finish = () -> crowd(w, at, () -> { w.removePluginChunkTickets(hb); done.run(); });
+            Runnable finish = () -> crowd(w, at, () -> extras(w, at, () -> { w.removePluginChunkTickets(hb); done.run(); }));
             if (!dev.arena.homebase.bots.VexBridge.installed()) { finish.run(); return; }
             // With VexBot: its NULL must arrive through the same call the Totem of Null uses.
             hb.vex.nulls(at, 15, null, false, names -> {
@@ -263,6 +263,61 @@ public final class SelfTest {
             hb.bots.maxBots = old;
             done.run();
         }, 200L);
+    }
+
+    /** The Null kit, the clown rule and the two silent cannons, on a stone pad high above the terrain. */
+    private void extras(World w, Location near, Runnable done) {
+        int y = Math.min(w.getMaxHeight() - 60, near.getBlockY() + 40), x = near.getBlockX(), z = near.getBlockZ();
+        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) w.getBlockAt(x + dx, y - 1, z + dz).setType(org.bukkit.Material.STONE, false);
+        Location at = new Location(w, x + 0.5, y, z + 0.5);
+        List<org.bukkit.entity.Entity> temp = new ArrayList<>();
+        var cannons = new dev.arena.homebase.modes.SilentCannons(hb, (t, r) -> Bukkit.getScheduler().runTaskLater(hb, r, t), temp);
+        try {
+            Bot nul = hb.bots.spawn(at.clone().add(6, 0, 6), Bot.Arch.NULL, Bot.Tier.HARD, "kit", null, "N");
+            var eq = nul.body.getEquipment();
+            var helm = eq.getHelmet() == null ? null : (org.bukkit.inventory.meta.ArmorMeta) eq.getHelmet().getItemMeta();
+            check("null_kit", helm != null && helm.getTrim() != null && helm.getTrim().getPattern() == org.bukkit.inventory.meta.trim.TrimPattern.FLOW
+                && eq.getItemInMainHand().getType() == org.bukkit.Material.NETHERITE_SWORD && eq.getItemInOffHand().getType() == org.bukkit.Material.SHIELD,
+                eq.getItemInMainHand().getType() + " / " + eq.getItemInOffHand().getType());
+            hb.bots.remove(nul);
+
+            Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
+            Bot other = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.ARCHER, Bot.Tier.NORMAL, "o", null, "Other");
+            boolean visible = hb.bots.scan(clown) == other.body;
+            other.body.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, 1000, 0));
+            boolean invisible = hb.bots.scan(clown) == null;
+            other.body.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
+            var clownKit = hb.kits.load("clownsoldier");
+            if (clownKit != null) hb.kits.wear(other.body.getEquipment(), clownKit);
+            boolean trimmed = hb.bots.scan(clown) == null;
+            check("clown_rule", visible && invisible && trimmed, "attacks visible=" + visible + " spares invisible=" + invisible + " spares trims=" + trimmed);
+            hb.bots.remove(clown);
+            hb.bots.remove(other);
+        } catch (Exception e) { check("clown_rule", false, e.toString()); }
+
+        Bot target = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.NORMAL, null, null, "Anvil target");
+        var anvils = cannons.anvil(at);
+        boolean silent = anvils.size() == 49 && anvils.stream().allMatch(org.bukkit.entity.Entity::isSilent);
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            boolean hurt = !target.body.isValid() || target.body.isDead() || target.body.getHealth() < 24 || target.totems < 2;
+            int placed = 0;
+            for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = 0; dy < 4; dy++)
+                if (w.getBlockAt(x + dx, y + dy, z + dz).getType().name().endsWith("ANVIL")) placed++;
+            check("anvil_cannon", silent && hurt && placed == 0, anvils.size() + " silent=" + silent + " hurt=" + hurt + " anvils left=" + placed);
+            hb.bots.remove(target);
+            Bot second = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.NORMAL, null, null, "Cube target");
+            cannons.sulfur(null, at);
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                boolean wounded = !second.body.isValid() || second.body.isDead() || second.body.getHealth() < 24 || second.totems < 2;
+                int broken = 0;
+                for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) if (w.getBlockAt(x + dx, y - 1, z + dz).getType().isAir()) broken++;
+                check("sulfur_cannon", wounded && broken > 10 && temp.stream().noneMatch(e -> e instanceof org.bukkit.entity.BlockDisplay),
+                    "target hurt=" + wounded + " floor blocks broken=" + broken);
+                hb.bots.remove(second);
+                for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) w.getBlockAt(x + dx, y - 1, z + dz).setType(org.bukkit.Material.AIR, false);
+                done.run();
+            }, 160L);
+        }, 80L);
     }
 
     private static boolean classExists(String n) { try { Class.forName(n); return true; } catch (ClassNotFoundException e) { return false; } }

@@ -5,6 +5,16 @@ import dev.arena.homebase.common.Structures;
 import dev.arena.homebase.edit.Litematic;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimPatterns;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.PrimedTnt;
@@ -85,12 +95,65 @@ final class SelfTest {
         });
     }
 
+    /** Kits, the Null kit, the clown rule and the two silent cannons, on a fresh stone pad. */
+    private static void extras(ServerLevel level) {
+        for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) level.setBlock(new BlockPos(x, 249, z), Builder.state("minecraft:stone"), 2);
+        Vec3 at = new Vec3(0.5, 250, 0.5);
+        try {
+            int failed = 0, kits = 0;
+            for (String name : Kits.names()) { Kits.Kit k = Kits.load(level, name); if (k == null) failed++; else { kits++; failed += k.failed(); } }
+            check("kits", kits > 10 && failed == 0, kits + " kits, " + failed + " unreadable items");
+
+            Bots.Bot nul = HomebaseFabric.BOTS.spawn(level, at.add(6, 0, 6), 0, "NULL", true, "kit", null, "N");
+            ArmorTrim helm = nul.body.getItemBySlot(EquipmentSlot.HEAD).get(DataComponents.TRIM);
+            check("null_kit", helm != null && helm.pattern().is(TrimPatterns.FLOW) && nul.body.getMainHandItem().is(Items.NETHERITE_SWORD)
+                && nul.body.getOffhandItem().is(Items.SHIELD), nul.body.getMainHandItem() + " / " + nul.body.getOffhandItem());
+            HomebaseFabric.BOTS.remove(nul);
+
+            Bots.Bot clown = HomebaseFabric.BOTS.spawn(level, at, 0, "CLOWN", false, "c", null, "Clown");
+            Bots.Bot other = HomebaseFabric.BOTS.spawn(level, at.add(3, 0, 0), 0, "ARCHER", false, "o", null, "Other");
+            boolean visible = HomebaseFabric.BOTS.scan(clown) == other.body;
+            other.body.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 1000, 0));
+            boolean invisible = HomebaseFabric.BOTS.scan(clown) == null;
+            other.body.removeEffect(MobEffects.INVISIBILITY);
+            other.body.setInvisible(false);
+            Kits.Kit dress = Kits.load(level, "clownsoldier");
+            EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD};
+            for (int i = 0; i < 4; i++) if (dress.inv()[36 + i] != null) other.body.setItemSlot(slots[i], dress.inv()[36 + i].copy());
+            boolean trimmed = HomebaseFabric.BOTS.scan(clown) == null;
+            check("clown_rule", visible && invisible && trimmed, "attacks visible=" + visible + " spares invisible=" + invisible + " spares trims=" + trimmed);
+            HomebaseFabric.BOTS.removeAll();
+        } catch (Exception e) { check("clown_rule", false, e.toString()); }
+
+        Bots.Bot target = HomebaseFabric.BOTS.spawn(level, at, 0, "STACKED", false, "t", null, "Anvil target");
+        List<FallingBlockEntity> anvils = SilentCannons.anvil(level, at);
+        boolean silent = anvils.size() == 49 && anvils.stream().allMatch(Entity::isSilent);
+        HomebaseFabric.SCHEDULER.later(80, () -> {
+            boolean hurt = !target.body.isAlive() || target.body.getHealth() < 24 || target.totems < 2;
+            int placed = 0;
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = 250; y < 254; y++)
+                if (level.getBlockState(new BlockPos(x, y, z)).is(Blocks.ANVIL)) placed++;
+            check("anvil_cannon", silent && hurt && placed == 0, anvils.size() + " silent=" + silent + " hurt=" + hurt + " anvils left=" + placed);
+            HomebaseFabric.BOTS.removeAll();
+            Bots.Bot second = HomebaseFabric.BOTS.spawn(level, at, 0, "STACKED", false, "t", null, "Cube target");
+            SilentCannons.sulfur(level, null, at);
+            HomebaseFabric.SCHEDULER.later(160, () -> {
+                boolean wounded = !second.body.isAlive() || second.body.getHealth() < 24 || second.totems < 2;
+                int broken = 0;
+                for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) if (level.getBlockState(new BlockPos(x, 249, z)).isAir()) broken++;
+                check("sulfur_cannon", wounded && broken > 10, "target hurt=" + wounded + " floor blocks broken=" + broken);
+                HomebaseFabric.BOTS.removeAll();
+                HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail);
+            });
+        });
+    }
+
     private static void strike(ServerLevel level) {
         int charges = HomebaseFabric.CANNONS.nuke(level, null, new Vec3(0.5, 200, 0.5), 300);
         HomebaseFabric.SCHEDULER.later(35, () -> {
             int live = level.getEntitiesOfClass(PrimedTnt.class, new AABB(-80, 190, -80, 80, 330, 80)).size();
             check("orbital_strike", charges > 200 && live == charges, live + "/" + charges + " TNT in the air");
-            HomebaseFabric.SCHEDULER.later(160, () -> HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail));
+            HomebaseFabric.SCHEDULER.later(160, () -> extras(level));
         });
     }
 }

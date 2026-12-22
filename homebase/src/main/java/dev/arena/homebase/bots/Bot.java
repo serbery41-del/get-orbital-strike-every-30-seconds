@@ -20,6 +20,8 @@ public final class Bot {
     public final String team;
     public UUID owner;
     public LivingEntity target;
+    /** Who attacked this bot (or its owner) first: fought even if the clown rule would spare them. */
+    public UUID provoker;
     public Location walkTo;
     public boolean follow, stay;
     /** Guards (Null from a Totem of Null) only fight whoever hurts their owner or whoever the owner hits. */

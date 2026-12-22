@@ -2,6 +2,7 @@ package dev.arena.homebase.fabric;
 
 import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.common.ArmyType;
+import dev.arena.homebase.common.ClownRule;
 import dev.arena.homebase.common.Grid;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -60,6 +61,8 @@ final class Bots {
         final UUID owner;
         LivingEntity target;
         boolean follow, guard;
+        /** Who attacked this bot (or its owner) first: fought even if the clown rule would spare them. */
+        UUID provoker;
         int age, attackCd, abilityCd, drawTicks, totems, strafe = 1;
         Bot(LivingEntity body, String arch, String team, boolean hard, UUID owner) {
             this.body = body; this.arch = arch; this.team = team; this.hard = hard; this.owner = owner;
@@ -88,6 +91,8 @@ final class Bots {
         order.clear();
         bots.clear();
         grids.clear();
+        spared.clear();
+        Kits.clear();
         return n;
     }
 
@@ -159,6 +164,53 @@ final class Bots {
             default -> enchanted(level, neth ? Items.NETHERITE_SWORD : Items.DIAMOND_SWORD, Enchantments.SHARPNESS, hard ? 5 : 2);
         });
         if (arch.equals("STACKED") || arch.equals("CLOWN")) body.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        if (arch.equals("NULL")) nullKit(level, body);
+    }
+
+    /** The Null always wear the bundled Null kit ("nullsolider"): armour, sword and shield. */
+    private static void nullKit(ServerLevel level, LivingEntity body) {
+        Kits.Kit k = Kits.load(level, "nullsolider");
+        if (k == null) return;
+        EquipmentSlot[] slots = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD, EquipmentSlot.OFFHAND};
+        for (int i = 0; i < slots.length; i++) if (k.inv()[36 + i] != null) body.setItemSlot(slots[i], k.inv()[36 + i].copy());
+        ItemStack hand = k.inv()[0];
+        for (int i = 1; hand == null && i < 9; i++) if (k.inv()[i] != null && k.inv()[i].is(Items.NETHERITE_SWORD)) hand = k.inv()[i];
+        if (hand != null) body.setItemSlot(EquipmentSlot.MAINHAND, hand.copy());
+    }
+
+    // ---------------- who the clown army leaves alone ----------------
+
+    private record Spared(boolean value, int until) {}
+    private final Map<UUID, Spared> spared = new HashMap<>();
+
+    /** Invisible, or wearing the clown trims on all four armour pieces. Remembered for half a second. */
+    boolean spared(LivingEntity e) {
+        Spared s = spared.get(e.getUUID());
+        if (s != null && s.until > counter) return s.value;
+        int pieces = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ArmorTrim t = e.getItemBySlot(slot).get(DataComponents.TRIM);
+            if (t != null && ClownRule.piece(t.material().is(TrimMaterials.REDSTONE), t.pattern().is(TrimPatterns.FLOW), t.pattern().is(TrimPatterns.SILENCE))) pieces++;
+        }
+        boolean value = ClownRule.spares(e.isInvisible() || e.hasEffect(MobEffects.INVISIBILITY), pieces);
+        if (spared.size() > 2048) spared.clear();
+        spared.put(e.getUUID(), new Spared(value, counter + 10));
+        return value;
+    }
+
+    /** May this bot start a fight with e on its own? */
+    private boolean picks(Bot b, LivingEntity e) { return enemy(b, e) && (!b.arch.equals("CLOWN") || !spared(e)); }
+
+    /** The target a bot would choose right now (used by the self-test). */
+    LivingEntity scan(Bot b) {
+        spared.clear();
+        gridAge = -100;
+        return findTarget(b, (ServerLevel) b.body.level());
+    }
+
+    private static boolean nearPlayer(ServerLevel level, LivingEntity me) {
+        for (ServerPlayer p : level.players()) if (p.distanceToSqr(me) < 64 * 64) return true;
+        return false;
     }
 
     private static void trim(ServerLevel level, LivingEntity body, String material) {
@@ -242,7 +294,7 @@ final class Bots {
         double bestD = 32 * 32;
         for (ServerPlayer p : level.players()) {
             double d = p.distanceToSqr(b.body);
-            if (d < bestD && enemy(b, p)) { bestD = d; best = p; }
+            if (d < bestD && picks(b, p)) { bestD = d; best = p; }
         }
         if (counter - gridAge >= 10) {
             gridAge = counter;
@@ -252,7 +304,7 @@ final class Bots {
         }
         for (Map.Entry<String, Grid<Bot>> team : grids.getOrDefault(level, Map.of()).entrySet()) {
             if (team.getKey().equals(b.team)) continue;
-            Bot o = team.getValue().nearest(b.body.getX(), b.body.getY(), b.body.getZ(), Math.sqrt(bestD), x -> enemy(b, x.body));
+            Bot o = team.getValue().nearest(b.body.getX(), b.body.getY(), b.body.getZ(), Math.sqrt(bestD), x -> picks(b, x.body));
             if (o != null && o.body.distanceToSqr(b.body) < bestD) { bestD = o.body.distanceToSqr(b.body); best = o.body; }
         }
         return best;
@@ -264,8 +316,10 @@ final class Bots {
         if (b.abilityCd > 0) b.abilityCd--;
         LivingEntity me = b.body;
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
-        if (b.target == null && !b.follow && b.age % 10 != 0 && level.players().stream().noneMatch(p -> p.distanceToSqr(me) < 64 * 64)) return;
-        if (b.age % 10 == 0 && !b.guard && !enemy(b, b.target)) b.target = findTarget(b, level);
+        if (b.target == null && !b.follow && b.age % 10 != 0 && !nearPlayer(level, me)) return;
+        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN")) && !enemy(b, b.target)) b.target = findTarget(b, level);
+        // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
+        if (b.arch.equals("CLOWN") && b.target != null && !b.target.getUUID().equals(b.provoker) && spared(b.target)) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
         if (b.target == null) {
             if (b.follow && b.owner != null) {
@@ -387,12 +441,12 @@ final class Bots {
             Bot mate = attacker == null ? null : bots.get(attacker.getUUID());
             // No friendly fire inside an army.
             if (mate != null && mate != b && mate.team.equals(b.team)) return false;
-            if (attacker instanceof LivingEntity le && enemy(b, le)) b.target = le;
+            if (attacker instanceof LivingEntity le && enemy(b, le)) { b.target = le; b.provoker = le.getUUID(); }
         }
         if (victim instanceof ServerPlayer owner && attacker instanceof LivingEntity le)
-            for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) o.target = le;
+            for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUUID(); }
         if (attacker instanceof ServerPlayer owner)
-            for (Bot o : order) if (o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) o.target = victim;
+            for (Bot o : order) if (o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUUID(); }
         return true;
     }
 

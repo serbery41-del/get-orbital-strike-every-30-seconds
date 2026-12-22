@@ -150,11 +150,13 @@ public final class UnstableMode extends Mode {
         String kind = tag.substring("unstable_strike:".length());
         boolean strike = kind.equals("nuke") || kind.equals("stab") || kind.equals("dogs");
         Block target = p.getTargetBlockExact(100);
+        boolean quiet = Cannons.SILENT.contains(kind);
+        if (target == null && quiet) return;
         if (target == null && !Cannons.AIMED.contains(kind)) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
         long left = strike ? cooldown(p, kind, i(kind + "_cd")) : 0; // strike cooldowns are 0 unless an admin sets one
         if (left > 0) { p.sendActionBar(Component.text(kind + " ready in " + left + "s", Ui.GREY)); return; }
         SmpItems.consumeOne(p, rod);
-        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
+        if (!quiet) p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
         Location at = target == null ? p.getLocation() : target.getLocation().add(0.5, 1, 0.5);
         switch (kind) {
             case "nuke" -> nuke(p, at);
