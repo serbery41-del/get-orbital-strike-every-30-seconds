@@ -321,7 +321,7 @@ public final class FeatureRegistry {
             bool("starter", "Give a random gem on first join", true),
             text("bans", "Banned while this mode is on", ""));
         on(PLUGINS, "unstable", "Unstable SMP", "Orbital strike rods, the Totem of Null, armies and broken worlds", "CRYING_OBSIDIAN", false, UnstableMode::new,
-            num("nuke_cd", "Nuke cooldown (s)", 60, 5, 3600), num("stab_cd", "Stab cooldown (s)", 45, 5, 3600), num("dogs_cd", "Dogs cooldown (s)", 30, 5, 3600),
+            num("nuke_cd", "Nuke cooldown (s)", 0, 0, 3600), num("stab_cd", "Stab cooldown (s)", 0, 0, 3600), num("dogs_cd", "Dogs cooldown (s)", 0, 0, 3600),
             num("nuke_tnt", "Nuke TNT cap", 300, 10, 1000), num("dogs", "Dogs per strike", 50, 1, 100), num("stab_tnt", "Stab TNT cap", 96, 8, 192),
             text("bans", "Banned while this mode is on", ""));
         on(PLUGINS, "glitch", "Glitch SMP", "Random glitches hit the server", "STRUCTURE_VOID", false, GlitchMode::new,

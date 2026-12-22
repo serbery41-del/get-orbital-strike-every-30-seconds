@@ -65,3 +65,16 @@ jobs:
             /tmp/homebase-runtime/verification.json
             /tmp/homebase-runtime/logs/latest.log
           if-no-files-found: warn
+      - name: Publish the release (only when homebase/release/v<version>.md exists and is not yet released)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V=$(sed -n 's:.*<version>\([0-9.]*\)</version>.*:\1:p' homebase/pom.xml | head -1)
+          TAG=homebase-v$V-paper-1.21.11
+          if [ ! -f homebase/release/v$V.md ] || gh release view "$TAG" >/dev/null 2>&1; then echo "Nothing to publish"; exit 0; fi
+          mkdir -p /tmp/rel
+          cp homebase/target/Homebase-$V.jar /tmp/Homebase-$V-Paper-1.21.11.zip /tmp/homebase-runtime/verification.json /tmp/rel/
+          (cd /tmp/rel && sha256sum Homebase-* verification.json > SHA256SUMS.txt)
+          gh release create "$TAG" /tmp/rel/* --target "$GITHUB_SHA" --title "Homebase $V (Paper 1.21.11)" --notes-file homebase/release/v$V.md --latest
+          echo "::notice::HOMEBASE_RELEASE=$(gh release view "$TAG" --json url --jq .url)"

@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -250,17 +250,20 @@ public final class HomebasePlugin extends JavaPlugin {
     }
 
     /**
-     * Version 1.1.0 saved Practice bots and Bot armies as off, which made /bot unavailable. Switch them on once for
-     * those configs; after that the admin's choice is kept. Call before the defaults are added.
+     * One-time changes for configs saved by 1.1.0: it stored Practice bots and Bot armies as off (which made /bot
+     * unavailable) and long strike cooldowns. Afterwards the admin's choices are kept. Call before defaults are added.
      */
     private void upgradeConfig() {
-        if (getConfig().isSet("config_version")) return;
-        for (String id : new String[]{"bots", "bot_armies"})
+        int from = getConfig().isSet("config_version") ? getConfig().getInt("config_version") : 1;
+        if (from >= 3) return;
+        if (from < 2) for (String id : new String[]{"bots", "bot_armies"})
             if (getConfig().isSet("features." + id + ".enabled")) {
                 getConfig().set("features." + id + ".enabled", true);
                 getLogger().info("Upgraded config: " + id + " is now on, so /bot works.");
             }
-        getConfig().set("config_version", 2);
+        for (String key : new String[]{"nuke_cd", "stab_cd", "dogs_cd"})
+            if (getConfig().isSet("features.unstable." + key)) getConfig().set("features.unstable." + key, 0);
+        getConfig().set("config_version", 3);
         saveConfig();
     }
 

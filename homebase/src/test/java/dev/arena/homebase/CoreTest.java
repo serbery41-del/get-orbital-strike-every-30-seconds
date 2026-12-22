@@ -90,6 +90,14 @@ class CoreTest {
         assertTrue(Strike.nuke(0, 1).isEmpty());
     }
 
+    @Test void cannonShotsOpenIntoTheRings() {
+        int ticks = Strike.fallTicks(120);
+        assertTrue(ticks > 60 && ticks < 120, "fall ticks " + ticks);
+        double speed = Strike.launchSpeed(51, ticks), x = 0;
+        for (int t = 0; t < ticks; t++) { x += speed; speed *= 0.98; }
+        assertEquals(51, x, 1e-6);
+    }
+
     @Test void orbitalStabColumn() {
         List<Integer> ys = Strike.stab(64, -63, 96);
         assertEquals(64, ys.get(0));

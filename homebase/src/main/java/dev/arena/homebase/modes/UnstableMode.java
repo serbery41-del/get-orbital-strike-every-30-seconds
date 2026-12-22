@@ -23,7 +23,9 @@ import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.ItemMeta;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
@@ -71,7 +73,11 @@ public final class UnstableMode extends Mode {
     }
 
     private ItemStack rod(String kind, String name, String lore) {
-        return SmpItems.make(Material.FISHING_ROD, false, "unstable_strike:" + kind, name, Ui.mode("unstable"), lore, "Cast at a block up to 100 away. One use.");
+        ItemStack rod = SmpItems.make(Material.FISHING_ROD, false, "unstable_strike:" + kind, name, NamedTextColor.WHITE, lore, "Cast at a block up to 100 away. One use.");
+        Damageable meta = (Damageable) rod.getItemMeta();
+        meta.setDamage(Material.FISHING_ROD.getMaxDurability() - 1); // one durability left: a single shot
+        rod.setItemMeta(meta);
+        return rod;
     }
 
     /** A vanilla Totem of Undying with Curse of Vanishing and one Null charge. */
@@ -95,8 +101,9 @@ public final class UnstableMode extends Mode {
     private static boolean used(ItemStack i) { return i.getItemMeta().getPersistentDataContainer().has(USED, PersistentDataType.BYTE); }
 
     @Override public String rules() {
-        return "Unstable: orbital strike rods are one-use: cast at a block up to 100 blocks away. Nuke (cooldown " + i("nuke_cd") + "s), Stab (" + i("stab_cd")
-            + "s) and Dogs (" + i("dogs_cd") + "s). The other cannon rods (pearl, wither, mob, arrow, wind) share the Stab cooldown. Null only comes through a Totem of Null: carry one and Null guards you until that totem pops (one summon per totem). The Unstable Trader swaps strikes for nether stars and emeralds. Maps may be open for exploring.";
+        return "Unstable: strike and cannon rods have one use: cast at a block up to 100 blocks away. "
+            + (i("nuke_cd") + i("stab_cd") + i("dogs_cd") == 0 ? "No cooldowns. " : "Cooldowns: Nuke " + i("nuke_cd") + "s, Stab " + i("stab_cd") + "s, Dogs " + i("dogs_cd") + "s. ")
+            + "Null only comes through a Totem of Null: carry one and Null guards you until that totem pops (one summon per totem). The Unstable Trader swaps strikes for nether stars and emeralds. Maps may be open for exploring.";
     }
     @Override public List<String> state(Player p) {
         List<String> l = new ArrayList<>();
@@ -121,9 +128,10 @@ public final class UnstableMode extends Mode {
         boolean strike = kind.equals("nuke") || kind.equals("stab") || kind.equals("dogs");
         Block target = p.getTargetBlockExact(100);
         if (target == null && !Cannons.AIMED.contains(kind)) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
-        long left = cooldown(p, kind, i(strike ? kind + "_cd" : "stab_cd"));
+        long left = strike ? cooldown(p, kind, i(kind + "_cd")) : 0; // strike cooldowns are 0 unless an admin sets one
         if (left > 0) { p.sendActionBar(Component.text(kind + " ready in " + left + "s", Ui.GREY)); return; }
         SmpItems.consumeOne(p, rod);
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
         Location at = target == null ? p.getLocation() : target.getLocation().add(0.5, 1, 0.5);
         switch (kind) {
             case "nuke" -> nuke(p, at);
@@ -159,32 +167,61 @@ public final class UnstableMode extends Mode {
         return t;
     }
 
+    /** Ticks between reeling in the rod and the cannon firing. */
+    private static final int CHARGE = 30;
+
     /**
-     * Every charge is spawned in ONE tick, at the same height, with the same fuse and no random hop, so they all
-     * land and explode on the same tick (Wemmbu-style rings). Strike explosions drop no items and break at most
-     * 400 blocks each, which keeps the blast from lagging the server.
+     * Fires like a real TNT cannon: after a short charge-up every charge leaves one point high above the target in
+     * the same tick and arcs outwards under normal TNT physics, so the rings open up on the way down and all land
+     * and explode together. Strike explosions drop no items and break at most 400 blocks each, to limit lag.
      */
     public List<TNTPrimed> nuke(Player p, Location at) {
         World w = at.getWorld();
         double top = Math.min(w.getMaxHeight() - 2, at.getY() + Strike.DROP);
+        int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
         List<Strike.Charge> charges = Strike.nuke(i("nuke_tnt"), ThreadLocalRandom.current().nextLong());
         List<TNTPrimed> out = new ArrayList<>();
-        w.playSound(at, Sound.ENTITY_WITHER_SPAWN, 3, 0.5f);
-        w.spawnParticle(Particle.END_ROD, at.clone().add(0, 1, 0), 60, 0.4, 6, 0.4, 0.02);
         Runnable release = () -> {
-            for (Strike.Charge c : charges)
-                out.add(tnt(new Location(w, at.getX() + c.dx(), top, at.getZ() + c.dz()), Strike.FUSE, p, new Vector(c.vx(), 0, c.vz())));
+            firingSounds(w, at, top);
+            for (Strike.Charge c : charges) {
+                double distance = Math.hypot(c.dx(), c.dz()), speed = distance == 0 ? 0 : Strike.launchSpeed(distance, fall) / distance;
+                out.add(tnt(new Location(w, at.getX(), top, at.getZ()), fall + 4, p, new Vector(c.dx() * speed, 0, c.dz() * speed)));
+            }
         };
-        if (p == null) release.run(); else later(10, release);
+        if (p == null) release.run(); else { chargeSounds(p); later(CHARGE, release); }
         return out;
+    }
+
+    private void chargeSounds(Player p) {
+        Location here = p.getLocation();
+        for (int k = 0; k < 5; k++) {
+            float pitch = 0.6f + k * 0.15f;
+            later(1 + k * 5, () -> {
+                here.getWorld().playSound(here, Sound.BLOCK_PISTON_EXTEND, 1, pitch);
+                here.getWorld().playSound(here, Sound.BLOCK_DISPENSER_DISPENSE, 1, pitch);
+            });
+        }
+    }
+
+    private void firingSounds(World w, Location at, double top) {
+        w.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 6, 0.5f);
+        w.playSound(at, Sound.ENTITY_TNT_PRIMED, 4, 0.8f);
+        w.spawnParticle(Particle.LARGE_SMOKE, new Location(w, at.getX(), top, at.getZ()), 60, 1.5, 1, 1.5, 0.05);
     }
 
     /** Wemmbu's stab: a TNT every 2 blocks with a 1-tick fuse, two per tick from the top, stopping at obsidian-hard blocks. */
     private void stab(Player p, Location at) {
         World w = at.getWorld();
         List<Integer> ys = Strike.stab(at.getBlockY(), w.getMinHeight() + 1, i("stab_tnt"));
-        w.playSound(at, Sound.ITEM_TRIDENT_THUNDER, 3, 0.7f);
-        drill(p, w, at.getX(), at.getZ(), ys, 0);
+        double top = Math.min(w.getMaxHeight() - 2, at.getY() + Strike.DROP);
+        int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
+        chargeSounds(p);
+        later(CHARGE, () -> {
+            firingSounds(w, at, top);
+            // The shot you can watch coming in; the column drills down the moment it arrives.
+            tnt(new Location(w, at.getX(), top, at.getZ()), fall, p, new Vector());
+            later(fall, () -> drill(p, w, at.getX(), at.getZ(), ys, 0));
+        });
     }
     private void drill(Player p, World w, double x, double z, List<Integer> ys, int from) {
         for (int n = from; n < Math.min(ys.size(), from + 2); n++) {

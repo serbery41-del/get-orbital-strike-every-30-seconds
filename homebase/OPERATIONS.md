@@ -65,7 +65,7 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 |---|---|---|---|---|---|
 | **Lifesteal** | Hearts are the stake; `/withdraw` turns hearts into items; craftable hearts | +1 heart / −1 heart (PvP only); 0 hearts → spectator | Everything | **Owns hearts:** Bliss Life/Astra and Level bonus hearts are ignored. Bans god apples. | **TUNED** (start 10, max 15) |
 | **Bliss** | Carry 1 gem for a passive. Tier 2 adds a right-click ability. Energy 0–10. | +1 energy / −1 energy; 0 energy → gem goes dark | Lifesteal, Unstable, Trim, Ranked | Energy above 5 adds up to +10% damage, below 5 removes it. This counts toward the damage cap. Life gem hearts are ignored under Lifesteal. | **TUNED** |
-| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Totem of Null (the only source of Null: carry it and Null guards you; when it pops Null is gone); Trader; 7 cannon rods (pearl, wither, mob, arrow, orbital arrow, ender pearl, wind charge; they share `stab_cd`); 6 maps | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** (long cooldowns) |
+| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Totem of Null (the only source of Null: carry it and Null guards you; when it pops Null is gone); Trader; 7 cannon rods (pearl, wither, mob, arrow, orbital arrow, ender pearl, wind charge; no cooldown); 6 maps | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Every rod has one use and no cooldown by default. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** |
 | **Ranked** | Elo with tiers: Bronze, Silver, Gold, Platinum, Diamond, Netherite | Elo change | All | **Elo always updates**, even when the snowball guard blocks loot. Bans crystals + anchors, which is our crystal decision. | **TUNED** |
 | **Trim** | Each trim pattern gives a perk; 4 pieces of one pattern give level II | — | All | Strength, resistance, invisibility and saturation stay at level I even with a full set. Silence and Host need a full set. | **ON** |
 | Strength | ±1 level per kill/death, ±6% damage each | ±1 | — | Stacks damage on top of Bliss energy and hits the cap constantly | OFF |
@@ -94,7 +94,7 @@ Our counters:
    * Ranked: (Elo − 1000) ÷ 200
 2. The damage cap is 130%.
 3. Each hit is capped at 18 damage.
-4. Strike cooldowns are 5–10 minutes, with a TNT cap of 150.
+4. Strikes have no cooldown; limit them by how many rods you hand out. TNT is capped at 150.
 5. Pearl cannons are blocked.
 
 **If one player still runs away with it:** announce a bounty event with the Bot armies, or end the season with Border shrink.
@@ -302,7 +302,7 @@ Legend:
 |---|---|---|---|---|---|
 | 1 | Strength SMP | `strength` | off | **OFF** | second damage stack on top of Bliss; hits the cap constantly |
 | 2 | Bliss SMP | `bliss` | off | **TUNED** | start_energy=5, gem cd 60 s, ultimate cd 90 s, starter=true |
-| 3 | Unstable SMP | `unstable` | off | **TUNED** | nuke_cd=600, stab_cd=300, dogs_cd=300, nuke_tnt=150, stab_tnt=64, dogs=20 · Null only from the Totem of Null |
+| 3 | Unstable SMP | `unstable` | off | **TUNED** | nuke_cd=0, stab_cd=0, dogs_cd=0, nuke_tnt=150, stab_tnt=64, dogs=20 · Null only from the Totem of Null |
 | 4 | Glitch SMP | `glitch` | off | **OFF** | event weekends only (minutes=10) |
 | 5 | Infuse SMP | `infuse` | off | **OFF** | duplicates Bliss gems (carried-item perks); pick one |
 | 6 | Lifesteal SMP | `lifesteal` | off | **TUNED** | start=10, max=15, elimination=spectator, natural=false, recipe=true |

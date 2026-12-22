@@ -6,11 +6,11 @@ import java.util.*;
  * Orbital strike layouts (pure maths, unit-tested). The nuke copies the look of Wemmbu's orbital strike cannon:
  * one TNT in the middle and up to ten rings at radii 6, 11, 16 ... 51 (5-block gaps), each ring holding TNT in
  * proportion to its radius, with a little angular and radial scatter so the rings look hand-built. All charges are
- * released in the same tick, at the same height, with the same fuse, so they land and blow up together.
+ * fired from one point high above the target in the same tick, spread into the rings as they fall, and blow up together.
  */
 public final class Strike {
     private Strike() {}
-    public static final int FUSE = 80, DROP = 72, RINGS = 10, FIRST = 6, GAP = 5;
+    public static final int DROP = 120, RINGS = 10, FIRST = 6, GAP = 5;
 
     /** One charge: offset from the target and the small outward drift it gets while falling. */
     public record Charge(double dx, double dz, double vx, double vz, int ring) {}
@@ -43,6 +43,17 @@ public final class Strike {
         }
         return out;
     }
+
+    /** Ticks primed TNT needs to fall this far (vanilla: gravity 0.04, then drag 0.98, each tick). */
+    public static int fallTicks(double height) {
+        double v = 0, fallen = 0;
+        int t = 0;
+        while (fallen < height) { v += 0.04; fallen += v; v *= 0.98; t++; }
+        return t;
+    }
+
+    /** Sideways launch speed that carries TNT `distance` blocks in `ticks`, so charges fired from one point open into rings. */
+    public static double launchSpeed(double distance, int ticks) { return distance * 0.02 / (1 - Math.pow(0.98, ticks)); }
 
     /** Heights for the stab column: one TNT every 2 blocks from the target down, at most max charges. */
     public static List<Integer> stab(int topY, int minY, int max) {
