@@ -477,6 +477,13 @@ public class AutoMace extends Module {
         .build()
     );
 
+    private final Setting<Boolean> kbSafeRotations = sgStealth.add(new BoolSetting.Builder()
+        .name("kb-safe-rotations")
+        .description("Avoids silent yaw divergence and attacking on the exact knockback impulse tick (hurtTime >= 9) to prevent Grim AntiKB/Simulation offsets.")
+        .defaultValue(true)
+        .build()
+    );
+
     // Accuracy
 
     private final Setting<Double> accuracy = sgAccuracy.add(new DoubleSetting.Builder()
@@ -1198,6 +1205,7 @@ public class AutoMace extends Module {
         if (strictPacketOrder.get()) {
             // Never swap slots and attack on the same tick (eliminates Grim Post & PacketOrderE).
             if (attackedThisTick) return false;
+            if (kbSafeRotations.get() && mc.player.hurtTime >= 9) return false;
 
             if (mc.player.getInventory().getSelectedSlot() != slot) {
                 prepareSwapSlot(slot, doSwapBack);
@@ -1255,6 +1263,7 @@ public class AutoMace extends Module {
 
     private boolean queueRotationOnly(Vec3 aimVec, double targetYaw, double targetPitch) {
         if (mc.player == null) return false;
+        if (kbSafeRotations.get() && mc.player.hurtTime >= 9) return false;
         if (aimMode.get() == AimMode.Legit) {
             if (!isWithinFov(aimVec, fov.get())) return false;
             if (legitMoveCamera.get()) {
