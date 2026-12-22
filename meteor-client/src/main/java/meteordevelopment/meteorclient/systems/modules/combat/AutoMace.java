@@ -735,6 +735,8 @@ public class AutoMace extends Module {
     private boolean hasServerRotation;
     private boolean swappedSlotThisTick;
     private boolean attackedThisTick;
+    private int queuedPreTickSwapSlot = -1;
+    private boolean queuedPreTickSwapBack;
 
     public AutoMace() {
         super(Categories.Combat, "auto-mace", "Breach/Density mace swapper with GCD-smoothed Legit/Silent aiming, NearestPart targeting, and Stun Slams.");
@@ -768,6 +770,8 @@ public class AutoMace extends Module {
         hasServerRotation = false;
         swappedSlotThisTick = false;
         attackedThisTick = false;
+        queuedPreTickSwapSlot = -1;
+        queuedPreTickSwapBack = false;
         clearPendingStun();
     }
 
@@ -829,6 +833,15 @@ public class AutoMace extends Module {
         swapBackTimer = 0;
     }
 
+    private void scheduleOrSwapSlot(int slot, boolean doSwapBack) {
+        if (strictPacketOrder.get()) {
+            queuedPreTickSwapSlot = slot;
+            queuedPreTickSwapBack = doSwapBack;
+        } else {
+            prepareSwapSlot(slot, doSwapBack);
+        }
+    }
+
     @EventHandler
     private void onAttack(AttackEntityEvent event) {
         if (!swapOnManualAttack.get() || mc.player == null || !(event.entity instanceof LivingEntity living)) return;
@@ -841,7 +854,7 @@ public class AutoMace extends Module {
         if (stunSlam.get() && living.isBlocking() && !isShieldDisabled(living)) {
             int axeSlot = findUsableAxeSlot();
             if (axeSlot != -1) {
-                prepareSwapSlot(axeSlot, stunSwapBack.get());
+                scheduleOrSwapSlot(axeSlot, stunSwapBack.get());
                 markShieldDisabled(living);
                 pendingStunTargetId = living.getId();
                 stunWaitTicks = stunDelay.get();
@@ -857,7 +870,7 @@ public class AutoMace extends Module {
         if (onGround && !breachOnGround.get()) return;
         MacePick pick = findBestMace(living, !onGround, false);
         if (pick.slot != -1) {
-            prepareSwapSlot(pick.slot, swapBack.get() && !(onGround && preSwapGround.get()));
+            scheduleOrSwapSlot(pick.slot, swapBack.get() && !(onGround && preSwapGround.get()));
             lastModeLabel = pick.label;
         }
     }
@@ -919,7 +932,7 @@ public class AutoMace extends Module {
                 if (swapBack.get() && pendingSwapBackSlot == -1) {
                     pendingSwapBackSlot = mc.player.getInventory().getSelectedSlot();
                 }
-                prepareSwapSlot(pick.slot, false);
+                scheduleOrSwapSlot(pick.slot, false);
                 lastModeLabel = pick.label + " CHARGE";
                 event.cancel();
                 return;
@@ -956,8 +969,16 @@ public class AutoMace extends Module {
         swappedSlotThisTick = false;
         attackedThisTick = false;
 
+        if (queuedPreTickSwapSlot != -1) {
+            int slotToSwap = queuedPreTickSwapSlot;
+            boolean doBack = queuedPreTickSwapBack;
+            queuedPreTickSwapSlot = -1;
+            queuedPreTickSwapBack = false;
+            prepareSwapSlot(slotToSwap, doBack);
+        }
+
         if (attackTimer > 0) attackTimer--;
-        if (swapBackTimer > 0) {
+        if (swapBackTimer > 0 && !swappedSlotThisTick) {
             swapBackTimer--;
             if (swapBackTimer == 0 && pendingStunTargetId == -1) {
                 restorePendingSwap();
