@@ -102,7 +102,7 @@ public final class VexBridge {
                 }, 10L);
                 if (owner != null) owners.put(n, owner);
             }
-            if (found.size() < count && ticks[0] < 300) return;
+            if (found.size() < count && ticks[0] < 800) return;
             task.cancel();
             arriving.remove(spot);
             Player o = owner == null ? null : Bukkit.getPlayer(owner);
