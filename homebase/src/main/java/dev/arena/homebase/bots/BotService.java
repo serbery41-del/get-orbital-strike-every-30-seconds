@@ -6,6 +6,7 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.key.Key;
 import java.util.*;
+import dev.arena.homebase.common.PlayStyle;
 import dev.arena.homebase.common.Grid;
 import org.bukkit.World;
 import java.util.concurrent.ThreadLocalRandom;
@@ -290,12 +291,15 @@ public final class BotService implements Listener {
         }
         Bot o = get(e);
         if (o != null) {
-            if (o.arch == Bot.Arch.TRADER) return false;
+            if (o.arch == Bot.Arch.TRADER || o.dummy) return false;
+            // Sent after it, or it attacked the owner: team or no team.
+            if (b.owner != null && !b.owner.equals(o.owner) && e.getUniqueId().equals(b.provoker)) return true;
             // The clown army goes for everyone who isn't a clown, whether or not either side has a team.
             if (b.arch == Bot.Arch.CLOWN && o.arch != Bot.Arch.CLOWN) return b.team == null || !b.team.equals(o.team);
             return b.team != null && o.team != null && !b.team.equals(o.team);
         }
-        return false;
+        // A bot with an owner also fights the mob that attacked them, or that it was sent after.
+        return b.owner != null && e instanceof Mob && e.getUniqueId().equals(b.provoker);
     }
 
     /** Only players and other bots can be targets, so check those directly instead of searching every nearby entity. */
@@ -341,10 +345,12 @@ public final class BotService implements Listener {
         if (b.utilityCd > 0) b.utilityCd--;
         if (b.critWindow > 0) b.critWindow--;
         Mannequin m = b.body;
+        if (b.dummy) return;
         if (b.arch == Bot.Arch.TRADER) {
             if (b.age % 20 == 0) { Player p = nearestPlayer(m, 8); if (p != null) m.lookAt(p.getEyeLocation().getX(), p.getEyeLocation().getY(), p.getEyeLocation().getZ(), LookAnchor.EYES); }
             return;
         }
+        if (b.mimic != null && b.mimic.learning) { spar(b); return; }
         boolean active = b.target != null || b.walkTo != null || b.follow;
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
@@ -365,6 +371,11 @@ public final class BotService implements Listener {
             if (b.follow && owner != null && owner.getWorld().equals(m.getWorld())) {
                 Vector to = owner.getLocation().toVector().subtract(m.getLocation().toVector());
                 if (horizontal(to) > 40) m.teleport(owner.getLocation());
+                else if (b.slot != null) {
+                    Vector spot = formationSpot(owner, b.slot).toVector().subtract(m.getLocation().toVector());
+                    if (horizontal(spot) > 0.8) { face(m, owner.getEyeLocation()); move(b, spot, Math.min(b.tier.speed, 0.1 + horizontal(spot) * 0.1)); }
+                    else { Location out = m.getLocation().add(owner.getLocation().getDirection().setY(0).multiply(5)); face(m, out.add(0, 1.6, 0)); }
+                }
                 else if (horizontal(to) > 3.5) { face(m, owner.getEyeLocation()); move(b, to, b.tier.speed); }
             }
             return;
@@ -373,6 +384,7 @@ public final class BotService implements Listener {
         face(m, t.getEyeLocation());
         Vector to = t.getLocation().toVector().subtract(m.getLocation().toVector());
         double dist = to.length();
+        if (b.mimic != null) { mimic(b, t, to, dist); return; }
         if ((b.arch == Bot.Arch.STACKED || b.arch == Bot.Arch.CLOWN) && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
         if (b.arch == Bot.Arch.CLOWN) utility(b, t, dist);
         switch (b.arch) {
@@ -569,7 +581,132 @@ public final class BotService implements Listener {
         b.gappleCd = b.tier == Bot.Tier.HARD ? 200 : 400;
     }
 
+    // ---------------- mirror bots ----------------
+
+    public static Location formationSpot(Player owner, double[] slot) {
+        double yaw = Math.toRadians(owner.getLocation().getYaw());
+        Vector forward = new Vector(-Math.sin(yaw), 0, Math.cos(yaw)), right = new Vector(-forward.getZ(), 0, forward.getX());
+        return owner.getLocation().add(right.multiply(slot[0])).add(forward.multiply(slot[1]));
+    }
+
+    /** While being shown: keep the player company at sparring distance, moving a little so there is something to hit. */
+    private void spar(Bot b) {
+        Player p = b.mimic.creator == null ? null : Bukkit.getPlayer(b.mimic.creator);
+        Mannequin m = b.body;
+        if (p == null || !p.getWorld().equals(m.getWorld())) return;
+        Vector to = p.getLocation().toVector().subtract(m.getLocation().toVector());
+        double dist = to.length();
+        if (dist > 40) { m.teleport(p.getLocation()); return; }
+        face(m, p.getEyeLocation());
+        if (dist > 4) move(b, to, b.tier.speed * 0.8);
+        else if (dist < 3 && b.guard) strafe(b, to, 0.12);
+        else if (dist < 6) strafe(b, to, 0.1);
+    }
+
+    /** Damage of a held item, including Sharpness. */
+    public static double attackDamage(ItemStack i) {
+        if (i == null) return 1;
+        String n = i.getType().name();
+        double base = 1;
+        int tier = n.startsWith("NETHERITE") ? 4 : n.startsWith("DIAMOND") ? 3 : n.startsWith("IRON") ? 2 : n.startsWith("STONE") || n.startsWith("COPPER") ? 1 : 0;
+        if (n.endsWith("_SWORD")) base = 4 + tier;
+        else if (n.endsWith("_AXE")) base = tier == 4 ? 10 : tier >= 1 ? 9 : 7;
+        else if (n.equals("MACE")) base = 6;
+        else if (n.equals("TRIDENT") || n.endsWith("_SPEAR")) base = 6;
+        int sharp = i.getEnchantmentLevel(Enchantment.SHARPNESS);
+        return base + (sharp > 0 ? 0.5 * sharp + 0.5 : 0);
+    }
+
+    private void hold(Bot b, ItemStack item) {
+        if (item == null) return;
+        ItemStack now = b.body.getEquipment().getItemInMainHand();
+        if (!now.isSimilar(item)) b.body.getEquipment().setItemInMainHand(item.clone());
+    }
+
+    /** Fights the way its player does, with their gear. */
+    private void mimic(Bot b, LivingEntity t, Vector to, double dist) {
+        Mimic x = b.mimic;
+        PlayStyle.Profile p = x.profile;
+        Mannequin m = b.body;
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        if (x.pearlCd > 0) x.pearlCd--;
+        if (m.getHealth() <= p.healAt() && x.gapples > 0 && b.gappleCd <= 0) { gapple(b); x.gapples--; b.gappleCd = 100; }
+        if (p.pearlAt() > 0 && x.pearls > 0 && x.pearlCd <= 0 && dist >= Math.max(8, p.pearlAt() * 0.8) && dist <= 48) {
+            x.pearls--;
+            x.pearlCd = 60;
+            Vector aim = to.clone().add(new Vector(0, dist * 0.18, 0)).normalize().multiply(1.6);
+            m.swingMainHand();
+            EnderPearl pearl = m.launchProjectile(EnderPearl.class, aim);
+            Location land = t.getLocation().subtract(to.clone().setY(0).normalize().multiply(2));
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                pearl.remove();
+                if (b.body.isValid() && !land.getBlock().getType().isSolid()) b.body.teleport(land);
+            }, Math.max(6, (long) (dist / 1.6)));
+            return;
+        }
+        ItemStack ranged = x.find("BOW");
+        if (ranged != null && dist > 9 && dist < 32 && x.kit.count(Material.ARROW) + x.kit.count(Material.SPECTRAL_ARROW) + x.kit.count(Material.TIPPED_ARROW) > 0) {
+            hold(b, ranged);
+            archer(b, t, to, dist);
+            return;
+        }
+        ItemStack weapon = x.find("_SWORD", "MACE", "_AXE", "TRIDENT", "_SPEAR");
+        if (!p.weapon().isEmpty()) { ItemStack favourite = x.find(p.weapon()); if (favourite != null) weapon = favourite; }
+        // An axe against a raised shield, as a player would.
+        if (t instanceof HumanEntity h && h.isBlocking() && x.find("_AXE") != null) weapon = x.find("_AXE");
+        hold(b, weapon != null ? weapon : x.kit.held());
+
+        double reach = p.reach(), speed = 0.24 + 0.07 * p.sprintRate();
+        if (dist > Math.max(reach - 0.3, p.preferred())) move(b, to, speed);
+        else if (dist < p.preferred() - 0.9) move(b, to.clone().multiply(-1), speed * 0.7);
+        else if (r.nextDouble() < p.strafe()) {
+            if (--b.strafeTimer <= 0) { b.strafeDir = -b.strafeDir; b.strafeTimer = p.strafeSwitch() + r.nextInt(4); }
+            Vector side = new Vector(-to.getZ(), 0, to.getX());
+            if (side.lengthSquared() > 1e-4) move(b, side.normalize().multiply(b.strafeDir), speed * 0.8);
+        }
+        if (x.winds > 0 && p.windRate() > 0 && m.isOnGround() && dist >= 3 && dist <= 8 && r.nextDouble() < p.windRate() / 1200) {
+            x.winds--;
+            m.setVelocity(to.clone().setY(0).normalize().multiply(0.4).setY(1.0));
+            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f);
+        }
+        if (m.isOnGround() && r.nextDouble() < p.jumpRate() / 20) { Vector v = m.getVelocity(); v.setY(0.42); m.setVelocity(v); }
+        if (b.blockTicks == 0 && b.shieldOff <= 0 && dist < 4.5 && b.attackCd > 5 && r.nextDouble() < p.blockRate() / 6
+                && m.getEquipment().getItemInOffHand().getType() == Material.SHIELD) {
+            m.startUsingItem(EquipmentSlot.OFF_HAND);
+            b.blockTicks = 8;
+        }
+        if (dist > reach || b.attackCd > 0 || !m.hasLineOfSight(t)) return;
+        boolean falling = !m.isOnGround() && m.getVelocity().getY() < -0.05;
+        if (!falling && x.critJump == 0 && m.isOnGround() && r.nextDouble() < p.critRate()) {
+            Vector v = m.getVelocity(); v.setY(0.42); m.setVelocity(v);
+            x.critJump = 1;
+            return;
+        }
+        // Waiting to come down for the crit.
+        if (x.critJump > 0 && !falling && x.critJump++ < 10) return;
+        x.critJump = 0;
+        ItemStack held = m.getEquipment().getItemInMainHand();
+        double damage = attackDamage(held);
+        if (held.getType() == Material.MACE && falling) damage += Math.min(m.getFallDistance(), 8) * 3;
+        // Spam clicking does less, as it does for players.
+        double charge = Math.min(1, p.attackTicks() / (held.getType().name().endsWith("_AXE") ? 20.0 : 12.0));
+        m.swingMainHand();
+        t.damage(damage * (0.2 + 0.8 * charge * charge) * (falling ? 1.5 : 1), m);
+        int fire = held.getEnchantmentLevel(Enchantment.FIRE_ASPECT);
+        if (fire > 0) t.setFireTicks(Math.max(t.getFireTicks(), fire * 80));
+        if (b.blockTicks > 0) { m.clearActiveItem(); b.blockTicks = 0; }
+        b.attackCd = p.attackTicks();
+    }
+
     // ---------------- events ----------------
+
+    /** Takes on e for the owner, if it may be fought at all. */
+    private void defend(Bot b, LivingEntity e) {
+        UUID before = b.provoker;
+        b.provoker = e.getUniqueId();
+        if (enemy(b, e)) b.target = e;
+        else b.provoker = before;
+    }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void damaged(EntityDamageByEntityEvent e) {
@@ -597,12 +734,12 @@ public final class BotService implements Listener {
         // Defend owners: their bots go after whoever hit them.
         if (e.getEntity() instanceof Player owner) {
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
-            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUniqueId(); }
+            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null) defend(o, le);
         }
         // Guards join in when their owner attacks something.
         Entity hitter = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
         if (hitter instanceof Player owner && e.getEntity() instanceof LivingEntity victim)
-            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUniqueId(); }
+            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner)) defend(o, victim);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -628,7 +765,10 @@ public final class BotService implements Listener {
         Player p = e.getPlayer();
         for (Entity n : p.getNearbyEntities(5, 3, 5)) {
             Bot b = get(n);
-            if (b == null || !b.hasShield() || b.shieldOff > 0 || b.blockTicks > 0 || !enemy(b, p)) continue;
+            if (b == null || b.dummy || b.shieldOff > 0 || b.blockTicks > 0 || !enemy(b, p)) continue;
+            // Only bots that actually hold a shield can raise one; mirrors do it as often as their player did.
+            if (b.body.getEquipment().getItemInOffHand().getType() != Material.SHIELD) continue;
+            if (b.mimic != null ? b.mimic.learning || ThreadLocalRandom.current().nextDouble() > Math.min(1, b.mimic.profile.blockRate() * 4) : !b.hasShield()) continue;
             if (b.tier == Bot.Tier.NORMAL && ThreadLocalRandom.current().nextDouble() > 0.4) continue;
             Vector look = p.getLocation().getDirection();
             Vector toBot = b.body.getLocation().toVector().subtract(p.getLocation().toVector()).normalize();

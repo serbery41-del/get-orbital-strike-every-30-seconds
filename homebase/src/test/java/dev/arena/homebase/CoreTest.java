@@ -69,6 +69,30 @@ class CoreTest {
         assertTrue(landed && highestAfter > 1 && lowest >= 0, "bounces: " + lowest + " " + highestAfter);
     }
 
+    @Test void playStyleIsLearnedFromWhatSomebodyDoes() {
+        var seen = new dev.arena.homebase.common.PlayStyle.Recorder();
+        assertEquals(0, seen.profile().hits());
+        for (int t = 0; t < 400; t++) {
+            // Strafes, changing side every ten ticks; hits every eight ticks from 2.9 blocks, half of them crits.
+            seen.tick(t, 3, (t / 10) % 2 == 0 ? 0.2 : -0.2, t % 40 == 0, t % 4 == 0);
+            if (t % 8 == 0) seen.hit(t, 2.9, t % 16 == 0, true, "NETHERITE_SWORD");
+            seen.hit(t - t % 8, 2.9, false, false, "NETHERITE_SWORD"); // same swing again: a sweep
+        }
+        seen.ate(7);
+        var p = seen.profile();
+        assertEquals(50, p.hits());
+        assertEquals(8, p.attackTicks());
+        assertEquals(2.9, p.reach(), 1e-9);
+        assertEquals(0.5, p.critRate(), 0.01);
+        assertEquals(1, p.strafe(), 0.01);
+        assertEquals(10, p.strafeSwitch());
+        assertEquals(0.25, p.blockRate(), 0.01);
+        assertEquals(7, p.healAt(), 1e-9);
+        assertEquals("NETHERITE_SWORD", p.weapon());
+        assertEquals(p, dev.arena.homebase.common.PlayStyle.Profile.fromMap(p.toMap()));
+        for (int n = 0; n < 5; n++) assertEquals(3, Math.hypot(dev.arena.homebase.common.PlayStyle.formation("circle", n, 5)[0], dev.arena.homebase.common.PlayStyle.formation("circle", n, 5)[1]), 1e-9);
+    }
+
     @Test void botCommandWorksOutOfTheBox() {
         FeatureRegistry r = new FeatureRegistry();
         assertTrue(r.get("bots").defaultOn);

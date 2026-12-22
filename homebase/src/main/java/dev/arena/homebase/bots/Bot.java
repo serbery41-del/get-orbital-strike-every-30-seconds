@@ -31,6 +31,14 @@ public final class Bot {
     /** Clown cobweb and lava: ticks until the next one, and how many were used. */
     public int utilityCd, utilities;
     public long expiresAt;
+    /** Set when this bot fights like a particular player. */
+    public Mimic mimic;
+    /** A training dummy: stands still, can't die and reports the damage it takes. */
+    public boolean dummy;
+    /** Who a training dummy belongs to (dummies have no owner, so nothing treats them as a follower). */
+    public java.util.UUID mimicOwner;
+    /** Where to stand while following, {sideways, forwards} of the owner; null means just stay close. */
+    public double[] slot;
 
     Bot(Mannequin body, Arch arch, Tier tier, String team, UUID owner) {
         this.body = body; this.arch = arch; this.tier = tier; this.team = team; this.owner = owner;

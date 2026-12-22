@@ -105,15 +105,24 @@ public final class BotMods {
     }
 
     public static class Bots extends Mod {
+        private Mirrors mirrors;
+
         @Override protected void onStart() {
             hb.bots.maxBots = i("max_bots");
             hb.bots.budgetMs = i("budget_ms");
             command("bot", "homebase.admin", this::bot);
+            mirrors = new Mirrors(hb);
+            mirrors.start();
+            sub("null", mirrors::nullCommand);
         }
-        @Override protected void onStop() { hb.bots.removeAll(); }
+        @Override protected void onStop() {
+            if (mirrors != null) mirrors.stop();
+            hb.bots.removeAll();
+        }
 
         private void bot(CommandSender s, String[] a) {
             String sub = a.length == 0 ? "help" : a[0].toLowerCase(Locale.ROOT);
+            if (Mirrors.handles(sub)) { mirrors.command(s, a); return; }
             switch (sub) {
                 case "spawn" -> {
                     Player p = Ui.player(s);
@@ -153,7 +162,7 @@ public final class BotMods {
                     List<Bot> mine = squad(p);
                     List<String> vex = vexSquad(p);
                     for (String vb : vex) hb.vex.follow(vb, p);
-                    for (Bot b : mine) { b.follow = true; b.walkTo = null; b.stay = false; if (p.equals(b.target)) b.target = null; }
+                    for (Bot b : mine) { b.follow = true; b.walkTo = null; b.stay = false; b.slot = null; if (p.equals(b.target)) b.target = null; }
                     Ui.ok(s, (mine.size() + vex.size()) + " bot(s) following you.");
                 }
                 case "stay" -> {
@@ -186,7 +195,7 @@ public final class BotMods {
                     }
                     Ui.ok(s, "Removed " + n + " bot(s).");
                 }
-                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <army|archetype> [tier] [team] · /bot war <army> <army> [size] [tier] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader");
+                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <army|archetype> [tier] [team] · /bot war <army> <army> [size] [tier] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader · /bot watch, confirm, rematch, record · /bot save|load|styles|forget · /bot formation · /bot attack · /bot dummy · /homebase null watch|stop");
             }
         }
 
@@ -228,7 +237,7 @@ public final class BotMods {
         /** The player's bots, plus unowned practice bots nearby, which join the player when ordered around. */
         private List<Bot> squad(Player p) {
             for (Bot b : hb.bots.all())
-                if (b.owner == null && b.arch != Bot.Arch.TRADER && b.body.getWorld().equals(p.getWorld()) && b.body.getLocation().distanceSquared(p.getLocation()) < 32 * 32)
+                if (b.owner == null && b.arch != Bot.Arch.TRADER && !b.dummy && b.mimic == null && b.body.getWorld().equals(p.getWorld()) && b.body.getLocation().distanceSquared(p.getLocation()) < 32 * 32)
                     b.owner = p.getUniqueId();
             return mine(p);
         }

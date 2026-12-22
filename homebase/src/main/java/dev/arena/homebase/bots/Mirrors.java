@@ -1,0 +1,520 @@
+package dev.arena.homebase.bots;
+
+import dev.arena.homebase.HomebasePlugin;
+import dev.arena.homebase.common.PlayStyle;
+import dev.arena.homebase.core.Ui;
+import dev.arena.homebase.modes.SmpItems;
+import dev.arena.homebase.modes.UnstableMode;
+import java.util.*;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.*;
+import org.bukkit.event.player.*;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
+
+/**
+ * Bots that fight like you: /bot watch records how a player fights, /bot confirm turns it loose, and
+ * /homebase null watch does the same with five Null who then guard you. Also the training dummy, saved
+ * playstyles, formations and attack orders.
+ */
+public final class Mirrors implements Listener {
+    public static final int NULL_SQUAD = 5;
+    private static final Set<String> COMMANDS = Set.of("watch", "confirm", "cancel", "style", "save", "load", "styles", "forget",
+        "rematch", "record", "dummy", "formation", "attack");
+
+    /** One thing being shown: the recorder and the bots that will use what it learns. */
+    private static final class Lesson {
+        final PlayStyle.Recorder seen = new PlayStyle.Recorder();
+        final List<Bot> bots = new ArrayList<>();
+        Location last;
+        boolean wasGround = true;
+        LivingEntity opponent;
+    }
+
+    private final HomebasePlugin hb;
+    /** Lessons by player; duel is /bot watch, squad is /homebase null watch. */
+    private final Map<UUID, Lesson> duel = new HashMap<>(), squad = new HashMap<>();
+    /** Confirmed mirrors: they attack their player, or protect them while they carry a Totem of Null. */
+    private final Map<UUID, Bot> rivals = new HashMap<>();
+    /** Training dummies: damage, hits and the first hit of the current combo. */
+    private final Map<UUID, double[]> dummies = new HashMap<>();
+    private BukkitTask task;
+    private long tick;
+
+    public Mirrors(HomebasePlugin hb) { this.hb = hb; }
+
+    public void start() {
+        Bukkit.getPluginManager().registerEvents(this, hb);
+        task = Bukkit.getScheduler().runTaskTimer(hb, this::tick, 1L, 1L);
+    }
+
+    public void stop() {
+        HandlerList.unregisterAll(this);
+        if (task != null) task.cancel();
+        duel.clear(); squad.clear(); rivals.clear(); dummies.clear();
+    }
+
+    public static boolean handles(String sub) { return COMMANDS.contains(sub); }
+
+    // ---------------- making mirrors ----------------
+
+    public static Mimic.Kit kitOf(Player p) {
+        ItemStack[] slots = new ItemStack[41];
+        ItemStack[] have = p.getInventory().getContents();
+        for (int n = 0; n < Math.min(41, have.length); n++) slots[n] = have[n] == null || have[n].getType().isAir() ? null : have[n].clone();
+        var health = p.getAttribute(Attribute.MAX_HEALTH);
+        return new Mimic.Kit(slots, p.getInventory().getHeldItemSlot(), health == null ? 20 : health.getBaseValue());
+    }
+
+    private static void wear(EntityEquipment eq, Mimic.Kit k) {
+        eq.setBoots(k.slots()[36]);
+        eq.setLeggings(k.slots()[37]);
+        eq.setChestplate(k.slots()[38]);
+        eq.setHelmet(k.slots()[39]);
+        eq.setItemInOffHand(k.slots()[40]);
+        eq.setItemInMainHand(k.held());
+    }
+
+    /** A bot wearing exactly the kit, with its health and its totems. */
+    public Bot spawn(Location at, Bot.Arch arch, Mimic.Kit kit, PlayStyle.Profile profile, UUID creator, UUID owner, String team, String name, boolean learning) {
+        Bot b = hb.bots.spawn(at, arch, Bot.Tier.HARD, team, owner, name);
+        b.mimic = new Mimic(kit.copy(), profile, creator, learning);
+        wear(b.body.getEquipment(), b.mimic.kit);
+        var health = b.body.getAttribute(Attribute.MAX_HEALTH);
+        if (health != null) health.setBaseValue(Math.max(20, kit.maxHealth()));
+        b.body.setHealth(Math.max(20, kit.maxHealth()));
+        b.totems = kit.count(Material.TOTEM_OF_UNDYING);
+        return b;
+    }
+
+    /** Lesson over: the bot now fights for real. */
+    public static void graduate(Bot b, PlayStyle.Profile profile) {
+        b.mimic.learning = false;
+        b.mimic.profile = profile;
+        b.mimic.refill();
+        b.target = null;
+        b.totems = b.mimic.kit.count(Material.TOTEM_OF_UNDYING);
+        b.body.setHealth(b.body.getAttribute(Attribute.MAX_HEALTH).getValue());
+    }
+
+    private static boolean hasNullTotem(Player p) {
+        for (ItemStack i : p.getInventory().getContents()) if (UnstableMode.isTotem(i)) return true;
+        return false;
+    }
+
+    private static Location front(Player p, double distance) {
+        Vector d = p.getLocation().getDirection().setY(0);
+        if (d.lengthSquared() < 1e-4) d = new Vector(0, 0, 1);
+        Location l = p.getLocation().add(d.normalize().multiply(distance));
+        l.setY(BotMods.standY(l, p.getLocation().getY()));
+        return l;
+    }
+
+    // ---------------- commands ----------------
+
+    /** /bot watch, confirm, ... */
+    public void command(CommandSender s, String[] a) {
+        Player p = Ui.player(s);
+        UUID id = p.getUniqueId();
+        String sub = a[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "watch" -> {
+                drop(duel.remove(id));
+                Bot old = rivals.remove(id);
+                if (old != null) hb.bots.remove(old);
+                Lesson lesson = new Lesson();
+                Bot b = spawn(front(p, 3), Bot.Arch.STACKED, kitOf(p), PlayStyle.Profile.normal(), id, null, null, p.getName() + "'s Mirror", true);
+                lesson.bots.add(b);
+                duel.put(id, lesson);
+                Ui.ok(s, "I'm watching. Fight it the way you really fight (it can't die or hit back), then /bot confirm.");
+            }
+            case "confirm" -> {
+                Lesson lesson = duel.remove(id);
+                if (lesson == null || lesson.bots.isEmpty() || !lesson.bots.get(0).body.isValid()) throw new IllegalStateException("Nothing to confirm. /bot watch first.");
+                Bot b = lesson.bots.get(0);
+                PlayStyle.Profile profile = lesson.seen.profile();
+                graduate(b, profile);
+                remember(id, b.mimic.kit, profile);
+                challenge(p, b);
+                if (profile.hits() < 5) Ui.info(s, "I only saw " + profile.hits() + " hits, so it fills the gaps with an average fighter.");
+                profile.describe().forEach(line -> Ui.info(s, line));
+            }
+            case "cancel" -> {
+                Lesson lesson = duel.remove(id);
+                Bot rival = rivals.remove(id);
+                if (lesson == null && rival == null) throw new IllegalStateException("No mirror to cancel.");
+                drop(lesson);
+                if (rival != null) hb.bots.remove(rival);
+                Ui.ok(s, "Mirror removed.");
+            }
+            case "style" -> saved("mirror_last." + id, "You haven't recorded a playstyle yet. /bot watch.").profile.describe().forEach(line -> Ui.info(s, line));
+            case "rematch" -> {
+                Saved last = saved("mirror_last." + id, "No mirror to fight again. /bot watch first.");
+                Bot old = rivals.remove(id);
+                if (old != null) hb.bots.remove(old);
+                Bot b = spawn(front(p, 6), Bot.Arch.STACKED, last.kit, last.profile, id, null, null, p.getName() + "'s Mirror", false);
+                challenge(p, b);
+            }
+            case "record" -> Ui.info(s, "Against your mirrors: " + hb.store.getInt("mirror_record." + id + ".wins", 0) + " won · " + hb.store.getInt("mirror_record." + id + ".losses", 0) + " lost");
+            case "save" -> {
+                String name = name(a);
+                Saved last = saved("mirror_last." + id, "Record a playstyle first: /bot watch, then /bot confirm.");
+                if (hb.store.get("playstyles." + name + ".by") != null && !id.toString().equals(hb.store.getString("playstyles." + name + ".by")) && !p.isOp())
+                    throw new IllegalStateException("Somebody else saved a style called " + name + ".");
+                write("playstyles." + name, last.kit, last.profile);
+                hb.store.set("playstyles." + name + ".by", id.toString());
+                Ui.ok(s, "Saved as " + name + ". Anyone allowed to use /bot can fight it with /bot load " + name + ".");
+            }
+            case "load" -> {
+                String name = name(a);
+                Saved style = saved("playstyles." + name, "No saved style called " + name + ". /bot styles lists them.");
+                Bot old = rivals.remove(id);
+                if (old != null) hb.bots.remove(old);
+                Bot b = spawn(front(p, 6), Bot.Arch.STACKED, style.kit, style.profile, id, null, null, name, false);
+                challenge(p, b);
+            }
+            case "styles" -> Ui.info(s, hb.store.keys("playstyles").isEmpty() ? "No saved styles yet. /bot save <name>." : "Saved styles: " + String.join(", ", hb.store.keys("playstyles")));
+            case "forget" -> {
+                String name = name(a);
+                String by = hb.store.getString("playstyles." + name + ".by");
+                if (by == null) throw new IllegalArgumentException("No saved style called " + name + ".");
+                if (!by.equals(id.toString()) && !p.isOp()) throw new IllegalStateException("Only whoever saved it (or an operator) can delete it.");
+                hb.store.set("playstyles." + name, null);
+                Ui.ok(s, "Deleted " + name + ".");
+            }
+            case "dummy" -> {
+                if (a.length > 1 && a[1].equalsIgnoreCase("remove")) {
+                    int n = 0;
+                    for (Bot b : new ArrayList<>(hb.bots.all())) if (b.dummy && id.equals(b.mimicOwner)) { dummies.remove(b.body.getUniqueId()); hb.bots.remove(b); n++; }
+                    Ui.ok(s, "Removed " + n + " dummy bot(s).");
+                    return;
+                }
+                dummy(front(p, 3), p);
+                Ui.ok(s, "Training dummy placed, in a copy of your armour. Hit it to see damage per hit and per second. /bot dummy remove");
+            }
+            case "formation" -> {
+                String shape = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+                if (!List.of("circle", "line", "wall", "wedge", "off").contains(shape)) throw new IllegalArgumentException("/bot formation <circle|line|wall|wedge|off>");
+                List<Bot> mine = guards(p);
+                for (int n = 0; n < mine.size(); n++) {
+                    Bot b = mine.get(n);
+                    b.slot = shape.equals("off") ? null : PlayStyle.formation(shape, n, mine.size());
+                    b.follow = true; b.guard = true; b.stay = false; b.walkTo = null; b.target = null;
+                }
+                Ui.ok(s, mine.size() + " bot(s) " + (shape.equals("off") ? "following loosely." : "in a " + shape + " around you."));
+            }
+            case "attack" -> {
+                LivingEntity victim = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : lookingAt(p);
+                if (victim == null) throw new IllegalArgumentException("Look at a target, or /bot attack <player>.");
+                if (victim.equals(p)) throw new IllegalArgumentException("Your bots won't attack you on command.");
+                int n = order(p, victim);
+                Ui.ok(s, n + " bot(s) attacking " + victim.getName() + ".");
+            }
+            default -> {}
+        }
+    }
+
+    /** /homebase null watch | stop */
+    public void nullCommand(CommandSender s, String[] a) {
+        Player p = Ui.player(s);
+        UUID id = p.getUniqueId();
+        String what = a.length == 0 ? "" : a[0].toLowerCase(Locale.ROOT);
+        switch (what) {
+            case "watch" -> {
+                drop(squad.remove(id));
+                // A new squad replaces the previous one.
+                for (Bot b : new ArrayList<>(hb.bots.all())) if (b.arch == Bot.Arch.NULL && b.mimic != null && id.equals(b.mimic.creator)) hb.bots.remove(b);
+                Lesson lesson = new Lesson();
+                Mimic.Kit kit = kitOf(p);
+                try {
+                    for (int n = 0; n < NULL_SQUAD; n++) {
+                        double[] slot = PlayStyle.formation("circle", n, NULL_SQUAD);
+                        Location at = p.getLocation().add(slot[0], 0, slot[1]);
+                        at.setY(BotMods.standY(at, p.getLocation().getY()));
+                        lesson.bots.add(spawn(at, Bot.Arch.NULL, kit, PlayStyle.Profile.normal(), id, id, "null-" + p.getName(), Names.nullName(), true));
+                    }
+                } catch (IllegalStateException full) { drop(lesson); throw full; }
+                squad.put(id, lesson);
+                Ui.ok(s, NULL_SQUAD + " Null are watching you. Fight anything (or them, they can't die), then /homebase null stop.");
+            }
+            case "stop" -> {
+                Lesson lesson = squad.remove(id);
+                if (lesson == null) throw new IllegalStateException("The Null aren't watching. /homebase null watch first.");
+                PlayStyle.Profile profile = lesson.seen.profile();
+                lesson.bots.removeIf(b -> !b.body.isValid());
+                for (int n = 0; n < lesson.bots.size(); n++) {
+                    Bot b = lesson.bots.get(n);
+                    graduate(b, profile);
+                    b.follow = true; b.guard = true;
+                    b.slot = PlayStyle.formation("circle", n, lesson.bots.size());
+                }
+                if (!lesson.bots.isEmpty()) remember(id, lesson.bots.get(0).mimic.kit, profile);
+                Ui.ok(s, lesson.bots.size() + " Null now fight like you and protect you. They go with your Orbital Pearl Cannon; /bot follow calls them back.");
+                profile.describe().forEach(line -> Ui.info(s, line));
+            }
+            default -> Ui.info(s, "/homebase null watch · /homebase null stop");
+        }
+    }
+
+    /** Sends the player's bots at a victim, whatever they were doing. */
+    public int order(Player p, LivingEntity victim) {
+        List<Bot> mine = guards(p);
+        if (mine.isEmpty()) throw new IllegalStateException("You have no bots. /bot spawn then /bot follow.");
+        int n = 0;
+        for (Bot b : mine) if (b.body != victim && b.body.getWorld().equals(victim.getWorld())) { b.target = victim; b.provoker = victim.getUniqueId(); b.walkTo = null; b.stay = false; n++; }
+        return n;
+    }
+
+    private List<Bot> guards(Player p) {
+        List<Bot> l = new ArrayList<>();
+        for (Bot b : hb.bots.all())
+            if (p.getUniqueId().equals(b.owner) && !b.dummy && (b.mimic == null || !b.mimic.learning) && b.body.isValid()) l.add(b);
+        return l;
+    }
+
+    private static LivingEntity lookingAt(Player p) {
+        var hit = p.getWorld().rayTraceEntities(p.getEyeLocation(), p.getEyeLocation().getDirection(), 48, 0.5,
+            e -> e instanceof LivingEntity && !e.equals(p) && !(e instanceof ArmorStand));
+        return hit != null && hit.getHitEntity() instanceof LivingEntity le ? le : null;
+    }
+
+    private static String name(String[] a) {
+        if (a.length < 2 || !a[1].matches("[A-Za-z0-9_-]{1,24}")) throw new IllegalArgumentException("Give the style a name: letters, numbers, - and _.");
+        return a[1].toLowerCase(Locale.ROOT);
+    }
+
+    /** Turns a finished mirror on its player, unless the player carries a Totem of Null. */
+    private void challenge(Player p, Bot b) {
+        rivals.put(p.getUniqueId(), b);
+        allegiance(p, b, true);
+    }
+
+    private void allegiance(Player p, Bot b, boolean announce) {
+        boolean friend = hasNullTotem(p);
+        boolean was = p.getUniqueId().equals(b.owner);
+        if (friend && (announce || !was)) {
+            b.owner = p.getUniqueId();
+            b.follow = true; b.guard = true; b.target = null; b.walkTo = null;
+            Ui.ok(p, "Your Totem of Null holds it back: your mirror protects you.");
+        } else if (!friend) {
+            if (announce || was) Ui.err(p, "Your mirror is coming for you. A Totem of Null would stop it; /bot cancel removes it.");
+            b.owner = null; b.follow = false; b.guard = false; b.slot = null;
+            if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR || !p.getWorld().equals(b.body.getWorld())) return;
+            if (p.getLocation().distanceSquared(b.body.getLocation()) > 40 * 40) b.walkTo = p.getLocation();
+            else { b.walkTo = null; b.target = p; b.provoker = p.getUniqueId(); }
+        }
+    }
+
+    public Bot dummy(Location at, Player p) {
+        Bot b = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.NORMAL, null, null, "Training Dummy");
+        b.dummy = true;
+        b.totems = 0;
+        b.body.setImmovable(true);
+        if (p != null) {
+            b.mimicOwner = p.getUniqueId();
+            Mimic.Kit k = kitOf(p);
+            EntityEquipment eq = b.body.getEquipment();
+            eq.clear();
+            eq.setBoots(k.slots()[36]); eq.setLeggings(k.slots()[37]); eq.setChestplate(k.slots()[38]); eq.setHelmet(k.slots()[39]);
+        }
+        return b;
+    }
+
+    // ---------------- saved playstyles ----------------
+
+    private record Saved(Mimic.Kit kit, PlayStyle.Profile profile) {}
+
+    private void write(String path, Mimic.Kit kit, PlayStyle.Profile profile) {
+        hb.store.set(path + ".kit", Arrays.asList(kit.copy().slots()));
+        hb.store.set(path + ".held", kit.held());
+        hb.store.set(path + ".health", kit.maxHealth());
+        profile.toMap().forEach((k, v) -> hb.store.set(path + ".style." + k, v));
+    }
+
+    private void remember(UUID id, Mimic.Kit kit, PlayStyle.Profile profile) { write("mirror_last." + id, kit, profile); }
+
+    private Saved saved(String path, String missing) {
+        ConfigurationSection style = hb.store.section(path + ".style");
+        if (!(hb.store.get(path + ".kit") instanceof List<?> list) || style == null) throw new IllegalStateException(missing);
+        ItemStack[] slots = new ItemStack[41];
+        for (int n = 0; n < Math.min(41, list.size()); n++) if (list.get(n) instanceof ItemStack i) slots[n] = i.clone();
+        return new Saved(new Mimic.Kit(slots, Math.max(0, Math.min(8, hb.store.getInt(path + ".held", 0))), hb.store.getDouble(path + ".health", 20)),
+            PlayStyle.Profile.fromMap(style.getValues(false)));
+    }
+
+    // ---------------- watching ----------------
+
+    private void tick() {
+        tick++;
+        watch(duel);
+        watch(squad);
+        if (tick % 20 != 0) return;
+        for (Iterator<Map.Entry<UUID, Bot>> it = rivals.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Bot> e = it.next();
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (!e.getValue().body.isValid() || p == null) { it.remove(); continue; }
+            allegiance(p, e.getValue(), false);
+        }
+    }
+
+    private void watch(Map<UUID, Lesson> lessons) {
+        for (Map.Entry<UUID, Lesson> e : lessons.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            Lesson l = e.getValue();
+            if (p == null) continue;
+            LivingEntity o = l.opponent;
+            if (o == null || !o.isValid() || !o.getWorld().equals(p.getWorld()) || o.getLocation().distanceSquared(p.getLocation()) > 20 * 20) {
+                o = null;
+                double best = 20 * 20;
+                for (Bot b : l.bots) if (b.body.isValid() && b.body.getWorld().equals(p.getWorld()) && b.body.getLocation().distanceSquared(p.getLocation()) < best) {
+                    best = b.body.getLocation().distanceSquared(p.getLocation());
+                    o = b.body;
+                }
+            }
+            Location now = p.getLocation();
+            double lateral = 0, distance = -1;
+            boolean jumped = false;
+            if (o != null) {
+                Vector to = o.getLocation().toVector().subtract(now.toVector()).setY(0);
+                distance = to.length();
+                if (l.last != null && l.last.getWorld().equals(now.getWorld()) && distance > 0.01) {
+                    Vector moved = now.toVector().subtract(l.last.toVector());
+                    // Positive is to the player's right of the opponent; big jumps are teleports, not footwork.
+                    if (moved.lengthSquared() < 4) {
+                        lateral = (moved.getX() * -to.getZ() + moved.getZ() * to.getX()) / distance;
+                        jumped = l.wasGround && moved.getY() > 0.3;
+                    }
+                }
+            }
+            l.seen.tick(tick, distance, lateral, jumped, p.isBlocking());
+            l.last = now;
+            l.wasGround = p.isOnGround();
+        }
+    }
+
+    private List<Lesson> lessons(Entity p) {
+        List<Lesson> l = new ArrayList<>(2);
+        Lesson a = duel.get(p.getUniqueId()), b = squad.get(p.getUniqueId());
+        if (a != null) l.add(a);
+        if (b != null) l.add(b);
+        return l;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void hit(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof LivingEntity victim)) return;
+        if (e.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        for (Lesson l : lessons(p)) {
+            l.opponent = victim;
+            boolean crit = p.getFallDistance() > 0 && !p.isOnGround() && !p.isSprinting();
+            l.seen.hit(tick, p.getLocation().distance(victim.getLocation()), crit, p.isSprinting(), p.getInventory().getItemInMainHand().getType().name());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void ate(PlayerItemConsumeEvent e) {
+        if (!e.getItem().getType().name().endsWith("GOLDEN_APPLE")) return;
+        for (Lesson l : lessons(e.getPlayer())) l.seen.ate(e.getPlayer().getHealth());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void thrown(ProjectileLaunchEvent e) {
+        if (!(e.getEntity().getShooter() instanceof Player p)) return;
+        boolean pearl = e.getEntity() instanceof EnderPearl, wind = e.getEntity().getType().name().contains("WIND_CHARGE");
+        if (!pearl && !wind) return;
+        for (Lesson l : lessons(p)) {
+            if (wind) l.seen.wind();
+            else if (l.opponent != null && l.opponent.isValid() && l.opponent.getWorld().equals(p.getWorld())) l.seen.pearl(p.getLocation().distance(l.opponent.getLocation()));
+        }
+    }
+
+    /** Bots that are still learning can be hit as much as you like; your own guards can't be hit by you. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void protect(EntityDamageEvent e) {
+        Bot b = hb.bots.get(e.getEntity());
+        if (b == null) return;
+        if (b.mimic != null && b.mimic.learning) { e.setDamage(0); return; }
+        if (e instanceof EntityDamageByEntityEvent by && by.getDamager() instanceof Player p && p.getUniqueId().equals(b.owner)
+                && (b.mimic != null || e.getCause() == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void dummyHit(EntityDamageEvent e) {
+        Bot b = hb.bots.get(e.getEntity());
+        if (b == null || !b.dummy) return;
+        double damage = e.getFinalDamage();
+        e.setDamage(0);
+        if (!(e instanceof EntityDamageByEntityEvent by)) return;
+        Entity src = by.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Entity sh ? sh : by.getDamager();
+        if (!(src instanceof Player p)) return;
+        long now = System.currentTimeMillis();
+        // {total damage, hits, first hit, last hit}; three seconds without a hit starts a new combo.
+        double[] d = dummies.get(b.body.getUniqueId());
+        if (d == null || now - d[3] > 3000) dummies.put(b.body.getUniqueId(), d = new double[]{0, 0, now, now});
+        d[0] += damage; d[1]++; d[3] = now;
+        double seconds = Math.max(1, (d[3] - d[2]) / 1000);
+        p.sendActionBar(net.kyori.adventure.text.Component.text(String.format(Locale.ROOT, "%.1f damage · %d hits · %.1f total · %.1f a second", damage, (int) d[1], d[0], d[0] / seconds), Ui.WHITE));
+    }
+
+    @EventHandler
+    public void death(EntityDeathEvent e) {
+        for (Iterator<Map.Entry<UUID, Bot>> it = rivals.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, Bot> r = it.next();
+            if (!r.getValue().body.getUniqueId().equals(e.getEntity().getUniqueId())) continue;
+            Player p = Bukkit.getPlayer(r.getKey());
+            if (p != null && !p.getUniqueId().equals(r.getValue().owner)) {
+                score(r.getKey(), "wins");
+                Ui.ok(p, "You beat your mirror. /bot rematch to go again.");
+            }
+            it.remove();
+        }
+    }
+
+    @EventHandler
+    public void playerDeath(PlayerDeathEvent e) {
+        UUID id = e.getEntity().getUniqueId();
+        Bot r = rivals.get(id);
+        if (r == null || id.equals(r.owner) || r.target != e.getEntity()) return;
+        score(id, "losses");
+        rivals.remove(id);
+        hb.bots.remove(r);
+        Ui.info(e.getEntity(), "Your mirror won this one. /bot rematch to go again.");
+    }
+
+    private void score(UUID id, String key) { hb.store.set("mirror_record." + id + "." + key, hb.store.getInt("mirror_record." + id + "." + key, 0) + 1); }
+
+    /** The Null Horn also calls a mirrored squad. */
+    @EventHandler
+    public void horn(PlayerInteractEvent e) {
+        if (!e.getAction().isRightClick() || e.getItem() == null || !"unstable_null_horn".equals(SmpItems.tag(e.getItem()))) return;
+        Player p = e.getPlayer();
+        for (Bot b : guards(p)) if (b.mimic != null) {
+            b.body.teleport(front(p, 2));
+            b.follow = true; b.guard = true; b.stay = false; b.walkTo = null; b.target = null;
+        }
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        duel.remove(id); squad.remove(id); rivals.remove(id);
+        for (Bot b : new ArrayList<>(hb.bots.all())) if (b.mimic != null && id.equals(b.mimic.creator) || id.equals(b.mimicOwner)) hb.bots.remove(b);
+    }
+
+    private void drop(Lesson lesson) {
+        if (lesson != null) for (Bot b : lesson.bots) hb.bots.remove(b);
+    }
+}

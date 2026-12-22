@@ -60,6 +60,7 @@ public final class SelfTest {
         step(this::edits);
         step(this::schematic);
         step(this::bots);
+        step(this::mirrors);
         if (!quick) step(this::worldsAndBosses);
         step(this::events);
         out.sendMessage(Component.text("Running Homebase self-test" + (quick ? " (quick)" : "") + "...", Ui.GREY));
@@ -304,6 +305,47 @@ public final class SelfTest {
                 Bukkit.getScheduler().runTaskLater(hb, finish, 40L);
             });
         }, 60L);
+    }
+
+    /** Mirror bots wear the kit they were shown, can't be hurt while learning, then fight with it. */
+    private void mirrors(Runnable done) {
+        World w = Bukkit.getWorlds().get(0);
+        Location at = w.getSpawnLocation().clone().add(-24, 0, -24);
+        at.setY(w.getHighestBlockYAt(at) + 1);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
+        var mirrors = new dev.arena.homebase.bots.Mirrors(hb);
+        mirrors.start();
+        org.bukkit.inventory.ItemStack[] slots = new org.bukkit.inventory.ItemStack[41];
+        slots[0] = new org.bukkit.inventory.ItemStack(Material.NETHERITE_SWORD);
+        slots[38] = new org.bukkit.inventory.ItemStack(Material.DIAMOND_CHESTPLATE);
+        slots[40] = new org.bukkit.inventory.ItemStack(Material.TOTEM_OF_UNDYING);
+        var kit = new dev.arena.homebase.bots.Mimic.Kit(slots, 0, 20);
+        var profile = dev.arena.homebase.common.PlayStyle.Profile.normal();
+        Bot student = mirrors.spawn(at, Bot.Arch.STACKED, kit, profile, null, null, "mirror-a", "Mirror", true);
+        Bot enemy = hb.bots.spawn(at.clone().add(2, 0, 0), Bot.Arch.STACKED, Bot.Tier.EASY, "mirror-b", null, "Sparring");
+        var eq = student.body.getEquipment();
+        check("mirror_kit", eq.getItemInMainHand().getType() == Material.NETHERITE_SWORD && eq.getChestplate().getType() == Material.DIAMOND_CHESTPLATE && student.totems == 1,
+            eq.getItemInMainHand().getType() + " totems=" + student.totems);
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            student.body.damage(100, enemy.body);
+            check("mirror_learning_safe", student.body.isValid() && !student.body.isDead() && student.body.getHealth() >= 19, "health " + student.body.getHealth());
+            dev.arena.homebase.bots.Mirrors.graduate(student, profile);
+            double before = enemy.body.getHealth();
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                check("mirror_fights", !enemy.body.isValid() || enemy.body.getHealth() < before, "enemy " + before + " -> " + (enemy.body.isValid() ? enemy.body.getHealth() : 0));
+                hb.bots.remove(student);
+                hb.bots.remove(enemy);
+                Bot dummy = mirrors.dummy(at, null);
+                Bukkit.getScheduler().runTaskLater(hb, () -> {
+                    dummy.body.damage(1000);
+                    check("training_dummy", dummy.body.isValid() && !dummy.body.isDead(), "health " + dummy.body.getHealth());
+                    hb.bots.remove(dummy);
+                    mirrors.stop();
+                    w.removePluginChunkTickets(hb);
+                    done.run();
+                }, 20L);
+            }, 80L);
+        }, 20L);
     }
 
     /** Load test: two 150-bot armies fight for 10 seconds, and the real cost is reported. */
