@@ -301,11 +301,11 @@ public class AutoMace extends Module {
 
     private final Setting<Double> fov = sgAim.add(new DoubleSetting.Builder()
         .name("fov")
-        .description("Total FOV cone in degrees (e.g. 90 means +/- 45 degrees from your crosshair).")
-        .defaultValue(90.0)
+        .description("Total FOV cone in degrees (360 = full circle around you, 90 = +/- 45 degrees from your crosshair).")
+        .defaultValue(360.0)
         .min(1.0)
         .max(360.0)
-        .sliderRange(10.0, 180.0)
+        .sliderRange(10.0, 360.0)
         .visible(() -> aimMode.get() == AimMode.Legit || silentUseFov.get())
         .build()
     );

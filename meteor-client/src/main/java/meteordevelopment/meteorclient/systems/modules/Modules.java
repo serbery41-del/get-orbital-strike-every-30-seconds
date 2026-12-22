@@ -416,6 +416,7 @@ public class Modules extends System<Modules> {
         add(new AutoCity());
         add(new AutoEXP());
         add(new AutoLog());
+        add(new AutoLunge());
         add(new AutoMace());
         add(new AutoStun());
         add(new AutoTotem());
