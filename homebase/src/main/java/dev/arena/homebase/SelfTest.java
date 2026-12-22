@@ -229,6 +229,8 @@ public final class SelfTest {
             for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER, Bot.Arch.CLOWN))
                 spawned.add(hb.bots.spawn(at.clone().add(spawned.size() * 2, 0, 0), a, Bot.Tier.HARD, "selftest-" + (spawned.size() % 2), null, "Test " + a.name()));
         } catch (Exception e) { check("bots_spawn", false, e.toString()); }
+        for (Bot b : spawned.subList(0, Math.min(1, spawned.size()))) describe("spawned", b);
+        for (long t : new long[]{1, 2, 10}) Bukkit.getScheduler().runTaskLater(hb, () -> { if (!spawned.isEmpty()) describe("after " + t, spawned.get(0)); }, t);
         Bukkit.getScheduler().runTaskLater(hb, () -> {
             long alive = spawned.stream().filter(b -> b.body.isValid()).count();
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
@@ -383,6 +385,11 @@ public final class SelfTest {
                 done.run();
             }, 160L);
         }, 80L);
+    }
+
+    private void describe(String when, Bot b) {
+        hb.getLogger().warning("HOMEBASE_TRACE " + when + " valid=" + b.body.isValid() + " dead=" + b.body.isDead() + " hp=" + b.body.getHealth()
+            + " found=" + (Bukkit.getEntity(b.body.getUniqueId()) != null) + " tracked=" + (hb.bots.get(b.body) != null) + " at " + b.body.getLocation().toVector());
     }
 
     private static boolean classExists(String n) { try { Class.forName(n); return true; } catch (ClassNotFoundException e) { return false; } }
