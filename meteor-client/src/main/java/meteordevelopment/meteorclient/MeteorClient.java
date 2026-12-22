@@ -37,6 +37,7 @@ import meteordevelopment.orbit.IEventBus;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.ModMetadata;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
@@ -155,9 +156,15 @@ public class MeteorClient implements ClientModInitializer {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH)
     private void onKey(KeyInputEvent event) {
-        if (event.action == KeyAction.Press && KeyBinds.OPEN_GUI.matches(event.input)) {
+        if (event.action != KeyAction.Press) return;
+
+        boolean matchesBind = KeyBinds.OPEN_GUI.matches(event.input);
+        boolean rightShiftFallback = event.key() == InputConstants.KEY_RSHIFT
+            && (KeyBinds.OPEN_GUI.isUnbound() || KeyBinds.OPEN_GUI.isDefault());
+
+        if (matchesBind || rightShiftFallback) {
             toggleGui();
         }
     }
