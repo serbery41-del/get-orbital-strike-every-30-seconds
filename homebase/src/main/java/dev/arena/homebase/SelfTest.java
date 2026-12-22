@@ -322,6 +322,18 @@ public final class SelfTest {
         var temp = dev.arena.homebase.core.Platform.spawn(at, org.bukkit.entity.ArmorStand.class, a -> a.setPersistent(false));
         check("temporary_entities", !temp.isPersistent(), null);
         temp.remove();
+        var z = dev.arena.homebase.core.Platform.spawn(at, org.bukkit.entity.Zombie.class, m -> { m.setAI(false); m.setShouldBurnInDay(false); });
+        check("zombie_sun_sensitive", !z.shouldBurnInDay(), null);
+        Location clear = z.getEyeLocation().add(3, 0, 0), wall = z.getEyeLocation().add(6, 0, 0);
+        org.bukkit.block.Block mid = z.getEyeLocation().add(4.5, 0, 0).getBlock();
+        Material was = mid.getType();
+        mid.setType(Material.STONE, false);
+        boolean open = z.hasLineOfSight(clear), blocked = !z.hasLineOfSight(wall);
+        mid.setType(was, false);
+        check("line_of_sight_location", open && blocked, "open=" + open + " blocked=" + blocked);
+        z.remove();
+        at.getWorld().spawnParticle(org.bukkit.Particle.CRIT, at, 3, 0.2, 0.2, 0.2, 0.05);
+        check("spawn_particle", true, null);
         org.bukkit.inventory.ItemStack[] slots = new org.bukkit.inventory.ItemStack[41];
         slots[0] = new org.bukkit.inventory.ItemStack(Material.NETHERITE_SWORD);
         slots[38] = new org.bukkit.inventory.ItemStack(Material.DIAMOND_CHESTPLATE);

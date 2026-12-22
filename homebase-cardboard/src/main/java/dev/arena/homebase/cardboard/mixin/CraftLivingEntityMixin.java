@@ -25,4 +25,9 @@ public abstract class CraftLivingEntityMixin {
 
     @Inject(method = "setRemoveWhenFarAway", at = @At("HEAD"), remap = false)
     private void homebase$removeWhenFarAway(boolean remove, CallbackInfo ci) { Events.removeWhenFarAway(this, remove); }
+
+    @Inject(method = "hasLineOfSight(Lorg/bukkit/Location;)Z", at = @At("HEAD"), cancellable = true, remap = false)
+    private void homebase$los(org.bukkit.Location to, CallbackInfoReturnable<Boolean> ci) {
+        ci.setReturnValue(Events.hasLineOfSight(this, to));
+    }
 }

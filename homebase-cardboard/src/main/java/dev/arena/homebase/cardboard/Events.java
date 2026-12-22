@@ -23,7 +23,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.Vec3;
@@ -34,7 +42,11 @@ import org.bukkit.World;
 import org.bukkit.entity.AbstractVillager;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
+import org.bukkit.Particle;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
@@ -131,6 +143,121 @@ public final class Events {
     public static void noDamageTicks(Object craftEntity, int ticks) { ((Entity) call(craftEntity, "getHandle")).invulnerableTime = ticks; }
     public static void removeWhenFarAway(Object craftEntity, boolean remove) {
         if (call(craftEntity, "getHandle") instanceof Mob m && !remove) m.setPersistenceRequired();
+    }
+
+    public static boolean hasLineOfSight(Object craftEntity, Location to) {
+        if (to == null || to.getWorld() == null) return false;
+        Entity e = (Entity) call(craftEntity, "getHandle");
+        if (e.level() != call(to.getWorld(), "getHandle")) return false;
+        Vec3 start = e.getEyePosition(), end = new Vec3(to.getX(), to.getY(), to.getZ());
+        if (end.distanceToSqr(start) > 16384.0) return false;
+        return e.level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
+    }
+
+    private static final Set<Zombie> sunProof = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    public static void burnInDay(Object craftZombie, boolean burn) {
+        Zombie z = (Zombie) call(craftZombie, "getHandle");
+        if (burn) sunProof.remove(z); else sunProof.add(z);
+    }
+    public static boolean burnsInDay(Zombie z) { return !sunProof.contains(z); }
+
+    private record ListName(net.kyori.adventure.text.Component adventure, net.minecraft.network.chat.Component vanilla) {}
+    private static final Map<ServerPlayer, ListName> listNames = Collections.synchronizedMap(new WeakHashMap<>());
+    private static Method adventureAsVanilla;
+
+    private static net.minecraft.network.chat.Component toVanilla(net.kyori.adventure.text.Component name) throws ReflectiveOperationException {
+        if (name == null) return null;
+        if (adventureAsVanilla == null) {
+            Class<?> pa = Class.forName("io.papermc.paper.adventure.PaperAdventure", true, Events.class.getClassLoader());
+            adventureAsVanilla = pa.getMethod("asVanilla", net.kyori.adventure.text.Component.class);
+        }
+        return (net.minecraft.network.chat.Component) adventureAsVanilla.invoke(null, name);
+    }
+
+    public static void setListName(Object craftPlayer, net.kyori.adventure.text.Component name) {
+        ServerPlayer sp = (ServerPlayer) call(craftPlayer, "getHandle");
+        safely("playerListName", () -> {
+            try {
+                if (name == null) listNames.remove(sp);
+                else listNames.put(sp, new ListName(name, toVanilla(name)));
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+            if (sp.connection == null) return;
+            var packet = new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME, sp);
+            var self = (org.bukkit.entity.Player) bukkit(sp);
+            for (ServerPlayer other : sp.level().getServer().getPlayerList().getPlayers()) {
+                org.bukkit.entity.Player viewer = bukkit(other);
+                if (other.connection != null && viewer.canSee(self)) other.connection.send(packet);
+            }
+        });
+    }
+    public static net.kyori.adventure.text.Component getListName(Object craftPlayer) {
+        ListName n = listNames.get((ServerPlayer) call(craftPlayer, "getHandle"));
+        return n == null ? null : n.adventure();
+    }
+    public static net.minecraft.network.chat.Component nmsListName(ServerPlayer sp) {
+        ListName n = listNames.get(sp);
+        return n == null ? null : n.vanilla();
+    }
+
+    private static Method particleParam;
+    public static void spawnParticle(Object craftWorld, Particle particle, double x, double y, double z,
+                                     int count, double ox, double oy, double oz, double extra, Object data, boolean force) {
+        ServerLevel level = (ServerLevel) call(craftWorld, "getHandle");
+        safely("spawnParticle", () -> {
+            try {
+                if (particleParam == null) {
+                    Class<?> cp = Class.forName("org.bukkit.craftbukkit.CraftParticle", true, Events.class.getClassLoader());
+                    particleParam = cp.getMethod("createParticleParam", Particle.class, Object.class);
+                }
+                ParticleOptions opt = (ParticleOptions) particleParam.invoke(null, particle, data);
+                level.sendParticles(opt, force, false, x, y, z, count, ox, oy, oz, extra);
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        });
+    }
+
+    private static Method blockDataFrom;
+    private static BlockData blockData(BlockState state) throws ReflectiveOperationException {
+        if (blockDataFrom == null) {
+            Class<?> cb = Class.forName("org.bukkit.craftbukkit.block.data.CraftBlockData", true, Events.class.getClassLoader());
+            blockDataFrom = cb.getMethod("fromData", BlockState.class);
+        }
+        return (BlockData) blockDataFrom.invoke(null, state);
+    }
+
+    public static boolean meltCancelled(Level level, BlockPos pos, BlockState to) {
+        boolean[] cancelled = new boolean[1];
+        safely("ice melt", () -> {
+            try {
+                var state = block(level, pos).getState();
+                state.setBlockData(blockData(to));
+                cancelled[0] = cancels(new BlockFadeEvent(block(level, pos), state));
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        });
+        return cancelled[0];
+    }
+
+    public static boolean fireSpreadCancelled(Level level, BlockPos source, BlockPos target, BlockState to) {
+        if (!(to.getBlock() instanceof BaseFireBlock)) return false;
+        boolean[] cancelled = new boolean[1];
+        safely("fire spread", () -> {
+            try {
+                var state = block(level, target).getState();
+                state.setBlockData(blockData(to));
+                cancelled[0] = cancels(new BlockSpreadEvent(block(level, target), block(level, source), state));
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        });
+        return cancelled[0];
+    }
+
+    public static boolean endermanChangeCancelled(Entity enderman, BlockPos pos, BlockState to) {
+        boolean[] cancelled = new boolean[1];
+        safely("enderman grief", () -> {
+            try {
+                cancelled[0] = cancels(new EntityChangeBlockEvent(bukkit(enderman), block(enderman.level(), pos), blockData(to)));
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        });
+        return cancelled[0];
     }
 
     public static boolean inWorld(Object craftEntity) {

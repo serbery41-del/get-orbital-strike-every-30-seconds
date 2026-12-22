@@ -35,4 +35,11 @@ public abstract class CraftWorldMixin {
         Events.force(this, x, z, on);
         ci.cancel();
     }
+
+    @Inject(method = "spawnParticle(Lorg/bukkit/Particle;DDDIDDDDLjava/lang/Object;Z)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void homebase$particle(@Coerce Object particle, double x, double y, double z, int count,
+                                   double ox, double oy, double oz, double extra, Object data, boolean force, CallbackInfo ci) {
+        Events.spawnParticle(this, (org.bukkit.Particle) particle, x, y, z, count, ox, oy, oz, extra, data, force);
+        ci.cancel();
+    }
 }
