@@ -155,7 +155,7 @@ public final class SilentCannons {
             if (y < w.getMinHeight() || y >= Platform.maxY(w)) continue;
             Block b = w.getBlockAt(centre.getBlockX() + o[0], y, centre.getBlockZ() + o[2]);
             Material m = b.getType();
-            if (m.isAir() || b.isLiquid() || m.getBlastResistance() >= 9 || b.getState(false) instanceof TileState) continue;
+            if (m.isAir() || b.isLiquid() || dev.arena.homebase.core.Platform.blastResistance(m) >= 9 || b.getState(false) instanceof TileState) continue;
             blocks.add(b);
         }
         // Protection plugins can veto block damage exactly as they would for TNT.

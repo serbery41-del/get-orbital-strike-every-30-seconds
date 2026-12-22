@@ -232,7 +232,7 @@ public final class UnstableMode extends Mode {
     private void drill(Player p, World w, double x, double z, List<Integer> ys, int from) {
         for (int n = from; n < Math.min(ys.size(), from + 2); n++) {
             Block b = w.getBlockAt((int) Math.floor(x), ys.get(n) - 1, (int) Math.floor(z));
-            if (b.getType().getBlastResistance() >= 1200) return;
+            if (dev.arena.homebase.core.Platform.blastResistance(b.getType()) >= 1200) return;
             tnt(new Location(w, x, ys.get(n), z), 1, p, new Vector());
         }
         if (from + 2 < ys.size()) later(1, () -> drill(p, w, x, z, ys, from + 2));

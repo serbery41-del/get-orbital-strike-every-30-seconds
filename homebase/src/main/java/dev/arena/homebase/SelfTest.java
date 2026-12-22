@@ -315,6 +315,13 @@ public final class SelfTest {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
         var mirrors = new dev.arena.homebase.bots.Mirrors(hb);
         mirrors.start();
+        var chest = dev.arena.homebase.core.Platform.inventory(null, 9, Component.text("Test"));
+        check("titled_inventory", chest != null && chest.getSize() == 9, null);
+        float obsidian = dev.arena.homebase.core.Platform.blastResistance(Material.OBSIDIAN), dirt = dev.arena.homebase.core.Platform.blastResistance(Material.DIRT);
+        check("blast_resistance", obsidian >= 1200 && dirt < 9, obsidian + " / " + dirt);
+        var temp = dev.arena.homebase.core.Platform.spawn(at, org.bukkit.entity.ArmorStand.class, a -> a.setPersistent(false));
+        check("temporary_entities", !temp.isPersistent(), null);
+        temp.remove();
         org.bukkit.inventory.ItemStack[] slots = new org.bukkit.inventory.ItemStack[41];
         slots[0] = new org.bukkit.inventory.ItemStack(Material.NETHERITE_SWORD);
         slots[38] = new org.bukkit.inventory.ItemStack(Material.DIAMOND_CHESTPLATE);

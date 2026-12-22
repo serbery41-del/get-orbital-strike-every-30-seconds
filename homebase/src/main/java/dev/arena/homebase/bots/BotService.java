@@ -6,6 +6,9 @@ import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.entity.LookAnchor;
 import net.kyori.adventure.key.Key;
 import java.util.*;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import dev.arena.homebase.common.PlayStyle;
 import dev.arena.homebase.common.Grid;
 import org.bukkit.World;
@@ -818,7 +821,6 @@ public final class BotService implements Listener {
         Bot b = get(e.getRightClicked());
         if (b == null || b.arch != Bot.Arch.TRADER) return;
         e.setCancelled(true);
-        Merchant merchant = Bukkit.createMerchant(Component.text("Unstable Trader", Ui.mode("unstable")));
         List<MerchantRecipe> list = new ArrayList<>();
         list.add(recipe(new ItemStack(Material.ENDER_PEARL, 4), new ItemStack(Material.EMERALD, 8)));
         list.add(recipe(new ItemStack(Material.WIND_CHARGE, 16), new ItemStack(Material.EMERALD, 6)));
@@ -828,8 +830,46 @@ public final class BotService implements Listener {
         for (Map.Entry<String, java.util.function.Supplier<ItemStack>> g : hb.givers.entrySet())
             if (g.getKey().startsWith("unstable_strike")) list.add(recipe(g.getValue().get(), new ItemStack(Material.NETHER_STAR), new ItemStack(Material.EMERALD_BLOCK, 16)));
         list.removeIf(r -> hb.bans.banned(r.getResult().getType()));
+        if (dev.arena.homebase.core.Platform.CARDBOARD) { shop(e.getPlayer(), list); return; }
+        Merchant merchant = Bukkit.createMerchant(Component.text("Unstable Trader", Ui.mode("unstable")));
         merchant.setRecipes(list);
         e.getPlayer().openMerchant(merchant, true);
+    }
+
+    /** Cardboard has no plugin merchants, so there the trader is a chest: click an offer to pay for it. */
+    private static final class Shop implements InventoryHolder {
+        final List<MerchantRecipe> offers;
+        Inventory inv;
+        Shop(List<MerchantRecipe> offers) { this.offers = offers; }
+        @Override public Inventory getInventory() { return inv; }
+    }
+
+    private void shop(Player p, List<MerchantRecipe> offers) {
+        Shop shop = new Shop(offers);
+        shop.inv = dev.arena.homebase.core.Platform.inventory(shop, 18, Component.text("Unstable Trader", Ui.mode("unstable")));
+        for (int n = 0; n < offers.size() && n < 18; n++) {
+            ItemStack shown = offers.get(n).getResult().clone();
+            var meta = shown.getItemMeta();
+            List<Component> lore = new ArrayList<>();
+            for (ItemStack cost : offers.get(n).getIngredients()) lore.add(Component.text("Costs " + cost.getAmount() + " " + cost.getType().name().toLowerCase(Locale.ROOT).replace('_', ' '), Ui.GREY));
+            meta.lore(lore);
+            shown.setItemMeta(meta);
+            shop.inv.setItem(n, shown);
+        }
+        p.openInventory(shop.inv);
+    }
+
+    @EventHandler
+    public void buy(InventoryClickEvent e) {
+        if (!(e.getView().getTopInventory().getHolder() instanceof Shop shop)) return;
+        e.setCancelled(true);
+        int n = e.getRawSlot();
+        if (n < 0 || n >= shop.offers.size() || !(e.getWhoClicked() instanceof Player p)) return;
+        MerchantRecipe offer = shop.offers.get(n);
+        for (ItemStack cost : offer.getIngredients())
+            if (!p.getInventory().containsAtLeast(new ItemStack(cost.getType()), cost.getAmount())) { Ui.err(p, "You can't afford that."); return; }
+        for (ItemStack cost : offer.getIngredients()) p.getInventory().removeItem(new ItemStack(cost.getType(), cost.getAmount()));
+        p.getInventory().addItem(offer.getResult().clone()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
     }
 
     private static MerchantRecipe recipe(ItemStack result, ItemStack... cost) {

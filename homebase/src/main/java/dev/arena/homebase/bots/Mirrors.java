@@ -285,10 +285,19 @@ public final class Mirrors implements Listener {
         return l;
     }
 
+    /** The living thing closest to the crosshair, up to 48 blocks away. */
     private static LivingEntity lookingAt(Player p) {
-        var hit = p.getWorld().rayTraceEntities(p.getEyeLocation(), p.getEyeLocation().getDirection(), 48, 0.5,
-            e -> e instanceof LivingEntity && !e.equals(p) && !(e instanceof ArmorStand));
-        return hit != null && hit.getHitEntity() instanceof LivingEntity le ? le : null;
+        Vector eye = p.getEyeLocation().toVector(), look = p.getEyeLocation().getDirection();
+        LivingEntity best = null;
+        double bestDot = 0.985;
+        for (Entity e : p.getNearbyEntities(48, 48, 48)) {
+            if (!(e instanceof LivingEntity le) || e instanceof ArmorStand || !p.hasLineOfSight(e)) continue;
+            Vector to = e.getLocation().add(0, e.getHeight() / 2, 0).toVector().subtract(eye);
+            if (to.length() > 48 || to.lengthSquared() < 1e-4) continue;
+            double dot = to.normalize().dot(look);
+            if (dot > bestDot) { bestDot = dot; best = le; }
+        }
+        return best;
     }
 
     private static String name(String[] a) {

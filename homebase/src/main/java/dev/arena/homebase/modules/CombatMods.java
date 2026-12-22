@@ -161,7 +161,7 @@ public final class CombatMods {
             if (!hb.tags.tagged(p.getUniqueId()) || exempt(p)) return;
             hb.tags.clear(p.getUniqueId());
             if (s("punish").equals("kill")) p.setHealth(0);
-            if (b("broadcast")) Bukkit.broadcast(Component.text(p.getName() + " logged out in combat.", Ui.BAD));
+            if (b("broadcast")) dev.arena.homebase.core.Platform.broadcast(Component.text(p.getName() + " logged out in combat.", Ui.BAD));
         }
         @Override protected void onStop() { for (UUID id : hb.tags.all()) hb.tags.clear(id); }
     }
@@ -221,11 +221,11 @@ public final class CombatMods {
             Player v = e.getEntity();
             Integer lost = streak.remove(v.getUniqueId());
             Player k = v.getKiller();
-            if (lost != null && lost >= 3) Bukkit.broadcast(Component.text(v.getName() + "'s " + lost + "-kill streak was ended" + (k != null ? " by " + k.getName() : "") + ".", Ui.WARN));
+            if (lost != null && lost >= 3) dev.arena.homebase.core.Platform.broadcast(Component.text(v.getName() + "'s " + lost + "-kill streak was ended" + (k != null ? " by " + k.getName() : "") + ".", Ui.WARN));
             if (k == null || k.equals(v)) return;
             int n = streak.merge(k.getUniqueId(), 1, Integer::sum);
             for (String at : Parse.list(s("announce_at"))) if (at.equals(String.valueOf(n)))
-                Bukkit.broadcast(Component.text(k.getName() + " is on a " + n + "-kill streak!", Ui.WARN));
+                dev.arena.homebase.core.Platform.broadcast(Component.text(k.getName() + " is on a " + n + "-kill streak!", Ui.WARN));
         }
     }
 

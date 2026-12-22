@@ -449,7 +449,7 @@ public final class Panel {
         UUID viewer = p.getUniqueId();
         List<DialogBody> body = header("A player's trust list, cooldowns and SMP-mode state", null);
         if (name != null && !name.isBlank()) {
-            OfflinePlayer target = Bukkit.getOfflinePlayerIfCached(name);
+            OfflinePlayer target = dev.arena.homebase.core.Platform.cached(name);
             if (target == null) body.add(DialogBody.plainMessage(txt("No player called " + name + " has joined this server.", Ui.BAD), 420));
             else for (String line : lookupLines(target)) body.add(DialogBody.plainMessage(txt(line, Ui.WHITE), 420));
         }

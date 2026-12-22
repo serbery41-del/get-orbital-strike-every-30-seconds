@@ -107,7 +107,7 @@ public final class WorldMods {
             World w = Bukkit.getWorld(s("world"));
             if (w == null) { hb.getLogger().warning("Border shrink: no world called " + s("world")); return; }
             w.getWorldBorder().changeSize(i("target"), i("minutes") * 60L * 20L);
-            Bukkit.broadcast(Component.text("The world border is shrinking to " + i("target") + " blocks over " + i("minutes") + " minutes!", Ui.WARN));
+            dev.arena.homebase.core.Platform.broadcast(Component.text("The world border is shrinking to " + i("target") + " blocks over " + i("minutes") + " minutes!", Ui.WARN));
         }
     }
 
@@ -268,11 +268,11 @@ public final class WorldMods {
         @Override protected void onStart() {
             long period = i("minutes") * 60L * 20L;
             every(period, () -> {
-                if (b("warn")) Bukkit.broadcast(Component.text("Ground items will be cleared in 30 seconds.", Ui.WARN));
+                if (b("warn")) dev.arena.homebase.core.Platform.broadcast(Component.text("Ground items will be cleared in 30 seconds.", Ui.WARN));
                 later(b("warn") ? 600 : 1, () -> {
                     int n = 0;
                     for (World w : Bukkit.getWorlds()) for (org.bukkit.entity.Item it : w.getEntitiesByClass(org.bukkit.entity.Item.class)) { it.remove(); n++; }
-                    Bukkit.broadcast(Component.text("Cleared " + n + " ground items.", Ui.GREY));
+                    dev.arena.homebase.core.Platform.broadcast(Component.text("Cleared " + n + " ground items.", Ui.GREY));
                 });
             });
         }

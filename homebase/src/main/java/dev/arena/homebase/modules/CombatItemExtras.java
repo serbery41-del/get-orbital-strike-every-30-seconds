@@ -194,7 +194,7 @@ public final class CombatItemExtras {
 
         private void open(Player p, String id) {
             Holder h = new Holder(id);
-            Inventory inv = Bukkit.createInventory(h, 54, Component.text("Recipe: " + id + " (grid left, result right)"));
+            Inventory inv = dev.arena.homebase.core.Platform.inventory(h, 54, Component.text("Recipe: " + id + " (grid left, result right)"));
             h.inv = inv;
             ItemStack pane = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
             var meta = pane.getItemMeta(); meta.displayName(Component.text(" ")); pane.setItemMeta(meta);

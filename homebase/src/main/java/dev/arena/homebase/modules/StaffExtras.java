@@ -53,7 +53,7 @@ public final class StaffExtras {
         protected void grace(Player p, long ms) { grace.merge(p.getUniqueId(), System.currentTimeMillis() + ms, Math::max); }
         protected boolean skip(Player p) {
             GameMode g = p.getGameMode();
-            return g == GameMode.CREATIVE || g == GameMode.SPECTATOR || p.getAllowFlight() || p.isFlying() || p.isGliding() || p.isInsideVehicle()
+            return g == GameMode.CREATIVE || g == GameMode.SPECTATOR || p.getAllowFlight() || p.isFlying() || dev.arena.homebase.core.Platform.gliding(p) || p.isInsideVehicle()
                 || p.isRiptiding() || exempt(p) || p.hasMetadata("NPC") || hb.vex.isVexBot(p) || graced(p);
         }
         /** Adds to the violation level; tells staff each time it crosses another multiple of "alert_every". Returns the level. */
@@ -292,7 +292,7 @@ public final class StaffExtras {
                 if (a.length < 2) throw new IllegalArgumentException("/report <player> <reason>");
                 long left = last.getOrDefault(p.getUniqueId(), 0L) + i("cooldown") * 1000L - System.currentTimeMillis();
                 if (left > 0) throw new IllegalStateException("You can report again in " + Parse.human(left) + ".");
-                OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(a[0]);
+                OfflinePlayer t = dev.arena.homebase.core.Platform.cached(a[0]);
                 if (t == null) throw new IllegalArgumentException(a[0] + " has never joined.");
                 String why = String.join(" ", Arrays.copyOfRange(a, 1, a.length));
                 Location l = p.getLocation();
@@ -359,7 +359,7 @@ public final class StaffExtras {
                 if (a[0].matches("[0-9a-f]{24}")) h = a[0];
                 else if (a[0].contains(".") || a[0].contains(":")) h = hash(a[0]);
                 else {
-                    OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(a[0]);
+                    OfflinePlayer t = dev.arena.homebase.core.Platform.cached(a[0]);
                     String found = null;
                     if (t != null) for (String k : hb.store.keys("alts")) if (hb.store.getList("alts." + k).contains(t.getUniqueId().toString()) && banned.contains(k)) found = k;
                     if (found == null) throw new IllegalArgumentException("Give the IP (or turn on Alt alerts so names can be matched).");

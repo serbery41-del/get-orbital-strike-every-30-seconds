@@ -114,6 +114,25 @@ public final class Events {
         } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
 
+    // ---------------- entity methods Cardboard leaves empty ----------------
+
+    /** Entities a plugin marked as temporary; they are left out of chunk saves. */
+    private static final Set<Entity> temporary = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
+
+    public static void persistent(Object craftEntity, boolean persistent) {
+        Entity e = (Entity) call(craftEntity, "getHandle");
+        if (e instanceof Player) return;
+        if (persistent) temporary.remove(e); else temporary.add(e);
+    }
+    public static boolean temporary(Entity e) { return temporary.contains(e); }
+    public static boolean temporaryHandle(Object craftEntity) { return temporary((Entity) call(craftEntity, "getHandle")); }
+
+    public static void stopUsing(Object craftEntity) { ((LivingEntity) call(craftEntity, "getHandle")).stopUsingItem(); }
+    public static void noDamageTicks(Object craftEntity, int ticks) { ((Entity) call(craftEntity, "getHandle")).invulnerableTime = ticks; }
+    public static void removeWhenFarAway(Object craftEntity, boolean remove) {
+        if (call(craftEntity, "getHandle") instanceof Mob m && !remove) m.setPersistenceRequired();
+    }
+
     public static boolean inWorld(Object craftEntity) {
         // Not looked up by id: an entity in a chunk that is still loading isn't findable yet, but it is there.
         Entity e = (Entity) call(craftEntity, "getHandle");

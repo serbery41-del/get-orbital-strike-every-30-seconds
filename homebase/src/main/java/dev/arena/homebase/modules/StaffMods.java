@@ -29,7 +29,7 @@ public final class StaffMods {
     private StaffMods() {}
 
     static OfflinePlayer target(String name) {
-        OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(name);
+        OfflinePlayer t = dev.arena.homebase.core.Platform.cached(name);
         if (t == null) throw new IllegalArgumentException(name + " has never joined.");
         return t;
     }
@@ -352,7 +352,7 @@ public final class StaffMods {
                     if (p.hasPermission("homebase.staff")) continue;
                     for (int n = 0; n < 100; n++) p.sendMessage(Component.empty());
                 }
-                Bukkit.broadcast(Component.text("Chat was cleared by staff.", Ui.GREY));
+                dev.arena.homebase.core.Platform.broadcast(Component.text("Chat was cleared by staff.", Ui.GREY));
             });
         }
     }
@@ -363,7 +363,7 @@ public final class StaffMods {
             every(i("minutes") * 60L * 20L, () -> {
                 String[] msgs = s("messages").split("\\|");
                 if (msgs.length == 0) return;
-                Bukkit.broadcast(Ui.mm(msgs[idx++ % msgs.length].trim()));
+                dev.arena.homebase.core.Platform.broadcast(Ui.mm(msgs[idx++ % msgs.length].trim()));
             });
         }
     }
@@ -372,7 +372,7 @@ public final class StaffMods {
         @Override protected void onStart() {
             command("bc", "homebase.staff", (s, a) -> {
                 if (a.length == 0) throw new IllegalArgumentException("/bc <message>");
-                Bukkit.broadcast(Component.text("[Broadcast] ", Ui.WARN).append(Ui.mm(String.join(" ", a))));
+                dev.arena.homebase.core.Platform.broadcast(Component.text("[Broadcast] ", Ui.WARN).append(Ui.mm(String.join(" ", a))));
             });
         }
     }

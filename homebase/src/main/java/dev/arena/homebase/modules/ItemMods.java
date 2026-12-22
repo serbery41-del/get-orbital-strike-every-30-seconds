@@ -123,7 +123,7 @@ public final class ItemMods {
             }
             if (e.isShiftClick()) { e.setCancelled(true); e.getWhoClicked().sendMessage(Component.text("Craft this one without shift-clicking.", Ui.WARN)); return; }
             hb.store.set(key, e.getWhoClicked().getName());
-            Bukkit.broadcast(Component.text(e.getWhoClicked().getName() + " crafted the server's only " + Bans.pretty(m) + "!", Ui.WARN));
+            dev.arena.homebase.core.Platform.broadcast(Component.text(e.getWhoClicked().getName() + " crafted the server's only " + Bans.pretty(m) + "!", Ui.WARN));
         }
     }
 

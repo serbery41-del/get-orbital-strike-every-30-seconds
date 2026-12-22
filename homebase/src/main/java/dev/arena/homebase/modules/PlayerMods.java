@@ -131,7 +131,7 @@ public final class PlayerMods {
             command("trust", null, (s, a) -> {
                 Player p = Ui.player(s);
                 if (a.length < 1) { Ui.info(p, "Trusted: " + hb.panel.lookupLines(p).get(1)); return; }
-                OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(a[0]);
+                OfflinePlayer t = dev.arena.homebase.core.Platform.cached(a[0]);
                 if (t == null) throw new IllegalArgumentException(a[0] + " has never joined.");
                 List<String> l = list(p.getUniqueId());
                 if (!l.contains(t.getUniqueId().toString())) l.add(t.getUniqueId().toString());
@@ -141,7 +141,7 @@ public final class PlayerMods {
             command("untrust", null, (s, a) -> {
                 Player p = Ui.player(s);
                 if (a.length < 1) throw new IllegalArgumentException("/untrust <player>");
-                OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(a[0]);
+                OfflinePlayer t = dev.arena.homebase.core.Platform.cached(a[0]);
                 if (t == null) throw new IllegalArgumentException(a[0] + " has never joined.");
                 List<String> l = list(p.getUniqueId());
                 l.remove(t.getUniqueId().toString());

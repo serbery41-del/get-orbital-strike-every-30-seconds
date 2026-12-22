@@ -218,7 +218,7 @@ public final class PlayerExtras {
         }
         private void mark(Player p, boolean on) {
             hb.refreshName(p);
-            if (on) p.playerListName(p.playerListName().append(Component.text(" AFK", Ui.DIM)));
+            if (on) p.playerListName((p.playerListName() == null ? Component.text(p.getName()) : p.playerListName()).append(Component.text(" AFK", Ui.DIM)));
             if (b("announce")) Bukkit.getServer().sendMessage(Component.text(p.getName() + (on ? " is now AFK" : " is back"), Ui.GREY));
         }
         @Override protected void onStart() {
@@ -415,11 +415,11 @@ public final class PlayerExtras {
                 Player p = Ui.player(s);
                 int n = a.length > 0 ? Integer.parseInt(a[0]) : 1;
                 UUID owner = p.getUniqueId();
-                if (a.length > 1 && p.hasPermission("homebase.staff")) { OfflinePlayer t = Bukkit.getOfflinePlayerIfCached(a[1]); if (t != null) owner = t.getUniqueId(); }
+                if (a.length > 1 && p.hasPermission("homebase.staff")) { OfflinePlayer t = dev.arena.homebase.core.Platform.cached(a[1]); if (t != null) owner = t.getUniqueId(); }
                 if (n < 1 || n > i("vaults")) throw new IllegalArgumentException("Vaults: 1-" + i("vaults"));
                 if (hb.tags.tagged(p.getUniqueId()) && !exempt(p)) throw new IllegalStateException("Not while in combat.");
                 Vault v = new Vault(owner, n);
-                Inventory inv = Bukkit.createInventory(v, i("rows") * 9, Component.text("Vault " + n));
+                Inventory inv = dev.arena.homebase.core.Platform.inventory(v, i("rows") * 9, Component.text("Vault " + n));
                 v.inv = inv;
                 Object raw = hb.store.get(hb.store.p(owner, "vault." + n));
                 if (raw instanceof List<?> l) for (int k = 0; k < Math.min(inv.getSize(), l.size()); k++) if (l.get(k) instanceof ItemStack it) inv.setItem(k, it);
@@ -439,7 +439,7 @@ public final class PlayerExtras {
             command("trash", null, (s, a) -> {
                 Player p = Ui.player(s);
                 Bin b = new Bin();
-                b.inv = Bukkit.createInventory(b, 36, Component.text("Trash: items here are deleted"));
+                b.inv = dev.arena.homebase.core.Platform.inventory(b, 36, Component.text("Trash: items here are deleted"));
                 p.openInventory(b.inv);
             });
         }
