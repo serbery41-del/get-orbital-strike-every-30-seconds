@@ -102,7 +102,7 @@ final class SelfTest {
         try {
             int failed = 0, kits = 0;
             for (String name : Kits.names()) { Kits.Kit k = Kits.load(level, name); if (k == null) failed++; else { kits++; failed += k.failed(); } }
-            check("kits", kits > 10 && failed == 0, kits + " kits, " + failed + " unreadable items");
+            check("kits", kits > 10 && failed == 0, kits + " kits, " + failed + " unreadable items " + Kits.ERRORS);
 
             Bots.Bot nul = HomebaseFabric.BOTS.spawn(level, at.add(6, 0, 6), 0, "NULL", true, "kit", null, "N");
             ArmorTrim helm = nul.body.getItemBySlot(EquipmentSlot.HEAD).get(DataComponents.TRIM);

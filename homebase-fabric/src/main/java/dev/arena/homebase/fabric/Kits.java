@@ -20,6 +20,8 @@ final class Kits {
     record Kit(ItemStack[] inv, int failed) {}
     private static final Map<String, Kit> CACHE = new HashMap<>();
 
+    static final List<String> ERRORS = new ArrayList<>();
+
     static void clear() { CACHE.clear(); }
 
     private static JsonObject read(String resource) {
@@ -57,8 +59,12 @@ final class Kits {
             JsonObject item = e.getValue().getAsJsonObject().deepCopy();
             item.remove("vexbot:nbt");
             if (!item.has("count")) item.addProperty("count", 1);
-            ItemStack stack = ItemStack.CODEC.parse(ops, item).result().orElse(null);
-            if (stack == null) failed++; else inv[slot] = stack;
+            var parsed = ItemStack.CODEC.parse(ops, item);
+            ItemStack stack = parsed.result().orElse(null);
+            if (stack == null) {
+                failed++;
+                if (ERRORS.size() < 6) ERRORS.add(name + "[" + slot + "] " + parsed.error().map(Object::toString).orElse("?"));
+            } else inv[slot] = stack;
         }
         Kit kit = new Kit(inv, failed);
         CACHE.put(name, kit);
