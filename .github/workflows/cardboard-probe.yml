@@ -29,8 +29,21 @@ jobs:
               (d/'mods'/f['filename']).write_bytes(get(f['url']))
               for dep in v[0].get('dependencies',[]): print('NOTE dep',dep.get('project_id'),dep['dependency_type'])
           mr('fabric-api'); mr('cardboard')
-          try: mr('icommon-api')
-          except Exception as e: print('NOTE icommon',e)
+          def ic():
+              try:
+                  for h in json.loads(get('https://api.modrinth.com/v2/search?query=icommon'))['hits'][:5]: print('NOTE search',h['slug'],h['title'])
+              except Exception as e: print('NOTE search',e)
+              for slug in ['icommon','icommonlib','icommon-fabric','icommon-lib']:
+                  try: mr(slug); return
+                  except Exception as e: print('NOTE',slug,e)
+              base='https://pisaiah.com/maven-repo/com/javazilla/mods/'
+              for art in ['icommon-fabric-1.21.11','icommon-fabric-1.21.9','icommon-fabric-bundle']:
+                  try:
+                      meta=get(base+art+'/maven-metadata.xml').decode()
+                      vs=re.findall('<version>(.*?)</version>',meta); print('NOTE maven',art,vs[-4:])
+                      v=vs[-1]; (d/'mods'/(art+'.jar')).write_bytes(get(f'{base}{art}/{v}/{art}-{v}.jar')); return
+                  except Exception as e: print('NOTE maven',art,e)
+          ic()
           (d/'plugins/Homebase.jar').write_bytes(get('https://github.com/${{ github.repository }}/releases/download/homebase-v1.5.0-paper-1.21.11/Homebase-1.5.0.jar'))
           subprocess.run(['java','-jar','installer.jar','server','-mcversion','1.21.11','-loader','0.18.6','-downloadMinecraft'],cwd=d,check=True)
           (d/'eula.txt').write_text('eula=true\n')
