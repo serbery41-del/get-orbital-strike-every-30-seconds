@@ -5,7 +5,6 @@
 
 package meteordevelopment.meteorclient.systems.modules;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -48,6 +47,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import org.jspecify.annotations.Nullable;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.File;
 import java.util.*;
@@ -64,7 +64,6 @@ public class Modules extends System<Modules> {
     private final Set<Module> active = new ReferenceOpenHashSet<>();
     private @Nullable Module moduleToBind;
     private boolean awaitingKeyRelease = false;
-    private boolean deactivating = false;
 
     public Modules() {
         super("modules");
@@ -148,10 +147,6 @@ public class Modules extends System<Modules> {
 
     public int getCount() {
         return moduleInstances.size();
-    }
-
-    public boolean isDeactivating() {
-        return deactivating;
     }
 
     public Collection<Module> getActive() {
@@ -331,17 +326,15 @@ public class Modules extends System<Modules> {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOW)
+    @EventHandler
     private void onGameLeft(GameLeftEvent event) {
         synchronized (active) {
-            deactivating = true;
             for (Module module : getAll()) {
                 if (module.isActive() && !module.runInMainMenu) {
                     MeteorClient.EVENT_BUS.unsubscribe(module);
                     module.onDeactivate();
                 }
             }
-            deactivating = false;
         }
     }
 
@@ -424,13 +417,16 @@ public class Modules extends System<Modules> {
         add(new AutoEXP());
         add(new AutoLog());
         add(new AutoMace());
+        add(new AutoStun());
         add(new AutoTotem());
         add(new AutoTrap());
         add(new AutoWeapon());
         add(new AutoWeb());
+        add(new AutoWindCharge());
         add(new BedAura());
         add(new BowAimbot());
         add(new BowSpam());
+        add(new BreachSwap());
         add(new Burrow());
         add(new Criticals());
         add(new CrystalAura());
@@ -536,6 +532,7 @@ public class Modules extends System<Modules> {
         add(new ItemHighlight());
         add(new LightOverlay());
         add(new LogoutSpots());
+        add(new MaceIndicator());
         add(new Marker());
         add(new Nametags());
         add(new NoRender());

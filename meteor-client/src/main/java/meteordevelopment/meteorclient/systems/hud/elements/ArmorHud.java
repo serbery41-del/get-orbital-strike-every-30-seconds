@@ -6,7 +6,6 @@
 package meteordevelopment.meteorclient.systems.hud.elements;
 
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
-import meteordevelopment.meteorclient.renderer.text.VanillaTextRenderer;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
@@ -153,12 +152,6 @@ public class ArmorHud extends HudElement {
 
             double armorX, armorY;
 
-            boolean durabilityText = durability.get() != Durability.Bar && durability.get() != Durability.None;
-            // The custom font draws its mesh at end(), before the gui renderer draws the queued items, so its text would sit
-            // under the armor icons. Vanilla text is queued with them and drawn on top, like the vanilla stack count.
-            TextRenderer textRenderer = VanillaTextRenderer.INSTANCE;
-            if (durabilityText) textRenderer.begin(renderer.graphics, Hud.get().getTextScale());
-
             for (int position = 0; position < 4; position++) {
                 ItemStack itemStack = armor[position];
 
@@ -172,7 +165,7 @@ public class ArmorHud extends HudElement {
 
                 renderer.item(itemStack, (int) armorX, (int) armorY, getScale(), (itemStack.isDamageableItem() && durability.get() == Durability.Bar));
 
-                if (durabilityText && itemStack.isDamageableItem()) {
+                if (itemStack.isDamageableItem() && durability.get() != Durability.Bar && durability.get() != Durability.None) {
                     String message = switch (durability.get()) {
                         case Total -> Integer.toString(itemStack.getMaxDamage() - itemStack.getDamageValue());
                         case Percentage ->
@@ -180,22 +173,19 @@ public class ArmorHud extends HudElement {
                         default -> "err";
                     };
 
-                    double messageWidth = textRenderer.getWidth(message, durabilityShadow.get());
-                    double messageHeight = textRenderer.getHeight(durabilityShadow.get());
+                    double messageWidth = renderer.textWidth(message);
 
                     if (orientation.get() == Orientation.Vertical) {
                         armorX = x + 8 * getScale() - messageWidth / 2.0;
-                        armorY = y + (18 * position * getScale()) + (18 * getScale() - messageHeight);
+                        armorY = y + (18 * position * getScale()) + (18 * getScale() - renderer.textHeight());
                     } else {
                         armorX = x + 18 * position * getScale() + 8 * getScale() - messageWidth / 2.0;
-                        armorY = y + (getHeight() - messageHeight);
+                        armorY = y + (getHeight() - renderer.textHeight());
                     }
 
-                    textRenderer.render(message, armorX, armorY, durabilityColor.get(), durabilityShadow.get());
+                    TextRenderer.get().render(message, armorX, armorY, durabilityColor.get(), durabilityShadow.get());
                 }
             }
-
-            if (durabilityText) textRenderer.end();
         });
     }
 

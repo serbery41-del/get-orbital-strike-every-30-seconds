@@ -18,13 +18,13 @@ import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
-import meteordevelopment.meteorclient.utils.player.SwingMode;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
@@ -208,23 +208,16 @@ public class AutoCity extends Module {
     }
 
     public void mine(boolean done) {
-        BlockPos blockPos = targetPos;
-        if (rotate.get()) {
-            Rotations.rotate(Rotations.getYaw(blockPos), Rotations.getPitch(blockPos), () -> mineBlock(blockPos, done));
-        } else {
-            mineBlock(blockPos, done);
-        }
-    }
-
-    private void mineBlock(BlockPos blockPos, boolean done) {
         InvUtils.swap(pick.slot(), switchMode.get() == SwitchMode.Silent);
+        if (rotate.get()) Rotations.rotate(Rotations.getYaw(targetPos), Rotations.getPitch(targetPos));
 
-        Direction direction = BlockUtils.getDirection(blockPos);
+        Direction direction = BlockUtils.getDirection(targetPos);
         if (!done)
-            mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, blockPos, direction, sequence));
-        mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, blockPos, direction, sequence));
+            mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, targetPos, direction, sequence));
+        mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, targetPos, direction, sequence));
 
-        SwingMode.of(swingHand.get()).attackSwing(InteractionHand.MAIN_HAND);
+        if (swingHand.get()) mc.player.swing(InteractionHand.MAIN_HAND);
+        else mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
 
         if (switchMode.get() == SwitchMode.Silent) InvUtils.swapBack();
     }

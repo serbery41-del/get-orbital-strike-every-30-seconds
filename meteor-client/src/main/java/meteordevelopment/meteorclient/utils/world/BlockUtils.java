@@ -15,11 +15,11 @@ import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
-import meteordevelopment.meteorclient.utils.player.SwingMode;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -130,19 +130,18 @@ public class BlockUtils {
         return true;
     }
 
-    public static InteractionResult interact(BlockHitResult blockHitResult, InteractionHand hand, boolean swing) {
+    public static void interact(BlockHitResult blockHitResult, InteractionHand hand, boolean swing) {
         boolean wasSneaking = mc.player.isShiftKeyDown();
         mc.player.setShiftKeyDown(false);
 
         InteractionResult result = mc.gameMode.useItemOn(mc.player, hand, blockHitResult);
 
-        if (result instanceof InteractionResult.Success success && success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-            SwingMode.of(swing).interactSwing(hand);
+        if (result.consumesAction()) {
+            if (swing) mc.player.swing(hand);
+            else mc.getConnection().send(new ServerboundSwingPacket(hand));
         }
 
         mc.player.setShiftKeyDown(wasSneaking);
-
-        return result;
     }
 
     public static boolean canPlaceBlock(BlockPos blockPos, boolean checkEntities, Block block) {
@@ -175,8 +174,8 @@ public class BlockUtils {
             BlockPos neighbor = blockPos.relative(side);
             BlockState state = mc.level.getBlockState(neighbor);
 
-            // Check if neighbour isn't replaceable
-            if (state.canBeReplaced() || isClickable(state.getBlock())) continue;
+            // Check if neighbour isn't empty
+            if (state.isAir() || isClickable(state.getBlock())) continue;
 
             // Check if neighbour is a fluid
             if (!state.getFluidState().isEmpty()) continue;
@@ -241,7 +240,7 @@ public class BlockUtils {
         if (!canBreak(blockPos, mc.level.getBlockState(blockPos))) return false;
 
         // Creating new instance of block pos because minecraft assigns the parameter to a field, and we don't want it to change when it has been stored in a field somewhere
-        BlockPos pos = blockPos instanceof BlockPos.MutableBlockPos ? blockPos.immutable() : blockPos;
+        BlockPos pos = blockPos instanceof BlockPos.MutableBlockPos ? new BlockPos(blockPos) : blockPos;
 
         InstantRebreak ir = Modules.get().get(InstantRebreak.class);
         if (ir != null && ir.isActive() && ir.blockPos.equals(pos) && ir.shouldMine()) {
@@ -253,7 +252,8 @@ public class BlockUtils {
             mc.gameMode.continueDestroyBlock(pos, getDirection(blockPos));
         else mc.gameMode.startDestroyBlock(pos, getDirection(blockPos));
 
-        SwingMode.of(swing).attackSwing(InteractionHand.MAIN_HAND);
+        if (swing) mc.player.swing(InteractionHand.MAIN_HAND);
+        else mc.getConnection().send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
 
         breaking = true;
         breakingThisTick = true;

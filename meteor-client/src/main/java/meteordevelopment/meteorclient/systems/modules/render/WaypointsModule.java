@@ -265,7 +265,7 @@ public class WaypointsModule extends Module {
 
                     String command = String.format(
                         "/execute in %s run tp %d %d %d",
-                        waypoint.dimension.get().toIdentifier(),
+                        waypoint.dimension.toString(),
                         pos.getX(),
                         pos.getY(),
                         pos.getZ()

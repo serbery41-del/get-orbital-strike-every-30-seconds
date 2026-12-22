@@ -5,9 +5,9 @@
 
 package meteordevelopment.meteorclient.systems.modules.combat;
 
+import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixininterface.IServerboundMovePlayerPacket;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.friends.Friends;
@@ -16,17 +16,16 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.entity.EntityUtils;
 import meteordevelopment.meteorclient.utils.entity.SortPriority;
+import meteordevelopment.meteorclient.utils.entity.Target;
 import meteordevelopment.meteorclient.utils.entity.TargetUtils;
 import meteordevelopment.meteorclient.utils.entity.fakeplayer.FakePlayerEntity;
-import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
-import meteordevelopment.meteorclient.utils.player.SwingMode;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
@@ -36,80 +35,100 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 /**
- * Automatically swaps to the best mace (Density / Breach / Wind Burst), optionally stuns blocking
- * shields with an axe, optionally launches with a wind charge, and smashes nearby targets.
+ * Configurable Breach/Density mace swapper and smash module with Silent/Legit FOV aiming and Stun Slams.
  */
 public class AutoMace extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
+    private final SettingGroup sgEnchants = settings.createGroup("Breach & Density");
+    private final SettingGroup sgAim = settings.createGroup("Aim & FOV");
+    private final SettingGroup sgStun = settings.createGroup("Stun Slam");
     private final SettingGroup sgTargeting = settings.createGroup("Targeting");
-    private final SettingGroup sgEnchants = settings.createGroup("Enchant Priority");
-    private final SettingGroup sgExtras = settings.createGroup("Extras");
     private final SettingGroup sgRender = settings.createGroup("Render");
 
     // General
 
-    private final Setting<SmashMode> mode = sgGeneral.add(new EnumSetting.Builder<SmashMode>()
-        .name("mode")
-        .description("Vanilla attacks during real falls; Packet spoofs vertical offset on ground; Both combines them.")
-        .defaultValue(SmashMode.Vanilla)
+    private final Setting<SwapMode> swapMode = sgGeneral.add(new EnumSetting.Builder<SwapMode>()
+        .name("swap-mode")
+        .description("Which mace enchantments are eligible when swapping (Breach and Density only).")
+        .defaultValue(SwapMode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> onlyOnFall = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-on-fall")
+        .description("Only auto-attack while falling at least min-fall-distance.")
+        .defaultValue(false)
         .build()
     );
 
     private final Setting<Double> minFall = sgGeneral.add(new DoubleSetting.Builder()
         .name("min-fall-distance")
-        .description("Minimum fall distance before performing a vanilla smash attack.")
+        .description("Minimum fall distance counted as a falling smash.")
         .defaultValue(1.5)
-        .min(1.5)
-        .sliderRange(1.5, 20.0)
-        .visible(() -> mode.get() != SmashMode.Packet)
-        .build()
-    );
-
-    private final Setting<Double> extraHeight = sgGeneral.add(new DoubleSetting.Builder()
-        .name("packet-extra-height")
-        .description("Extra height spoofed in Packet/Both mode when attacking from the ground.")
-        .defaultValue(0.0)
         .min(0.0)
-        .sliderRange(0.0, 50.0)
-        .visible(() -> mode.get() != SmashMode.Vanilla)
+        .sliderRange(0.0, 25.0)
         .build()
     );
 
     private final Setting<Integer> attackDelay = sgGeneral.add(new IntSetting.Builder()
         .name("attack-delay")
-        .description("Minimum ticks between smash attempts.")
-        .defaultValue(2)
+        .description("Minimum ticks between smash attacks.")
+        .defaultValue(1)
         .min(0)
         .sliderRange(0, 20)
         .build()
     );
 
-    private final Setting<Boolean> rotate = sgGeneral.add(new BoolSetting.Builder()
-        .name("rotate")
-        .description("Rotates toward the target before attacking.")
+    private final Setting<Boolean> swapBack = sgGeneral.add(new BoolSetting.Builder()
+        .name("swap-back")
+        .description("Swaps back to your previous hotbar slot after attacking.")
         .defaultValue(true)
         .build()
     );
 
-    private final Setting<Boolean> swapBack = sgGeneral.add(new BoolSetting.Builder()
-        .name("swap-back")
-        .description("Swaps back to your previous hotbar slot after hitting.")
+    private final Setting<Integer> swapBackDelay = sgGeneral.add(new IntSetting.Builder()
+        .name("swap-back-delay")
+        .description("Ticks to wait before swapping back (0 swaps back immediately).")
+        .defaultValue(1)
+        .min(0)
+        .sliderRange(0, 10)
+        .visible(swapBack::get)
+        .build()
+    );
+
+    private final Setting<Boolean> swing = sgGeneral.add(new BoolSetting.Builder()
+        .name("swing")
+        .description("Swings your main hand on attack.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> pauseOnUse = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-on-use")
+        .description("Pauses while eating, drinking, or using an item.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> onlyHoldingMace = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-holding-mace")
+        .description("Only triggers when already holding a mace.")
+        .defaultValue(false)
         .build()
     );
 
     private final Setting<Boolean> antiBreak = sgGeneral.add(new BoolSetting.Builder()
         .name("anti-break")
-        .description("Skips maces and axes that are close to breaking.")
+        .description("Skips maces and axes with low remaining durability.")
         .defaultValue(true)
         .build()
     );
@@ -124,17 +143,269 @@ public class AutoMace extends Module {
         .build()
     );
 
-    private final Setting<Boolean> pauseOnUse = sgGeneral.add(new BoolSetting.Builder()
-        .name("pause-on-use")
-        .description("Pauses while eating, drinking, or otherwise using an item.")
+    // Breach & Density
+
+    private final Setting<Double> densityMinFall = sgEnchants.add(new DoubleSetting.Builder()
+        .name("density-min-fall")
+        .description("Fall distance required before Density receives bonus score.")
+        .defaultValue(1.5)
+        .min(0.0)
+        .sliderRange(0.0, 25.0)
+        .build()
+    );
+
+    private final Setting<Double> densityFallWeight = sgEnchants.add(new DoubleSetting.Builder()
+        .name("density-fall-weight")
+        .description("Score added per block of fall distance per Density level.")
+        .defaultValue(2.5)
+        .min(0.1)
+        .sliderRange(0.1, 15.0)
+        .build()
+    );
+
+    private final Setting<Double> densityBaseBonus = sgEnchants.add(new DoubleSetting.Builder()
+        .name("density-base-bonus")
+        .description("Flat bonus added to Density maces when falling at least density-min-fall.")
+        .defaultValue(35.0)
+        .min(0.0)
+        .sliderRange(0.0, 200.0)
+        .build()
+    );
+
+    private final Setting<Boolean> densityRequireEnchant = sgEnchants.add(new BoolSetting.Builder()
+        .name("density-require-enchant")
+        .description("In DensityOnly mode, refuses maces without Density.")
+        .defaultValue(true)
+        .visible(() -> swapMode.get() == SwapMode.DensityOnly)
+        .build()
+    );
+
+    private final Setting<Double> breachArmorThreshold = sgEnchants.add(new DoubleSetting.Builder()
+        .name("breach-armor-threshold")
+        .description("Target armor value required before Breach receives its flat bonus.")
+        .defaultValue(8.0)
+        .min(0.0)
+        .sliderRange(0.0, 30.0)
+        .build()
+    );
+
+    private final Setting<Double> breachArmorWeight = sgEnchants.add(new DoubleSetting.Builder()
+        .name("breach-armor-weight")
+        .description("Score added per armor point per Breach level.")
+        .defaultValue(1.75)
+        .min(0.1)
+        .sliderRange(0.1, 15.0)
+        .build()
+    );
+
+    private final Setting<Double> breachBaseBonus = sgEnchants.add(new DoubleSetting.Builder()
+        .name("breach-base-bonus")
+        .description("Flat bonus added to Breach maces when target armor meets threshold.")
+        .defaultValue(25.0)
+        .min(0.0)
+        .sliderRange(0.0, 200.0)
+        .build()
+    );
+
+    private final Setting<Double> breachOverrideFall = sgEnchants.add(new DoubleSetting.Builder()
+        .name("breach-override-fall")
+        .description("In Smart mode, prefers Breach over Density against armored targets below this fall distance.")
+        .defaultValue(4.0)
+        .min(0.0)
+        .sliderRange(0.0, 25.0)
+        .visible(() -> swapMode.get() == SwapMode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> breachOnGround = sgEnchants.add(new BoolSetting.Builder()
+        .name("breach-on-ground")
+        .description("Allows swapping to Breach maces while standing on the ground.")
         .defaultValue(true)
         .build()
     );
 
-    private final Setting<Boolean> onlyWhenHoldingMace = sgGeneral.add(new BoolSetting.Builder()
-        .name("only-holding-mace")
-        .description("Only triggers when a mace is already selected in your main hand.")
+    private final Setting<Boolean> breachRequireEnchant = sgEnchants.add(new BoolSetting.Builder()
+        .name("breach-require-enchant")
+        .description("In BreachOnly mode, refuses maces without Breach.")
+        .defaultValue(true)
+        .visible(() -> swapMode.get() == SwapMode.BreachOnly)
+        .build()
+    );
+
+    private final Setting<Boolean> ignoreUnenchanted = sgEnchants.add(new BoolSetting.Builder()
+        .name("ignore-unenchanted")
+        .description("Skips maces that have neither Breach nor Density.")
         .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Boolean> swapOnManualAttack = sgEnchants.add(new BoolSetting.Builder()
+        .name("swap-on-manual-attack")
+        .description("Also swaps to the best Breach/Density mace on manual left-click attacks.")
+        .defaultValue(true)
+        .build()
+    );
+
+    // Aim & FOV
+
+    private final Setting<AimMode> aimMode = sgAim.add(new EnumSetting.Builder<AimMode>()
+        .name("aim-mode")
+        .description("Silent flicks your server-side head rotation completely; Legit limits aiming to your chosen FOV.")
+        .defaultValue(AimMode.Silent)
+        .build()
+    );
+
+    private final Setting<Double> fov = sgAim.add(new DoubleSetting.Builder()
+        .name("fov")
+        .description("Total FOV cone in degrees (e.g. 90 means +/- 45 degrees from your crosshair).")
+        .defaultValue(90.0)
+        .min(1.0)
+        .max(360.0)
+        .sliderRange(10.0, 180.0)
+        .visible(() -> aimMode.get() == AimMode.Legit || silentUseFov.get())
+        .build()
+    );
+
+    private final Setting<Boolean> silentUseFov = sgAim.add(new BoolSetting.Builder()
+        .name("silent-use-fov")
+        .description("Restricts Silent flicks to the FOV setting instead of snapping 360 degrees.")
+        .defaultValue(false)
+        .visible(() -> aimMode.get() == AimMode.Silent)
+        .build()
+    );
+
+    private final Setting<Boolean> legitMoveCamera = sgAim.add(new BoolSetting.Builder()
+        .name("legit-move-camera")
+        .description("Smoothly moves your real camera toward targets inside FOV in Legit mode.")
+        .defaultValue(true)
+        .visible(() -> aimMode.get() == AimMode.Legit)
+        .build()
+    );
+
+    private final Setting<Double> legitTurnSpeed = sgAim.add(new DoubleSetting.Builder()
+        .name("legit-turn-speed")
+        .description("Maximum degrees per tick your camera turns toward a target in Legit mode.")
+        .defaultValue(55.0)
+        .min(1.0)
+        .max(180.0)
+        .sliderRange(5.0, 180.0)
+        .visible(() -> aimMode.get() == AimMode.Legit && legitMoveCamera.get())
+        .build()
+    );
+
+    private final Setting<Double> legitHitFov = sgAim.add(new DoubleSetting.Builder()
+        .name("legit-hit-fov")
+        .description("Angle tolerance in degrees before attacking in Legit mode with camera movement.")
+        .defaultValue(18.0)
+        .min(1.0)
+        .max(90.0)
+        .sliderRange(2.0, 45.0)
+        .visible(() -> aimMode.get() == AimMode.Legit && legitMoveCamera.get())
+        .build()
+    );
+
+    private final Setting<Target> aimPoint = sgAim.add(new EnumSetting.Builder<Target>()
+        .name("aim-point")
+        .description("Body part to flick your aim toward.")
+        .defaultValue(Target.Body)
+        .build()
+    );
+
+    private final Setting<Boolean> predictMovement = sgAim.add(new BoolSetting.Builder()
+        .name("predict-movement")
+        .description("Leads the aim slightly using the target's velocity.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Double> predictFactor = sgAim.add(new DoubleSetting.Builder()
+        .name("predict-factor")
+        .description("Multiplier for velocity prediction.")
+        .defaultValue(1.0)
+        .min(0.0)
+        .sliderRange(0.0, 3.0)
+        .visible(predictMovement::get)
+        .build()
+    );
+
+    private final Setting<Integer> rotationPriority = sgAim.add(new IntSetting.Builder()
+        .name("rotation-priority")
+        .description("Priority passed to Meteor's rotation manager.")
+        .defaultValue(50)
+        .min(0)
+        .max(100)
+        .sliderRange(0, 100)
+        .build()
+    );
+
+    // Stun Slam
+
+    private final Setting<Boolean> stunSlam = sgStun.add(new BoolSetting.Builder()
+        .name("stun-slam")
+        .description("Hits blocking targets with a hotbar axe to break their shield, then follows up with a mace slam.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> stunDelay = sgStun.add(new IntSetting.Builder()
+        .name("stun-delay")
+        .description("Ticks to wait after the axe stun before swapping to the mace and slamming.")
+        .defaultValue(1)
+        .min(0)
+        .sliderRange(0, 10)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Double> stunMinFall = sgStun.add(new DoubleSetting.Builder()
+        .name("stun-min-fall")
+        .description("Minimum fall distance before starting a stun slam (0 allows grounded stuns).")
+        .defaultValue(0.0)
+        .min(0.0)
+        .sliderRange(0.0, 20.0)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunOnlyFalling = sgStun.add(new BoolSetting.Builder()
+        .name("stun-only-falling")
+        .description("Only initiates stun slams while airborne and falling.")
+        .defaultValue(false)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunPreferBreachAfter = sgStun.add(new BoolSetting.Builder()
+        .name("stun-prefer-breach-after")
+        .description("Forces Breach priority on the follow-up slam immediately after stunning a shield.")
+        .defaultValue(false)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunRequireAxe = sgStun.add(new BoolSetting.Builder()
+        .name("stun-require-axe")
+        .description("Holds the smash against blocking targets if no usable axe is in the hotbar.")
+        .defaultValue(false)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Boolean> stunSwapBack = sgStun.add(new BoolSetting.Builder()
+        .name("stun-swap-back")
+        .description("Swaps back to your previous slot between the axe stun and the follow-up mace slam.")
+        .defaultValue(false)
+        .visible(stunSlam::get)
+        .build()
+    );
+
+    private final Setting<Integer> stunMaxComboTicks = sgStun.add(new IntSetting.Builder()
+        .name("stun-max-combo-ticks")
+        .description("Maximum ticks to keep waiting for a follow-up slam after stunning a target.")
+        .defaultValue(12)
+        .min(2)
+        .sliderRange(2, 40)
+        .visible(stunSlam::get)
         .build()
     );
 
@@ -150,7 +421,7 @@ public class AutoMace extends Module {
 
     private final Setting<Double> range = sgTargeting.add(new DoubleSetting.Builder()
         .name("range")
-        .description("Maximum distance to attack a target.")
+        .description("Maximum distance to attack targets.")
         .defaultValue(4.5)
         .min(1.0)
         .sliderRange(1.0, 6.0)
@@ -159,8 +430,15 @@ public class AutoMace extends Module {
 
     private final Setting<SortPriority> priority = sgTargeting.add(new EnumSetting.Builder<SortPriority>()
         .name("priority")
-        .description("How to pick between multiple valid targets.")
+        .description("How to choose between valid targets.")
         .defaultValue(SortPriority.LowestDistance)
+        .build()
+    );
+
+    private final Setting<Boolean> onlyVisible = sgTargeting.add(new BoolSetting.Builder()
+        .name("only-visible")
+        .description("Only targets entities you have line of sight to.")
+        .defaultValue(false)
         .build()
     );
 
@@ -185,77 +463,18 @@ public class AutoMace extends Module {
         .build()
     );
 
-    // Enchant priority
-
-    private final Setting<Boolean> preferDensity = sgEnchants.add(new BoolSetting.Builder()
-        .name("prefer-density")
-        .description("Favors Density maces when falling.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Boolean> preferBreach = sgEnchants.add(new BoolSetting.Builder()
-        .name("prefer-breach")
-        .description("Favors Breach maces against armored targets.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Boolean> preferWindBurst = sgEnchants.add(new BoolSetting.Builder()
-        .name("prefer-wind-burst")
-        .description("Adds priority to Wind Burst maces during aerial falls to chain smashes.")
-        .defaultValue(false)
-        .build()
-    );
-
-    // Extras
-
-    private final Setting<Boolean> autoAxeStun = sgExtras.add(new BoolSetting.Builder()
-        .name("auto-axe-stun")
-        .description("Strikes a blocking target with a hotbar axe first to disable their shield.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Boolean> autoWindCharge = sgExtras.add(new BoolSetting.Builder()
-        .name("auto-wind-charge")
-        .description("Throws a Wind Charge downward when grounded near a target to launch for a smash.")
-        .defaultValue(false)
-        .build()
-    );
-
-    private final Setting<Double> windChargeRange = sgExtras.add(new DoubleSetting.Builder()
-        .name("wind-charge-range")
-        .description("Maximum distance to a target before launching with a Wind Charge.")
-        .defaultValue(6.0)
-        .min(1.5)
-        .sliderRange(1.5, 10.0)
-        .visible(autoWindCharge::get)
-        .build()
-    );
-
-    private final Setting<Integer> windChargeCooldown = sgExtras.add(new IntSetting.Builder()
-        .name("wind-charge-cooldown")
-        .description("Ticks between automatic Wind Charge launches.")
-        .defaultValue(30)
-        .min(5)
-        .sliderRange(5, 100)
-        .visible(autoWindCharge::get)
-        .build()
-    );
-
     // Render
 
     private final Setting<Boolean> render = sgRender.add(new BoolSetting.Builder()
         .name("render")
-        .description("Highlights the active target.")
+        .description("Draws a highlight box around the active target.")
         .defaultValue(true)
         .build()
     );
 
     private final Setting<ShapeMode> shapeMode = sgRender.add(new EnumSetting.Builder<ShapeMode>()
         .name("shape-mode")
-        .description("How the target highlight box is drawn.")
+        .description("How the target box is drawn.")
         .defaultValue(ShapeMode.Both)
         .visible(render::get)
         .build()
@@ -263,171 +482,357 @@ public class AutoMace extends Module {
 
     private final Setting<SettingColor> sideColor = sgRender.add(new ColorSetting.Builder()
         .name("side-color")
-        .description("Side color of the target highlight box.")
-        .defaultValue(new SettingColor(180, 70, 255, 45))
+        .description("Side color of the target box.")
+        .defaultValue(new SettingColor(165, 85, 255, 45))
         .visible(render::get)
         .build()
     );
 
     private final Setting<SettingColor> lineColor = sgRender.add(new ColorSetting.Builder()
         .name("line-color")
-        .description("Outline color of the target highlight box.")
-        .defaultValue(new SettingColor(200, 120, 255, 220))
+        .description("Outline color of the target box.")
+        .defaultValue(new SettingColor(200, 125, 255, 220))
+        .visible(render::get)
+        .build()
+    );
+
+    private final Setting<SettingColor> stunLineColor = sgRender.add(new ColorSetting.Builder()
+        .name("stun-line-color")
+        .description("Outline color while primed to execute a stun slam follow-up.")
+        .defaultValue(new SettingColor(255, 95, 55, 240))
         .visible(render::get)
         .build()
     );
 
     private final List<Entity> targets = new ArrayList<>();
     private LivingEntity activeTarget;
+    private String lastModeLabel;
+
     private int attackTimer;
-    private int windTimer;
+    private int pendingSwapBackSlot = -1;
+    private int swapBackTimer;
+
+    private int pendingStunTargetId = -1;
+    private int stunWaitTicks;
+    private int stunTimeoutTicks;
+    private boolean stunForceBreach;
 
     public AutoMace() {
-        super(Categories.Combat, "auto-mace", "Automatically selects the best mace, breaks shields, and performs smash attacks.");
+        super(Categories.Combat, "auto-mace", "Breach/Density mace swapper with Silent/Legit FOV flick aiming and Stun Slams.");
     }
 
     @Override
     public void onActivate() {
-        targets.clear();
-        activeTarget = null;
-        attackTimer = 0;
-        windTimer = 0;
+        resetState();
     }
 
     @Override
     public void onDeactivate() {
+        restorePendingSwap();
+        resetState();
+    }
+
+    private void resetState() {
         targets.clear();
         activeTarget = null;
+        lastModeLabel = null;
+        attackTimer = 0;
+        pendingSwapBackSlot = -1;
+        swapBackTimer = 0;
+        clearPendingStun();
+    }
+
+    private void clearPendingStun() {
+        pendingStunTargetId = -1;
+        stunWaitTicks = 0;
+        stunTimeoutTicks = 0;
+        stunForceBreach = false;
+    }
+
+    private void restorePendingSwap() {
+        if (mc.player != null && pendingSwapBackSlot >= 0 && pendingSwapBackSlot < 9) {
+            InvUtils.swap(pendingSwapBackSlot, false);
+        }
+        pendingSwapBackSlot = -1;
+        swapBackTimer = 0;
+    }
+
+    @EventHandler
+    private void onAttack(AttackEntityEvent event) {
+        if (!swapOnManualAttack.get() || mc.player == null || !(event.entity instanceof LivingEntity living)) return;
+        if (pauseOnUse.get() && mc.player.isUsingItem()) return;
+        if (onlyHoldingMace.get() && !(mc.player.getMainHandItem().getItem() instanceof MaceItem)) return;
+
+        boolean isFalling = isPlayerFalling(minFall.get());
+        if (onlyOnFall.get() && !isFalling) return;
+
+        if (stunSlam.get() && living.isBlocking()) {
+            int axeSlot = findUsableAxeSlot();
+            if (axeSlot != -1) {
+                prepareSwapSlot(axeSlot, stunSwapBack.get());
+                pendingStunTargetId = living.getId();
+                stunWaitTicks = stunDelay.get();
+                stunTimeoutTicks = stunMaxComboTicks.get();
+                stunForceBreach = stunPreferBreachAfter.get();
+                lastModeLabel = "STUN";
+                return;
+            }
+            if (stunRequireAxe.get()) return;
+        }
+
+        if (!isFalling && !breachOnGround.get()) return;
+        MacePick pick = findBestMace(living, isFalling, false);
+        if (pick.slot != -1) {
+            prepareSwapSlot(pick.slot, swapBack.get());
+            lastModeLabel = pick.label;
+        }
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+
         if (attackTimer > 0) attackTimer--;
-        if (windTimer > 0) windTimer--;
+        if (swapBackTimer > 0) {
+            swapBackTimer--;
+            if (swapBackTimer == 0 && pendingStunTargetId == -1) {
+                restorePendingSwap();
+            }
+        }
 
         activeTarget = null;
         if (pauseOnUse.get() && mc.player.isUsingItem()) return;
-        if (onlyWhenHoldingMace.get() && !(mc.player.getMainHandItem().getItem() instanceof MaceItem)) return;
+        if (onlyHoldingMace.get() && !(mc.player.getMainHandItem().getItem() instanceof MaceItem)) return;
 
-        // Pick target within attack range (or wind charge range when auto-launch is enabled).
-        double searchRange = autoWindCharge.get() ? Math.max(range.get(), windChargeRange.get()) : range.get();
+        // Handle pending stun slam follow-up first.
+        if (pendingStunTargetId != -1) {
+            stunTimeoutTicks--;
+            if (stunWaitTicks > 0) stunWaitTicks--;
+
+            Entity entity = mc.level.getEntity(pendingStunTargetId);
+            if (!(entity instanceof LivingEntity stunTarget) || !isValidTarget(stunTarget) || stunTimeoutTicks <= 0) {
+                clearPendingStun();
+            } else {
+                activeTarget = stunTarget;
+                lastModeLabel = "STUN SLAM";
+                if (stunWaitTicks <= 0) {
+                    boolean isFalling = isPlayerFalling(minFall.get());
+                    MacePick pick = findBestMace(stunTarget, isFalling, stunForceBreach);
+                    if (pick.slot != -1 && tryAimAndAttack(stunTarget, pick.slot, swapBack.get(), pick.label)) {
+                        clearPendingStun();
+                        attackTimer = attackDelay.get();
+                    }
+                }
+                return;
+            }
+        }
+
+        // Regular target selection.
         targets.clear();
-        TargetUtils.getList(targets, e -> isValidTarget(e, searchRange), priority.get(), 1);
+        TargetUtils.getList(targets, this::isValidTarget, priority.get(), 1);
         if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) return;
 
         activeTarget = target;
-        boolean inMelee = PlayerUtils.isWithin(target, range.get());
-        boolean isFalling = mc.player.fallDistance >= minFall.get() && !mc.player.isFallFlying() && !mc.player.onGround();
+        if (attackTimer > 0) return;
 
-        // Optional Wind Charge launch when on the ground near a target.
-        if (autoWindCharge.get() && mc.player.onGround() && !mc.player.isFallFlying() && windTimer <= 0
-            && PlayerUtils.isWithin(target, windChargeRange.get()) && findBestMaceSlot(target, true) != -1) {
-            FindItemResult wind = InvUtils.findInHotbar(Items.WIND_CHARGE);
-            if (wind.found()) {
-                windTimer = windChargeCooldown.get();
-                launchWindCharge(wind.slot());
-                return;
+        boolean isFalling = isPlayerFalling(minFall.get());
+        if (onlyOnFall.get() && !isFalling) return;
+
+        // Stun slam opening: axe hit against blocking shield.
+        if (stunSlam.get() && target.isBlocking()) {
+            boolean fallOk = !stunOnlyFalling.get() ? mc.player.fallDistance >= stunMinFall.get()
+                : isPlayerFalling(Math.max(stunMinFall.get(), minFall.get()));
+            if (fallOk) {
+                int axeSlot = findUsableAxeSlot();
+                if (axeSlot != -1) {
+                    // Only prime the combo if we actually have a valid mace to follow up with.
+                    MacePick followUp = findBestMace(target, isFalling, stunPreferBreachAfter.get());
+                    if (followUp.slot != -1 && tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
+                        pendingStunTargetId = target.getId();
+                        stunWaitTicks = stunDelay.get();
+                        stunTimeoutTicks = stunMaxComboTicks.get();
+                        stunForceBreach = stunPreferBreachAfter.get();
+                        attackTimer = Math.max(1, stunDelay.get());
+                        return;
+                    }
+                } else if (stunRequireAxe.get()) {
+                    return;
+                }
             }
         }
 
-        if (!inMelee || attackTimer > 0) return;
+        if (!isFalling && !breachOnGround.get()) return;
 
-        boolean canVanilla = mode.get() != SmashMode.Packet && isFalling;
-        boolean canPacket = mode.get() != SmashMode.Vanilla && mc.player.onGround() && !mc.player.isFallFlying();
-        if (!canVanilla && !canPacket) return;
+        MacePick pick = findBestMace(target, isFalling, false);
+        if (pick.slot == -1) return;
 
-        int maceSlot = findBestMaceSlot(target, canVanilla);
-        if (maceSlot == -1) return;
-
-        // If target is blocking with a shield, stun with an axe first.
-        if (autoAxeStun.get() && target.isBlocking()) {
-            int axeSlot = findUsableAxeSlot();
-            if (axeSlot != -1) {
-                executeAttack(target, axeSlot, false);
-                attackTimer = Math.max(1, attackDelay.get());
-                return;
-            }
-        }
-
-        executeAttack(target, maceSlot, canPacket);
-        attackTimer = attackDelay.get();
-    }
-
-    private void launchWindCharge(int slot) {
-        if (mc.player == null || mc.gameMode == null) return;
-        Rotations.rotate(mc.player.getYRot(), 90.0, 40, () -> {
-            if (mc.player == null || mc.gameMode == null) return;
-            InvUtils.swap(slot, swapBack.get());
-            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-            if (swapBack.get()) InvUtils.swapBack();
-        });
-    }
-
-    private void executeAttack(LivingEntity target, int slot, boolean packetSpoof) {
-        Runnable hit = () -> {
-            if (mc.player == null || mc.gameMode == null || !target.isAlive()) return;
-            boolean swapped = InvUtils.swap(slot, swapBack.get());
-            if (!swapped && mc.player.getInventory().getSelectedSlot() != slot) return;
-
-            if (packetSpoof && mc.player.onGround() && !mc.player.isFallFlying()) {
-                sendHeightPacket(0);
-                sendHeightPacket(1.501 + extraHeight.get());
-                sendHeightPacket(0);
-            }
-
-            mc.gameMode.attack(mc.player, target);
-            SwingMode.Both.attackSwing(InteractionHand.MAIN_HAND);
-            if (swapBack.get()) InvUtils.swapBack();
-        };
-
-        if (rotate.get()) {
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target), 35, hit);
-        } else {
-            hit.run();
+        if (tryAimAndAttack(target, pick.slot, swapBack.get(), pick.label)) {
+            attackTimer = attackDelay.get();
         }
     }
 
-    private void sendHeightPacket(double offset) {
-        if (mc.player == null || mc.player.connection == null) return;
-        ServerboundMovePlayerPacket packet = new ServerboundMovePlayerPacket.Pos(
-            mc.player.getX(), mc.player.getY() + offset, mc.player.getZ(), false, false
-        );
-        ((IServerboundMovePlayerPacket) packet).meteor$setTag(1337);
-        mc.player.connection.send(packet);
+    private boolean tryAimAndAttack(LivingEntity target, int slot, boolean doSwapBack, String label) {
+        if (mc.player == null || mc.gameMode == null) return false;
+
+        Vec3 aimVec = getAimPosition(target);
+        double targetYaw = Rotations.getYaw(aimVec);
+        double targetPitch = Rotations.getPitch(aimVec);
+
+        if (aimMode.get() == AimMode.Legit) {
+            if (!isWithinFov(aimVec, fov.get())) return false;
+
+            if (legitMoveCamera.get()) {
+                double maxStep = legitTurnSpeed.get();
+                double yawDelta = Mth.wrapDegrees((float) (targetYaw - mc.player.getYRot()));
+                double pitchDelta = targetPitch - mc.player.getXRot();
+
+                float newYaw = mc.player.getYRot() + (float) Mth.clamp(yawDelta, -maxStep, maxStep);
+                float newPitch = (float) Mth.clamp(mc.player.getXRot() + Mth.clamp(pitchDelta, -maxStep, maxStep), -90.0, 90.0);
+                mc.player.setYRot(newYaw);
+                mc.player.setXRot(newPitch);
+
+                if (getAngleTo(aimVec) > legitHitFov.get()) return false;
+                executeHit(target, slot, doSwapBack, label);
+                return true;
+            }
+
+            // Legit FOV cone with silent packet flick inside the cone.
+            Rotations.rotate(targetYaw, targetPitch, rotationPriority.get(), false, () -> executeHit(target, slot, doSwapBack, label));
+            return true;
+        }
+
+        // Silent mode: completely flicks server-side head rotation (unless silent-use-fov is enabled).
+        if (silentUseFov.get() && !isWithinFov(aimVec, fov.get())) return false;
+        Rotations.rotate(targetYaw, targetPitch, rotationPriority.get(), false, () -> executeHit(target, slot, doSwapBack, label));
+        return true;
     }
 
-    private int findBestMaceSlot(LivingEntity target, boolean falling) {
-        if (mc.player == null) return -1;
+    private void executeHit(LivingEntity target, int slot, boolean doSwapBack, String label) {
+        if (mc.player == null || mc.gameMode == null || !target.isAlive()) return;
+        int prevSlot = mc.player.getInventory().getSelectedSlot();
+        if (slot != prevSlot) {
+            if (!InvUtils.swap(slot, false)) return;
+            if (doSwapBack) {
+                if (pendingSwapBackSlot == -1) pendingSwapBackSlot = prevSlot;
+                swapBackTimer = Math.max(0, swapBackDelay.get());
+            } else {
+                pendingSwapBackSlot = -1;
+                swapBackTimer = 0;
+            }
+        }
+
+        mc.gameMode.attack(mc.player, target);
+        if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
+        lastModeLabel = label;
+
+        if (doSwapBack && swapBackDelay.get() == 0 && pendingStunTargetId == -1) {
+            restorePendingSwap();
+        }
+    }
+
+    private void prepareSwapSlot(int slot, boolean doSwapBack) {
+        if (mc.player == null) return;
+        int prevSlot = mc.player.getInventory().getSelectedSlot();
+        if (slot == prevSlot) return;
+        if (!InvUtils.swap(slot, false)) return;
+        if (doSwapBack) {
+            if (pendingSwapBackSlot == -1) pendingSwapBackSlot = prevSlot;
+            swapBackTimer = Math.max(1, swapBackDelay.get());
+        }
+    }
+
+    private MacePick findBestMace(LivingEntity target, boolean falling, boolean forceBreach) {
+        if (mc.player == null) return MacePick.NONE;
+
+        double armor = target.getAttributeValue(Attributes.ARMOR);
+        double fallDist = mc.player.fallDistance;
+        boolean densityEligible = fallDist >= densityMinFall.get();
+        boolean breachEligible = armor >= breachArmorThreshold.get();
+
         int bestSlot = -1;
         double bestScore = Double.NEGATIVE_INFINITY;
-        double armor = target.getAttributeValue(Attributes.ARMOR);
+        String bestLabel = "MACE";
 
         for (int i = 0; i < 9; i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
             if (!(stack.getItem() instanceof MaceItem) || !isUsable(stack)) continue;
 
+            int density = Utils.getEnchantmentLevel(stack, Enchantments.DENSITY);
+            int breach = Utils.getEnchantmentLevel(stack, Enchantments.BREACH);
+
+            if (ignoreUnenchanted.get() && density == 0 && breach == 0) continue;
+
+            SwapMode effectiveMode = forceBreach ? SwapMode.BreachFirst : swapMode.get();
+            if (effectiveMode == SwapMode.DensityOnly && densityRequireEnchant.get() && density == 0) continue;
+            if (effectiveMode == SwapMode.BreachOnly && breachRequireEnchant.get() && breach == 0) continue;
+
             double score = 10.0;
-            if (preferDensity.get() && falling) {
-                int density = Utils.getEnchantmentLevel(stack, Enchantments.DENSITY);
-                if (density > 0) score += 50.0 + density * mc.player.fallDistance * 2.0;
-            }
-            if (preferBreach.get() && armor > 0) {
-                int breach = Utils.getEnchantmentLevel(stack, Enchantments.BREACH);
-                if (breach > 0) score += breach * armor * 1.25;
-            }
-            if (preferWindBurst.get() && falling) {
-                int windBurst = Utils.getEnchantmentLevel(stack, Enchantments.WIND_BURST);
-                if (windBurst > 0) score += windBurst * 18.0;
+            String label = "MACE";
+
+            double densityScore = density > 0 && densityEligible
+                ? densityBaseBonus.get() + density * fallDist * densityFallWeight.get()
+                : density * 0.5;
+            double breachScore = breach > 0
+                ? (breachEligible ? breachBaseBonus.get() : 0.0) + breach * armor * breachArmorWeight.get()
+                : 0.0;
+
+            switch (effectiveMode) {
+                case DensityOnly -> {
+                    score += densityScore;
+                    if (density > 0) label = "DENSITY";
+                }
+                case BreachOnly -> {
+                    score += breachScore;
+                    if (breach > 0) label = "BREACH";
+                }
+                case DensityFirst -> {
+                    if (density > 0 && densityEligible) {
+                        score += densityScore + 100.0;
+                        label = "DENSITY";
+                    } else if (breach > 0) {
+                        score += breachScore;
+                        label = "BREACH";
+                    }
+                }
+                case BreachFirst -> {
+                    if (breach > 0) {
+                        score += breachScore + 100.0;
+                        label = "BREACH";
+                    } else if (density > 0 && densityEligible) {
+                        score += densityScore;
+                        label = "DENSITY";
+                    }
+                }
+                case Smart -> {
+                    if (!falling) {
+                        if (breach > 0) {
+                            score += breachScore + 40.0;
+                            label = "BREACH";
+                        } else if (density > 0) {
+                            score += densityScore;
+                            label = "DENSITY";
+                        }
+                    } else if (fallDist < breachOverrideFall.get() && breachEligible && breach > 0) {
+                        score += breachScore + 30.0;
+                        label = "BREACH";
+                    } else if (densityScore >= breachScore && density > 0) {
+                        score += densityScore;
+                        label = "DENSITY";
+                    } else if (breach > 0) {
+                        score += breachScore;
+                        label = "BREACH";
+                    }
+                }
             }
 
             if (score > bestScore) {
                 bestScore = score;
                 bestSlot = i;
+                bestLabel = label;
             }
         }
 
-        return bestSlot;
+        return bestSlot == -1 ? MacePick.NONE : new MacePick(bestSlot, bestLabel);
     }
 
     private int findUsableAxeSlot() {
@@ -443,12 +848,44 @@ public class AutoMace extends Module {
         return !antiBreak.get() || !stack.isDamageableItem() || (stack.getMaxDamage() - stack.getDamageValue()) > minDurability.get();
     }
 
-    private boolean isValidTarget(Entity entity, double maxRange) {
+    private boolean isPlayerFalling(double minDist) {
+        return mc.player != null && !mc.player.onGround() && !mc.player.isFallFlying() && mc.player.fallDistance >= minDist;
+    }
+
+    private Vec3 getAimPosition(LivingEntity target) {
+        double y = switch (aimPoint.get()) {
+            case Head -> target.getEyeY();
+            case Body -> target.getY() + target.getBbHeight() * 0.5;
+            case Feet -> target.getY() + 0.1;
+        };
+        Vec3 base = new Vec3(target.getX(), y, target.getZ());
+        if (!predictMovement.get()) return base;
+        Vec3 vel = target.getDeltaMovement();
+        return base.add(vel.x * predictFactor.get(), vel.y * predictFactor.get() * 0.5, vel.z * predictFactor.get());
+    }
+
+    private boolean isWithinFov(Vec3 targetPos, double coneDegrees) {
+        if (coneDegrees >= 360.0) return true;
+        return getAngleTo(targetPos) <= coneDegrees * 0.5;
+    }
+
+    private double getAngleTo(Vec3 targetPos) {
+        if (mc.player == null) return 180.0;
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        Vec3 dir = targetPos.subtract(eye);
+        if (dir.lengthSqr() < 1e-6) return 0.0;
+        Vec3 look = mc.player.getViewVector(1.0f);
+        double dot = Mth.clamp(look.normalize().dot(dir.normalize()), -1.0, 1.0);
+        return Math.toDegrees(Math.acos(dot));
+    }
+
+    private boolean isValidTarget(Entity entity) {
         if (mc.player == null || !(entity instanceof LivingEntity living)) return false;
         if (entity.equals(mc.player) || entity.equals(mc.getCameraEntity())) return false;
         if (!living.isAlive() || living.getHealth() <= 0) return false;
         if (!entities.get().contains(entity.getType())) return false;
-        if (!PlayerUtils.isWithin(entity, maxRange)) return false;
+        if (!PlayerUtils.isWithin(entity, range.get())) return false;
+        if (onlyVisible.get() && !mc.player.hasLineOfSight(entity)) return false;
         if (ignoreBabies.get() && entity instanceof AgeableMob mob && mob.isBaby()) return false;
         if (ignoreNamed.get() && entity.hasCustomName()) return false;
 
@@ -457,24 +894,41 @@ public class AutoMace extends Module {
             if (ignoreFriends.get() && !Friends.get().shouldAttack(player)) return false;
             if (player instanceof FakePlayerEntity fake && fake.noHit) return false;
         }
+
+        if (aimMode.get() == AimMode.Legit && !isWithinFov(getAimPosition(living), fov.get())) return false;
+        if (aimMode.get() == AimMode.Silent && silentUseFov.get() && !isWithinFov(getAimPosition(living), fov.get())) return false;
         return true;
     }
 
     @EventHandler
     private void onRender3D(Render3DEvent event) {
         if (!render.get() || activeTarget == null || !activeTarget.isAlive()) return;
-        event.renderer.box(activeTarget.getBoundingBox(), sideColor.get(), lineColor.get(), shapeMode.get(), 0);
+        SettingColor outline = pendingStunTargetId == activeTarget.getId() ? stunLineColor.get() : lineColor.get();
+        event.renderer.box(activeTarget.getBoundingBox(), sideColor.get(), outline, shapeMode.get(), 0);
     }
 
     @Override
     public String getInfoString() {
-        if (activeTarget == null) return null;
-        return EntityUtils.getName(activeTarget);
+        if (activeTarget != null) {
+            return (lastModeLabel != null ? lastModeLabel + " " : "") + EntityUtils.getName(activeTarget);
+        }
+        return lastModeLabel;
     }
 
-    public enum SmashMode {
-        Vanilla,
-        Packet,
-        Both
+    private record MacePick(int slot, String label) {
+        static final MacePick NONE = new MacePick(-1, "");
+    }
+
+    public enum SwapMode {
+        Smart,
+        DensityOnly,
+        BreachOnly,
+        DensityFirst,
+        BreachFirst
+    }
+
+    public enum AimMode {
+        Silent,
+        Legit
     }
 }
