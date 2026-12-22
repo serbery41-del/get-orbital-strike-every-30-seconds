@@ -30,11 +30,7 @@ jobs:
           open('/tmp/vexbot-version.txt','w').write(v['version_number']+' '+f['filename']+' '+f['url'])
           PY
           cd /tmp && mkdir -p x && cd x && unzip -q -o ../vexbot.jar
-          { javap -p -c -constants -cp /tmp/vexbot.jar vexbot.command.VexBotCommand > /tmp/cmd.txt
-            echo "== around portalspawn / null config"
-            grep -nE 'ldc.*// String|invoke(static|virtual|interface).*(literal|argument|executes|integer|word|greedyString|blockPos|vec3|getInteger|getVec3|Vec3Argument)|REF_invokeStatic|Method (lambda)' /tmp/cmd.txt | sed 's/invoke[a-z]* *#[0-9, ]*//; s/ldc[_w]* *#[0-9]*//' | awk '/String (null|portalspawn|nullportalspawn|totemofnull|pearlorbitalrod)$/{p=60} p>0{print; p--}' | head -400
-            echo "== config method names"; javap -p -cp /tmp/vexbot.jar vexbot.command.VexBotCommand | grep -iE 'null'
-            echo "== settings"; javap -p -cp /tmp/vexbot.jar vexbot.BotSettings | grep -i null
+          { for c in $(cd x && find vexbot -name '*.class' | sed 's|\.class$||' | grep -E 'Settings|command|TotemOfNull|BotManager|FakePlayer'); do javap -p -c -constants -cp /tmp/vexbot.jar "$c" | grep -E '// String ' | sed 's/.*\/\/ String //' | grep -iE 'joinmess|join_mess|join mess|quitmess|deathmess|leave mess|nulljoin|null_join' | sed "s|^|$c: |"; done | awk '!seen[$0]++'
           } > /tmp/report.txt 2>&1
           wc -c /tmp/report.txt
           python3 -c "import base64,json,pathlib;pathlib.Path('/tmp/req.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(pathlib.Path('/tmp/report.txt').read_bytes()).decode()}))"
