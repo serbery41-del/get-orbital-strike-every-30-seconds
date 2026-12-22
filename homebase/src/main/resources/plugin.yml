@@ -2,7 +2,8 @@ name: Homebase
 version: '${project.version}'
 main: dev.arena.homebase.HomebasePlugin
 api-version: '1.21.11'
-description: All-in-one SMP suite. 161 switchable features, 9 stackable SMP modes, bots and World Edit. No licence checks, local storage only.
+softdepend: [VexBot]
+description: All-in-one SMP suite. 171 switchable features, 9 stackable SMP modes, bots and World Edit. No licence checks, local storage only.
 authors: [Homebase]
 commands:
   homebase: {description: Homebase admin panel and tools, aliases: [hb], usage: /homebase}
@@ -57,6 +58,25 @@ commands:
   /pyramid: {description: Solid pyramid, permission: homebase.admin}
   /hpyramid: {description: Hollow pyramid, permission: homebase.admin}
   /brush: {description: Bind a brush to the held item, permission: homebase.admin}
+  kits: {description: Claim a kit, usage: /kits [kit]}
+  duel: {description: Duel a player with a kit, usage: /duel <player> [kit] | accept | deny}
+  afk: {description: Mark yourself AFK}
+  sit: {description: Sit down}
+  skin: {description: Copy a player's skin, usage: /skin <player> | reset}
+  teams: {description: Teams with team chat and a team home, aliases: [team], usage: /teams}
+  shop: {description: Make or remove a chest shop, usage: /shop sell <price item> <price amount> <amount>}
+  pv: {description: Open a private vault, aliases: [vault], usage: /pv [number]}
+  trash: {description: Open a trash bin, aliases: [disposal]}
+  craft: {description: Portable crafting table, aliases: [workbench, wb]}
+  anvil: {description: Portable anvil}
+  stonecutter: {description: Portable stonecutter}
+  smithing: {description: Portable smithing table}
+  enderchest: {description: Open your ender chest, aliases: [ec]}
+  bounty: {description: Put a bounty on a player, usage: /bounty <player> <amount> | list}
+  event: {description: Join or leave the current server event, usage: /event join | leave}
+  report: {description: Report a player to staff, usage: /report <player> <reason>}
+  hipban: {description: Ban a connection, permission: homebase.staff}
+  hunipban: {description: Unban a connection, permission: homebase.staff}
 permissions:
   homebase.admin: {description: Full Homebase admin panel and tools, default: op, children: {homebase.staff: true, homebase.exempt: true}}
   homebase.staff: {description: Staff tools (punishments, vanish, staff chat), default: op}

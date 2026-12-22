@@ -2,6 +2,8 @@ package dev.arena.homebase.gui;
 
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.core.*;
+import dev.arena.homebase.kits.KitLibrary;
+import dev.arena.homebase.kits.KitMods;
 import dev.arena.homebase.modes.Mode;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
@@ -22,7 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Read-only pages for players: /kit rules and per-mode Bans pages. Only player-facing text: no config keys,
+ * Pages for players: /kit rules, per-mode Bans pages and the /kits menu. Only player-facing text: no config keys,
  * thresholds, staff tools or anti-cheat details.
  */
 public final class PlayerPages {
@@ -38,42 +40,98 @@ public final class PlayerPages {
                 if (s instanceof Player p) p.showDialog(rulesDialog(p.getUniqueId()));
                 else for (String line : rulesText()) s.sendMessage(line);
             }
-            case "save", "give", "list", "delete" -> {
-                if (!s.hasPermission("homebase.admin")) throw new IllegalStateException("Kits are managed by admins. Try /kit rules.");
+            case "list" -> {
+                if (s.hasPermission("homebase.admin")) Ui.info(s, "Kits (" + hb.kits.count() + "): " + String.join(", ", hb.kits.names()));
+                else Ui.info(s, "Kits you can take: " + (claims() == null || claimable(Ui.player(s)).isEmpty() ? "none" : String.join(", ", claimable(Ui.player(s)))));
+            }
+            case "preview" -> {
+                if (a.length < 2) throw new IllegalArgumentException("/kit preview <name>");
+                Player p = Ui.player(s);
+                String name = KitLibrary.clean(a[1]);
+                if (p.hasPermission("homebase.admin")) { hb.panel.kit(p, name, null); return; }
+                if (!claimable(p).contains(name)) throw new IllegalArgumentException("You can't take that kit. /kits shows the ones you can.");
+                p.showDialog(kitPreview(p.getUniqueId(), name));
+            }
+            case "save", "give", "delete" -> {
+                if (!s.hasPermission("homebase.admin")) throw new IllegalStateException("Kits are managed by admins. Try /kits.");
                 kitsAdmin(s, sub, Arrays.copyOfRange(a, 1, a.length));
             }
-            default -> throw new IllegalArgumentException("Try /kit rules");
+            default -> {
+                Player p = Ui.player(s);
+                KitMods.Kits k = claims();
+                if (k == null) throw new IllegalArgumentException(p.hasPermission("homebase.admin") ? "Turn on Kits › Kits for /kit <name>. Try /kit rules." : "Try /kit rules");
+                k.claim(p, sub);
+            }
         }
     }
 
+    private KitMods.Kits claims() { return hb.modules.get("kits", KitMods.Kits.class); }
+    private List<String> claimable(Player p) { KitMods.Kits k = claims(); return k == null ? List.of() : k.claimable(p); }
+
     private void kitsAdmin(CommandSender s, String sub, String[] a) {
         switch (sub) {
-            case "list" -> Ui.info(s, "Kits: " + (hb.store.keys("kits").isEmpty() ? "none" : String.join(", ", hb.store.keys("kits"))));
             case "save" -> {
                 if (a.length < 1) throw new IllegalArgumentException("/kit save <name>");
                 Player p = Ui.player(s);
-                hb.store.set("kits." + a[0].toLowerCase(Locale.ROOT), Arrays.asList(p.getInventory().getContents()));
-                Ui.ok(s, "Saved kit " + a[0] + " from your inventory.");
+                String name = KitLibrary.clean(a[0]);
+                hb.kits.save(name, p);
+                Ui.ok(s, "Saved kit " + name + " from your inventory and ender chest.");
             }
             case "delete" -> {
                 if (a.length < 1) throw new IllegalArgumentException("/kit delete <name>");
-                hb.store.set("kits." + a[0].toLowerCase(Locale.ROOT), null);
-                Ui.ok(s, "Deleted kit " + a[0]);
+                String name = KitLibrary.clean(a[0]);
+                if (!hb.kits.isCustom(name)) throw new IllegalArgumentException(hb.kits.exists(name) ? name + " is a bundled kit; hide all bundled kits in Kits › Kits instead." : "No kit called " + name);
+                hb.kits.delete(name);
+                Ui.ok(s, "Deleted kit " + name);
             }
             case "give" -> {
-                if (a.length < 1) throw new IllegalArgumentException("/kit give <name> [player]");
-                Object raw = hb.store.get("kits." + a[0].toLowerCase(Locale.ROOT));
-                if (!(raw instanceof List<?> list)) throw new IllegalArgumentException("No kit called " + a[0]);
+                if (a.length < 1) throw new IllegalArgumentException("/kit give <name> [player] [replace]");
+                String name = KitLibrary.clean(a[0]);
+                KitLibrary.Kit k = hb.kits.load(name);
+                if (k == null) throw new IllegalArgumentException("No kit called " + name);
                 Player target = a.length > 1 ? Ui.online(a[1]) : Ui.player(s);
-                int given = 0;
-                for (Object o : list) if (o instanceof ItemStack i && !i.getType().isAir() && !hb.bans.banned(i.getType())) {
-                    target.getInventory().addItem(i.clone()).values().forEach(left -> target.getWorld().dropItem(target.getLocation(), left));
-                    given++;
-                }
-                Ui.ok(s, "Gave kit " + a[0] + " (" + given + " stacks; banned items skipped) to " + target.getName());
+                boolean replace = a.length > 2 && a[2].equalsIgnoreCase("replace");
+                int[] r = hb.kits.apply(target, k, replace, replace);
+                Ui.ok(s, "Gave kit " + name + " (" + r[0] + " stacks" + (r[1] > 0 ? ", " + r[1] + " banned skipped" : "") + ") to " + target.getName());
             }
             default -> {}
         }
+    }
+
+    // ---------- player kit menu ----------
+    public void kitsMenu(Player p) { p.showDialog(kitsMenuDialog(p.getUniqueId(), p)); }
+
+    private Dialog kitsMenuDialog(UUID viewer, Player p) {
+        TextColor accent = hb.panel.accent();
+        List<DialogBody> body = new ArrayList<>();
+        List<String> list = claimable(p);
+        body.add(DialogBody.plainMessage(txt(list.isEmpty() ? "There are no kits you can take right now." : "Pick a kit to see what's inside.", Ui.GREY), 400));
+        List<ActionButton> buttons = new ArrayList<>();
+        KitMods.Kits k = claims();
+        for (String name : list.subList(0, Math.min(40, list.size()))) {
+            KitLibrary.Kit kit = hb.kits.load(name);
+            long left = k == null ? 0 : k.left(p, name);
+            Component label = hb.panel.icon(kit == null ? "BUNDLE" : kit.firstPicture().getType().name(), "▣", accent).append(txt("  " + name, Ui.WHITE));
+            if (left > 0) label = label.append(txt("  " + Parse.human(left * 1000), Ui.DIM));
+            buttons.add(nav(viewer, label, pl -> pl.showDialog(kitPreview(pl.getUniqueId(), name))));
+        }
+        return build(hb.panel.icon("BUNDLE", "▣", accent).append(txt(" Kits", accent).decorate(TextDecoration.BOLD)), body, buttons);
+    }
+
+    private Dialog kitPreview(UUID viewer, String name) {
+        TextColor accent = hb.panel.accent();
+        KitLibrary.Kit kit = hb.kits.load(name);
+        List<DialogBody> body = new ArrayList<>();
+        if (kit == null) body.add(DialogBody.plainMessage(txt("That kit is missing.", Ui.BAD), 400));
+        else body.addAll(KitPreview.body(kit, hb.panel.pictures()));
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(nav(viewer, txt("✔ Take this kit", Ui.ON), pl -> {
+            KitMods.Kits k = claims();
+            try { if (k == null) throw new IllegalStateException("Kits are turned off."); k.claim(pl, name); pl.closeDialog(); }
+            catch (IllegalArgumentException | IllegalStateException e) { pl.sendMessage(txt(e.getMessage(), Ui.BAD)); }
+        }));
+        buttons.add(nav(viewer, txt("‹ All kits", Ui.WHITE), this::kitsMenu));
+        return build(txt(name, accent).decorate(TextDecoration.BOLD), body, buttons);
     }
 
     public List<String> rulesText() {
@@ -93,8 +151,9 @@ public final class PlayerPages {
         return names.isEmpty() ? "none" : String.join(", ", names);
     }
 
-    private ActionButton nav(UUID viewer, String label, java.util.function.Consumer<Player> go) {
-        return ActionButton.create(txt(label, Ui.WHITE), null, 200, DialogAction.customClick((v, audience) -> {
+    private ActionButton nav(UUID viewer, String label, java.util.function.Consumer<Player> go) { return nav(viewer, txt(label, Ui.WHITE), go); }
+    private ActionButton nav(UUID viewer, Component label, java.util.function.Consumer<Player> go) {
+        return ActionButton.create(label, null, 200, DialogAction.customClick((v, audience) -> {
             if (audience instanceof Player p && p.getUniqueId().equals(viewer)) Bukkit.getScheduler().runTask(hb, () -> { if (p.isOnline()) go.accept(p); });
         }, ClickCallback.Options.builder().uses(ClickCallback.UNLIMITED_USES).lifetime(Duration.ofMinutes(30)).build()));
     }

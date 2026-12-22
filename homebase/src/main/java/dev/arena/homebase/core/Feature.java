@@ -6,10 +6,11 @@ import java.util.function.Supplier;
 /** One switchable entry in the panel. Implemented features carry a module factory; Coming soon entries carry none. */
 public final class Feature {
     public enum Cat {
-        COMBAT("Combat", "⚔"), ITEMS("Items", "✦"), WORLD("World", "⛰"), PLAYERS("Players", "☺"),
-        STAFF("Staff", "⚑"), PLUGINS("Plugins", "⚙"), BOSSES("Bosses", "☠");
-        public final String label, icon;
-        Cat(String label, String icon) { this.label = label; this.icon = icon; }
+        COMBAT("Combat", "⚔", "IRON_SWORD"), ITEMS("Items", "✦", "DIAMOND"), WORLD("World", "⛰", "GRASS_BLOCK"), PLAYERS("Players", "☺", "NAME_TAG"),
+        STAFF("Staff", "⚑", "SPYGLASS"), PLUGINS("Plugins", "⚙", "COMPARATOR"), KITS("Kits", "▣", "BUNDLE"), BOSSES("Bosses", "☠", "NETHER_STAR");
+        /** label, fallback glyph and the item whose picture is shown in the sidebar */
+        public final String label, icon, material;
+        Cat(String label, String icon, String material) { this.label = label; this.icon = icon; this.material = material; }
     }
 
     public enum Kind { BOOL, INT, CHOICE, TEXT }
@@ -35,7 +36,7 @@ public final class Feature {
 
     /** True only when real code exists for this entry. */
     public boolean implemented() { return factory != null; }
-    public boolean locked() { return cat == Cat.BOSSES; }
+    public boolean locked() { return cat == Cat.BOSSES && !implemented(); }
     public Mod create() { return factory == null ? null : factory.get(); }
     public Setting setting(String key) { for (Setting s : settings) if (s.key().equals(key)) return s; return null; }
 }

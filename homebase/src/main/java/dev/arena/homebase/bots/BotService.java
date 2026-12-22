@@ -34,6 +34,8 @@ public final class BotService implements Listener {
     private boolean listening;
     private double lastTickMs;
     public int maxBots = 40, budgetMs = 6;
+    /** Set by Kits › Bot kits: dresses new bots in a kit instead of the default gear. */
+    public java.util.function.BiConsumer<Bot.Arch, EntityEquipment> dresser;
 
     public BotService(HomebasePlugin hb) { this.hb = hb; this.key = new NamespacedKey(hb, "bot"); }
 
@@ -62,7 +64,8 @@ public final class BotService implements Listener {
             b.setCustomNameVisible(true);
             b.setDescription(Component.text(arch.name().toLowerCase(Locale.ROOT) + " · " + tier.name().toLowerCase(Locale.ROOT) + (team != null ? " · " + team : ""), Ui.GREY));
             b.getPersistentDataContainer().set(key, PersistentDataType.STRING, arch.name());
-            equip(b, arch, tier);
+            equip(b.getEquipment(), arch, tier);
+            if (dresser != null) { try { dresser.accept(arch, b.getEquipment()); } catch (Exception ex) { hb.getLogger().warning("Bot kit failed: " + ex); } }
             double hp = switch (arch) { case SLAYER, NULL -> 60; case STACKED -> 24; case TRADER -> 40; default -> 20; };
             var attr = b.getAttribute(Attribute.MAX_HEALTH);
             if (attr != null) attr.setBaseValue(hp);
@@ -76,8 +79,8 @@ public final class BotService implements Listener {
         return bot;
     }
 
-    private void equip(Mannequin b, Bot.Arch arch, Bot.Tier t) {
-        EntityEquipment eq = b.getEquipment();
+    /** Default gear for an archetype and tier (also used for VexBot bots, which are real players). */
+    public void equip(EntityEquipment eq, Bot.Arch arch, Bot.Tier t) {
         boolean neth = t == Bot.Tier.HARD || arch == Bot.Arch.STACKED;
         int prot = t == Bot.Tier.HARD ? 4 : t == Bot.Tier.NORMAL ? 2 : 0;
         Material helm = neth ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET, chest = neth ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE,
@@ -95,7 +98,7 @@ public final class BotService implements Listener {
             case SPEAR -> eq.setItemInMainHand(item(spear(t)));
             default -> eq.setItemInMainHand(item(sword, Enchantment.SHARPNESS, t == Bot.Tier.HARD ? 5 : 2));
         }
-        if (new Bot(b, arch, t, null, null).hasShield()) eq.setItemInOffHand(item(Material.SHIELD));
+        if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED)) eq.setItemInOffHand(item(Material.SHIELD));
         else if (arch == Bot.Arch.STACKED) eq.setItemInOffHand(item(Material.TOTEM_OF_UNDYING));
     }
 
@@ -177,7 +180,7 @@ public final class BotService implements Listener {
         }
         boolean active = b.target != null || b.walkTo != null || b.follow;
         if (!active && !nearPlayer(b) && counter % 10 != 0) return;
-        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 
         if (b.walkTo != null && b.target == null) {
@@ -420,6 +423,10 @@ public final class BotService implements Listener {
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
             if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null && enemy(o, le)) o.target = le;
         }
+        // Guards join in when their owner attacks something.
+        Entity hitter = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
+        if (hitter instanceof Player owner && e.getEntity() instanceof LivingEntity victim)
+            for (Bot o : bots.values()) if (o.guard && owner.getUniqueId().equals(o.owner) && enemy(o, victim)) o.target = victim;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

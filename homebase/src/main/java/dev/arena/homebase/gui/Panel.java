@@ -2,6 +2,8 @@ package dev.arena.homebase.gui;
 
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.core.*;
+import dev.arena.homebase.bots.Bot;
+import dev.arena.homebase.kits.KitLibrary;
 import dev.arena.homebase.modes.Mode;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -77,34 +79,58 @@ public final class Panel {
     }
     private ActionButton blank(int width) { return ActionButton.create(Component.empty(), null, width, null); }
 
-    /** Row like the reference: icon, white title, grey description, chevron. */
-    private ActionButton row(UUID viewer, String icon, String title, String desc, TextColor iconColour, Click click) {
-        Component label = txt(icon + "  ", iconColour).append(txt(title, Ui.WHITE));
-        if (desc != null && !desc.isEmpty()) label = label.append(txt("  " + desc, Ui.DIM));
-        if (click != null) label = label.append(txt("  ›", Ui.GREY));
-        return button(viewer, label, desc == null ? null : txt(desc, Ui.GREY), ROW_W, click);
+    /** Pictures (item sprites) in menu text; can be switched off in Menu Look. */
+    public boolean pictures() { return hb.getConfig().getBoolean("menu.pictures", true); }
+    /** Icon tile: the item's real picture, or a coloured symbol if that item has no flat texture or pictures are off. */
+    public Component icon(String material, String glyph, TextColor colour) { return Icons.of(material, glyph, colour, pictures()); }
+
+    /** Cuts a description so a row stays on one line inside the 300px button (like the reference's "…"). */
+    static String cut(String s, int max) {
+        if (s == null) return "";
+        return s.length() <= max ? s : s.substring(0, Math.max(1, max - 1)).stripTrailing() + "…";
     }
+
+    /** Row like the reference: icon tile, white title, grey (truncated) description, chevron. */
+    private ActionButton row(UUID viewer, String icon, String title, String desc, TextColor iconColour, Click click) {
+        return row(viewer, txt(icon, iconColour), title, Ui.WHITE, desc, click);
+    }
+    private ActionButton row(UUID viewer, Component icon, String title, TextColor titleColour, String desc, Click click) {
+        Component label = icon.append(txt("  ", Ui.WHITE)).append(txt(title, titleColour));
+        int room = Math.max(8, 46 - title.length());
+        if (desc != null && !desc.isEmpty()) label = label.append(txt("   " + cut(desc, room), Ui.DIM));
+        if (click != null) label = label.append(txt("   >", Ui.GREY));
+        return button(viewer, label, desc == null || desc.isEmpty() ? null : txt(desc, Ui.GREY), ROW_W, click);
+    }
+    private ActionButton note(String text) { return ActionButton.create(txt(text, Ui.DIM), null, ROW_W, null); }
 
     private List<ActionButton> sidebar(UUID viewer, String selected) {
         TextColor a = accent();
         List<ActionButton> out = new ArrayList<>();
-        out.add(button(viewer, txt("⌂ ", a).append(txt("Homebase", Ui.WHITE).decorate(TextDecoration.BOLD)), txt("Home", Ui.GREY), SIDE_W, (p, v) -> home(p, null)));
-        out.add(side(viewer, "⌂", "Home", null, selected.equals("home"), (p, v) -> home(p, null)));
+        out.add(button(viewer, icon("OAK_DOOR", "⌂", a).append(txt(" Homebase", Ui.WHITE).decorate(TextDecoration.BOLD)), txt("Home", Ui.GREY), SIDE_W, (p, v) -> home(p, null)));
+        out.add(side(viewer, icon("COMPASS", "⌂", selected.equals("home") ? a : Ui.GREY), "Home", null, selected.equals("home"), (p, v) -> home(p, null)));
         for (Feature.Cat c : Feature.Cat.values()) {
             if (c == Feature.Cat.BOSSES) continue;
-            out.add(side(viewer, c.icon, c.label, hb.registry.in(c).size(), selected.equals(c.name()), (p, v) -> category(p, c, null)));
+            Integer count = c == Feature.Cat.KITS ? hb.kits.count() : hb.registry.in(c).size();
+            Click go = c == Feature.Cat.KITS ? (p, v) -> kits(p, null, 0) : (p, v) -> category(p, c, null);
+            out.add(side(viewer, icon(c.material, c.icon, selected.equals(c.name()) ? a : Ui.GREY), c.label, count, selected.equals(c.name()), go));
         }
-        out.add(button(viewer, txt("☠ Bosses ", Ui.SOON).append(txt("[locked]", Ui.SOON)), txt("Locked · Coming soon", Ui.GREY), SIDE_W,
+        boolean bossesBuilt = hb.registry.in(Feature.Cat.BOSSES).stream().anyMatch(Feature::implemented);
+        if (bossesBuilt) out.add(side(viewer, icon("NETHER_STAR", "☠", selected.equals("BOSSES") ? a : Ui.GREY), "Bosses", hb.registry.in(Feature.Cat.BOSSES).size(), selected.equals("BOSSES"),
             (p, v) -> category(p, Feature.Cat.BOSSES, null)));
+        else out.add(button(viewer, txt("☠ Bosses ", Ui.SOON).append(txt("[locked]", Ui.SOON)), txt("Locked · Coming soon", Ui.GREY), SIDE_W, (p, v) -> category(p, Feature.Cat.BOSSES, null)));
         return out;
     }
-    private ActionButton side(UUID viewer, String icon, String label, Integer count, boolean selected, Click c) {
+    private ActionButton side(UUID viewer, Component icon, String label, Integer count, boolean selected, Click c) {
         TextColor a = accent();
-        Component l = txt(selected ? "▍" : " ", a).append(txt(icon + " ", selected ? a : Ui.GREY)).append(txt(label, selected ? a : Ui.WHITE));
-        if (count != null) l = l.append(txt("  " + count, Ui.DIM));
+        Component l = txt(selected ? "▍" : " ", a).append(icon).append(txt(" " + label, selected ? a : Ui.WHITE));
+        if (count != null) l = l.append(txt("  " + count, selected ? a : Ui.DIM));
         return button(viewer, l, null, SIDE_W, c);
     }
 
+    /**
+     * Two columns (sidebar | rows). afterAction NONE keeps the current page on screen while the server builds the
+     * next one, so players never see Minecraft's "Waiting for response" screen.
+     */
     private Dialog dialog(Component title, List<DialogBody> body, List<DialogInput> inputs, List<ActionButton> left, List<ActionButton> right) {
         List<ActionButton> grid = new ArrayList<>();
         int rows = Math.max(left.size(), right.size());
@@ -115,7 +141,7 @@ public final class Panel {
         ActionButton close = ActionButton.create(txt("✕", Ui.GREY), txt("Close", Ui.GREY), 40, null);
         return Dialog.create(b -> b.empty()
             .base(DialogBase.builder(title).canCloseWithEscape(true).pause(false)
-                .afterAction(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE).body(body).inputs(inputs).build())
+                .afterAction(DialogBase.DialogAfterAction.NONE).body(body).inputs(inputs).build())
             .type(DialogType.multiAction(grid).columns(2).exitAction(close).build()));
     }
 
@@ -145,23 +171,24 @@ public final class Panel {
     public Dialog homeDialog(UUID viewer, Component toast) {
         TextColor a = accent();
         List<ActionButton> right = new ArrayList<>();
-        right.add(row(viewer, "⌕", "Search features", "type above, then click", a, (p, v) -> {
+        right.add(row(viewer, icon("SPYGLASS", "⌕", a), "Search features", Ui.WHITE, "type above, then click", (p, v) -> {
             String q = v.getText("search");
             if (q == null || q.isBlank()) { home(p, txt("Type something in the search box first.", Ui.WARN)); return; }
             search(p, q);
         }));
-        right.add(row(viewer, "⌂", "Homebase " + HomebasePlugin.VERSION, "Everything your server needs, all in one homebase.", a, (p, v) -> about(p)));
-        right.add(row(viewer, "✎", "Menu Look", "menu colours, SMP items' pictures, menu position", a, (p, v) -> menuLook(p, null)));
-        right.add(row(viewer, "☆", "Add favorites", "star features or settings", a, (p, v) -> favorites(p)));
+        right.add(row(viewer, icon("OAK_DOOR", "⌂", a), "Homebase " + HomebasePlugin.VERSION, Ui.WHITE, "Everything your server needs, all in one homebase.", (p, v) -> about(p)));
+        right.add(row(viewer, icon("PAINTING", "✎", a), "Menu Look", Ui.WHITE, "menu colours, SMP items' pictures, menu position", (p, v) -> menuLook(p, null)));
+        right.add(row(viewer, icon("NETHER_STAR", "☆", a), "Add favorites", Ui.WHITE, "star features or settings", (p, v) -> favorites(p)));
         List<String> favs = viewer == null ? List.of() : favs(viewer);
-        if (favs.isEmpty()) right.add(ActionButton.create(txt("      No favorites yet", Ui.DIM), null, ROW_W, null));
+        if (favs.isEmpty()) right.add(note("      No favorites yet"));
         for (String id : favs) {
             Feature f = hb.registry.get(id);
-            if (f != null) right.add(row(viewer, "★", f.name, status(f), Ui.WARN, (p, v) -> feature(p, f, null)));
+            if (f != null) right.add(row(viewer, icon(f.icon, "★", Ui.WARN), f.name, Ui.WHITE, status(f), (p, v) -> feature(p, f, null)));
         }
-        right.add(row(viewer, "◎", "Look up", "a player's trust list, cooldowns, SMP-mode state", a, (p, v) -> lookup(p, null)));
-        right.add(row(viewer, "?", "Help", "/homebase · this panel", a, (p, v) -> help(p)));
-        right.add(row(viewer, "⟳", "Reload", "re-read config.yml after a hand edit", a, (p, v) -> { hb.reloadAll(); home(p, txt("Reloaded config.yml.", Ui.ON)); }));
+        right.add(row(viewer, icon("BUNDLE", "▣", a), "Kits", Ui.WHITE, hb.kits.count() + " kits · preview, give, save your own", (p, v) -> kits(p, null, 0)));
+        right.add(row(viewer, icon("RECOVERY_COMPASS", "◎", a), "Look up", Ui.WHITE, "a player's trust list, cooldowns, SMP-mode state", (p, v) -> lookup(p, null)));
+        right.add(row(viewer, icon("BOOK", "?", a), "Help", Ui.WHITE, "/homebase · this panel", (p, v) -> help(p)));
+        right.add(row(viewer, icon("CLOCK", "⟳", a), "Reload", Ui.WHITE, "re-read config.yml after a hand edit", (p, v) -> { hb.reloadAll(); home(p, txt("Reloaded config.yml.", Ui.ON)); }));
         List<DialogInput> inputs = List.of(DialogInput.text("search", txt("⌕ Search features", Ui.GREY)).width(ROW_W + SIDE_W).maxLength(64).build());
         return dialog(txt("Home", Ui.WHITE).decorate(TextDecoration.BOLD), header(subtitle(), toast), inputs, sidebar(viewer, "home"), right);
     }
@@ -181,15 +208,23 @@ public final class Panel {
         long built = list.stream().filter(Feature::implemented).count();
         List<ActionButton> right = new ArrayList<>();
         if (c == Feature.Cat.PLUGINS)
-            right.add(row(viewer, "⚖", "Stacking rules", "how SMP modes combine", accent(), (p, v) -> feature(p, FeatureRegistry.STACKING, null)));
-        for (Feature f : list) {
-            Component label = txt(glyph(f) + "  ", glyphColour(f)).append(txt(f.name, f.implemented() ? (c == Feature.Cat.PLUGINS ? colour(f) : Ui.WHITE) : Ui.SOON));
-            label = label.append(txt("  " + (f.implemented() ? f.description : "Coming soon"), Ui.DIM)).append(txt("  ›", Ui.GREY));
-            right.add(button(viewer, label, txt(f.description + (f.implemented() ? "" : " · Coming soon"), Ui.GREY), ROW_W, (p, v) -> feature(p, f, null)));
-        }
-        String sub = c == Feature.Cat.BOSSES ? "Bosses are locked · Coming soon in a later version"
+            right.add(row(viewer, icon("COMPARATOR", "⚖", accent()), "Stacking rules", Ui.WHITE, "how SMP modes combine", (p, v) -> feature(p, FeatureRegistry.STACKING, null)));
+        if (c == Feature.Cat.KITS)
+            right.add(row(viewer, icon("BUNDLE", "▣", accent()), "Open the kit library", Ui.WHITE, hb.kits.count() + " kits", (p, v) -> kits(p, null, 0)));
+        for (Feature f : list) right.add(featureRow(viewer, f, f.implemented() ? f.description : "Coming soon"));
+        String sub = list.size() == built ? on + " of " + list.size() + " on"
+            : c == Feature.Cat.BOSSES && built == 0 ? "Bosses are locked · Coming soon in a later version"
             : on + " of " + list.size() + " on · " + built + " built · " + (list.size() - built) + " coming soon";
-        return dialog(txt(c.icon + " " + c.label, c == Feature.Cat.BOSSES ? Ui.SOON : Ui.WHITE).decorate(TextDecoration.BOLD), header(sub, toast), List.of(), sidebar(viewer, c.name()), right);
+        return dialog(icon(c.material, c.icon, accent()).append(txt(" " + c.label, Ui.WHITE).decorate(TextDecoration.BOLD)), header(sub, toast), List.of(), sidebar(viewer, c.name()), right);
+    }
+
+    /** A feature row: its item picture, name (dimmed when not built), a coloured on/off dot and its description. */
+    private ActionButton featureRow(UUID viewer, Feature f, String desc) {
+        Component icon = icon(f.icon, glyph(f), glyphColour(f));
+        Component label = icon.append(txt("  ", Ui.WHITE)).append(txt(f.name, f.implemented() ? (f.cat == Feature.Cat.PLUGINS ? colour(f) : Ui.WHITE) : Ui.SOON))
+            .append(txt(" " + glyph(f), glyphColour(f)));
+        label = label.append(txt("   " + cut(desc, Math.max(8, 44 - f.name.length())), Ui.DIM)).append(txt("   >", Ui.GREY));
+        return button(viewer, label, txt(f.description + (f.implemented() ? "" : " · Coming soon"), Ui.GREY), ROW_W, (p, v) -> feature(p, f, null));
     }
 
     public void feature(Player p, Feature f, Component toast) { p.showDialog(featureDialog(p.getUniqueId(), f, toast)); }
@@ -272,13 +307,12 @@ public final class Panel {
         UUID viewer = p.getUniqueId();
         List<ActionButton> right = new ArrayList<>();
         List<Feature> found = hb.registry.search(q);
-        for (Feature f : found)
-            right.add(button(viewer, txt(glyph(f) + "  ", glyphColour(f)).append(txt(f.name, Ui.WHITE)).append(txt("  " + f.cat.label + " · " + status(f), Ui.DIM)).append(txt("  ›", Ui.GREY)),
-                txt(f.description, Ui.GREY), ROW_W, (pl, v) -> feature(pl, f, null)));
-        if (right.isEmpty()) right.add(ActionButton.create(txt("      Nothing matches \"" + q + "\"", Ui.DIM), null, ROW_W, null));
+        for (Feature f : found) right.add(featureRow(viewer, f, f.cat.label + " · " + status(f)));
+        for (String k : hb.kits.search(q)) right.add(row(viewer, icon("BUNDLE", "▣", accent()), k, Ui.WHITE, "Kit · " + hb.kits.summary(k), (pl, v) -> kit(pl, k, null)));
+        if (right.isEmpty()) right.add(note("      Nothing matches \"" + q + "\""));
         right.add(row(viewer, "‹", "Back", "Home", Ui.GREY, (pl, v) -> home(pl, null)));
         List<DialogInput> inputs = List.of(DialogInput.text("search", txt("⌕ Search features", Ui.GREY)).width(ROW_W + SIDE_W).maxLength(64).initial(q).build());
-        right.add(0, row(viewer, "⌕", "Search again", "edit the box above", accent(), (pl, v) -> { String n = v.getText("search"); if (n == null || n.isBlank()) home(pl, null); else search(pl, n); }));
+        right.add(0, row(viewer, icon("SPYGLASS", "⌕", accent()), "Search again", Ui.WHITE, "edit the box above", (pl, v) -> { String n = v.getText("search"); if (n == null || n.isBlank()) home(pl, null); else search(pl, n); }));
         p.showDialog(dialog(txt("Search", Ui.WHITE).decorate(TextDecoration.BOLD), header(found.size() + " result(s) for \"" + q + "\"", null), inputs, sidebar(viewer, "home"), right));
     }
 
@@ -292,7 +326,7 @@ public final class Panel {
         }
         body.add(DialogBody.plainMessage(txt("SMP modes on: " + (hb.resolver.ids().isEmpty() ? "none" : String.join(", ", hb.resolver.ids())), Ui.GREY), 420));
         body.add(DialogBody.plainMessage(txt("Bots: " + hb.bots.count() + " · edits running: " + hb.edits.active() + " · MSPT " + String.format(Locale.ROOT, "%.1f", Bukkit.getAverageTickTime()), Ui.GREY), 420));
-        body.add(DialogBody.plainMessage(txt("Storage: plugins/Homebase (config.yml, data.yml, logs, backups). No licence checks, no network calls, no slot limits.", Ui.DIM), 420));
+        body.add(DialogBody.plainMessage(txt("Storage: plugins/Homebase (config.yml, data.yml, logs, backups). No licence checks, no slot limits, no network calls unless you turn on Discord bridge or /skin lookups.", Ui.DIM), 420));
         p.showDialog(dialog(txt("Homebase " + HomebasePlugin.VERSION, accent()).decorate(TextDecoration.BOLD), body, List.of(), sidebar(viewer, "home"),
             List.of(row(viewer, "‹", "Back", "Home", Ui.GREY, (pl, v) -> home(pl, null)))));
     }
@@ -304,9 +338,10 @@ public final class Panel {
         Ui.ACCENTS.forEach((name, col) -> opts.add(SingleOptionDialogInput.OptionEntry.create(name, txt(name, col), name.equals(cur))));
         List<DialogInput> inputs = List.of(
             DialogInput.singleOption("accent", txt("Menu colour", Ui.WHITE), opts).width(ROW_W).build(),
-            DialogInput.bool("mode_colours", txt("SMP pages use each mode's colour", Ui.WHITE)).initial(hb.getConfig().getBoolean("menu.mode_colours", true)).build());
+            DialogInput.bool("mode_colours", txt("SMP pages use each mode's colour", Ui.WHITE)).initial(hb.getConfig().getBoolean("menu.mode_colours", true)).build(),
+            DialogInput.bool("pictures", txt("Item pictures next to every row", Ui.WHITE)).initial(pictures()).build());
         List<DialogBody> body = header("Menu colours, SMP items' pictures, menu position", toast);
-        body.add(DialogBody.plainMessage(txt("SMP items' pictures: Coming soon (needs a resource pack).", Ui.SOON), 420));
+        body.add(DialogBody.plainMessage(txt("SMP items' pictures: Items › SMP item pictures (" + (hb.modules.running("item_pictures") ? "on" : "off") + ").", Ui.GREY), 420));
         body.add(DialogBody.plainMessage(txt("Menu position: Coming soon. Minecraft always centres dialogs.", Ui.SOON), 420));
         List<ActionButton> right = List.of(
             row(viewer, "✔", "Save", "apply menu colour", Ui.ON, (pl, v) -> {
@@ -314,6 +349,8 @@ public final class Panel {
                 if (a != null && Ui.ACCENTS.containsKey(a)) hb.getConfig().set("menu.accent", a);
                 Boolean mc = v.getBoolean("mode_colours");
                 if (mc != null) hb.getConfig().set("menu.mode_colours", mc);
+                Boolean pics = v.getBoolean("pictures");
+                if (pics != null) hb.getConfig().set("menu.pictures", pics);
                 hb.settings.save();
                 menuLook(pl, txt("Saved.", Ui.ON));
             }),
@@ -328,7 +365,7 @@ public final class Panel {
             Feature f = hb.registry.get(id);
             if (f != null) right.add(row(viewer, "★", f.name, "click to remove", Ui.WARN, (pl, v) -> { toggleFav(pl.getUniqueId(), f.id); favorites(pl); }));
         }
-        for (Feature.Cat c : Feature.Cat.values()) if (c != Feature.Cat.BOSSES)
+        for (Feature.Cat c : Feature.Cat.values())
             right.add(row(viewer, c.icon, "Browse " + c.label, "open a feature, then press ☆ Favourite", accent(), (pl, v) -> category(pl, c, null)));
         right.add(row(viewer, "‹", "Back", "Home", Ui.GREY, (pl, v) -> home(pl, null)));
         p.showDialog(dialog(txt("Favorites", Ui.WHITE).decorate(TextDecoration.BOLD), header("Starred features show up on Home", null), List.of(), sidebar(viewer, "home"), right));
@@ -421,5 +458,78 @@ public final class Panel {
             row(viewer, "‹", "Back", "Gamerules", Ui.GREY, (pl, v) -> feature(pl, f, null)));
         return dialog(txt("World › ", Ui.GREY).append(txt("Gamerules", accent()).decorate(TextDecoration.BOLD)),
             header(rules.size() + " gamerules · world " + w.getName(), toast), inputs, sidebar(viewer, Feature.Cat.WORLD.name()), right);
+    }
+
+    // ---------- kits area ----------
+    private static final int KITS_PER_PAGE = 14;
+
+    /** Kit library: group filters on top, then one row per kit with its picture, group and item count. */
+    public void kits(Player p, String group, int page) { p.showDialog(kitsDialog(p.getUniqueId(), group, page, null)); }
+
+    public Dialog kitsDialog(UUID viewer, String group, int page, Component toast) {
+        TextColor a = accent();
+        List<String> list = hb.kits.inGroup(group);
+        int pages = Math.max(1, (list.size() + KITS_PER_PAGE - 1) / KITS_PER_PAGE);
+        int pg = Math.max(0, Math.min(page, pages - 1));
+        List<ActionButton> right = new ArrayList<>();
+        right.add(row(viewer, icon("WRITABLE_BOOK", "✚", Ui.ON), "Save my inventory as a kit", Ui.WHITE, "type a name in the box above first", (pl, v) -> {
+            String name = KitLibrary.clean(v.getText("kit_name"));
+            hb.kits.save(name, pl);
+            kit(pl, name, txt("Saved kit " + name + " from your inventory and ender chest.", Ui.ON));
+        }));
+        for (Feature f : hb.registry.in(Feature.Cat.KITS)) right.add(featureRow(viewer, f, f.description));
+        StringBuilder filters = new StringBuilder();
+        for (String g : hb.kits.groups()) {
+            if (filters.length() > 0) filters.append(" · ");
+            filters.append(g).append(' ').append(hb.kits.inGroup(g).size());
+        }
+        right.add(row(viewer, icon("HOPPER", "⚲", a), group == null ? "Showing: all kits" : "Showing: " + group, Ui.WHITE, "click to cycle · " + filters, (pl, v) -> {
+            List<String> gs = hb.kits.groups();
+            int at = group == null ? -1 : gs.indexOf(group);
+            kits(pl, at + 1 >= gs.size() ? null : gs.get(at + 1), 0);
+        }));
+        for (String k : list.subList(pg * KITS_PER_PAGE, Math.min(list.size(), (pg + 1) * KITS_PER_PAGE))) {
+            KitLibrary.Kit kit = hb.kits.load(k);
+            String mat = kit == null ? "BARRIER" : kit.firstPicture().getType().name();
+            right.add(row(viewer, icon(mat, "▣", a), k, hb.kits.isCustom(k) ? Ui.ON : Ui.WHITE, hb.kits.summary(k), (pl, v) -> kit(pl, k, null)));
+        }
+        if (list.isEmpty()) right.add(note("      No kits yet: save your inventory above"));
+        if (pages > 1) {
+            if (pg > 0) right.add(row(viewer, "‹", "Previous page", (pg) + " of " + pages, Ui.GREY, (pl, v) -> kits(pl, group, pg - 1)));
+            if (pg < pages - 1) right.add(row(viewer, "›", "Next page", (pg + 2) + " of " + pages, Ui.GREY, (pl, v) -> kits(pl, group, pg + 1)));
+        }
+        List<DialogInput> inputs = List.of(DialogInput.text("kit_name", txt("New kit name", Ui.GREY)).width(ROW_W + SIDE_W).maxLength(32).build());
+        boolean claims = hb.modules.running("kits");
+        String sub = hb.kits.count() + " kits · " + hb.kits.custom().size() + " saved in game · " + (hb.kits.bundledOn() ? hb.kits.bundledCount() + " from KIts.zip" : "KIts.zip kits hidden")
+            + " · page " + (pg + 1) + "/" + pages + (claims ? " · players: /kits" : " · player claims off (Kits › Kits)");
+        return dialog(icon("BUNDLE", "▣", a).append(txt(" Kits", Ui.WHITE).decorate(TextDecoration.BOLD)), header(sub, toast), inputs, sidebar(viewer, Feature.Cat.KITS.name()), right);
+    }
+
+    public void kit(Player p, String name, Component toast) { p.showDialog(kitDialog(p.getUniqueId(), name, toast)); }
+
+    public Dialog kitDialog(UUID viewer, String name, Component toast) {
+        TextColor a = accent();
+        KitLibrary.Kit k = hb.kits.load(name);
+        if (k == null) return kitsDialog(viewer, null, 0, txt("No kit called " + name, Ui.BAD));
+        List<DialogBody> body = new ArrayList<>();
+        if (toast != null) body.add(DialogBody.plainMessage(toast, 420));
+        body.add(DialogBody.plainMessage(txt(hb.kits.summary(name) + (k.failed() > 0 ? " · " + k.failed() + " item(s) this server can't read were left out" : ""), Ui.GREY), 420));
+        body.addAll(KitPreview.body(k, pictures()));
+        List<ActionButton> right = new ArrayList<>();
+        right.add(row(viewer, icon("CHEST_MINECART", "⇩", Ui.ON), "Give to me (add)", Ui.WHITE, "adds the items, keeps what you carry", (pl, v) -> {
+            int[] r = hb.kits.apply(pl, k, false, false); kit(pl, name, txt("Gave " + r[0] + " stacks" + (r[1] > 0 ? ", skipped " + r[1] + " banned" : "") + ".", Ui.ON)); }));
+        right.add(row(viewer, icon("NETHERITE_CHESTPLATE", "⇩", Ui.WARN), "Wear it (replace)", Ui.WHITE, "clears your inventory and loads the exact layout", (pl, v) -> {
+            int[] r = hb.kits.apply(pl, k, true, true); kit(pl, name, txt("Loaded " + r[0] + " stacks in their slots" + (r[1] > 0 ? ", skipped " + r[1] + " banned" : "") + ".", Ui.ON)); }));
+        right.add(row(viewer, icon("ENDER_EYE", "➤", a), "Give to everyone online", Ui.WHITE, "adds the kit to every player", (pl, v) -> {
+            int n = 0; for (Player o : Bukkit.getOnlinePlayers()) { hb.kits.apply(o, k, false, false); n++; } kit(pl, name, txt("Gave " + name + " to " + n + " player(s).", Ui.ON)); }));
+        if (hb.modules.running("bots")) right.add(row(viewer, icon("ARMOR_STAND", "☺", a), "Spawn a bot wearing it", Ui.WHITE, "hard stacked bot in front of you", (pl, v) -> {
+            Location at = pl.getLocation().add(pl.getLocation().getDirection().setY(0).normalize().multiply(3));
+            Bot b = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.HARD, null, null, name);
+            hb.kits.wear(b.body.getEquipment(), k); kit(pl, name, txt("Bot spawned in " + name + ".", Ui.ON)); }));
+        right.add(row(viewer, icon("WRITABLE_BOOK", "✎", a), hb.kits.isCustom(name) ? "Overwrite from my inventory" : "Save my inventory as " + name, Ui.WHITE,
+            hb.kits.isCustom(name) ? "replaces this saved kit" : "a saved kit with this name replaces the bundled one", (pl, v) -> { hb.kits.save(name, pl); kit(pl, name, txt("Saved.", Ui.ON)); }));
+        if (hb.kits.isCustom(name)) right.add(row(viewer, icon("BARRIER", "✕", Ui.BAD), "Delete this saved kit", Ui.WHITE, "can't be undone", (pl, v) -> { hb.kits.delete(name); kits(pl, null, 0); }));
+        right.add(row(viewer, "‹", "Back", "Kits", Ui.GREY, (pl, v) -> kits(pl, hb.kits.isCustom(name) ? "saved" : null, 0)));
+        return dialog(txt("Kits › ", Ui.GREY).append(txt(name, a).decorate(TextDecoration.BOLD)), body, List.of(), sidebar(viewer, Feature.Cat.KITS.name()), right);
     }
 }

@@ -22,6 +22,8 @@ public final class Bot {
     public LivingEntity target;
     public Location walkTo;
     public boolean follow, stay;
+    /** Guards (Null from a Totem of Null) only fight whoever hurts their owner or whoever the owner hits. */
+    public boolean guard;
     public int age, attackCd, abilityCd, strafeDir = 1, strafeTimer, blockTicks, shieldOff, totems, gappleCd, drawTicks, lunge, critWait, critWindow;
     public boolean smashing, lungeHit;
     public long expiresAt;

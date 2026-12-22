@@ -1,6 +1,8 @@
 package dev.arena.homebase;
 
 import dev.arena.homebase.bots.BotService;
+import dev.arena.homebase.bots.VexBridge;
+import dev.arena.homebase.kits.KitLibrary;
 import dev.arena.homebase.core.*;
 import dev.arena.homebase.edit.EditQueue;
 import dev.arena.homebase.gui.Panel;
@@ -21,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.1.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -33,6 +35,8 @@ public final class HomebasePlugin extends JavaPlugin {
     public Resolver resolver;
     public EditQueue edits;
     public BotService bots;
+    public VexBridge vex;
+    public KitLibrary kits;
     public Panel panel;
     public PlayerPages pages;
     /** Admin "/homebase give <name>" items, registered by running modes. */
@@ -46,6 +50,7 @@ public final class HomebasePlugin extends JavaPlugin {
         settings.writeDefaults(List.of(FeatureRegistry.STACKING));
         getConfig().addDefault("menu.accent", "purple");
         getConfig().addDefault("menu.mode_colours", true);
+        getConfig().addDefault("menu.pictures", true);
         getConfig().addDefault("rules", List.of("Be respectful in chat.", "No cheats, x-ray or duping.", "No griefing or stealing from trusted bases.", "Staff decisions are final; appeal politely."));
         getConfig().options().copyDefaults(true);
         saveConfig();
@@ -56,6 +61,8 @@ public final class HomebasePlugin extends JavaPlugin {
         bans = new Bans(this);
         edits = new EditQueue(this);
         bots = new BotService(this);
+        vex = new VexBridge(this);
+        kits = new KitLibrary(this);
         panel = new Panel(this);
         pages = new PlayerPages(this);
         modules = new Modules(this);
@@ -69,13 +76,14 @@ public final class HomebasePlugin extends JavaPlugin {
             getLogger().severe("This server has no native dialog API. Homebase needs Paper 1.21.11 or newer.");
         }
         getLogger().info("Homebase " + VERSION + " enabled: " + enabledCount() + " of " + registry.size() + " features on ("
-            + implementedCount() + " implemented, " + (registry.size() - implementedCount()) + " coming soon). No licence checks, no network calls.");
+            + implementedCount() + " built). No licence checks; no network calls unless Discord bridge or /skin lookups are switched on.");
     }
 
     @Override
     public void onDisable() {
         if (modules != null) modules.stopAll();
         if (resolver != null) resolver.shutdown();
+        if (vex != null) vex.killAll();
         if (bots != null) bots.removeAll();
         if (edits != null) edits.cancelAll();
         if (store != null) store.saveSync();
@@ -248,8 +256,11 @@ public final class HomebasePlugin extends JavaPlugin {
             "/homebase give <item> [player] · SMP items (gems, strikes, hearts...)",
             "/homebase selftest [quick] · run the built-in checks on this server",
             "/kit rules · rules, active modes and banned items (everyone)",
-            "/kit save|give|list|delete · kits (admins)",
-            "/bot spawn|army|walk|follow|stay|list|remove|trader · bots",
+            "/kits · kit menu · /kit <name> · /kit preview <name>",
+            "/kit save|give|delete <name> · /kit list · kits (admins; also Kits in the panel)",
+            "/bot spawn|army|walk|follow|stay|list|remove|trader · bots (VexBot bots when VexBot is installed)",
+            "/duel <player> [kit] · /teams · /shop · /pv · /bounty · /report · /event · /afk · /sit · /trash (when those features are on)",
+            "/homebase recipe | undo <player> <time> | event | koth | reports | export | chunkloader | witherking | warden | nulltitan",
             "//wand //pos1 //pos2 //set //replace //copy //paste //undo //sphere //cyl //pyramid //brush //schem")) {
             s.sendMessage(Component.text(line, Ui.GREY));
         }

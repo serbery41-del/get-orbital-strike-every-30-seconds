@@ -58,6 +58,11 @@ public final class Commands implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private List<String> claimable(Player p) {
+        var k = hb.modules == null ? null : hb.modules.get("kits", dev.arena.homebase.kits.KitMods.Kits.class);
+        return k == null ? List.of() : k.claimable(p);
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         String name = command.getName().toLowerCase(Locale.ROOT);
@@ -71,8 +76,37 @@ public final class Commands implements CommandExecutor, TabCompleter {
         } else if (name.equals("bot") && args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
             options.addAll(List.of("stacked", "archer", "mace", "spear", "slayer", "null"));
         } else if (name.equals("kit") && args.length == 1) {
-            options.add("rules");
-            if (sender.hasPermission("homebase.admin")) options.addAll(List.of("save", "give", "list", "delete"));
+            options.addAll(List.of("rules", "list", "preview"));
+            if (sender.hasPermission("homebase.admin")) options.addAll(List.of("save", "give", "delete"));
+            if (sender instanceof Player p) options.addAll(claimable(p));
+        } else if ((name.equals("kit") && args.length == 2 && List.of("preview", "give", "delete", "save").contains(args[0].toLowerCase(Locale.ROOT))) || (name.equals("kits") && args.length == 1)) {
+            if (sender.hasPermission("homebase.admin")) options.addAll(hb.kits.names());
+            else if (sender instanceof Player p) options.addAll(claimable(p));
+        } else if (name.equals("bot") && args.length == 3 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
+            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("mixed", "stacked", "archer", "mace", "spear") : List.of("easy", "normal", "hard"));
+        } else if (name.equals("duel") && args.length == 1) {
+            options.addAll(List.of("accept", "deny"));
+            for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());
+        } else if (name.equals("duel") && args.length == 2 && hb.kits != null) {
+            options.add("own"); options.addAll(hb.kits.names());
+        } else if (name.equals("teams") && args.length == 1) {
+            options.addAll(List.of("create", "invite", "join", "leave", "chat", "sethome", "home", "list"));
+        } else if (name.equals("shop") && args.length == 1) {
+            options.addAll(List.of("sell", "remove", "info"));
+        } else if (name.equals("event") && args.length == 1) {
+            options.addAll(List.of("join", "leave"));
+        } else if (name.equals("homebase") && args.length == 2 && sender.hasPermission("homebase.admin")) {
+            switch (args[0].toLowerCase(Locale.ROOT)) {
+                case "recipe" -> options.addAll(List.of("new", "edit", "delete", "list"));
+                case "vexbot" -> options.add("run");
+                case "event", "koth" -> options.addAll(List.of("set", "start", "stop"));
+                case "reports" -> options.add("clear");
+                case "chunkloader" -> options.addAll(List.of("add", "remove", "list"));
+                case "witherking", "warden", "nulltitan" -> options.addAll(List.of("spawn", "kill"));
+                case "unstable" -> options.addAll(List.of("trader", "worlds"));
+                case "toggle", "set" -> { for (dev.arena.homebase.core.Feature f : hb.registry.all()) options.add(f.id); }
+                default -> { for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName()); }
+            }
         } else {
             for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());
         }

@@ -6,6 +6,8 @@ import dev.arena.homebase.bots.BotMods;
 import dev.arena.homebase.core.*;
 import dev.arena.homebase.edit.*;
 import dev.arena.homebase.modes.*;
+import dev.arena.homebase.kits.KitMods;
+import dev.arena.homebase.modules.CombatItemExtras;
 import java.io.*;
 import java.util.*;
 import java.util.zip.GZIPOutputStream;
@@ -16,20 +18,80 @@ class CoreTest {
 
     @Test void registryMatchesTheReferencePanel() {
         FeatureRegistry r = new FeatureRegistry();
-        assertEquals(32, r.in(Feature.Cat.COMBAT).size());
+        assertEquals(34, r.in(Feature.Cat.COMBAT).size());
         assertEquals(17, r.in(Feature.Cat.ITEMS).size());
-        assertEquals(36, r.in(Feature.Cat.WORLD).size());
-        assertEquals(28, r.in(Feature.Cat.PLAYERS).size());
+        assertEquals(37, r.in(Feature.Cat.WORLD).size());
+        assertEquals(32, r.in(Feature.Cat.PLAYERS).size());
         assertEquals(36, r.in(Feature.Cat.STAFF).size());
         assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
-        int modules = 0;
-        for (Feature.Cat c : Feature.Cat.values()) if (c != Feature.Cat.BOSSES) modules += r.in(c).size();
-        assertEquals(158, modules);
-        assertEquals(161, r.size(), "158 modules + 3 locked bosses");
-        for (Feature f : r.in(Feature.Cat.BOSSES)) { assertTrue(f.locked()); assertFalse(f.implemented()); }
-        for (Feature f : r.in(Feature.Cat.PLUGINS)) { assertTrue(f.implemented(), f.id); assertNotNull(f.setting("bans"), f.id); }
-        long implemented = r.all().stream().filter(Feature::implemented).count();
-        assertTrue(implemented >= 110, "implemented=" + implemented);
+        assertEquals(3, r.in(Feature.Cat.KITS).size());
+        assertEquals(3, r.in(Feature.Cat.BOSSES).size());
+        assertEquals(171, r.size(), "161 from 1.0 + 10 new in 1.1");
+        for (Feature f : r.all()) assertTrue(f.implemented(), f.id + " should be built in 1.1");
+        for (Feature f : r.in(Feature.Cat.BOSSES)) assertFalse(f.locked(), f.id);
+        for (Feature f : r.in(Feature.Cat.PLUGINS)) assertNotNull(f.setting("bans"), f.id);
+        for (String id : List.of("kits", "respawn_kit", "bot_kits", "vexbot", "duels", "mob_heads", "trash", "portable_crafting", "death_coords", "bounties"))
+            assertNotNull(r.get(id), id);
+        Feature unstable = r.get("unstable");
+        assertNull(unstable.setting("horn_cd"), "the Null Horn is gone: Null only comes from the Totem of Null");
+        assertNotNull(unstable.setting("stab_tnt"));
+        assertFalse(unstable.description.toLowerCase(Locale.ROOT).contains("horn"));
+    }
+
+    @Test void orbitalNukeRings() {
+        List<Strike.Charge> c = Strike.nuke(300, 42);
+        assertEquals(300, c.size(), "uses the whole TNT cap");
+        assertEquals(0, c.get(0).ring());
+        assertEquals(10, Strike.rings(300));
+        Set<Integer> rings = new TreeSet<>();
+        for (Strike.Charge ch : c) {
+            if (ch.ring() == 0) continue;
+            rings.add(ch.ring());
+            double want = Strike.FIRST + Strike.GAP * (ch.ring() - 1), got = Math.hypot(ch.dx(), ch.dz());
+            assertTrue(Math.abs(got - want) <= 0.81, "ring " + ch.ring() + " radius " + got);
+        }
+        assertEquals(10, rings.size());
+        // outer rings hold more TNT than inner ones
+        long inner = c.stream().filter(x -> x.ring() == 1).count(), outer = c.stream().filter(x -> x.ring() == 10).count();
+        assertTrue(outer > inner * 4, inner + " vs " + outer);
+        assertEquals(c, Strike.nuke(300, 42), "same seed, same layout");
+        assertTrue(Strike.nuke(20, 1).size() <= 20);
+        assertTrue(Strike.nuke(0, 1).isEmpty());
+    }
+
+    @Test void orbitalStabColumn() {
+        List<Integer> ys = Strike.stab(64, -63, 96);
+        assertEquals(64, ys.get(0));
+        assertEquals(2, ys.get(0) - ys.get(1));
+        assertTrue(ys.size() <= 96);
+        assertEquals(64, Strike.stab(64, -63, 999).size());
+        assertTrue(ys.stream().allMatch(y -> y > -63));
+    }
+
+    @Test void recipeLines() {
+        Optional<Object[]> t = CombatItemExtras.Recipes.parseLine("TRIDENT=  P/ P /S  ;P=PRISMARINE_SHARD;S=STICK");
+        assertTrue(t.isPresent());
+        assertEquals("TRIDENT", t.get()[0]);
+        assertEquals(1, t.get()[1]);
+        @SuppressWarnings("unchecked") List<String> cells = (List<String>) t.get()[2];
+        assertEquals(List.of("AIR", "AIR", "PRISMARINE_SHARD", "AIR", "PRISMARINE_SHARD", "AIR", "STICK", "AIR", "AIR"), cells);
+        assertEquals(List.of("  c", " e ", "g  "), CombatItemExtras.Recipes.shape(cells));
+        Optional<Object[]> n = CombatItemExtras.Recipes.parseLine("ARROW:8=F/S;F=FLINT;S=STICK");
+        assertEquals(8, n.get()[1]);
+        @SuppressWarnings("unchecked") List<String> small = (List<String>) n.get()[2];
+        assertEquals(List.of("a", "d"), CombatItemExtras.Recipes.shape(small));
+        assertTrue(CombatItemExtras.Recipes.parseLine("no equals sign").isEmpty());
+        assertTrue(CombatItemExtras.Recipes.parseLine("STONE=XX;Y=DIRT").isEmpty(), "unknown key letter");
+        assertTrue(CombatItemExtras.Recipes.shape(new ArrayList<>(Collections.nCopies(9, "AIR"))).isEmpty());
+    }
+
+    @Test void kitPatterns() {
+        assertTrue(KitMods.matches("pvp_smp", "pvp_*"));
+        assertTrue(KitMods.matches("spoke", "clown*, spoke"));
+        assertFalse(KitMods.matches("spokenull", "spoke"));
+        assertFalse(KitMods.matches("anything", ""));
+        assertTrue(KitMods.matches("null_____", "*"));
+        assertFalse(KitMods.matches("a.b", "a?b"));
     }
 
     @Test void everySettingDefaultIsInRange() {

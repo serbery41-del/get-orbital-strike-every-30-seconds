@@ -5,12 +5,13 @@ import static dev.arena.homebase.core.Feature.Setting.*;
 
 import dev.arena.homebase.bots.BotMods;
 import dev.arena.homebase.edit.EditMods;
+import dev.arena.homebase.kits.KitMods;
 import dev.arena.homebase.modes.*;
 import dev.arena.homebase.modules.*;
 import java.util.*;
 import java.util.function.Supplier;
 
-/** Every panel entry. Coming soon entries have no factory and therefore no switch. */
+/** Every panel entry. Since 1.1 every entry is built; soon() stays for future placeholders (no factory, no switch). */
 public final class FeatureRegistry {
     private final Map<String, Feature> byId = new LinkedHashMap<>();
 
@@ -30,7 +31,7 @@ public final class FeatureRegistry {
             text("rotation_sets", "Seasons (modes joined by +, seasons by |)", "lifesteal+ranked|bliss+trim|unstable+level|infuse+strength")));
 
     public FeatureRegistry() {
-        combat(); items(); world(); players(); staff(); plugins(); bosses();
+        combat(); items(); world(); players(); staff(); plugins(); kits(); bosses();
     }
 
     private void on(Feature.Cat c, String id, String name, String desc, String icon, boolean defOn, Supplier<? extends Mod> f, Feature.Setting... s) {
@@ -88,9 +89,16 @@ public final class FeatureRegistry {
             text("announce_at", "Announce at", "3,5,10,20"));
         on(COMBAT, "newbie_protection", "New player protection", "New players can't fight or be hit for a while", "TURTLE_HELMET", true, CombatMods.NewbieProtection::new,
             num("minutes", "Protected playtime (minutes)", 30, 1, 600));
-        soon(COMBAT, "knockback", "Knockback tuning", "Custom knockback strength", "SLIME_BALL");
-        soon(COMBAT, "legacy_pvp", "1.8-style PvP", "Old attack speed and hit behaviour", "STONE_SWORD");
-        soon(COMBAT, "shield_tuning", "Shield tuning", "Shield delay and axe-disable length", "SHIELD");
+        on(COMBAT, "knockback", "Knockback tuning", "Scale how far hits knock players and mobs back", "SLIME_BALL", false, CombatItemExtras.Knockback::new,
+            bool("players_only", "Only change knockback on players", true), num("horizontal", "Sideways knockback (%)", 100, 0, 300), num("vertical", "Upward knockback (%)", 100, 0, 300));
+        on(COMBAT, "legacy_pvp", "1.8-style PvP", "No attack cooldown, so you can click as fast as you like", "STONE_SWORD", false, CombatItemExtras.LegacyPvp::new,
+            bool("no_sweep", "No sweeping-edge hits", true));
+        on(COMBAT, "shield_tuning", "Shield tuning", "How fast shields go up and how long axes disable them", "SHIELD", false, CombatItemExtras.ShieldTuning::new,
+            num("block_delay", "Ticks before a raised shield blocks", 5, 0, 40), num("axe_ticks", "Axe disables a shield for (ticks)", 100, 0, 400));
+        on(COMBAT, "vexbot", "VexBot bots", "Bots are run by the VexBot plugin when it's installed (real player bots)", "NETHERITE_SWORD", true, BotMods.VexBotBridge::new,
+            choice("hard_preset", "VexBot preset for hard bots", "hard", "medium", "hard", "expert", "professional", "perfect"), bool("stats_off", "Turn VexBot's anonymous stats off", true));
+        on(COMBAT, "duels", "Duels", "/duel a player with a kit; your inventory comes back after", "DIAMOND_SWORD", false, CombatItemExtras.Duels::new,
+            text("kit", "Default duel kit (blank = own gear)", "pvp_smp"));
     }
 
     private void items() {
@@ -113,12 +121,18 @@ public final class FeatureRegistry {
         on(ITEMS, "tipped_arrow_ban", "Tipped arrow ban", "Tipped arrows are banned", "TIPPED_ARROW", false, () -> new CombatMods.FixedBan("TIPPED_ARROW"));
         on(ITEMS, "shulker_limit", "Shulker limit", "Most shulker boxes a player can carry", "SHULKER_BOX", false, ItemMods.ShulkerLimit::new,
             num("max", "Max shulker boxes", 3, 0, 36));
-        soon(ITEMS, "recipe_editor", "Recipe editor", "Edit crafting recipes in-game", "CRAFTER");
-        soon(ITEMS, "custom_crafts", "Custom crafts", "Brand-new recipes", "CRAFTING_TABLE");
-        soon(ITEMS, "anvil_cost_cap", "Anvil cost cap", "Remove 'Too expensive!'", "ANVIL");
-        soon(ITEMS, "dupe_patches", "Dupe patches", "Extra duplication fixes", "STRUCTURE_VOID");
-        soon(ITEMS, "item_pictures", "SMP item pictures", "Custom textures for SMP items (needs a resource pack)", "PAINTING");
-        soon(ITEMS, "loot_tables", "Loot tables", "Edit chest loot", "CHEST_MINECART");
+        on(ITEMS, "recipe_editor", "Recipe editor", "Make crafting recipes in a chest GUI: /homebase recipe new <id>", "CRAFTER", false, CombatItemExtras.RecipeEditor::new);
+        on(ITEMS, "custom_crafts", "Custom crafts", "Brand-new recipes typed as RESULT=ABC/DEF/GHI;A=ITEM", "CRAFTING_TABLE", false, CombatItemExtras.CustomCrafts::new,
+            text("recipes", "Recipes (one per line or split by |)", "TRIDENT=  P/ P /S  ;P=PRISMARINE_SHARD;S=STICK|NAME_TAG=  S/ P /P  ;S=STRING;P=PAPER"));
+        on(ITEMS, "anvil_cost_cap", "Anvil cost cap", "Caps anvil costs so 'Too expensive!' never shows", "ANVIL", false, CombatItemExtras.AnvilCostCap::new,
+            num("cap", "Highest level cost", 39, 1, 100));
+        on(ITEMS, "dupe_patches", "Dupe patches", "Blocks storage-minecart and book-size duplication tricks", "STRUCTURE_VOID", true, CombatItemExtras.DupePatches::new,
+            bool("storage_carts", "Stop chest/hopper carts going through portals", true), num("max_book_chars", "Longest book (characters)", 12000, 500, 100000));
+        on(ITEMS, "item_pictures", "SMP item pictures", "Custom textures for SMP items from your resource pack", "PAINTING", false, CombatItemExtras.ItemPictures::new,
+            text("models", "Item models (tag=namespace:model, * = all)", "*=homebase:<tag>"), text("resource_pack", "Resource pack URL (blank = none)", ""),
+            text("pack_sha1", "Resource pack SHA-1", ""), bool("required", "Kick players who refuse the pack", false));
+        on(ITEMS, "loot_tables", "Loot tables", "Remove or add items in chest (and mob) loot", "CHEST_MINECART", false, CombatItemExtras.LootTables::new,
+            bool("mob_drops", "Also change mob drops", false), text("remove", "Never in loot", "ENCHANTED_GOLDEN_APPLE"), text("add", "Extra loot ITEM:amount:chance%", "DIAMOND:1:10,GOLDEN_APPLE:1:25"));
     }
 
     private void world() {
@@ -157,18 +171,30 @@ public final class FeatureRegistry {
         on(WORLD, "ground_item_cleanup", "Ground item cleanup", "Clears dropped items on a timer", "HOPPER", false, WorldMods.ItemCleanup::new,
             num("minutes", "Every (minutes)", 10, 1, 120), bool("warn", "Warn 30s before", true));
         on(WORLD, "broken_worlds", "Broken worlds", "Three Unstable-style broken worlds: Far Lands, Shattered, Null", "CRYING_OBSIDIAN", false, WorldMods.BrokenWorlds::new);
-        soon(WORLD, "villager_discount_cap", "Villager discount cap", "Limit zombie-cure discounts", "EMERALD");
-        soon(WORLD, "villager_mover", "Villager mover", "Pick up and move villagers", "LEAD");
-        soon(WORLD, "end_open_timer", "End opening timer", "Open the End at a set time", "CLOCK");
-        soon(WORLD, "spawn_region", "Spawn region", "Protected spawn area", "BEACON");
-        soon(WORLD, "mob_stacking", "Mob stacking", "Merge nearby mobs", "SPAWNER");
-        soon(WORLD, "hopper_limiter", "Hopper limiter", "Cap hoppers per chunk", "HOPPER");
-        soon(WORLD, "redstone_limiter", "Redstone limiter", "Throttle lag machines", "REDSTONE");
-        soon(WORLD, "spawner_pickup", "Spawner pickup", "Silk-touch spawners", "SPAWNER");
-        soon(WORLD, "chunk_loaders", "Chunk loaders", "Keep chosen chunks loaded", "LODESTONE");
-        soon(WORLD, "custom_ores", "Custom ores", "Ore rates", "DEEPSLATE_DIAMOND_ORE");
-        soon(WORLD, "fast_leaf_decay", "Fast leaf decay", "Leaves vanish quickly", "OAK_LEAVES");
-        soon(WORLD, "structure_toggles", "Structure toggles", "Turn structures on or off", "MOSSY_COBBLESTONE");
+        on(WORLD, "villager_discount_cap", "Villager discount cap", "Limits zombie-cure and hero discounts", "EMERALD", false, WorldExtras.VillagerDiscountCap::new,
+            num("max_percent", "Biggest discount (% of the price)", 50, 0, 100));
+        on(WORLD, "villager_mover", "Villager mover", "Sneak + right-click a villager to carry it as an item", "LEAD", false, WorldExtras.VillagerMover::new);
+        on(WORLD, "end_open_timer", "End opening timer", "The End stays closed until a set time", "CLOCK", false, WorldExtras.EndOpenTimer::new,
+            text("opens_at", "Opens at (yyyy-MM-dd HH:mm, server time)", "2027-01-01 18:00"));
+        on(WORLD, "spawn_region", "Spawn region", "No building, chest raiding, PvP or explosions near spawn", "BEACON", false, WorldExtras.SpawnRegion::new,
+            num("radius", "Radius (blocks)", 48, 4, 1000), bool("allow_use", "Let players open chests and doors there", false));
+        on(WORLD, "mob_stacking", "Mob stacking", "Naturally spawned mobs merge into one with a count", "SPAWNER", false, WorldExtras.MobStacking::new,
+            num("radius", "Merge radius (blocks)", 6, 1, 32), num("max", "Biggest stack", 25, 2, 500));
+        on(WORLD, "hopper_limiter", "Hopper limiter", "Most hoppers (and hopper carts) in one chunk", "HOPPER", false, WorldExtras.HopperLimiter::new,
+            num("per_chunk", "Hoppers per chunk", 64, 1, 1024));
+        on(WORLD, "redstone_limiter", "Redstone limiter", "Pauses redstone in chunks that update too fast", "REDSTONE", false, WorldExtras.RedstoneLimiter::new,
+            num("per_second", "Redstone updates per chunk per second", 2000, 50, 100000));
+        on(WORLD, "spawner_pickup", "Spawner pickup", "Mine spawners with Silk Touch and keep the mob", "SPAWNER", false, WorldExtras.SpawnerPickup::new,
+            bool("no_silk", "Any pickaxe works (no Silk Touch needed)", false));
+        on(WORLD, "chunk_loaders", "Chunk loaders", "Keep chosen chunks loaded: /homebase chunkloader add", "LODESTONE", false, WorldExtras.ChunkLoaders::new,
+            num("max", "Most loaded chunks", 16, 1, 256));
+        on(WORLD, "custom_ores", "Custom ores", "Extra ore veins in newly generated chunks", "DEEPSLATE_DIAMOND_ORE", false, WorldExtras.CustomOres::new,
+            text("ores", "ORE:veins per chunk:min Y:max Y", "DEEPSLATE_DIAMOND_ORE:1:-60:-20,IRON_ORE:2:0:64"));
+        on(WORLD, "fast_leaf_decay", "Fast leaf decay", "Leaves vanish within seconds after you cut a tree", "OAK_LEAVES", true, WorldExtras.FastLeafDecay::new);
+        on(WORLD, "structure_toggles", "Structure toggles", "Stop chosen structures generating in new chunks", "MOSSY_COBBLESTONE", false, WorldExtras.StructureToggles::new,
+            text("blocked", "Blocked structures (ids)", "ancient_city"));
+        on(WORLD, "mob_heads", "Mob heads", "Zombies, skeletons, creepers and more can drop their heads", "CREEPER_HEAD", false, WorldExtras.MobHeads::new,
+            num("percent", "Drop chance (%)", 5, 1, 100));
     }
 
     private void players() {
@@ -200,15 +226,31 @@ public final class FeatureRegistry {
             text("format", "Format (MiniMessage)", "<name> <dark_gray>»</dark_gray> <message>"));
         on(PLAYERS, "playtime", "Playtime", "/playtime", "CLOCK", true, PlayerMods.Playtime::new);
         on(PLAYERS, "coords_hud", "Coordinates HUD", "/coords shows your position above the hotbar", "COMPASS", false, PlayerMods.CoordsHud::new);
-        soon(PLAYERS, "overhead_nicks", "Overhead nicknames", "Nicknames above heads", "NAME_TAG");
-        soon(PLAYERS, "skin", "/skin", "Change your skin", "ARMOR_STAND");
-        soon(PLAYERS, "teams", "Teams", "Team chat and team homes", "BLUE_BANNER");
-        soon(PLAYERS, "afk", "AFK", "AFK detection", "LIGHT_GRAY_BED");
-        soon(PLAYERS, "sit", "Sit", "Sit on stairs and slabs", "OAK_STAIRS");
-        soon(PLAYERS, "scoreboard", "Sidebar scoreboard", "Custom sidebar", "ITEM_FRAME");
-        soon(PLAYERS, "welcome_book", "Welcome book", "Book given on first join", "WRITTEN_BOOK");
-        soon(PLAYERS, "player_shops", "Player shops", "Chest shops", "BARREL");
-        soon(PLAYERS, "private_vaults", "Private vaults", "Extra storage", "ENDER_CHEST");
+        on(PLAYERS, "overhead_nicks", "Overhead nicknames", "Nicknames from /nick float above heads", "NAME_TAG", false, PlayerExtras.OverheadNicks::new,
+            text("format", "Format (MiniMessage: <nick> <name>)", "<white><nick></white>"));
+        on(PLAYERS, "skin", "/skin", "Copy another player's skin with /skin <player>", "ARMOR_STAND", false, PlayerExtras.Skin::new,
+            bool("mojang_lookup", "Look up offline players' skins from Mojang", false));
+        on(PLAYERS, "teams", "Teams", "/teams: team chat, team home and no friendly fire", "BLUE_BANNER", false, PlayerExtras.Teams::new,
+            num("max_size", "Players per team", 6, 2, 50), bool("friendly_fire", "Teammates can hurt each other", false));
+        on(PLAYERS, "afk", "AFK", "Marks idle players AFK in tab; /afk", "LIGHT_GRAY_BED", true, PlayerExtras.Afk::new,
+            num("minutes", "AFK after (minutes)", 5, 1, 120), num("kick_minutes", "Kick after (minutes, 0 = never)", 0, 0, 600), bool("announce", "Announce in chat", false));
+        on(PLAYERS, "sit", "Sit", "Right-click stairs or slabs (or /sit) to sit", "OAK_STAIRS", true, PlayerExtras.Sit::new);
+        on(PLAYERS, "scoreboard", "Sidebar scoreboard", "A live sidebar with your own lines", "ITEM_FRAME", false, PlayerExtras.Sidebar::new,
+            text("title", "Title (MiniMessage)", "<gradient:#a855f7:#6366f1><bold>Homebase</bold></gradient>"),
+            text("lines", "Lines split by | (<player> <online> <tps> <ping> <kills> <deaths> <world>)", "<gray>Player <white><player>|<gray>Online <white><online>|<gray>Kills <white><kills>|<gray>Deaths <white><deaths>|<gray>TPS <white><tps>"));
+        on(PLAYERS, "welcome_book", "Welcome book", "A book with your server's info on first join", "WRITTEN_BOOK", false, PlayerExtras.WelcomeBook::new,
+            text("title", "Book title", "Welcome!"), text("author", "Author", "Staff"),
+            text("pages", "Pages split by | (MiniMessage)", "<bold>Welcome!</bold><newline><newline>Read /kit rules before you start.|Have fun and be nice."), bool("every_join", "Give it on every join", false));
+        on(PLAYERS, "player_shops", "Player shops", "Chest shops: /shop sell while looking at your chest", "BARREL", false, PlayerExtras.PlayerShops::new,
+            num("max_shops", "Shops per player", 5, 1, 100));
+        on(PLAYERS, "private_vaults", "Private vaults", "/pv opens extra storage pages", "ENDER_CHEST", false, PlayerExtras.PrivateVaults::new,
+            num("vaults", "Vaults per player", 2, 1, 20), num("rows", "Rows per vault", 3, 1, 6));
+        on(PLAYERS, "trash", "Trash", "/trash: a bin that deletes what you leave in it", "COMPOSTER", true, PlayerExtras.Trash::new);
+        on(PLAYERS, "portable_crafting", "Portable crafting", "/craft, /stonecutter, /smithing (and optional /anvil, /enderchest)", "CRAFTING_TABLE", false, PlayerExtras.PortableCrafting::new,
+            bool("anvil", "Allow /anvil", false), bool("enderchest", "Allow /enderchest", false));
+        on(PLAYERS, "death_coords", "Death coordinates", "Tells you where you died", "RECOVERY_COMPASS", true, PlayerExtras.DeathCoords::new);
+        on(PLAYERS, "bounties", "Bounties", "/bounty <player> <amount>: the killer collects", "SKELETON_SKULL", false, PlayerExtras.Bounties::new,
+            text("currency", "Currency item", "DIAMOND"), num("min", "Smallest bounty", 5, 1, 1000));
     }
 
     private void staff() {
@@ -245,17 +287,29 @@ public final class FeatureRegistry {
         on(STAFF, "lag_report", "Lag report", "/homebase lag: TPS, MSPT, entities, bots, edits", "CLOCK", true, StaffMods.LagReport::new);
         on(STAFF, "backups", "Backups", "/homebase backup zips Homebase data (and worlds if you want)", "CHEST_MINECART", true, StaffMods.Backups::new,
             num("keep", "Backups to keep", 5, 1, 100), bool("worlds", "Include worlds", false), num("hours", "Automatic every (hours, 0 = off)", 0, 0, 168));
-        soon(STAFF, "anticheat_fly", "Anti-cheat: fly", "Flight checks", "FEATHER");
-        soon(STAFF, "anticheat_reach", "Anti-cheat: reach", "Reach checks", "STICK");
-        soon(STAFF, "anticheat_speed", "Anti-cheat: speed", "Speed checks", "SUGAR");
-        soon(STAFF, "anticheat_autoclick", "Anti-cheat: autoclicker", "Click-rate checks", "STONE_BUTTON");
-        soon(STAFF, "events", "Events", "Run server events", "FIREWORK_ROCKET");
-        soon(STAFF, "koth", "King of the Hill", "KOTH event", "GOLDEN_HELMET");
-        soon(STAFF, "reports", "Reports", "/report players", "WRITABLE_BOOK");
-        soon(STAFF, "ip_bans", "IP bans", "Ban by connection", "IRON_DOOR");
-        soon(STAFF, "block_rollback", "Block rollback", "Undo grief from the log", "CLOCK");
-        soon(STAFF, "discord_bridge", "Discord bridge", "Chat relay", "NOTE_BLOCK");
-        soon(STAFF, "log_export", "Log export", "Export logs", "PAPER");
+        on(STAFF, "anticheat_fly", "Anti-cheat: fly", "Alerts staff when someone hovers or climbs in mid-air", "FEATHER", false, StaffExtras.AntiFly::new,
+            num("air_ticks", "Moves in the air before a flag", 14, 8, 60), num("alert_every", "Alert every N violations", 5, 1, 50), bool("setback", "Pull them back to the ground", false));
+        on(STAFF, "anticheat_reach", "Anti-cheat: reach", "Alerts staff about hits from too far away", "STICK", false, StaffExtras.AntiReach::new,
+            num("margin_tenths", "Extra reach allowed (tenths of a block)", 6, 0, 30), num("alert_every", "Alert every N violations", 3, 1, 50), bool("cancel", "Cancel the hit", false));
+        on(STAFF, "anticheat_speed", "Anti-cheat: speed", "Alerts staff about moving faster than possible", "SUGAR", false, StaffExtras.AntiSpeed::new,
+            num("max_blocks_per_second_tenths", "Top speed (tenths of a block per second)", 95, 50, 500), num("alert_every", "Alert every N violations", 5, 1, 50));
+        on(STAFF, "anticheat_autoclick", "Anti-cheat: autoclicker", "Alerts staff about too many clicks per second", "STONE_BUTTON", false, StaffExtras.AntiAutoclick::new,
+            num("max_cps", "Clicks per second allowed", 20, 8, 50), num("alert_every", "Alert every N violations", 10, 1, 100), bool("cancel", "Cancel hits above the limit", false));
+        on(STAFF, "events", "Events", "Open an event; players /event join to go there", "FIREWORK_ROCKET", false, StaffExtras.Events::new,
+            bool("return_on_stop", "Send players back when it ends", true));
+        on(STAFF, "koth", "King of the Hill", "Hold the hill alone to win: /homebase koth", "GOLDEN_HELMET", false, StaffExtras.Koth::new,
+            num("radius", "Hill radius (blocks)", 5, 2, 50), num("capture_seconds", "Seconds to capture", 120, 10, 1800), num("max_minutes", "Ends after (minutes)", 30, 1, 240),
+            text("reward", "Reward ITEM:amount", "DIAMOND:16,GOLDEN_APPLE:8"));
+        on(STAFF, "reports", "Reports", "/report players; staff see them right away", "WRITABLE_BOOK", true, StaffExtras.Reports::new,
+            num("cooldown", "Seconds between reports", 60, 0, 3600));
+        on(STAFF, "ip_bans", "IP bans", "/hipban bans a connection (stored as a salted hash)", "IRON_DOOR", false, StaffExtras.IpBans::new);
+        on(STAFF, "block_rollback", "Block rollback", "Undo a player's blocks from the Grief log: /homebase undo", "CLOCK", false, StaffExtras.BlockRollback::new,
+            num("ms_per_tick", "Time per tick (ms)", 5, 1, 30));
+        on(STAFF, "discord_bridge", "Discord bridge", "Sends chat, joins and deaths to a Discord webhook", "NOTE_BLOCK", false, StaffExtras.DiscordBridge::new,
+            text("webhook", "Webhook URL", ""), text("name", "Name in Discord", "Minecraft"), bool("chat", "Chat", true), bool("joins", "Joins and leaves", true),
+            bool("deaths", "Deaths", true), bool("start_stop", "Server start and stop", true));
+        on(STAFF, "log_export", "Log export", "Zip grief logs, punishments and reports: /homebase export", "PAPER", false, StaffExtras.LogExport::new,
+            num("days", "Days to include", 7, 1, 365));
     }
 
     private void plugins() {
@@ -266,9 +320,9 @@ public final class FeatureRegistry {
             num("start_energy", "Starting energy", 5, 1, 10), num("cooldown1", "Gem ability cooldown (s)", 60, 5, 600), num("cooldown2", "Ultimate gem cooldown (s)", 90, 5, 600),
             bool("starter", "Give a random gem on first join", true),
             text("bans", "Banned while this mode is on", ""));
-        on(PLUGINS, "unstable", "Unstable SMP", "Orbital strikes, Null and the Null Horn, armies and broken worlds", "CRYING_OBSIDIAN", false, UnstableMode::new,
+        on(PLUGINS, "unstable", "Unstable SMP", "Orbital strike rods, the Totem of Null, armies and broken worlds", "CRYING_OBSIDIAN", false, UnstableMode::new,
             num("nuke_cd", "Nuke cooldown (s)", 60, 5, 3600), num("stab_cd", "Stab cooldown (s)", 45, 5, 3600), num("dogs_cd", "Dogs cooldown (s)", 30, 5, 3600),
-            num("nuke_tnt", "Nuke TNT cap", 300, 10, 1000), num("dogs", "Dogs per strike", 50, 1, 100), num("horn_cd", "Null Horn cooldown (s)", 300, 10, 3600),
+            num("nuke_tnt", "Nuke TNT cap", 300, 10, 1000), num("dogs", "Dogs per strike", 50, 1, 100), num("stab_tnt", "Stab TNT cap", 96, 8, 192),
             text("bans", "Banned while this mode is on", ""));
         on(PLUGINS, "glitch", "Glitch SMP", "Random glitches hit the server", "STRUCTURE_VOID", false, GlitchMode::new,
             num("minutes", "Every (minutes)", 15, 1, 240), text("events", "Glitches", "levitate,shuffle,phase,nausea,timeskip"),
@@ -291,10 +345,24 @@ public final class FeatureRegistry {
             text("bans", "Banned while this mode is on", ""));
     }
 
+    private void kits() {
+        on(KITS, "kits", "Kits", "Players claim kits with /kits (161 kits from KIts.zip plus your own)", "BUNDLE", true, KitMods.Kits::new,
+            bool("bundled", "Show the KIts.zip kits", true), text("allowed", "Kits players may claim (* wildcards, blank = none)", "pvp_*"),
+            num("cooldown", "Seconds between claims of the same kit", 600, 0, 86400), bool("combat_block", "No claiming while in combat", true), bool("replace", "Clear the inventory first", false));
+        on(KITS, "respawn_kit", "Respawn kit", "Give a kit every time a player respawns", "TOTEM_OF_UNDYING", false, KitMods.RespawnKit::new,
+            text("kit", "Kit", "pvp_smp"), bool("replace", "Clear the inventory first", false), bool("first_join", "Also on first join", true));
+        on(KITS, "bot_kits", "Bot kits", "Bots wear kits from the library", "ARMOR_STAND", false, KitMods.BotKits::new,
+            text("stacked", "Stacked bot kit", "pvp_smp"), text("archer", "Archer bot kit", ""), text("mace", "Mace bot kit", "pvp_mace"), text("spear", "Spear bot kit", "pvp_spearmace"),
+            text("slayer", "Slayer bot kit", "pvp_sword"), text("null", "Null bot kit", "nullsolider"), text("army_kits", "Random kits for armies", "pvp_smp,pvp_sword,pvp_axe,pvp_uhc"));
+    }
+
     private void bosses() {
-        soon(BOSSES, "boss_wither_king", "Wither King", "Custom boss fight", "WITHER_SKELETON_SKULL");
-        soon(BOSSES, "boss_warden", "Warden Overlord", "Custom boss fight", "SCULK_SHRIEKER");
-        soon(BOSSES, "boss_null_titan", "Null Titan", "Custom boss fight", "CRYING_OBSIDIAN");
+        on(BOSSES, "boss_wither_king", "Wither King", "Giant wither skeleton with guards and skull volleys: /homebase witherking", "WITHER_SKELETON_SKULL", false, BossMods.WitherKing::new,
+            num("health", "Health", 400, 20, 2048), num("damage_percent", "Damage (%)", 100, 10, 500), num("max_alive", "Most alive at once", 1, 1, 10), num("xp", "XP dropped", 500, 0, 10000));
+        on(BOSSES, "boss_warden", "Warden Overlord", "Tougher Warden with darkness, shockwaves and pulls: /homebase warden", "SCULK_SHRIEKER", false, BossMods.WardenOverlord::new,
+            num("health", "Health", 800, 20, 2048), num("damage_percent", "Damage (%)", 100, 10, 500), num("max_alive", "Most alive at once", 1, 1, 10), num("xp", "XP dropped", 600, 0, 10000));
+        on(BOSSES, "boss_null_titan", "Null Titan", "Huge Null that blinks, pulls and summons shades: /homebase nulltitan", "CRYING_OBSIDIAN", false, BossMods.NullTitan::new,
+            num("health", "Health", 600, 20, 2048), num("damage_percent", "Damage (%)", 100, 10, 500), num("max_alive", "Most alive at once", 1, 1, 10), num("xp", "XP dropped", 800, 0, 10000));
     }
 
     public Collection<Feature> all() { return byId.values(); }

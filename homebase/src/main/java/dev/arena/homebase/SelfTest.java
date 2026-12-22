@@ -56,11 +56,15 @@ public final class SelfTest {
     }
 
     private void registry(Runnable done) {
-        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 32, Feature.Cat.ITEMS, 17, Feature.Cat.WORLD, 36, Feature.Cat.PLAYERS, 28, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9);
+        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 34, Feature.Cat.ITEMS, 17, Feature.Cat.WORLD, 37, Feature.Cat.PLAYERS, 32, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9,
+            Feature.Cat.KITS, 3, Feature.Cat.BOSSES, 3);
         int modules = 0;
         for (var e : want.entrySet()) modules += hb.registry.in(e.getKey()).size();
         boolean counts = want.entrySet().stream().allMatch(e -> hb.registry.in(e.getKey()).size() == e.getValue());
-        check("registry_counts", counts && modules == 158, "modules=" + modules + " total=" + hb.registry.size());
+        check("registry_counts", counts && modules == 171 && hb.registry.size() == 171, "modules=" + modules + " total=" + hb.registry.size());
+        check("all_built", hb.implementedCount() == hb.registry.size(), hb.implementedCount() + " of " + hb.registry.size() + " built");
+        int[] kits = hb.kits.verifyAll();
+        check("kits_load", kits[0] >= 161 && kits[3] == 0, kits[0] + " kits, " + kits[1] + " stacks, " + kits[2] + " unreadable items, " + kits[3] + " missing");
         boolean settingsOk = true;
         for (Feature f : hb.registry.all()) for (Feature.Setting st : f.settings) {
             try { if (st.kind() == Feature.Kind.INT) hb.settings.i(f, st.key()); else if (st.kind() == Feature.Kind.BOOL) hb.settings.b(f, st.key()); else hb.settings.s(f, st.key()); }
@@ -88,6 +92,9 @@ public final class SelfTest {
             for (Feature f : hb.registry.all()) { hb.panel.featureDialog(fake, f, null); built++; }
             hb.panel.featureDialog(fake, FeatureRegistry.STACKING, null); built++;
             hb.panel.gamerulesDialog(fake, null); built++;
+            hb.panel.kitsDialog(fake, null, 0, null); built++;
+            for (String g : hb.kits.groups()) { hb.panel.kitsDialog(fake, g, 0, null); built++; }
+            for (String k : hb.kits.names().subList(0, Math.min(12, hb.kits.names().size()))) { hb.panel.kitDialog(fake, k, null); built++; }
             check("dialogs_build", true, built + " dialogs");
         } catch (Exception e) { check("dialogs_build", false, "after " + built + ": " + e); }
         done.run();

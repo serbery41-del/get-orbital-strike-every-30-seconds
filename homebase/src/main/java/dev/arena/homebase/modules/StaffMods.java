@@ -233,11 +233,14 @@ public final class StaffMods {
 
     /** Block break/place/container-open log: in-memory ring for lookups + daily CSV files written off the main thread. */
     public static class GriefLog extends Mod {
-        private record Entry(long time, String player, String action, String world, int x, int y, int z, String block) {}
+        /** One logged action; data is the full block state (so a rollback can put stairs, chests etc. back exactly). */
+        public record Entry(long time, String player, String action, String world, int x, int y, int z, String block, String data) {}
+        /** Newest first. */
+        public List<Entry> entries() { List<Entry> l = new ArrayList<>(ring); Collections.reverse(l); return l; }
         private final ArrayDeque<Entry> ring = new ArrayDeque<>();
         private final ConcurrentLinkedQueue<String> pending = new ConcurrentLinkedQueue<>();
         private void log(Player p, String action, Block b) {
-            Entry e = new Entry(System.currentTimeMillis(), p.getName(), action, b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), b.getType().name());
+            Entry e = new Entry(System.currentTimeMillis(), p.getName(), action, b.getWorld().getName(), b.getX(), b.getY(), b.getZ(), b.getType().name(), b.getBlockData().getAsString());
             ring.addLast(e);
             while (ring.size() > i("memory")) ring.removeFirst();
             pending.add(e.time + "," + e.player + "," + e.action + "," + e.world + "," + e.x + "," + e.y + "," + e.z + "," + e.block);
