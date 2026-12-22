@@ -104,7 +104,7 @@ public class AutoMace extends Module {
     private final Setting<Integer> attackDelay = sgGeneral.add(new IntSetting.Builder()
         .name("attack-delay")
         .description("Minimum ticks between smash attacks.")
-        .defaultValue(1)
+        .defaultValue(4)
         .min(0)
         .sliderRange(0, 20)
         .build()
@@ -112,20 +112,48 @@ public class AutoMace extends Module {
 
     private final Setting<Boolean> respectCooldown = sgGeneral.add(new BoolSetting.Builder()
         .name("respect-attack-cooldown")
-        .description("Waits for your attack cooldown bar before auto-hitting (leave off for instant range slams).")
-        .defaultValue(false)
-        .visible(autoAttack::get)
+        .description("Waits for your mace attack cooldown bar before hitting on the ground so hits deal full damage instead of 1-heart spam.")
+        .defaultValue(true)
         .build()
     );
 
     private final Setting<Double> minCooldown = sgGeneral.add(new DoubleSetting.Builder()
         .name("min-cooldown")
-        .description("Minimum attack cooldown charge (0.1 - 1.0) required before attacking.")
-        .defaultValue(0.85)
+        .description("Minimum attack cooldown charge (0.1 - 1.0) required before attacking on the ground.")
+        .defaultValue(0.95)
         .min(0.1)
         .max(1.0)
         .sliderRange(0.1, 1.0)
-        .visible(() -> autoAttack.get() && respectCooldown.get())
+        .visible(respectCooldown::get)
+        .build()
+    );
+
+    private final Setting<Boolean> ignoreCooldownOnSmash = sgGeneral.add(new BoolSetting.Builder()
+        .name("ignore-cooldown-on-smash")
+        .description("Allows falling Density smashes (>= min-fall-distance) to fire immediately without waiting for the cooldown bar.")
+        .defaultValue(true)
+        .visible(respectCooldown::get)
+        .build()
+    );
+
+    private final Setting<Boolean> waitForSmashFall = sgGeneral.add(new BoolSetting.Builder()
+        .name("wait-for-smash-fall")
+        .description("While airborne, waits until you have fallen at least min-fall-distance before attacking so you never waste a jump on a 1-heart slap.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> respectHurtTime = sgGeneral.add(new BoolSetting.Builder()
+        .name("respect-hurt-time")
+        .description("On the ground, skips targets still in hurt invulnerability frames so charged Breach hits never get wasted.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> preSwapGround = sgGeneral.add(new BoolSetting.Builder()
+        .name("pre-swap-ground")
+        .description("Swaps to your Breach mace first when fighting on the ground so it charges cleanly instead of resetting cooldown to 0 on hit.")
+        .defaultValue(true)
         .build()
     );
 
@@ -248,13 +276,21 @@ public class AutoMace extends Module {
         .build()
     );
 
+    private final Setting<Boolean> strictGroundBreachAirDensity = sgEnchants.add(new BoolSetting.Builder()
+        .name("strict-ground-breach-air-density")
+        .description("In Smart mode, strictly uses Breach maces ONLY on the ground and Density maces ONLY in the air.")
+        .defaultValue(true)
+        .visible(() -> swapMode.get() == SwapMode.Smart)
+        .build()
+    );
+
     private final Setting<Double> breachOverrideFall = sgEnchants.add(new DoubleSetting.Builder()
         .name("breach-override-fall")
-        .description("In Smart mode, prefers Breach over Density against armored targets below this fall distance.")
+        .description("In Smart mode (when strict mode is off), prefers Breach over Density against armored targets below this fall distance.")
         .defaultValue(4.0)
         .min(0.0)
         .sliderRange(0.0, 25.0)
-        .visible(() -> swapMode.get() == SwapMode.Smart)
+        .visible(() -> swapMode.get() == SwapMode.Smart && !strictGroundBreachAirDensity.get())
         .build()
     );
 
@@ -662,10 +698,11 @@ public class AutoMace extends Module {
             if (stunRequireAxe.get()) return;
         }
 
-        if (!isFalling && !breachOnGround.get()) return;
-        MacePick pick = findBestMace(living, isFalling, false);
+        boolean onGround = mc.player.onGround();
+        if (onGround && !breachOnGround.get()) return;
+        MacePick pick = findBestMace(living, !onGround, false);
         if (pick.slot != -1) {
-            prepareSwapSlot(pick.slot, swapBack.get());
+            prepareSwapSlot(pick.slot, swapBack.get() && !(onGround && preSwapGround.get()));
             lastModeLabel = pick.label;
         }
     }
@@ -683,19 +720,22 @@ public class AutoMace extends Module {
         TargetUtils.getList(targets, this::isValidTarget, priority.get(), 1);
         if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) return;
 
+        boolean onGround = mc.player.onGround();
         boolean isFalling = isPlayerFalling(minFall.get());
         if (onlyOnFall.get() && !isFalling) return;
-
-        if (!rollAccuracy()) {
-            // Let vanilla's normal miss swing go through.
-            lastModeLabel = "MISS";
-            attackTimer = attackDelay.get();
+        if (!onGround && waitForSmashFall.get() && !isFalling && !mc.player.isFallFlying()) {
+            // Wait until fallDistance >= minFall so a jump attack isn't wasted as a 1-heart slap.
             return;
         }
 
         if (stunSlam.get() && target.isBlocking()) {
             int axeSlot = findUsableAxeSlot();
             if (axeSlot != -1) {
+                if (!rollAccuracy()) {
+                    lastModeLabel = "MISS";
+                    attackTimer = attackDelay.get();
+                    return;
+                }
                 int slotBeforeStun = mc.player.getInventory().getSelectedSlot();
                 if (tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
                     if (swapBack.get() && pendingSwapBackSlot == -1) {
@@ -712,11 +752,42 @@ public class AutoMace extends Module {
             if (stunRequireAxe.get()) return;
         }
 
-        if (!isFalling && !breachOnGround.get()) return;
-        MacePick pick = findBestMace(target, isFalling, false);
+        if (onGround && !breachOnGround.get()) return;
+        MacePick pick = findBestMace(target, !onGround, false);
         if (pick.slot == -1) return;
 
-        if (tryAimAndAttack(target, pick.slot, swapBack.get(), pick.label)) {
+        boolean isSmash = isFalling;
+        if (onGround) {
+            if (preSwapGround.get() && mc.player.getInventory().getSelectedSlot() != pick.slot) {
+                // Swap to the Breach mace first so vanilla charges its attack bar instead of hitting at 0 charge.
+                if (swapBack.get() && pendingSwapBackSlot == -1) {
+                    pendingSwapBackSlot = mc.player.getInventory().getSelectedSlot();
+                }
+                prepareSwapSlot(pick.slot, false);
+                lastModeLabel = pick.label + " CHARGE";
+                event.cancel();
+                return;
+            }
+            if (respectHurtTime.get() && target.hurtTime > 0) {
+                event.cancel();
+                return;
+            }
+        }
+        if (respectCooldown.get() && !(isSmash && ignoreCooldownOnSmash.get())
+            && mc.player.getAttackStrengthScale(0.5f) < minCooldown.get()) {
+            event.cancel();
+            return;
+        }
+
+        if (!rollAccuracy()) {
+            // Let vanilla's normal miss swing go through.
+            lastModeLabel = "MISS";
+            attackTimer = attackDelay.get();
+            return;
+        }
+
+        boolean doSwapBack = swapBack.get() && !(onGround && preSwapGround.get());
+        if (tryAimAndAttack(target, pick.slot, doSwapBack, pick.label)) {
             attackTimer = attackDelay.get();
             event.cancel();
         }
@@ -751,8 +822,8 @@ public class AutoMace extends Module {
                 activeTarget = stunTarget;
                 lastModeLabel = "STUN SLAM";
                 if (stunWaitTicks <= 0) {
-                    boolean isFalling = isPlayerFalling(minFall.get());
-                    MacePick pick = findBestMace(stunTarget, isFalling, stunForceBreach);
+                    boolean stunOnGround = mc.player.onGround();
+                    MacePick pick = findBestMace(stunTarget, !stunOnGround, stunForceBreach);
                     if (pick.slot != -1 && tryAimAndAttack(stunTarget, pick.slot, swapBack.get(), pick.label)) {
                         clearPendingStun();
                         attackTimer = attackDelay.get();
@@ -766,24 +837,25 @@ public class AutoMace extends Module {
         targets.clear();
         TargetUtils.getList(targets, this::isValidTarget, priority.get(), 1);
         if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) {
+            if (swapBack.get() && pendingSwapBackSlot != -1 && pendingStunTargetId == -1 && swapBackTimer == 0) {
+                restorePendingSwap();
+            }
             return;
         }
 
         activeTarget = target;
-        if (attackTimer > 0) return;
-        if (respectCooldown.get() && mc.player.getAttackStrengthScale(0.5f) < minCooldown.get()) return;
-
+        boolean onGround = mc.player.onGround();
         boolean isFalling = isPlayerFalling(minFall.get());
         if (onlyOnFall.get() && !isFalling) return;
 
         // Stun slam opening: axe hit against blocking shield.
-        if (stunSlam.get() && target.isBlocking()) {
+        if (stunSlam.get() && target.isBlocking() && attackTimer <= 0) {
             boolean fallOk = !stunOnlyFalling.get() ? mc.player.fallDistance >= stunMinFall.get()
                 : isPlayerFalling(Math.max(stunMinFall.get(), minFall.get()));
             if (fallOk) {
                 int axeSlot = findUsableAxeSlot();
                 if (axeSlot != -1) {
-                    MacePick followUp = findBestMace(target, isFalling, stunPreferBreachAfter.get());
+                    MacePick followUp = findBestMace(target, !onGround, stunPreferBreachAfter.get());
                     if (followUp.slot != -1) {
                         int slotBeforeStun = mc.player.getInventory().getSelectedSlot();
                         if (tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
@@ -811,10 +883,33 @@ public class AutoMace extends Module {
             }
         }
 
-        if (!isFalling && !breachOnGround.get()) return;
+        if (onGround && !breachOnGround.get()) return;
+        if (!onGround && waitForSmashFall.get() && !isFalling && !mc.player.isFallFlying()) {
+            // Hold attack while rising or before min-fall-distance so dives hit a full Density smash.
+            return;
+        }
 
-        MacePick pick = findBestMace(target, isFalling, false);
+        MacePick pick = findBestMace(target, !onGround, false);
         if (pick.slot == -1) return;
+
+        if (onGround && preSwapGround.get() && mc.player.getInventory().getSelectedSlot() != pick.slot) {
+            // Pre-swap to Breach mace on ground so vanilla charges it instead of resetting cooldown to 0 on hit.
+            if (swapBack.get() && pendingSwapBackSlot == -1) {
+                pendingSwapBackSlot = mc.player.getInventory().getSelectedSlot();
+            }
+            prepareSwapSlot(pick.slot, false);
+            lastModeLabel = pick.label;
+            return;
+        }
+
+        if (attackTimer > 0) return;
+        if (onGround && respectHurtTime.get() && target.hurtTime > 0) return;
+
+        boolean bypassCooldown = isFalling && ignoreCooldownOnSmash.get();
+        if (respectCooldown.get() && !bypassCooldown && mc.player.getAttackStrengthScale(0.5f) < minCooldown.get()) {
+            lastModeLabel = pick.label + " " + Math.round(mc.player.getAttackStrengthScale(0.5f) * 100.0f) + "%";
+            return;
+        }
 
         if (!rollAccuracy()) {
             if (missSwing.get()) performMissSwing(target);
@@ -823,7 +918,8 @@ public class AutoMace extends Module {
             return;
         }
 
-        if (tryAimAndAttack(target, pick.slot, swapBack.get(), pick.label)) {
+        boolean doSwapBack = swapBack.get() && !(onGround && preSwapGround.get());
+        if (tryAimAndAttack(target, pick.slot, doSwapBack, pick.label)) {
             attackTimer = attackDelay.get();
         }
     }
@@ -937,7 +1033,7 @@ public class AutoMace extends Module {
         }
     }
 
-    private MacePick findBestMace(LivingEntity target, boolean falling, boolean forceBreach) {
+    private MacePick findBestMace(LivingEntity target, boolean inAir, boolean forceBreach) {
         if (mc.player == null) return MacePick.NONE;
 
         double armor = target.getAttributeValue(Attributes.ARMOR);
@@ -962,8 +1058,17 @@ public class AutoMace extends Module {
             if (effectiveMode == SwapMode.DensityOnly && densityRequireEnchant.get() && density == 0) continue;
             if (effectiveMode == SwapMode.BreachOnly && breachRequireEnchant.get() && breach == 0) continue;
 
+            if (effectiveMode == SwapMode.Smart && strictGroundBreachAirDensity.get()) {
+                // Strictly Breach on ground only, Density in air only.
+                if (!inAir && breach == 0) continue;
+                if (inAir && density == 0) continue;
+            }
+
             double score = 10.0;
             String label = "MACE";
+            double durabilityBonus = stack.isDamageableItem()
+                ? (stack.getMaxDamage() - stack.getDamageValue()) * 0.0001
+                : 0.0;
 
             double densityScore = density > 0 && densityEligible
                 ? densityBaseBonus.get() + density * fallDist * densityFallWeight.get()
@@ -1000,7 +1105,15 @@ public class AutoMace extends Module {
                     }
                 }
                 case Smart -> {
-                    if (!falling) {
+                    if (strictGroundBreachAirDensity.get()) {
+                        if (!inAir) {
+                            score += breach * 100.0 + breachScore + durabilityBonus;
+                            label = "BREACH";
+                        } else {
+                            score += density * 100.0 + densityScore + durabilityBonus;
+                            label = "DENSITY";
+                        }
+                    } else if (!inAir) {
                         if (breach > 0) {
                             score += breachScore + 40.0;
                             label = "BREACH";
