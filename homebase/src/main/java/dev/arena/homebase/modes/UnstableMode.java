@@ -1,6 +1,7 @@
 package dev.arena.homebase.modes;
 
 import dev.arena.homebase.bots.Bot;
+import dev.arena.homebase.bots.BotMods;
 import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.core.Ui;
 import dev.arena.homebase.modules.WorldMods;
@@ -16,6 +17,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.meta.MusicInstrumentMeta;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -39,14 +44,22 @@ public final class UnstableMode extends Mode {
     private final List<Entity> temp = new ArrayList<>();
     private Cannons cannons;
     private static final NamespacedKey USED = new NamespacedKey("homebase", "null_totem_used");
-    /** Owner -> their Null (a Homebase bot, or a VexBot bot's name). */
-    private final Map<UUID, Object> nulls = new HashMap<>();
+    /** How many Null answer a Totem of Null. */
+    static final int NULL_GUARD = 15;
+    /** One player's Null: VexBot bots by name, or Homebase bots when VexBot isn't there. */
+    private static final class Guard {
+        final List<String> vex = new ArrayList<>();
+        final List<Bot> own = new ArrayList<>();
+        boolean arriving;
+    }
+    private final Map<UUID, Guard> nulls = new HashMap<>();
 
     @Override protected void onStart() {
         giver("unstable_strike_nuke", () -> rod("nuke", "Orbital Strike: Nuke", "Rings of TNT fall and blow up together"));
         giver("unstable_strike_stab", () -> rod("stab", "Orbital Strike: Stab", "A column of TNT drills straight down"));
         giver("unstable_strike_dogs", () -> rod("dogs", "Orbital Strike: Dogs", i("dogs") + " armoured wolves drop in"));
         giver("unstable_totem_of_null", UnstableMode::totem);
+        giver("unstable_null_horn", UnstableMode::horn);
         for (Cannons.Info c : Cannons.ALL) giver("unstable_cannon_" + c.kind(), () -> rod(c.kind(), c.name(), c.lore()));
         cannons = new Cannons(hb, this::later, temp);
         sub("unstable", (s, a) -> {
@@ -56,9 +69,9 @@ public final class UnstableMode extends Mode {
                 case "cannons" -> {
                     Player p = Ui.player(s);
                     for (String g : new ArrayList<>(hb.givers.keySet()))
-                        if (g.startsWith("unstable_strike_") || g.startsWith("unstable_cannon_"))
+                        if (g.startsWith("unstable_strike_") || g.startsWith("unstable_cannon_") || g.equals("unstable_null_horn"))
                             p.getInventory().addItem(hb.givers.get(g).get()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
-                    Ui.ok(s, "You got one of every strike and cannon rod.");
+                    Ui.ok(s, "You got one of every strike and cannon rod, and a Null Horn.");
                 }
                 case "worlds" -> Ui.info(s, "Maps: " + WorldMods.BrokenWorlds.NAMES + (hb.modules.running("broken_worlds") ? " · /homebase worlds go <name>" : " · turn on World › Broken worlds first"));
                 default -> Ui.info(s, "/homebase unstable cannons · trader · worlds   (items: /homebase give unstable_strike_…, unstable_cannon_…, unstable_totem_of_null)");
@@ -69,7 +82,7 @@ public final class UnstableMode extends Mode {
     @Override protected void onStop() {
         for (Entity e : temp) if (e.isValid()) e.remove();
         temp.clear();
-        for (UUID o : new ArrayList<>(nulls.keySet())) retire(o, false);
+        for (UUID o : new ArrayList<>(nulls.keySet())) retire(o);
     }
 
     private ItemStack rod(String kind, String name, String lore) {
@@ -83,9 +96,18 @@ public final class UnstableMode extends Mode {
     /** A vanilla Totem of Undying with Curse of Vanishing and one Null charge. */
     public static ItemStack totem() {
         ItemStack i = SmpItems.make(Material.TOTEM_OF_UNDYING, true, "unstable_totem_of_null", "Totem of Null", Ui.mode("unstable"),
-            "Carry it: Null comes to guard you.", "When this totem pops, Null leaves.", "One summon per totem.");
+            "Carry it: " + NULL_GUARD + " Null come to guard you.", "When this totem pops, they leave.", "One summon per totem.");
         ItemMeta m = i.getItemMeta();
         m.addEnchant(Enchantment.VANISHING_CURSE, 1, true);
+        i.setItemMeta(m);
+        return i;
+    }
+
+    /** A Dream goat horn that calls your Null back to you. */
+    public static ItemStack horn() {
+        ItemStack i = SmpItems.make(Material.GOAT_HORN, false, "unstable_null_horn", "Null Horn", NamedTextColor.WHITE, "Blow it and your Null come to you.");
+        MusicInstrumentMeta m = (MusicInstrumentMeta) i.getItemMeta();
+        m.setInstrument(MusicInstrument.DREAM_GOAT_HORN);
         i.setItemMeta(m);
         return i;
     }
@@ -103,13 +125,14 @@ public final class UnstableMode extends Mode {
     @Override public String rules() {
         return "Unstable: strike and cannon rods have one use: cast at a block up to 100 blocks away. "
             + (i("nuke_cd") + i("stab_cd") + i("dogs_cd") == 0 ? "No cooldowns. " : "Cooldowns: Nuke " + i("nuke_cd") + "s, Stab " + i("stab_cd") + "s, Dogs " + i("dogs_cd") + "s. ")
-            + "Null only comes through a Totem of Null: carry one and Null guards you until that totem pops (one summon per totem). The Unstable Trader swaps strikes for nether stars and emeralds. Maps may be open for exploring.";
+            + "Null only come through a Totem of Null: carry one and " + NULL_GUARD + " Null guard you until that totem pops. Blow the Null Horn to call them, or send them with the Orbital Pearl Cannon. The Unstable Trader swaps strikes for nether stars and emeralds. Maps may be open for exploring.";
     }
     @Override public List<String> state(Player p) {
         List<String> l = new ArrayList<>();
         for (String k : List.of("nuke", "stab", "dogs")) { long left = cooldownLeft(p, k); if (left > 0) l.add(k + " cooldown: " + left + "s"); }
         if (l.isEmpty()) l.add("Strikes: all ready");
-        l.add(nulls.containsKey(p.getUniqueId()) ? "Null: guarding" : "Null: not summoned");
+        Guard g = nulls.get(p.getUniqueId());
+        l.add(g == null ? "Null: not summoned" : "Null guarding: " + (g.vex.size() + g.own.size()));
         return l;
     }
 
@@ -139,7 +162,6 @@ public final class UnstableMode extends Mode {
             case "dogs" -> dogs(p, at);
             default -> cannons.fire(kind, p, at);
         }
-        if (strike) Bukkit.getServer().sendMessage(Component.text(p.getName() + " called an orbital " + kind + " strike!", Ui.mode("unstable")));
     }
 
     @EventHandler
@@ -182,31 +204,14 @@ public final class UnstableMode extends Mode {
         List<Strike.Charge> charges = Strike.nuke(i("nuke_tnt"), ThreadLocalRandom.current().nextLong());
         List<TNTPrimed> out = new ArrayList<>();
         Runnable release = () -> {
-            firingSounds(w, at, top);
+            w.spawnParticle(Particle.LARGE_SMOKE, new Location(w, at.getX(), top, at.getZ()), 60, 1.5, 1, 1.5, 0.05);
             for (Strike.Charge c : charges) {
                 double distance = Math.hypot(c.dx(), c.dz()), speed = distance == 0 ? 0 : Strike.launchSpeed(distance, fall) / distance;
                 out.add(tnt(new Location(w, at.getX(), top, at.getZ()), fall + 4, p, new Vector(c.dx() * speed, 0, c.dz() * speed)));
             }
         };
-        if (p == null) release.run(); else { chargeSounds(p); later(CHARGE, release); }
+        if (p == null) release.run(); else later(CHARGE, release);
         return out;
-    }
-
-    private void chargeSounds(Player p) {
-        Location here = p.getLocation();
-        for (int k = 0; k < 5; k++) {
-            float pitch = 0.6f + k * 0.15f;
-            later(1 + k * 5, () -> {
-                here.getWorld().playSound(here, Sound.BLOCK_PISTON_EXTEND, 1, pitch);
-                here.getWorld().playSound(here, Sound.BLOCK_DISPENSER_DISPENSE, 1, pitch);
-            });
-        }
-    }
-
-    private void firingSounds(World w, Location at, double top) {
-        w.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 6, 0.5f);
-        w.playSound(at, Sound.ENTITY_TNT_PRIMED, 4, 0.8f);
-        w.spawnParticle(Particle.LARGE_SMOKE, new Location(w, at.getX(), top, at.getZ()), 60, 1.5, 1, 1.5, 0.05);
     }
 
     /** Wemmbu's stab: a TNT every 2 blocks with a 1-tick fuse, two per tick from the top, stopping at obsidian-hard blocks. */
@@ -215,9 +220,7 @@ public final class UnstableMode extends Mode {
         List<Integer> ys = Strike.stab(at.getBlockY(), w.getMinHeight() + 1, i("stab_tnt"));
         double top = Math.min(w.getMaxHeight() - 2, at.getY() + Strike.DROP);
         int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
-        chargeSounds(p);
         later(CHARGE, () -> {
-            firingSounds(w, at, top);
             // The shot you can watch coming in; the column drills down the moment it arrives.
             tnt(new Location(w, at.getX(), top, at.getZ()), fall, p, new Vector());
             later(fall, () -> drill(p, w, at.getX(), at.getZ(), ys, 0));
@@ -257,7 +260,59 @@ public final class UnstableMode extends Mode {
     public void explode(EntityExplodeEvent e) {
         if (!e.getEntity().hasMetadata("homebase_strike")) return;
         e.setYield(0f);
-        if (e.blockList().size() > 400) e.blockList().subList(400, e.blockList().size()).clear();
+        int cap = e.getEntity() instanceof WitherSkull ? 700 : 400;
+        if (e.blockList().size() > cap) e.blockList().subList(cap, e.blockList().size()).clear();
+    }
+
+    /** The wither cannon's skulls hit far harder than a normal blue skull. */
+    @EventHandler(ignoreCancelled = true)
+    public void prime(ExplosionPrimeEvent e) {
+        if (e.getEntity() instanceof WitherSkull s && s.hasMetadata("homebase_strike")) e.setRadius(Cannons.SKULL_POWER);
+    }
+
+    /** Cannon arrows ignore the short immunity after a hit, so a volley lands every arrow (and pops totems). */
+    @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
+    public void arrowHits(ProjectileHitEvent e) {
+        if (e.getEntity().hasMetadata(Cannons.ARROW) && e.getHitEntity() instanceof LivingEntity target) target.setNoDamageTicks(0);
+    }
+
+    // ---------------- Null Horn ----------------
+
+    @EventHandler
+    public void blow(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Player p = e.getPlayer();
+        if (!"unstable_null_horn".equals(SmpItems.tag(e.getItem())) || p.hasCooldown(Material.GOAT_HORN)) return;
+        Guard g = nulls.get(p.getUniqueId());
+        if (g == null) { p.sendActionBar(Component.text("No Null to call: carry a Totem of Null first", Ui.WARN)); return; }
+        gather(p, g);
+    }
+
+    /** Teleports the Null around their owner and puts them back on guard. */
+    private void gather(Player p, Guard g) {
+        int n = 0;
+        for (String name : g.vex) {
+            Player bot = Bukkit.getPlayerExact(name);
+            if (bot == null) continue;
+            bot.teleport(around(p, n++));
+            bot.setFallDistance(0);
+            hb.vex.follow(name, p);
+        }
+        for (Bot b : g.own) {
+            if (!b.body.isValid()) continue;
+            b.body.teleport(around(p, n++));
+            b.follow = true;
+            b.guard = true;
+            b.target = null;
+        }
+    }
+
+    /** Spots in two rings beside the player. */
+    private Location around(Player p, int n) {
+        double angle = n * Math.PI * 2 / 8 + (n / 8) * 0.4, radius = 2 + 1.5 * (n / 8);
+        Location l = p.getLocation().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+        l.setY(BotMods.standY(l, p.getLocation().getY()));
+        return l;
     }
 
     // ---------------- Totem of Null ----------------
@@ -278,42 +333,66 @@ public final class UnstableMode extends Mode {
                 break;
             }
         }
-        nulls.entrySet().removeIf(e -> e.getValue() instanceof Bot b && !b.body.isValid() || e.getValue() instanceof String n && Bukkit.getPlayerExact(n) == null && !hb.vex.names().contains(n));
+        nulls.values().removeIf(g -> {
+            g.own.removeIf(b -> !b.body.isValid());
+            g.vex.removeIf(n -> !hb.vex.names().contains(n) || Bukkit.getPlayerExact(n) == null);
+            return !g.arriving && g.own.isEmpty() && g.vex.isEmpty();
+        });
     }
 
     private void summon(Player p) {
-        Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(-2));
-        p.getWorld().strikeLightningEffect(at);
-        p.getWorld().spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 80, 0.4, 1, 0.4, 0.8);
-        String name = Names.nullName();
-        String vex = hb.vex.active() ? hb.vex.spawn(name, at, Bot.Arch.NULL, Bot.Tier.HARD, p.getUniqueId()) : null;
-        if (vex != null) nulls.put(p.getUniqueId(), vex);
-        else {
-            try {
-                Bot b = hb.bots.spawn(at, Bot.Arch.NULL, Bot.Tier.HARD, "null-" + p.getName(), p.getUniqueId(), name);
-                b.follow = true;
-                b.guard = true;
-                nulls.put(p.getUniqueId(), b);
-            } catch (IllegalStateException ex) { p.sendActionBar(Component.text("Null can't come right now (bot limit)", Ui.WARN)); return; }
-        }
-        p.sendMessage(Component.text("Null " + name + " answers your Totem of Null. It guards you until the totem pops.", Ui.mode("unstable")));
+        Guard g = new Guard();
+        UUID owner = p.getUniqueId();
+        nulls.put(owner, g);
+        Vector look = p.getLocation().getDirection().setY(0);
+        Vector side = look.lengthSquared() < 1e-6 ? new Vector(1, 0, 0) : new Vector(-look.getZ(), 0, look.getX()).normalize();
+        Location at = p.getLocation().add(side.multiply(3));
+        p.getWorld().spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 120, 0.6, 1, 0.6, 0.8);
+        if (!Arrays.stream(p.getInventory().getContents()).anyMatch(i -> "unstable_null_horn".equals(SmpItems.tag(i)))) p.getInventory().addItem(horn());
+        if (!hb.vex.active()) { ownNulls(p, g); return; }
+        g.arriving = true;
+        hb.vex.nulls(at, NULL_GUARD, owner, true, names -> {
+            g.arriving = false;
+            if (nulls.get(owner) != g || !p.isOnline()) { names.forEach(hb.vex::kill); return; }
+            g.vex.addAll(names);
+            if (!names.isEmpty()) { gather(p, g); return; }
+            // VexBot had no room for a portal: bring the Null in one by one instead.
+            for (int k = 0; k < NULL_GUARD; k++) {
+                String n = hb.vex.spawn(Names.nullName(), around(p, k), Bot.Arch.NULL, Bot.Tier.HARD, owner);
+                if (n != null) g.vex.add(n);
+            }
+            if (g.vex.isEmpty()) ownNulls(p, g);
+        });
     }
 
-    /** Sends Null away. popped=true shows the Unstable-style "fell out of the world" line. */
-    private void retire(UUID owner, boolean popped) {
-        Object n = nulls.remove(owner);
-        if (n == null) return;
-        if (popped) Bukkit.getServer().sendMessage(Component.text("Null fell out of the world", Ui.GREY));
-        if (n instanceof Bot b) { b.body.getWorld().spawnParticle(Particle.PORTAL, b.body.getLocation().add(0, 1, 0), 60, 0.3, 0.8, 0.3, 0.6); hb.bots.remove(b); }
-        else if (n instanceof String name) hb.vex.kill(name);
+    private void ownNulls(Player p, Guard g) {
+        for (int k = 0; k < NULL_GUARD; k++) {
+            try {
+                Bot b = hb.bots.spawn(around(p, k), Bot.Arch.NULL, Bot.Tier.HARD, "null-" + p.getName(), p.getUniqueId(), Names.nullName());
+                b.follow = true;
+                b.guard = true;
+                g.own.add(b);
+            } catch (IllegalStateException ex) { p.sendActionBar(Component.text("Only " + k + " Null could come (bot limit)", Ui.WARN)); return; }
+        }
+    }
+
+    /** Sends the Null away, without any chat message. */
+    private void retire(UUID owner) {
+        Guard g = nulls.remove(owner);
+        if (g == null) return;
+        for (Bot b : g.own) {
+            if (b.body.isValid()) b.body.getWorld().spawnParticle(Particle.PORTAL, b.body.getLocation().add(0, 1, 0), 30, 0.3, 0.8, 0.3, 0.6);
+            hb.bots.remove(b);
+        }
+        g.vex.forEach(hb.vex::kill);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void pop(EntityResurrectEvent e) {
         if (!(e.getEntity() instanceof Player p) || e.getHand() == null || !nulls.containsKey(p.getUniqueId())) return;
         ItemStack it = p.getInventory().getItem(e.getHand());
-        if (isTotem(it)) retire(p.getUniqueId(), true);
+        if (isTotem(it)) retire(p.getUniqueId());
     }
-    @EventHandler public void quit(PlayerQuitEvent e) { retire(e.getPlayer().getUniqueId(), false); }
-    @EventHandler public void died(PlayerDeathEvent e) { retire(e.getEntity().getUniqueId(), false); }
+    @EventHandler public void quit(PlayerQuitEvent e) { retire(e.getPlayer().getUniqueId()); }
+    @EventHandler public void died(PlayerDeathEvent e) { retire(e.getEntity().getUniqueId()); }
 }

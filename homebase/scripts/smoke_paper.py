@@ -6,7 +6,7 @@ self-test (registry, every switch on/off, dialogs, bans, World Edit with the 30 
 Capital schematic, bots), turns all nine SMP modes on together, and checks the log for errors.
 It does NOT test a real client clicking dialogs or real players fighting.
 """
-import hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, urllib.request
+import hashlib, json, os, queue, re, shutil, subprocess, sys, threading, time, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +64,10 @@ def launch(name, script):
     finally:
         if p.poll() is None: p.kill(); p.wait()
     log = ''.join(lines)
+    if name == 'vexbot':
+        for l in lines:
+            if re.search(r'joined the game|left the game|[Vv]ex[Bb]ot|portal|Exception', l): print('HOMEBASE_VEXLOG ' + l.strip()[:200])
+        print('::notice::VEXLOG=' + '%0A'.join(l.strip()[:160].replace('%', '%25') for l in [l for l in lines if re.search(r'SELFTEST|joined the game|[Vv]ex[Bb]ot|portal|Exception', l)][-45:])[:3800], file=sys.stderr, flush=True)
     assert 'HOMEBASE_NATIVE_DIALOG_API_OK' in log, 'dialog API marker missing'
     for bad in ['Error occurred while enabling Homebase', 'Could not pass event', 'failed to start', 'failed to stop cleanly', 'tick failed', 'Edit failed', 'Command /', 'generated an exception']:
         hits = [l for l in lines if bad in l and ('Homebase' in l or 'dev.arena' in l or bad in ('Could not pass event', 'generated an exception'))]
@@ -102,6 +106,24 @@ def second(cmd, wait):
 
 launch('first_boot', first)
 launch('restart', second)
+
+# Third boot with VexBot (downloaded from Modrinth for testing only, never bundled or uploaded).
+query = urllib.parse.urlencode({'loaders': json.dumps(['paper']), 'game_versions': json.dumps(['1.21.11'])})
+version = json.loads(get('https://api.modrinth.com/v2/project/vexbot/version?' + query))[0]
+asset = next((f for f in version['files'] if f.get('primary')), version['files'][0])
+vexbot = get(asset['url'])
+assert hashlib.sha512(vexbot).hexdigest() == asset['hashes']['sha512']
+(plugins / 'VexBot.jar').write_bytes(vexbot)
+
+def third(cmd, wait):
+    cmd('homebase selftest quick'); m = wait(r'HOMEBASE_SELFTEST_DONE pass=(\d+) fail=(\d+)', 300)
+    results['vexbot_version'] = version['version_number']
+    results['vexbot_pass'], results['vexbot_fail'] = int(m.group(1)), int(m.group(2))
+
+launch('vexbot', third)
+(plugins / 'VexBot.jar').unlink()
+vex_lines = results['vexbot']['selftest']
+assert results['vexbot_fail'] == 0 and any(l.startswith('PASS vex_null') for l in vex_lines), 'VexBot Null check: ' + str(vex_lines[-4:])
 
 import xml.etree.ElementTree as ET
 suite = ET.parse(ROOT / 'target/surefire-reports/TEST-dev.arena.homebase.CoreTest.xml').getroot()

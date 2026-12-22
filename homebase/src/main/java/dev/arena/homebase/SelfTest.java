@@ -223,9 +223,15 @@ public final class SelfTest {
             long alive = spawned.stream().filter(b -> b.body.isValid()).count();
             check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
             for (Bot b : spawned) hb.bots.remove(b);
-            w.removePluginChunkTickets(hb);
             check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
-            done.run();
+            Runnable finish = () -> { w.removePluginChunkTickets(hb); done.run(); };
+            if (!dev.arena.homebase.bots.VexBridge.installed()) { finish.run(); return; }
+            // With VexBot: its NULL must arrive through the same call the Totem of Null uses.
+            hb.vex.nulls(at, 15, null, false, names -> {
+                check("vex_null", names.size() == 15, names.size() + "/15 " + names);
+                hb.vex.killAll();
+                Bukkit.getScheduler().runTaskLater(hb, finish, 40L);
+            });
         }, 60L);
     }
 

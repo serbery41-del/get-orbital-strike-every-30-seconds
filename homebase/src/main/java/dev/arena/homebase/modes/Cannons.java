@@ -28,7 +28,8 @@ final class Cannons {
         new Info("wind", "Orbital Wind Charge Cannon", "Launches everyone at the target"));
     /** These fire along your view, so they don't need a block in range. */
     static final Set<String> AIMED = Set.of("arrow", "enderpearl");
-    static final String PEARL = "homebase_cannon_pearl";
+    static final String PEARL = "homebase_cannon_pearl", ARROW = "homebase_cannon_arrow";
+    static final float SKULL_POWER = 7f;
 
     private final HomebasePlugin hb;
     private final BiConsumer<Long, Runnable> later;
@@ -70,30 +71,35 @@ final class Cannons {
         later.accept(30L, () -> {
             int n = 0;
             List<Player> squad = new ArrayList<>();
-            if (p.isOnline()) squad.add(p);
             String team = hb.store.getString(hb.store.p(p.getUniqueId(), "team"));
             if (team != null) for (Player o : Bukkit.getOnlinePlayers())
                 if (!o.equals(p) && team.equals(hb.store.getString(hb.store.p(o.getUniqueId(), "team")))) squad.add(o);
-            for (String name : hb.vex.ownedBy(p.getUniqueId())) { Player b = Bukkit.getPlayerExact(name); if (b != null) squad.add(b); }
+            for (String name : hb.vex.ownedBy(p.getUniqueId())) {
+                Player b = Bukkit.getPlayerExact(name);
+                if (b != null) { squad.add(b); hb.vex.release(name); } // stay and fight at the target; the horn calls them back
+            }
+            List<Bot> own = new ArrayList<>();
+            for (Bot b : hb.bots.all()) if (p.getUniqueId().equals(b.owner) && b.body.isValid()) own.add(b);
+            if (squad.isEmpty() && own.isEmpty() && p.isOnline()) squad.add(p); // nobody to send: go yourself
             for (Player o : squad) { o.teleport(spread(at, n++), PlayerTeleportEvent.TeleportCause.PLUGIN); o.setFallDistance(0); }
-            for (Bot b : hb.bots.all())
-                if (p.getUniqueId().equals(b.owner) && b.body.isValid()) { b.body.teleport(spread(at, n++)); b.walkTo = null; b.stay = false; }
-            at.getWorld().playSound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 2, 0.8f);
+            for (Bot b : own) { b.body.teleport(spread(at, n++)); b.walkTo = null; b.follow = false; b.guard = false; b.stay = false; }
             at.getWorld().spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 120, 2, 1, 2, 0.8);
         });
     }
 
     private static Location spread(Location at, int n) { return at.clone().add((n % 5) - 2, 0, (n / 5) % 5 - 2); }
 
+    /** 160 charged skulls in four waves, spreading outwards, each with a much bigger blast. */
     private void wither(Player p, Location at) {
         at.getWorld().playSound(at, Sound.ENTITY_WITHER_SPAWN, 3, 0.8f);
-        for (int k = 0; k < 24; k++) {
-            double a = k * Math.PI / 4, r = 2 + 2 * (k / 8);
-            Location from = above(at, 30).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            later.accept(5L + k / 8 * 6L, () -> temporary(from.getWorld().spawn(from, WitherSkull.class, s -> {
+        for (int k = 0; k < 160; k++) {
+            int wave = k / 40;
+            double a = (k % 40) * Math.PI / 20 + wave * 0.08, r = (k % 2 == 0 ? 1.0 : 0.55) * (3 + wave * 5);
+            Location from = above(at, 40).add(Math.cos(a) * r, 0, Math.sin(a) * r);
+            later.accept(5L + wave * 8L, () -> temporary(from.getWorld().spawn(from, WitherSkull.class, s -> {
                 s.setCharged(true);
                 s.setShooter(p);
-                s.setVelocity(new Vector(0, -1.4, 0));
+                s.setVelocity(new Vector(0, -1.8, 0));
                 s.setMetadata("homebase_strike", new FixedMetadataValue(hb, true));
             }), 15));
         }
@@ -135,25 +141,32 @@ final class Cannons {
             x.setShooter(p);
             x.setVelocity(velocity);
             x.setCritical(true);
+            x.setPierceLevel(5);
             x.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+            x.setMetadata(ARROW, new FixedMetadataValue(hb, true));
         }), 8);
-        a.setDamage(3);
+        a.setDamage(2.5);
     }
 
+    /** 200 piercing arrows in one second, aimed where you look when each burst leaves. */
     private void arrows(Player p) {
-        Location eye = p.getEyeLocation();
-        Vector dir = eye.getDirection();
-        Location muzzle = eye.clone().add(dir.clone().multiply(2));
-        p.getWorld().playSound(eye, Sound.ITEM_CROSSBOW_SHOOT, 2, 0.6f);
-        for (int k = 0; k < 40; k++) {
-            later.accept(1L + k / 4, () -> arrow(p, muzzle.clone().add(rnd(0.3), rnd(0.3), rnd(0.3)), dir.clone().multiply(5)));
+        p.getWorld().playSound(p.getEyeLocation(), Sound.ITEM_CROSSBOW_SHOOT, 2, 0.6f);
+        for (int burst = 0; burst < 20; burst++) {
+            later.accept(1L + burst, () -> {
+                if (!p.isOnline()) return;
+                Location eye = p.getEyeLocation();
+                Vector dir = eye.getDirection();
+                Location muzzle = eye.clone().add(dir.clone().multiply(1.5));
+                for (int k = 0; k < 10; k++)
+                    arrow(p, muzzle.clone().add(rnd(0.25), rnd(0.25), rnd(0.25)), dir.clone().multiply(6).add(new Vector(rnd(0.12), rnd(0.12), rnd(0.12))));
+            });
         }
     }
 
     private void arrowRain(Player p, Location at) {
-        for (int k = 0; k < 120; k++) {
-            Location from = above(at, 30).add(rnd(4), rnd(2), rnd(4));
-            later.accept(1L + k / 10, () -> arrow(p, from, new Vector(0, -3.5, 0)));
+        for (int k = 0; k < 360; k++) {
+            Location from = above(at, 30).add(rnd(5), rnd(2), rnd(5));
+            later.accept(1L + k / 18, () -> arrow(p, from, new Vector(0, -4, 0)));
         }
     }
 

@@ -354,7 +354,7 @@ Legend:
 
 **Unstable extras:**
 * `/homebase unstable trader` spawns the Trader at an event hub. Strikes cost 1 nether star + 16 emerald blocks.
-* Null only comes from a **Totem of Null** (`/homebase give unstable_totem_of_null`, or the kit totems named "Totem of Null" in KIts.zip). Carrying one summons Null as your guard (a VexBot bot when VexBot is installed). Each totem works once; when it pops, Null "fell out of the world" and is gone.
+* A Totem of Null brings 15 Null and a Null Horn. Null only comes from a **Totem of Null** (`/homebase give unstable_totem_of_null`, or the kit totems named "Totem of Null" in KIts.zip). Carrying one summons Null as your guard (a VexBot bot when VexBot is installed). Each totem works once; when it pops, Null "fell out of the world" and is gone.
 * Orbital strike rods are plain fishing rods (no enchantment glint). The nuke releases every TNT in the same tick, at the same height, with the same 80-tick fuse, laid out in up to 10 Wemmbu-style rings (radii 6, 11 … 51), so the whole strike goes off at once. The stab drops a TNT column (one every 2 blocks, 1-tick fuse) and stops at bedrock-hard blocks.
 * `/homebase nulltitan spawn` (Bosses › Null Titan) is the Unstable finale boss.
 * Kingdoms aren't a separate feature. Use the Trust list plus team names on army bots.

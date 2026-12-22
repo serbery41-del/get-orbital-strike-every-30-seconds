@@ -58,6 +58,10 @@ public final class BotMods {
                     Bot.Arch arch = a.length > 1 ? arch(a[1]) : Bot.Arch.STACKED;
                     Bot.Tier tier = a.length > 2 ? tier(a[2]) : Bot.Tier.NORMAL;
                     String name = a.length > 3 ? a[3] : botName(arch, -1);
+                    if (hb.vex.active() && arch == Bot.Arch.NULL) {
+                        hb.vex.nulls(front(p, 3), 1, p.getUniqueId(), false, names -> { if (names.isEmpty()) Ui.err(s, "VexBot couldn't open a Null portal here."); });
+                        return;
+                    }
                     if (hb.vex.active()) {
                         String n = hb.vex.spawn(name.replace(" ", ""), front(p, 3), arch, tier, null);
                         if (n != null) { Ui.ok(s, "VexBot bot " + n + " joined (" + hb.vex.preset(tier) + ", " + arch.name().toLowerCase(Locale.ROOT) + " gear)."); return; }
@@ -138,23 +142,27 @@ public final class BotMods {
             if (n <= 0) throw new IllegalStateException("No room for more bots on this host right now.");
             if (n < want) Ui.info(s, "Scaled the army down to " + n + " to protect performance.");
             Location base = front(p, 4);
-            // VexBot mass-spawn only offers random gear, so clown and NULL armies join one by one with their own names and gear.
-            if (hb.vex.active() && (arch == Bot.Arch.CLOWN || arch == Bot.Arch.NULL)) {
+            if (hb.vex.active() && arch == Bot.Arch.NULL) {
+                hb.vex.nulls(base, n, p.getUniqueId(), false, names -> Ui.ok(s, names.size() + " VexBot Null arrived. /bot follow to make them follow you."));
+                return;
+            }
+            // VexBot mass-spawn only offers random gear, so clown armies join one by one with their own names and gear.
+            if (hb.vex.active() && arch == Bot.Arch.CLOWN) {
                 for (int k = 0; k < n; k++) {
                     int idx = k;
                     later(1 + k * 4, () -> {
-                        String bot = hb.vex.spawn(botName(arch, idx).replace(" ", "").replace("#", ""), base, arch, tier, p.getUniqueId());
-                        if (bot != null && arch == Bot.Arch.CLOWN && idx == 0) later(20, () -> {
+                        String bot = hb.vex.spawn(botName(arch, idx).replace(" ", "").replace("#", ""), base, arch, tier, p.getUniqueId(), false);
+                        if (bot != null && idx == 0) later(20, () -> {
                             Player cmd = Bukkit.getPlayerExact(bot);
                             if (cmd != null) BotService.trim(cmd.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
                         });
                     });
                 }
-                Ui.ok(s, "Raising " + n + " " + nice(arch) + " VexBot bots. They follow you.");
+                Ui.ok(s, "Raising " + n + " Clown VexBot bots. /bot follow to make them follow you.");
                 return;
             }
             if (hb.vex.active() && hb.vex.army(team, n, base, tier, p)) {
-                Ui.ok(s, "VexBot is raising an army of " + n + " (team " + team + ", " + hb.vex.preset(tier) + "). They follow you in a circle.");
+                Ui.ok(s, "VexBot is raising an army of " + n + " (team " + team + ", " + hb.vex.preset(tier) + "). /bot follow to make them follow you.");
                 return;
             }
             Vector fwd = p.getLocation().getDirection().setY(0).normalize(), side = new Vector(-fwd.getZ(), 0, fwd.getX());
@@ -170,11 +178,10 @@ public final class BotMods {
                     Bot.Arch ar = arch != null ? arch : pool[ThreadLocalRandom.current().nextInt(pool.length)];
                     Bot b = hb.bots.spawn(at, ar, tier, team, p.getUniqueId(), botName(ar, idx));
                     if (ar == Bot.Arch.CLOWN && idx == 0) BotService.trim(b.body.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
-                    b.follow = true;
                     spawned[0]++;
                 });
             }
-            Ui.ok(s, "Raising an army of " + n + " (" + (mixed ? "mixed" : arch.name().toLowerCase(Locale.ROOT)) + ", team " + team + "). They follow you; /bot walk to march, /bot stay to hold.");
+            Ui.ok(s, "Raising an army of " + n + " (" + (mixed ? "mixed" : arch.name().toLowerCase(Locale.ROOT)) + ", team " + team + "). /bot follow, /bot walk to march, /bot stay to hold.");
         }
 
         private List<Bot> mine(Player p) { List<Bot> l = new ArrayList<>(); for (Bot b : hb.bots.all()) if (p.getUniqueId().equals(b.owner)) l.add(b); return l; }
@@ -236,6 +243,16 @@ public final class BotMods {
             });
         }
         @Override protected void onStop() { hb.vex.killAll(); hb.vex.enabled = false; }
+
+        /** VexBot bots come and go without chat messages. */
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+        public void join(org.bukkit.event.player.PlayerJoinEvent e) {
+            if (hb.vex.isVexBot(e.getPlayer()) || hb.vex.arrivingNear(e.getPlayer().getLocation())) e.joinMessage(null);
+        }
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+        public void quit(org.bukkit.event.player.PlayerQuitEvent e) { if (hb.vex.isVexBot(e.getPlayer())) e.quitMessage(null); }
+        @org.bukkit.event.EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+        public void death(org.bukkit.event.entity.PlayerDeathEvent e) { if (hb.vex.isVexBot(e.getEntity())) e.deathMessage(null); }
 
         /** Owners' VexBot bots go after any player who hits them. */
         @org.bukkit.event.EventHandler(ignoreCancelled = true, priority = org.bukkit.event.EventPriority.MONITOR)
