@@ -3,7 +3,10 @@ package dev.arena.homebase.fabric;
 import dev.arena.homebase.common.ArmyType;
 import dev.arena.homebase.common.MapPack;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -107,13 +110,24 @@ final class Menu {
         page.open(p, "Armies");
     }
 
+    /** Scans the packs off the server thread (a big pack can take a while), then opens the page. */
     static void maps(ServerPlayer p, int number) {
+        Path dir = HomebaseFabric.BUILDER.dir();
+        CompletableFuture.supplyAsync(() -> {
+            try { return MapPack.scan(dir); }
+            catch (IOException e) { throw new UncheckedIOException(e); }
+        }).whenComplete((found, error) -> p.level().getServer().execute(() -> {
+            if (p.isRemoved()) return;
+            if (error != null) note(p, "Map scan failed: " + error.getMessage());
+            showMaps(p, number, found == null ? List.of() : found);
+        }));
+    }
+
+    private static void showMaps(ServerPlayer p, int number, List<MapPack.Found> found) {
         List<String[]> all = new ArrayList<>();
         for (String id : Builder.BUILT_IN) all.add(new String[]{id, "Built in: pasted from where you stand", "bricks"});
-        try {
-            for (MapPack.Found f : MapPack.scan(HomebaseFabric.BUILDER.dir())) all.add(f.kind() == MapPack.Kind.WORLD
-                ? new String[]{f.id(), "World: unpacks it for level-name", "grass_block"} : new String[]{f.id(), "Schematic from your packs", "bricks"});
-        } catch (IOException e) { note(p, "Map scan failed: " + e.getMessage()); }
+        for (MapPack.Found f : found) all.add(f.kind() == MapPack.Kind.WORLD
+            ? new String[]{f.id(), "World: unpacks it for level-name", "grass_block"} : new String[]{f.id(), "Schematic from your packs", "bricks"});
         Page page = new Page();
         int pages = Math.max(1, (all.size() + 44) / 45), shown = Math.max(0, Math.min(number, pages - 1));
         List<String[]> part = all.subList(shown * 45, Math.min(all.size(), shown * 45 + 45));

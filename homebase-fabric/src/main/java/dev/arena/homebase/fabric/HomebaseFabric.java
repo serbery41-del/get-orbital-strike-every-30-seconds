@@ -67,7 +67,11 @@ public final class HomebaseFabric implements ModInitializer {
                     .then(Commands.argument("item", StringArgumentType.word())
                         .executes(c -> say(c.getSource(), CANNONS.give(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "item"))))))
                 .then(Commands.literal("maps")
-                    .executes(c -> { BUILDER.list(text -> say(c.getSource(), text)); return 1; })
+                    .executes(c -> {
+                        CommandSourceStack s = c.getSource();
+                        BUILDER.list(text -> s.getServer().execute(() -> say(s, text)));
+                        return 1;
+                    })
                     .then(Commands.literal("load")
                         .then(Commands.argument("name", StringArgumentType.word())
                             .executes(c -> {

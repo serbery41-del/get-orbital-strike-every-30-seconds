@@ -72,12 +72,13 @@ public final class BotMods {
         if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
         dir.normalize();
         Vector side = new Vector(-dir.getZ(), 0, dir.getX());
+        int generation = hb.bots.generation();
         for (int k = 0; k < n; k++) {
             int idx = k;
             double[] slot = ArmyType.slot(k, n);
             Location at = base.clone().add(side.clone().multiply(slot[0])).add(dir.clone().multiply(slot[1]));
             Bukkit.getScheduler().runTaskLater(hb, () -> {
-                if (!hb.modules.running("bot_armies") || hb.bots.count() >= hb.bots.maxBots) return;
+                if (generation != hb.bots.generation() || !hb.modules.running("bot_armies") || hb.bots.count() >= hb.bots.maxBots) return;
                 Bot.Arch arch = arch(type.arch(idx));
                 Location spot = at.clone();
                 spot.setY(standY(spot, base.getY()));

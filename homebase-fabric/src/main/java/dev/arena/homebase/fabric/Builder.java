@@ -56,11 +56,14 @@ final class Builder {
 
     void list(Consumer<String> status) {
         status.accept("Built in: " + String.join(", ", BUILT_IN));
-        try {
-            List<MapPack.Found> found = MapPack.scan(dir());
-            status.accept(found.isEmpty() ? "Put map zips or schematics in config/homebase/maps"
-                : String.join(", ", found.stream().map(f -> f.id() + (f.kind() == MapPack.Kind.WORLD ? " (world)" : "")).toList()));
-        } catch (IOException e) { status.accept("Map scan failed: " + e.getMessage()); }
+        Path packs = dir();
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                List<MapPack.Found> found = MapPack.scan(packs);
+                return found.isEmpty() ? "Put map zips or schematics in config/homebase/maps"
+                    : String.join(", ", found.stream().map(f -> f.id() + (f.kind() == MapPack.Kind.WORLD ? " (world)" : "")).toList());
+            } catch (IOException e) { return "Map scan failed: " + e.getMessage(); }
+        }).thenAccept(status);
     }
 
     private record Loaded(Litematic build, String message) {}

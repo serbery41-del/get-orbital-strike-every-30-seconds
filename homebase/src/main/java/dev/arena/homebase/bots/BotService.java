@@ -139,7 +139,12 @@ public final class BotService implements Listener {
         if (b.body.isValid()) b.body.remove();
     }
 
+    /** Goes up on every "remove all", so soldiers still queued to spawn are cancelled. */
+    private int generation;
+    public int generation() { return generation; }
+
     public int removeAll() {
+        generation++;
         int n = bots.size();
         for (Bot b : new ArrayList<>(bots.values())) remove(b);
         return n;

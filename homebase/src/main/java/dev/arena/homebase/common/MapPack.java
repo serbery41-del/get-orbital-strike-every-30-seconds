@@ -18,7 +18,7 @@ public final class MapPack {
 
     private static final long MAX_EXTRACT = 20L << 30;
 
-    public static List<Found> scan(Path dir) throws IOException {
+    public static synchronized List<Found> scan(Path dir) throws IOException {
         List<Found> out = new ArrayList<>();
         if (!Files.isDirectory(dir)) return out;
         Set<String> ids = new HashSet<>();
@@ -77,7 +77,7 @@ public final class MapPack {
     }
 
     /** Copies one world folder out of its zip into dest (which must not exist yet). */
-    public static void extractWorld(Found map, Path dest) throws IOException {
+    public static synchronized void extractWorld(Found map, Path dest) throws IOException {
         if (map.kind() != Kind.WORLD) throw new IOException(map.id() + " is not a world");
         if (Files.exists(dest)) return;
         Path tmp = dest.resolveSibling(dest.getFileName() + ".part");

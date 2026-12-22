@@ -70,7 +70,7 @@ final class Bots {
     private final Map<UUID, Bot> bots = new HashMap<>();
     private final List<Bot> order = new ArrayList<>();
     private final Map<ServerLevel, Map<String, Grid<Bot>>> grids = new HashMap<>();
-    private int cursor, counter, gridAge = -100;
+    private int cursor, counter, gridAge = -100, generation;
     private double totalMs;
     private long ticks;
 
@@ -80,7 +80,9 @@ final class Bots {
     double averageTickMs() { return ticks == 0 ? 0 : totalMs / ticks; }
     void resetStats() { ticks = 0; totalMs = 0; }
 
+    /** Also cancels soldiers still queued to spawn. */
     int removeAll() {
+        generation++;
         int n = order.size();
         for (Bot b : order) b.body.discard();
         order.clear();
@@ -179,11 +181,13 @@ final class Bots {
         int n = Math.max(0, Math.min(want, MAX - bots.size()));
         double r = Math.toRadians(yaw);
         Vec3 dir = new Vec3(-Math.sin(r), 0, Math.cos(r)), side = new Vec3(-dir.z, 0, dir.x);
+        int queued = generation;
         for (int k = 0; k < n; k++) {
             int idx = k;
             double[] slot = ArmyType.slot(k, n);
             Vec3 at = base.add(side.scale(slot[0])).add(dir.scale(slot[1]));
             HomebaseFabric.SCHEDULER.later(1 + k / 8, () -> {
+                if (queued != generation) return;
                 String arch = type.arch(idx);
                 String name = arch.equals("NULL") ? Names.nullName()
                     : idx == 0 && arch.equals("CLOWN") ? Names.clownCommander()
