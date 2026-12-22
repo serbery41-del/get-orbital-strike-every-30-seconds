@@ -160,7 +160,7 @@ public class AutoMace extends Module {
     private final Setting<SortPriority> priority = sgTargeting.add(new EnumSetting.Builder<SortPriority>()
         .name("priority")
         .description("How to pick between multiple valid targets.")
-        .defaultValue(SortPriority.ClosestDistance)
+        .defaultValue(SortPriority.LowestDistance)
         .build()
     );
 
