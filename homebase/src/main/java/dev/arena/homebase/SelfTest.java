@@ -29,12 +29,20 @@ public final class SelfTest {
         hb.getLogger().info(line);
         if (!(out instanceof org.bukkit.command.ConsoleCommandSender)) out.sendMessage(Component.text(line, ok ? Ui.ON : Ui.BAD));
     }
+    /** The first frames of a failure, so a broken check can be diagnosed from the log. */
+    private void trace(Throwable t) {
+        StringBuilder b = new StringBuilder("HOMEBASE_TRACE " + t);
+        StackTraceElement[] frames = t.getStackTrace();
+        for (int i = 0; i < Math.min(25, frames.length); i++) b.append("\nHOMEBASE_TRACE  at ").append(frames[i]);
+        if (t.getCause() != null) b.append("\nHOMEBASE_TRACE caused by ").append(t.getCause());
+        hb.getLogger().warning(b.toString());
+    }
     private void step(Consumer<Runnable> s) { steps.add(s); }
     private void next() {
         Consumer<Runnable> s = steps.poll();
         if (s == null) { finish(); return; }
         try { s.accept(() -> Bukkit.getScheduler().runTaskLater(hb, this::next, 1L)); }
-        catch (Throwable t) { check("step", false, t.toString()); Bukkit.getScheduler().runTaskLater(hb, this::next, 1L); }
+        catch (Throwable t) { check("step", false, t.toString()); trace(t); Bukkit.getScheduler().runTaskLater(hb, this::next, 1L); }
     }
     private void finish() {
         String line = "HOMEBASE_SELFTEST_DONE pass=" + pass + " fail=" + fail;
@@ -98,7 +106,7 @@ public final class SelfTest {
             for (String g : hb.kits.groups()) { hb.panel.kitsDialog(fake, g, 0, null); built++; }
             for (String k : hb.kits.names().subList(0, Math.min(12, hb.kits.names().size()))) { hb.panel.kitDialog(fake, k, null); built++; }
             check("dialogs_build", true, built + " dialogs");
-        } catch (Exception e) { check("dialogs_build", false, "after " + built + ": " + e); }
+        } catch (Exception e) { check("dialogs_build", false, "after " + built + ": " + e); trace(e); }
         done.run();
     }
 
@@ -179,7 +187,7 @@ public final class SelfTest {
             EditQueue.ShapeJob job = new EditQueue.ShapeJob("SelfTest sphere", null, w, s, EditQueue.pattern("glass"));
             hb.edits.submit(job, () -> {
                 boolean placed = w.getBlockAt(x0, y, z0).getType() == Material.GLASS && job.changed > 30000;
-                check("worldedit_sphere", placed, job.changed + " blocks");
+                check("worldedit_sphere", placed, job.changed + " blocks, centre " + w.getBlockAt(x0, y, z0).getType());
                 hb.edits.submit(new EditQueue.UndoJob(null, job.undo), () -> {
                     check("worldedit_undo", w.getBlockAt(x0, y, z0).getType().isAir(), null);
                     w.removePluginChunkTickets(hb);
