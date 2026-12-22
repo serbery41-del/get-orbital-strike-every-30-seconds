@@ -161,7 +161,7 @@ public final class WorldExtras {
             Location at = mob.getLocation();
             EntityType type = mob.getType();
             later(1, () -> {
-                Entity n = at.getWorld().spawnEntity(at, type);
+                Entity n = dev.arena.homebase.core.Platform.spawn(at, type);
                 if (n instanceof LivingEntity le) set(le, sz - 1);
             });
         }

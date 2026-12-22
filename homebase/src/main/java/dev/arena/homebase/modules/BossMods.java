@@ -84,7 +84,7 @@ public final class BossMods {
         private void drop(UUID id) { BossBar b = bars.remove(id); if (b != null) for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(b); }
 
         public LivingEntity spawn(Location at) {
-            LivingEntity e = (LivingEntity) at.getWorld().spawnEntity(at, type());
+            LivingEntity e = (LivingEntity) dev.arena.homebase.core.Platform.spawn(at, type());
             e.getPersistentDataContainer().set(tag(), PersistentDataType.STRING, key());
             e.customName(Component.text(title(), colour()).decorate(TextDecoration.BOLD));
             e.setCustomNameVisible(true);
@@ -168,7 +168,7 @@ public final class BossMods {
             Player t = near.get(ThreadLocalRandom.current().nextInt(near.size()));
             switch (beat % 4) {
                 case 0 -> { for (int n = 0; n < 3; n++) { Location l = boss.getLocation().add(ThreadLocalRandom.current().nextInt(-3, 4), 0, ThreadLocalRandom.current().nextInt(-3, 4));
-                    LivingEntity g = (LivingEntity) boss.getWorld().spawnEntity(l, EntityType.WITHER_SKELETON); minion(g); if (g instanceof Mob m) m.setTarget(t); }
+                    LivingEntity g = (LivingEntity) dev.arena.homebase.core.Platform.spawn(l, EntityType.WITHER_SKELETON); minion(g); if (g instanceof Mob m) m.setTarget(t); }
                     boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 2f, 0.6f); }
                 case 1, 3 -> { for (Player p : near) { WitherSkull sk = boss.launchProjectile(WitherSkull.class, p.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector()).normalize().multiply(0.8)); sk.setCharged(beat % 8 == 1); } }
                 default -> { Vector v = t.getLocation().toVector().subtract(boss.getLocation().toVector()); if (v.lengthSquared() > 4) boss.setVelocity(v.normalize().multiply(1.4).setY(0.6));
@@ -226,7 +226,7 @@ public final class BossMods {
                     w.spawnParticle(Particle.PORTAL, boss.getLocation().add(0, 2, 0), 80, 1, 2, 1, 0.5); boss.teleport(behind); w.playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 2f, 0.5f); }
                 case 1 -> { for (Player p : near) { pull(p, boss.getLocation(), 1.2); p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0)); }
                     w.spawnParticle(Particle.REVERSE_PORTAL, boss.getLocation().add(0, 1, 0), 150, 4, 1, 4, 0.1); }
-                case 2 -> { for (int n = 0; n < 2; n++) { LivingEntity s = (LivingEntity) w.spawnEntity(boss.getLocation().add(ThreadLocalRandom.current().nextInt(-4, 5), 0, ThreadLocalRandom.current().nextInt(-4, 5)), EntityType.ENDERMAN);
+                case 2 -> { for (int n = 0; n < 2; n++) { LivingEntity s = (LivingEntity) dev.arena.homebase.core.Platform.spawn(boss.getLocation().add(ThreadLocalRandom.current().nextInt(-4, 5), 0, ThreadLocalRandom.current().nextInt(-4, 5)), EntityType.ENDERMAN);
                     minion(s); s.customName(Component.text(dev.arena.homebase.bots.Names.nullName(), colour())); if (s instanceof Mob m) m.setTarget(t); } }
                 default -> { w.spawnParticle(Particle.EXPLOSION, boss.getLocation(), 6, 3, 0.2, 3, 0);
                     for (Player p : near) if (p.getLocation().distanceSquared(boss.getLocation()) < 7 * 7) { p.damage(8 * i("damage_percent") / 100.0, boss); p.setVelocity(new Vector(0, 1.1, 0)); } }
