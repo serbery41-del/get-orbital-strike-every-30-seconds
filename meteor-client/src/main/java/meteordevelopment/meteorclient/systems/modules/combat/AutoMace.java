@@ -670,7 +670,7 @@ public class AutoMace extends Module {
         }
     }
 
-    @EventHandler(priority = EventPriority.NORMAL)
+    @EventHandler(priority = EventPriority.MEDIUM)
     private void onDoAttack(DoAttackEvent event) {
         if (!noMissOnClick.get() || mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (pauseOnUse.get() && mc.player.isUsingItem()) return;
