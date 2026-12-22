@@ -135,7 +135,7 @@ public abstract class MinecraftMixin implements IMinecraft {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void onStartAttack(CallbackInfoReturnable<Boolean> cir) {
         CPSUtils.onAttack();
-        if (MeteorClient.EVENT_BUS.post(DoAttackEvent.get()).isCancelled()) cir.cancel();
+        if (MeteorClient.EVENT_BUS.post(DoAttackEvent.get()).isCancelled()) cir.setReturnValue(false);
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"))

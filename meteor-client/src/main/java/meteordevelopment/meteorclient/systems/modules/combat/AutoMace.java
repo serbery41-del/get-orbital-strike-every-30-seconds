@@ -6,6 +6,7 @@
 package meteordevelopment.meteorclient.systems.modules.combat;
 
 import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
+import meteordevelopment.meteorclient.events.entity.player.DoAttackEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
@@ -24,6 +25,7 @@ import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
+import meteordevelopment.orbit.EventPriority;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
@@ -39,11 +41,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Configurable Breach/Density mace swapper and smash module with Silent/Legit FOV aiming and Stun Slams.
@@ -52,6 +56,7 @@ public class AutoMace extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgEnchants = settings.createGroup("Breach & Density");
     private final SettingGroup sgAim = settings.createGroup("Aim & FOV");
+    private final SettingGroup sgAccuracy = settings.createGroup("Accuracy");
     private final SettingGroup sgStun = settings.createGroup("Stun Slam");
     private final SettingGroup sgTargeting = settings.createGroup("Targeting");
     private final SettingGroup sgRender = settings.createGroup("Render");
@@ -374,6 +379,40 @@ public class AutoMace extends Module {
         .build()
     );
 
+    // Accuracy
+
+    private final Setting<Double> accuracy = sgAccuracy.add(new DoubleSetting.Builder()
+        .name("accuracy")
+        .description("Target hit accuracy percentage. 100% never misses; lower values intentionally miss proportionally.")
+        .defaultValue(100.0)
+        .min(0.0)
+        .max(100.0)
+        .sliderRange(0.0, 100.0)
+        .build()
+    );
+
+    private final Setting<Boolean> closestHitboxLock = sgAccuracy.add(new BoolSetting.Builder()
+        .name("closest-hitbox-lock")
+        .description("Locks onto the closest safe point inside the target's hitbox instead of just the center so fast dives never miss the edge.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> noMissOnClick = sgAccuracy.add(new BoolSetting.Builder()
+        .name("no-miss-on-click")
+        .description("When you left-click air near a target in range, snaps silently onto the target (respecting accuracy %) and swaps to your Breach/Density mace.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> missSwing = sgAccuracy.add(new BoolSetting.Builder()
+        .name("miss-swing")
+        .description("Performs a slightly off-target swing on missed accuracy rolls so misses look natural.")
+        .defaultValue(true)
+        .visible(() -> accuracy.get() < 100.0)
+        .build()
+    );
+
     // Stun Slam
 
     private final Setting<Boolean> stunSlam = sgStun.add(new BoolSetting.Builder()
@@ -631,6 +670,58 @@ public class AutoMace extends Module {
         }
     }
 
+    @EventHandler(priority = EventPriority.NORMAL)
+    private void onDoAttack(DoAttackEvent event) {
+        if (!noMissOnClick.get() || mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (pauseOnUse.get() && mc.player.isUsingItem()) return;
+        if (onlyHoldingMace.get() && !(mc.player.getMainHandItem().getItem() instanceof MaceItem)) return;
+        if (mc.hitResult != null && (mc.hitResult.getType() == HitResult.Type.ENTITY || mc.hitResult.getType() == HitResult.Type.BLOCK)) {
+            return;
+        }
+
+        targets.clear();
+        TargetUtils.getList(targets, this::isValidTarget, priority.get(), 1);
+        if (targets.isEmpty() || !(targets.getFirst() instanceof LivingEntity target)) return;
+
+        boolean isFalling = isPlayerFalling(minFall.get());
+        if (onlyOnFall.get() && !isFalling) return;
+
+        if (!rollAccuracy()) {
+            // Let vanilla's normal miss swing go through.
+            lastModeLabel = "MISS";
+            attackTimer = attackDelay.get();
+            return;
+        }
+
+        if (stunSlam.get() && target.isBlocking()) {
+            int axeSlot = findUsableAxeSlot();
+            if (axeSlot != -1) {
+                int slotBeforeStun = mc.player.getInventory().getSelectedSlot();
+                if (tryAimAndAttack(target, axeSlot, stunSwapBack.get(), "STUN")) {
+                    if (swapBack.get() && pendingSwapBackSlot == -1) {
+                        pendingSwapBackSlot = slotBeforeStun;
+                    }
+                    pendingStunTargetId = target.getId();
+                    stunWaitTicks = stunDelay.get();
+                    stunTimeoutTicks = stunMaxComboTicks.get();
+                    stunForceBreach = stunPreferBreachAfter.get();
+                    event.cancel();
+                }
+                return;
+            }
+            if (stunRequireAxe.get()) return;
+        }
+
+        if (!isFalling && !breachOnGround.get()) return;
+        MacePick pick = findBestMace(target, isFalling, false);
+        if (pick.slot == -1) return;
+
+        if (tryAimAndAttack(target, pick.slot, swapBack.get(), pick.label)) {
+            attackTimer = attackDelay.get();
+            event.cancel();
+        }
+    }
+
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
@@ -725,9 +816,40 @@ public class AutoMace extends Module {
         MacePick pick = findBestMace(target, isFalling, false);
         if (pick.slot == -1) return;
 
+        if (!rollAccuracy()) {
+            if (missSwing.get()) performMissSwing(target);
+            lastModeLabel = "MISS";
+            attackTimer = attackDelay.get();
+            return;
+        }
+
         if (tryAimAndAttack(target, pick.slot, swapBack.get(), pick.label)) {
             attackTimer = attackDelay.get();
         }
+    }
+
+    private boolean rollAccuracy() {
+        double pct = accuracy.get();
+        if (pct >= 100.0) return true;
+        if (pct <= 0.0) return false;
+        return ThreadLocalRandom.current().nextDouble(100.0) < pct;
+    }
+
+    private void performMissSwing(LivingEntity target) {
+        if (mc.player == null) return;
+        Vec3 aimVec = getAimPosition(target);
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        double yawOffset = (rng.nextBoolean() ? 1.0 : -1.0) * rng.nextDouble(10.0, 22.0);
+        double pitchOffset = (rng.nextBoolean() ? 1.0 : -1.0) * rng.nextDouble(5.0, 12.0);
+        float missYaw = (float) (Rotations.getYaw(aimVec) + yawOffset);
+        float missPitch = (float) Mth.clamp(Rotations.getPitch(aimVec) + pitchOffset, -90.0, 90.0);
+
+        if (mc.getConnection() != null) {
+            mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
+                missYaw, missPitch, mc.player.onGround(), mc.player.horizontalCollision
+            ));
+        }
+        if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
     }
 
     private boolean tryAimAndAttack(LivingEntity target, int slot, boolean doSwapBack, String label) {
@@ -927,15 +1049,35 @@ public class AutoMace extends Module {
     }
 
     private Vec3 getAimPosition(LivingEntity target) {
+        Vec3 predOffset = Vec3.ZERO;
+        if (predictMovement.get()) {
+            Vec3 vel = target.getDeltaMovement();
+            predOffset = new Vec3(vel.x * predictFactor.get(), vel.y * predictFactor.get() * 0.5, vel.z * predictFactor.get());
+        }
+
+        if (closestHitboxLock.get() && mc.player != null) {
+            AABB box = target.getBoundingBox().move(predOffset);
+            double shrinkX = Math.min(0.08, box.getXsize() * 0.15);
+            double shrinkY = Math.min(0.1, box.getYsize() * 0.15);
+            double shrinkZ = Math.min(0.08, box.getZsize() * 0.15);
+            AABB safeBox = new AABB(
+                box.minX + shrinkX, box.minY + shrinkY, box.minZ + shrinkZ,
+                box.maxX - shrinkX, box.maxY - shrinkY, box.maxZ - shrinkZ
+            );
+            Vec3 eye = mc.player.getEyePosition(1.0f);
+            return new Vec3(
+                Mth.clamp(eye.x, safeBox.minX, safeBox.maxX),
+                Mth.clamp(eye.y, safeBox.minY, safeBox.maxY),
+                Mth.clamp(eye.z, safeBox.minZ, safeBox.maxZ)
+            );
+        }
+
         double y = switch (aimPoint.get()) {
             case Head -> target.getEyeY();
             case Body -> target.getY() + target.getBbHeight() * 0.5;
             case Feet -> target.getY() + 0.1;
         };
-        Vec3 base = new Vec3(target.getX(), y, target.getZ());
-        if (!predictMovement.get()) return base;
-        Vec3 vel = target.getDeltaMovement();
-        return base.add(vel.x * predictFactor.get(), vel.y * predictFactor.get() * 0.5, vel.z * predictFactor.get());
+        return new Vec3(target.getX(), y, target.getZ()).add(predOffset);
     }
 
     private boolean isWithinFov(Vec3 targetPos, double coneDegrees) {
@@ -1004,10 +1146,12 @@ public class AutoMace extends Module {
 
     @Override
     public String getInfoString() {
+        String accSuffix = accuracy.get() < 100.0 ? String.format(" %.0f%%", accuracy.get()) : "";
         if (activeTarget != null) {
-            return (lastModeLabel != null ? lastModeLabel + " " : "") + EntityUtils.getName(activeTarget);
+            return (lastModeLabel != null ? lastModeLabel + " " : "") + EntityUtils.getName(activeTarget) + accSuffix;
         }
-        return lastModeLabel;
+        if (lastModeLabel != null) return lastModeLabel + accSuffix;
+        return accuracy.get() < 100.0 ? String.format("%.0f%%", accuracy.get()) : null;
     }
 
     private record MacePick(int slot, String label) {
