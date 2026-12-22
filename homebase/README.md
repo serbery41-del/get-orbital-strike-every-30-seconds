@@ -1,4 +1,4 @@
-# Homebase 1.5.0 (Paper 1.21.11+)
+# Homebase 1.6.0 (Paper 1.21.11+)
 
 An all-in-one SMP plugin you run with one command: `/homebase`. Every feature has an on/off switch and a settings page in a native Minecraft dialog panel. The panel is a dark rounded menu with a purple accent and item pictures: a sidebar with Home, Combat, Items, World, Players, Staff, Plugins (SMP modes), Kits and Bosses, a search box, and one row per feature with its picture, name and description.
 
@@ -20,6 +20,30 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
 
 Admins need `homebase.admin`; players only get `/kit rules` (server rules, the active modes and the ban list). Staff tools need `homebase.staff`; `homebase.exempt` bypasses item bans.
 
+## New in 1.6.0
+* **Orbital TNT Minecart Cannon.**
+* **Null** are solid black, using a vanilla texture (no resource pack).
+* **Clown armies** have a leader in the `clown` kit, and clowns use cobwebs and lava.
+* The plugin also runs on Fabric through Cardboard (below).
+
+## The full plugin on Fabric (experimental)
+This is a compatibility layer, not a Fabric port: [Cardboard](https://modrinth.com/mod/cardboard) runs Bukkit plugins
+on Fabric, and the **Homebase Cardboard fixes** mod fills the gaps Homebase hits.
+
+1. Minecraft 1.21.11, Fabric Loader 0.18.6, Java 21.
+2. In `mods/`: Fabric API, Cardboard `1.21.11-18`, iCommon `108` and `Homebase-1.6.0-Cardboard-fixes-1.21.11.jar`.
+3. In `plugins/`: the Paper jar, `Homebase-1.6.0.jar`. Do not also install the native Homebase Fabric mod.
+
+Known limits on Cardboard:
+* **Custom worlds don't work:** `/homebase worlds` (the six broken worlds) and loading a world from a map zip need Paper.
+  Schematics still paste.
+* Some events are filled in only for the cases Homebase meets: creature spawn and projectile launch arrive one tick late,
+  chunk load fires only for new chunks, explosion priming only for wither skulls, entity interaction only for farmland,
+  and knockback only for normal mob knockback.
+* The anvil menu is emulated.
+* Only the versions above are tested, and only by the self-test with no players. Try it on a copy of your world first.
+  VexBot on Cardboard is untested.
+
 ## New in 1.5.0
 * **Clown army:** attacks any player or bot on its own unless it is invisible or wears redstone Flow/Silence trim on all four armour pieces (the `clownsoldier` kit). The owner is safe; whoever attacks the clowns is fought anyway. Clown bots are always Homebase bots, never VexBot bots.
 * **Null** wear the `nullsolider` kit.
@@ -36,7 +60,7 @@ Admins need `homebase.admin`; players only get `/kit rules` (server rules, the a
 
 ## Install
 1. Use Paper 1.21.11 or newer (or a Paper fork) on Java 21.
-2. Put `Homebase-1.5.0.jar` in `plugins/` (optionally VexBot too) and start the server.
+2. Put `Homebase-1.6.0.jar` in `plugins/` (optionally VexBot too) and start the server.
 3. In game, run `/homebase` as an op. Turn features on in the panel. Then run `/homebase selftest` once.
 
 ## Rollback
