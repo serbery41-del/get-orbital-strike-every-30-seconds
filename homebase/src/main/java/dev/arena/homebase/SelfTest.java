@@ -317,8 +317,10 @@ public final class SelfTest {
             && hb.bots.spared(leader.body), leader.body.getEquipment().getItemInMainHand().getType() + " / " + held);
         hb.bots.remove(leader);
         Bukkit.getScheduler().runTaskLater(hb, () -> {
-            var body = nul.body.getProfile().skinPatch().body();
-            check("null_black_skin", body != null && body.value().equals("block/black_concrete") && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(body));
+            // Asked through a vanilla command, so it reads the entity itself and not a server API's view of it.
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:execute if data entity " + nul.body.getUniqueId()
+                + " profile{texture:\"minecraft:block/black_concrete\"} run tag " + nul.body.getUniqueId() + " add skin_ok");
+            check("null_black_skin", nul.body.getScoreboardTags().contains("skin_ok") && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), "tags " + nul.body.getScoreboardTags());
             hb.bots.remove(nul);
             Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
             Bot victim = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "v", null, "Victim");

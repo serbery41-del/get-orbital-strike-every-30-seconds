@@ -84,8 +84,8 @@ jobs:
               try:p.wait(90)
               except Exception:pass
           if p.poll() is None:p.kill()
-          keep=[l.strip()[:220] for l in lines if re.search(r'SELFTEST (FAIL|DONE)|HOMEBASE_TRACE|Homebase Cardboard|Mixin|NOTE|Exception|Error|Incompatible|Caused by|requires',l)]
-          t='\n'.join(keep[:60])
+          keep=[l.strip()[:220] for l in lines if 'Applying' not in l and re.search(r'SELFTEST (FAIL|DONE)|HOMEBASE_TRACE|Homebase Cardboard|at dev\.arena|generated an exception|NOTE|Exception|Error|Incompatible|Caused by|requires',l)]
+          t='\n'.join(keep[:70])
           for i in range(0,min(len(t),15000),3800):
               print('::notice::'+t[i:i+3800].replace('%','%25').replace('\n','%0A'))
           PY

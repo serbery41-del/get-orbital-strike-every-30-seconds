@@ -112,6 +112,11 @@ public final class Events {
         } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
 
+    public static boolean inWorld(Object craftEntity) {
+        Entity e = (Entity) call(craftEntity, "getHandle");
+        return !e.isRemoved() && e.isAlive() && e.level() instanceof ServerLevel level && level.getEntity(e.getUUID()) == e;
+    }
+
     // ---------------- menus ----------------
 
     /** Runs the callback behind a clicked dialog button. */

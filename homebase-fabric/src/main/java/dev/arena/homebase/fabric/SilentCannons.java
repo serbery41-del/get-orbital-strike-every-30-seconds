@@ -53,22 +53,23 @@ final class SilentCannons {
             level.addFreshEntity(cart);
             out.add(cart);
             Cannons.keep(cart);
-            HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, 0, from.y));
+            HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, at.y, 0, from.y));
         }
         return out;
     }
 
-    private static void fall(ServerLevel level, Entity cart, ServerPlayer shooter, int age, double lastY) {
+    private static void fall(ServerLevel level, Entity cart, ServerPlayer shooter, double targetY, int age, double lastY) {
         if (cart.isRemoved()) return;
         // Vanilla would blow the cart up after a 3 block fall, so the fall is forgotten every tick.
         cart.resetFallDistance();
         double y = cart.getY();
-        if (cart.onGround() || age > 2 && lastY - y < 0.05 || age > 200) {
+        // Also ends at the target's height, so a cart never drops on through a hole an earlier one made.
+        if (y <= targetY + 0.5 || cart.onGround() || age > 2 && lastY - y < 0.05 || age > 200) {
             blast(level, shooter, cart.position().add(0, 0.5, 0));
             cart.discard();
             return;
         }
-        HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, age + 1, y));
+        HomebaseFabric.SCHEDULER.later(1, () -> fall(level, cart, shooter, targetY, age + 1, y));
     }
 
     private record Live(Silent.Cube cube, Entity shell, Entity core) {}

@@ -66,24 +66,25 @@ public final class SilentCannons {
             });
             out.add(cart);
             temp.add(cart);
-            later.accept(1L, () -> fall(cart, shooter, 0, from.getY()));
+            later.accept(1L, () -> fall(cart, shooter, at.getY(), 0, from.getY()));
         }
         return out;
     }
 
-    private void fall(ExplosiveMinecart cart, Player shooter, int age, double lastY) {
+    private void fall(ExplosiveMinecart cart, Player shooter, double targetY, int age, double lastY) {
         if (!cart.isValid()) { temp.remove(cart); return; }
         Location here = cart.getLocation();
         // Vanilla would blow the cart up after a 3 block fall, so the fall is forgotten every tick.
         cart.setFallDistance(0);
-        boolean landed = cart.isOnGround() || age > 2 && lastY - here.getY() < 0.05 || age > 200;
+        // Also ends at the target's height, so a cart never drops on through a hole an earlier one made.
+        boolean landed = here.getY() <= targetY + 0.5 || cart.isOnGround() || age > 2 && lastY - here.getY() < 0.05 || age > 200;
         if (landed) {
             blast(shooter, cart, here.add(0, 0.5, 0));
             cart.remove();
             temp.remove(cart);
             return;
         }
-        later.accept(1L, () -> fall(cart, shooter, age + 1, here.getY()));
+        later.accept(1L, () -> fall(cart, shooter, targetY, age + 1, here.getY()));
     }
 
     private record Live(Silent.Cube cube, BlockDisplay shell, BlockDisplay core) {}
