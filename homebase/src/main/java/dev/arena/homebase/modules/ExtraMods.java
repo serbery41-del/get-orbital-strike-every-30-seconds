@@ -135,7 +135,7 @@ public final class ExtraMods {
         private ItemStack hook() {
             ItemStack item = new ItemStack(Material.FISHING_ROD);
             ItemMeta m = item.getItemMeta();
-            m.displayName(Component.text("Grappling Hook", Ui.ACCENT));
+            m.displayName(Component.text("Grappling Hook", Ui.WARN));
             m.lore(List.of(Component.text("Cast and reel in to launch yourself", Ui.DIM)));
             m.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
             item.setItemMeta(m);
@@ -259,7 +259,7 @@ public final class ExtraMods {
             Location at = box.getLocation();
             active.add(at);
             w.strikeLightningEffect(at);
-            Platform.broadcast(Component.text("★ Supply drop landed at " + x + ", " + at.getBlockY() + ", " + z + " in " + w.getName() + "!", Ui.ACCENT));
+            Platform.broadcast(Component.text("★ Supply drop landed at " + x + ", " + at.getBlockY() + ", " + z + " in " + w.getName() + "!", Ui.WARN));
             return at;
         }
     }
