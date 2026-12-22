@@ -61,7 +61,7 @@ jobs:
           subprocess.run(['java','-jar','installer.jar','server','-mcversion','1.21.11','-loader','0.18.6','-downloadMinecraft'],cwd=d,check=True)
           (d/'eula.txt').write_text('eula=true\n')
           (d/'server.properties').write_text('online-mode=false\nlevel-type=minecraft:flat\nview-distance=4\nsimulation-distance=4\npause-when-empty-seconds=0\n')
-          p=subprocess.Popen(['java','-Xmx3G','-jar','fabric-server-launch.jar','nogui'],cwd=d,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
+          p=subprocess.Popen(['java','-Xmx3G','-Dhomebase.audit=true','-jar','fabric-server-launch.jar','nogui'],cwd=d,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
           lines=[];q=queue.Queue()
           def rd():
               for l in p.stdout: print(l,end='',flush=True);lines.append(l);q.put(l)
@@ -89,7 +89,7 @@ jobs:
               x=l.strip()[:200]
               if re.search(r'^at (dev\.arena|knot//(org|io|dev))|Exception:|Error:|Caused by',x) and 'HOMEBASE' not in x and x not in seen: seen.append(x)
           print('::error::'+'%0A'.join(x.replace('%','%25') for x in seen)[:3800])
-          keep=[l.strip()[:220] for l in lines if 'Applying' not in l and re.search(r'SELFTEST (FAIL|DONE)|Unknown|Modified entity|Incorrect arg|HERE|HOMEBASE_TRACE|Homebase Cardboard|at dev\.arena|generated an exception|NOTE|Exception|Error|Incompatible|Caused by|requires',l)]
+          keep=[l.strip()[:220] for l in lines if 'Applying' not in l and re.search(r'SELFTEST (FAIL|PASS (events|world_create|bosses))|SELFTEST_DONE|HOMEBASE_SHIM|Unknown|Modified entity|Incorrect arg|HERE|HOMEBASE_TRACE|Homebase Cardboard|at dev\.arena|generated an exception|NOTE|Exception|Error|Incompatible|Caused by|requires',l)]
           t='\n'.join(keep[:70])
           for i in range(0,min(len(t),15000),3800):
               print('::notice::'+t[i:i+3800].replace('%','%25').replace('\n','%0A'))

@@ -55,12 +55,63 @@ public final class SelfTest {
         step(this::stacking);
         step(this::dialogs);
         if (!quick) step(this::toggles);
+        eventWatch();
         step(this::bans);
         step(this::edits);
         step(this::schematic);
         step(this::bots);
+        if (!quick) step(this::worldsAndBosses);
+        step(this::events);
         out.sendMessage(Component.text("Running Homebase self-test" + (quick ? " (quick)" : "") + "...", Ui.GREY));
         next();
+    }
+
+    private final Set<String> fired = new TreeSet<>();
+    private final org.bukkit.event.Listener watcher = new org.bukkit.event.Listener() {};
+
+    /** Listens during the whole run for events that Cardboard only has through the Fabric fixes mod. */
+    private void eventWatch() {
+        watch(org.bukkit.event.world.ChunkLoadEvent.class, e -> { if (e.isNewChunk()) fired.add("new chunk"); });
+        watch(org.bukkit.event.entity.ProjectileLaunchEvent.class, e -> fired.add("projectile"));
+        watch(io.papermc.paper.event.entity.EntityKnockbackEvent.class, e -> fired.add("knockback"));
+        watch(org.bukkit.event.entity.EntityExplodeEvent.class, e -> fired.add("explosion"));
+    }
+
+    private <T extends org.bukkit.event.Event> void watch(Class<T> type, Consumer<T> run) {
+        Bukkit.getPluginManager().registerEvent(type, watcher, org.bukkit.event.EventPriority.MONITOR,
+            (l, e) -> { if (type.isInstance(e)) run.accept(type.cast(e)); }, hb);
+    }
+
+    private void events(Runnable done) {
+        org.bukkit.event.HandlerList.unregisterAll(watcher);
+        check("events", fired.containsAll(List.of("new chunk", "projectile", "knockback", "explosion")), fired.toString());
+        done.run();
+    }
+
+    /** A custom world is created while the server runs, and each boss can be spawned in the main one. */
+    private void worldsAndBosses(Runnable done) {
+        try {
+            World made = dev.arena.homebase.modules.WorldMods.BrokenWorlds.create("skylands");
+            made.getChunkAt(0, 0);
+            check("world_create", made.getName().equals("homebase_skylands") && Bukkit.getWorld("homebase_skylands") != null, made.getName());
+        } catch (Throwable t) { check("world_create", false, t.toString()); trace(t); }
+        World w = Bukkit.getWorlds().get(0);
+        Location at = new Location(w, 8.5, w.getHighestBlockYAt(8, 8) + 1, 8.5);
+        List<String> spawned = new ArrayList<>(), failed = new ArrayList<>();
+        for (var f : hb.registry.in(Feature.Cat.BOSSES)) {
+            boolean was = hb.modules.running(f.id);
+            try {
+                hb.modules.start(f);
+                var mod = hb.modules.get(f.id, dev.arena.homebase.core.Mod.class);
+                if (!(mod instanceof dev.arena.homebase.modules.BossMods.Boss boss)) { failed.add(f.id + " not running"); continue; }
+                var e = boss.spawn(at);
+                if (e.isValid() && boss.isBoss(e)) spawned.add(f.id); else failed.add(f.id + " invalid");
+                e.remove();
+            } catch (Throwable t) { failed.add(f.id + " " + t); trace(t); }
+            finally { if (!was) hb.modules.stop(f.id); }
+        }
+        check("bosses", failed.isEmpty() && !spawned.isEmpty(), "spawned " + spawned + (failed.isEmpty() ? "" : " failed " + failed));
+        done.run();
     }
 
     private void registry(Runnable done) {
