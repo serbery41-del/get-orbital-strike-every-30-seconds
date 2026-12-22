@@ -657,7 +657,7 @@ public final class BotService implements Listener {
         if (!p.weapon().isEmpty()) { ItemStack favourite = x.find(p.weapon()); if (favourite != null) weapon = favourite; }
         // An axe against a raised shield, as a player would.
         if (t instanceof HumanEntity h && h.isBlocking() && x.find("_AXE") != null) weapon = x.find("_AXE");
-        hold(b, weapon != null ? weapon : x.kit.held());
+        hold(b, weapon != null ? weapon : x.kit.holding());
 
         double reach = p.reach(), speed = 0.24 + 0.07 * p.sprintRate();
         if (dist > Math.max(reach - 0.3, p.preferred())) move(b, to, speed);

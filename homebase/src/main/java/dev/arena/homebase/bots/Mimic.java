@@ -14,7 +14,7 @@ public final class Mimic {
             for (int n = 0; n < 41 && n < slots.length; n++) c[n] = slots[n] == null ? null : slots[n].clone();
             return new Kit(c, held, maxHealth);
         }
-        public ItemStack held() { return slots[held]; }
+        public ItemStack holding() { return slots[held]; }
         public int count(Material m) {
             int n = 0;
             for (ItemStack i : slots) if (i != null && i.getType() == m) n += i.getAmount();

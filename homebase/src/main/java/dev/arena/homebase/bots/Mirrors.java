@@ -85,7 +85,7 @@ public final class Mirrors implements Listener {
         eq.setChestplate(k.slots()[38]);
         eq.setHelmet(k.slots()[39]);
         eq.setItemInOffHand(k.slots()[40]);
-        eq.setItemInMainHand(k.held());
+        eq.setItemInMainHand(k.holding());
     }
 
     /** A bot wearing exactly the kit, with its health and its totems. */
