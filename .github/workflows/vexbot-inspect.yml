@@ -31,16 +31,13 @@ jobs:
           PY
           cd /tmp && mkdir -p x && cd x && unzip -q -o ../vexbot.jar
           { echo "== version"; cat /tmp/vexbot-version.txt; echo
-            echo "== plugin descriptors"; for f in plugin.yml paper-plugin.yml; do [ -f $f ] && { echo "--- $f"; cat $f; }; done
-            echo "== top-level"; ls
-            echo "== packages"; find . -name '*.class' | sed 's|/[^/]*$||' | sort | uniq -c | sort -rn | head -80
-            echo "== api classes"; find . -path '*api*' -name '*.class' | head -100
-            for c in $(find . -path '*vexbot/api*' -name '*.class' | sed 's|^\./||; s|\.class$||; s|/|.|g' | grep -v '\$' | head -40); do echo "--- $c"; javap -public -cp /tmp/vexbot.jar $c; done
-            for c in $(find . -name 'BotManager.class' -o -name 'VexBotPlugin*.class' -o -name '*Plugin.class' | sed 's|^\./||; s|\.class$||; s|/|.|g' | head -10); do echo "--- $c"; javap -public -cp /tmp/vexbot.jar $c | head -150; done
-            echo "== fake player classes"; grep -rl --include=*.class -a 'ServerPlayer' . | head -20
+            echo "== command and setting strings mentioning null/portal/horn"
+            for c in $(find . -name '*.class' | grep -iE 'command|null|settings' | sed 's|^\./||; s|\.class$||' | head -60); do
+              javap -p -c -constants -cp /tmp/vexbot.jar "$c" | grep -oE '(ldc|ldc_w) .*// String .*' | sed 's/.*\/\/ String //' | grep -iE 'null|portal|^[a-z_]{2,30}$' | awk -v c="$c" '{print c": "$0}'
+            done | awk '!seen[$0]++' | grep -iE 'null|portal' | head -300
           } > /tmp/report.txt 2>&1
           wc -c /tmp/report.txt
           python3 -c "import base64,json,pathlib;pathlib.Path('/tmp/req.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(pathlib.Path('/tmp/report.txt').read_bytes()).decode()}))"
           sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/req.json --jq .sha)
           echo "::notice::VEXBOT_REPORT_BLOB=$sha"
-          head -c 3000 /tmp/report.txt | python3 -c "import sys;print('::notice::'+sys.stdin.read().replace('%','%25').replace('\n','%0A'))"
+          head -c 3800 /tmp/report.txt | python3 -c "import sys;print('::notice::'+sys.stdin.read().replace('%','%25').replace('\n','%0A'))"
