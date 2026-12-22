@@ -197,7 +197,12 @@ public final class KitLibrary {
 
     /** The bundled Null kit, even if bundled kits are switched off; a saved kit with the same name wins. */
     public Kit nullKit() {
-        return isCustom("nullsolider") ? fromStore("nullsolider") : cache.computeIfAbsent("nullsolider", this::fromResource);
+        return bundled("nullsolider");
+    }
+
+    /** A kit that ships with the plugin (or the saved kit replacing it), even if bundled kits are switched off. */
+    public Kit bundled(String name) {
+        return isCustom(name) ? fromStore(name) : cache.computeIfAbsent(name, this::fromResource);
     }
 
     /** Armour, main hand (slot 0) and offhand of a kit onto any living thing (bots, mannequins). */

@@ -8,8 +8,8 @@ import java.util.*;
  */
 public record ArmyType(String id, String label, String icon, String description, List<String> arches, String trim, String commanderTrim) {
     public static final List<ArmyType> ALL = List.of(
-        new ArmyType("null", "Null Army", "ENDER_EYE", "invisible NULL that blink behind you and wither on hit", List.of("NULL"), null, null),
-        new ArmyType("clown", "Clown Army", "REDSTONE", "redstone-trimmed netherite, gold-trimmed commander", List.of("CLOWN"), "redstone", "gold"),
+        new ArmyType("null", "Null Army", "ENDER_EYE", "black-skinned NULL that blink behind you and wither on hit", List.of("NULL"), null, null),
+        new ArmyType("clown", "Clown Army", "REDSTONE", "clown trims, cobwebs and lava; the leader wears the clown kit", List.of("CLOWN"), "redstone", null),
         new ArmyType("kingdom", "Nether Kingdom", "NETHERITE_CHESTPLATE", "stacked netherite with totems, Silence trim", List.of("STACKED"), "redstone", "gold"),
         new ArmyType("spears", "Spear Legion", "TRIDENT", "lunging spear fighters", List.of("SPEAR"), "amethyst", "gold"),
         new ArmyType("archers", "Archer Guard", "BOW", "kite at range and lead their shots", List.of("ARCHER"), "emerald", "gold"),

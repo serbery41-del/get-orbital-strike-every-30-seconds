@@ -1,5 +1,6 @@
 package dev.arena.homebase.modes;
 
+import dev.arena.homebase.core.Platform;
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.common.Silent;
 import java.util.*;
@@ -8,6 +9,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.TileState;
 import org.bukkit.entity.*;
+import org.bukkit.entity.minecart.ExplosiveMinecart;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -15,7 +17,7 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
 /**
- * The anvil cannon and the sulfur cube cannon. Neither plays a sound, shows particles or sends a message: the anvils
+ * The anvil, sulfur cube and TNT minecart cannons. None of them plays a sound, shows particles or sends a message: the anvils
  * are silent and never become blocks, and the cubes end in a hand-made blast (damage, knockback and block removal)
  * instead of a vanilla explosion. Sulfur cubes don't exist in 1.21.11, so these are lookalikes built from displays.
  */
@@ -31,9 +33,9 @@ public final class SilentCannons {
         World w = at.getWorld();
         List<FallingBlock> out = new ArrayList<>();
         for (double[] o : Silent.anvils()) {
-            Location from = new Location(w, at.getX() + o[0], Math.min(w.getMaxHeight() - 2, at.getY() + Silent.ANVIL_HEIGHT + o[1]), at.getZ() + o[2]);
+            Location from = new Location(w, at.getX() + o[0], Math.min(Platform.maxY(w) - 2, at.getY() + Silent.ANVIL_HEIGHT + o[1]), at.getZ() + o[2]);
             if (!from.getBlock().getType().isAir()) continue;
-            FallingBlock f = w.spawn(from, FallingBlock.class, b -> {
+            FallingBlock f = Platform.spawn(from, FallingBlock.class, b -> {
                 b.setBlockData(Material.ANVIL.createBlockData());
                 b.setSilent(true);
                 b.setDropItem(false);
@@ -50,11 +52,45 @@ public final class SilentCannons {
         return out;
     }
 
+    /** 25 TNT minecarts fired straight down. Each ends in the silent blast, never in its own loud explosion. */
+    public List<ExplosiveMinecart> minecarts(Player shooter, Location at) {
+        World w = at.getWorld();
+        List<ExplosiveMinecart> out = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            Location from = new Location(w, at.getX() + (i % 5 - 2) * 1.5, Math.min(Platform.maxY(w) - 2, at.getY() + 25 + i % 4 * 2), at.getZ() + (i / 5 - 2) * 1.5);
+            if (!from.getBlock().isPassable()) continue;
+            ExplosiveMinecart cart = Platform.spawn(from, ExplosiveMinecart.class, m -> {
+                m.setSilent(true);
+                m.setPersistent(false);
+                m.setVelocity(new Vector(0, -0.8, 0));
+            });
+            out.add(cart);
+            temp.add(cart);
+            later.accept(1L, () -> fall(cart, shooter, 0, from.getY()));
+        }
+        return out;
+    }
+
+    private void fall(ExplosiveMinecart cart, Player shooter, int age, double lastY) {
+        if (!cart.isValid()) { temp.remove(cart); return; }
+        Location here = cart.getLocation();
+        // Vanilla would blow the cart up after a 3 block fall, so the fall is forgotten every tick.
+        cart.setFallDistance(0);
+        boolean landed = cart.isOnGround() || age > 2 && lastY - here.getY() < 0.05 || age > 200;
+        if (landed) {
+            blast(shooter, cart, here.add(0, 0.5, 0));
+            cart.remove();
+            temp.remove(cart);
+            return;
+        }
+        later.accept(1L, () -> fall(cart, shooter, age + 1, here.getY()));
+    }
+
     private record Live(Silent.Cube cube, BlockDisplay shell, BlockDisplay core) {}
 
     public void sulfur(Player shooter, Location at) {
         World w = at.getWorld();
-        double top = Math.min(w.getMaxHeight() - 2, at.getY() + 12);
+        double top = Math.min(Platform.maxY(w) - 2, at.getY() + 12);
         for (int i = 0; i < Silent.CUBES; i++) {
             Silent.Cube c = Silent.Cube.of(i, at.getX(), top + i % 3, at.getZ());
             Location from = new Location(w, c.x, c.y, c.z);
@@ -66,7 +102,7 @@ public final class SilentCannons {
     }
 
     private BlockDisplay display(Location at, Material m, float size) {
-        BlockDisplay d = at.getWorld().spawn(at, BlockDisplay.class, b -> {
+        BlockDisplay d = Platform.spawn(at, BlockDisplay.class, b -> {
             b.setBlock(m.createBlockData());
             b.setTransformation(new Transformation(new Vector3f(-size / 2, (1 - size) / 2, -size / 2), new AxisAngle4f(), new Vector3f(size, size, size), new AxisAngle4f()));
             b.setTeleportDuration(1);
@@ -115,7 +151,7 @@ public final class SilentCannons {
         List<Block> blocks = new ArrayList<>();
         for (int[] o : Silent.ball()) {
             int y = centre.getBlockY() + o[1];
-            if (y < w.getMinHeight() || y >= w.getMaxHeight()) continue;
+            if (y < w.getMinHeight() || y >= Platform.maxY(w)) continue;
             Block b = w.getBlockAt(centre.getBlockX() + o[0], y, centre.getBlockZ() + o[2]);
             Material m = b.getType();
             if (m.isAir() || b.isLiquid() || m.getBlastResistance() >= 9 || b.getState(false) instanceof TileState) continue;

@@ -1,5 +1,6 @@
 package dev.arena.homebase.modes;
 
+import dev.arena.homebase.core.Platform;
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.bots.Bot;
 import dev.arena.homebase.core.Ui;
@@ -27,9 +28,10 @@ final class Cannons {
         new Info("enderpearl", "Ender Pearl Cannon", "Flings you far where you look"),
         new Info("wind", "Orbital Wind Charge Cannon", "Launches everyone at the target"),
         new Info("anvil", "Orbital Anvil Cannon", "49 silent anvils fall on the target"),
-        new Info("sulfur", "Sulfur Cube Cannon", "Bouncing TNT-filled cubes, silent blast"));
+        new Info("sulfur", "Sulfur Cube Cannon", "Bouncing TNT-filled cubes, silent blast"),
+        new Info("minecart", "Orbital TNT Minecart Cannon", "25 TNT minecarts shot down on the target"));
     /** These make no sound, no particles and no message at all. */
-    static final Set<String> SILENT = Set.of("anvil", "sulfur");
+    static final Set<String> SILENT = Set.of("anvil", "sulfur", "minecart");
     /** These fire along your view, so they don't need a block in range. */
     static final Set<String> AIMED = Set.of("arrow", "enderpearl");
     static final String PEARL = "homebase_cannon_pearl", ARROW = "homebase_cannon_arrow";
@@ -57,6 +59,7 @@ final class Cannons {
             case "wind" -> wind(p, at);
             case "anvil" -> silent.anvil(at);
             case "sulfur" -> silent.sulfur(p, at);
+            case "minecart" -> silent.minecarts(p, at);
             default -> {}
         }
     }
@@ -70,14 +73,14 @@ final class Cannons {
 
     private static Location above(Location at, double height) {
         Location l = at.clone();
-        l.setY(Math.min(at.getWorld().getMaxHeight() - 2, at.getY() + height));
+        l.setY(Math.min(Platform.maxY(at.getWorld()) - 2, at.getY() + height));
         return l;
     }
 
     private void pearlOrbital(Player p, Location at) {
         for (int k = 0; k < 24; k++) {
             Location from = above(at, 25).add(rnd(5), rnd(3), rnd(5));
-            later.accept(1L + k / 3, () -> temporary(from.getWorld().spawn(from, EnderPearl.class, e -> e.setVelocity(new Vector(0, -0.6, 0))), 10));
+            later.accept(1L + k / 3, () -> temporary(Platform.spawn(from, EnderPearl.class, e -> e.setVelocity(new Vector(0, -0.6, 0))), 10));
         }
         later.accept(30L, () -> {
             int n = 0;
@@ -107,7 +110,7 @@ final class Cannons {
             int wave = k / 40;
             double a = (k % 40) * Math.PI / 20 + wave * 0.08, r = (k % 2 == 0 ? 1.0 : 0.55) * (3 + wave * 5);
             Location from = above(at, 40).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            later.accept(5L + wave * 8L, () -> temporary(from.getWorld().spawn(from, WitherSkull.class, s -> {
+            later.accept(5L + wave * 8L, () -> temporary(Platform.spawn(from, WitherSkull.class, s -> {
                 s.setCharged(true);
                 s.setShooter(p);
                 s.setVelocity(new Vector(0, -1.8, 0));
@@ -124,7 +127,7 @@ final class Cannons {
             Class<? extends Mob> type = types.get(k);
             Location from = above(at, 4).add(rnd(4), 0, rnd(4));
             later.accept(1L + k * 2L, () -> {
-                Mob m = temporary(from.getWorld().spawn(from, type, e -> {
+                Mob m = temporary(Platform.spawn(from, (Class<Mob>) type, e -> {
                     if (e instanceof PiglinBrute brute) brute.setImmuneToZombification(true);
                 }), 60);
                 m.getWorld().spawnParticle(Particle.PORTAL, m.getLocation(), 30, 0.3, 0.6, 0.3, 0.5);
@@ -148,7 +151,7 @@ final class Cannons {
     }
 
     private void arrow(Player p, Location from, Vector velocity) {
-        Arrow a = temporary(from.getWorld().spawn(from, Arrow.class, x -> {
+        Arrow a = temporary(Platform.spawn(from, Arrow.class, x -> {
             x.setShooter(p);
             x.setVelocity(velocity);
             x.setCritical(true);
@@ -184,7 +187,7 @@ final class Cannons {
     /** The landing is handled by the mode's hit event, which teleports with a plugin cause, so pearl limits don't apply. */
     private void enderPearl(Player p) {
         Vector dir = p.getEyeLocation().getDirection();
-        EnderPearl pearl = p.getWorld().spawn(p.getEyeLocation().add(dir), EnderPearl.class, e -> {
+        EnderPearl pearl = Platform.spawn(p.getEyeLocation().add(dir), EnderPearl.class, e -> {
             e.setMetadata(PEARL, new FixedMetadataValue(hb, p.getUniqueId().toString()));
             e.setVelocity(dir.clone().multiply(4.5));
         });
@@ -196,7 +199,7 @@ final class Cannons {
         for (int k = 0; k < 16; k++) {
             double a = k * Math.PI / 4, r = k < 8 ? 1.5 : 3.5;
             Location from = above(at, 12).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            later.accept(1L + k / 4, () -> temporary(from.getWorld().spawn(from, WindCharge.class, w -> {
+            later.accept(1L + k / 4, () -> temporary(Platform.spawn(from, WindCharge.class, w -> {
                 w.setShooter(p);
                 w.setVelocity(new Vector(0, -1.2, 0));
             }), 8));

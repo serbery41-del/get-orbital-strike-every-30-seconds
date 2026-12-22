@@ -1,5 +1,6 @@
 package dev.arena.homebase.modes;
 
+import dev.arena.homebase.core.Platform;
 import dev.arena.homebase.bots.Bot;
 import dev.arena.homebase.bots.BotMods;
 import dev.arena.homebase.bots.Names;
@@ -182,7 +183,7 @@ public final class UnstableMode extends Mode {
     }
 
     private TNTPrimed tnt(Location l, int fuse, Player source, Vector velocity) {
-        TNTPrimed t = l.getWorld().spawn(l, TNTPrimed.class, x -> {
+        TNTPrimed t = Platform.spawn(l, TNTPrimed.class, x -> {
             x.setFuseTicks(fuse);
             x.setSource(source);
             x.setVelocity(velocity);
@@ -201,7 +202,7 @@ public final class UnstableMode extends Mode {
      */
     public List<TNTPrimed> nuke(Player p, Location at) {
         World w = at.getWorld();
-        double top = Math.min(w.getMaxHeight() - 2, at.getY() + Strike.DROP);
+        double top = Math.min(Platform.maxY(w) - 2, at.getY() + Strike.DROP);
         int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
         List<Strike.Charge> charges = Strike.nuke(i("nuke_tnt"), ThreadLocalRandom.current().nextLong());
         List<TNTPrimed> out = new ArrayList<>();
@@ -220,7 +221,7 @@ public final class UnstableMode extends Mode {
     private void stab(Player p, Location at) {
         World w = at.getWorld();
         List<Integer> ys = Strike.stab(at.getBlockY(), w.getMinHeight() + 1, i("stab_tnt"));
-        double top = Math.min(w.getMaxHeight() - 2, at.getY() + Strike.DROP);
+        double top = Math.min(Platform.maxY(w) - 2, at.getY() + Strike.DROP);
         int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
         later(CHARGE, () -> {
             // The shot you can watch coming in; the column drills down the moment it arrives.
@@ -245,7 +246,7 @@ public final class UnstableMode extends Mode {
         for (int k = 0; k < n; k++) {
             Location l = at.clone().add(ThreadLocalRandom.current().nextDouble(-4, 4), 20 + k % 5, ThreadLocalRandom.current().nextDouble(-4, 4));
             later(1 + k / 10, () -> {
-                Wolf wolf = l.getWorld().spawn(l, Wolf.class, w -> {
+                Wolf wolf = Platform.spawn(l, Wolf.class, w -> {
                     w.setTamed(true); w.setOwner(p);
                     w.getEquipment().setItem(EquipmentSlot.BODY, new ItemStack(Material.WOLF_ARMOR));
                     w.setRemoveWhenFarAway(true);

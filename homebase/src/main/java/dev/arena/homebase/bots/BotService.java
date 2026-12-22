@@ -2,7 +2,9 @@ package dev.arena.homebase.bots;
 
 import dev.arena.homebase.HomebasePlugin;
 import dev.arena.homebase.core.Ui;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import io.papermc.paper.entity.LookAnchor;
+import net.kyori.adventure.key.Key;
 import java.util.*;
 import dev.arena.homebase.common.Grid;
 import org.bukkit.World;
@@ -71,7 +73,7 @@ public final class BotService implements Listener {
     public Bot spawn(Location at, Bot.Arch arch, Bot.Tier tier, String team, UUID owner, String name) {
         if (bots.size() >= maxBots) throw new IllegalStateException("Bot limit reached (" + maxBots + "). Raise it in Combat › Practice bots.");
         listen();
-        Mannequin m = at.getWorld().spawn(at, Mannequin.class, b -> {
+        Mannequin m = dev.arena.homebase.core.Platform.spawn(at, Mannequin.class, b -> {
             b.setPersistent(false);
             b.customName(Component.text(name, arch == Bot.Arch.NULL ? Ui.mode("unstable") : tier == Bot.Tier.HARD ? Ui.BAD : tier == Bot.Tier.NORMAL ? Ui.WARN : Ui.ON));
             b.setCustomNameVisible(true);
@@ -83,7 +85,10 @@ public final class BotService implements Listener {
             var attr = b.getAttribute(Attribute.MAX_HEALTH);
             if (attr != null) attr.setBaseValue(hp);
             b.setHealth(hp);
-            if (arch == Bot.Arch.SLAYER || arch == Bot.Arch.NULL) b.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false));
+            if (arch == Bot.Arch.SLAYER) b.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, PotionEffect.INFINITE_DURATION, 0, false, false));
+            if (arch == Bot.Arch.NULL) blackSkin(b);
+            // Clowns fight in their own lava.
+            if (arch == Bot.Arch.CLOWN) b.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, PotionEffect.INFINITE_DURATION, 0, false, false));
             if (arch == Bot.Arch.TRADER) b.setImmovable(true);
         });
         Bot bot = new Bot(m, arch, tier, team, owner);
@@ -118,6 +123,54 @@ public final class BotService implements Listener {
         if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED || arch == Bot.Arch.CLOWN)) eq.setItemInOffHand(item(Material.SHIELD));
         else if (arch == Bot.Arch.STACKED) eq.setItemInOffHand(item(Material.TOTEM_OF_UNDYING));
     }
+
+    /** Solid black all over, using a texture every vanilla client already has (no resource pack). */
+    private void blackSkin(Mannequin m) {
+        // Cardboard drops the skin part of a profile, so there the vanilla command writes it directly.
+        if (dev.arena.homebase.core.Platform.CARDBOARD) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:data merge entity " + m.getUniqueId() + " {profile:{texture:\"minecraft:block/black_concrete\"}}");
+            return;
+        }
+        m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft", "block/black_concrete"))).build());
+    }
+
+    /** The clown army's leader wears the bundled "clown" kit. */
+    public void dressLeader(EntityEquipment eq) {
+        dev.arena.homebase.kits.KitLibrary.Kit k = hb.kits.bundled("clown");
+        if (k != null) hb.kits.wear(eq, k);
+    }
+
+    // ---------------- clown utilities: cobwebs and lava ----------------
+
+    private record Placed(Block block, Material type, int until) {}
+    private final List<Placed> placed = new ArrayList<>();
+
+    /** A cobweb, then lava, at the feet of a clown's target. Both disappear again after a few seconds. */
+    private void utility(Bot b, LivingEntity t, double dist) {
+        if (b.utilityCd > 0 || dist > 6 || !b.body.hasLineOfSight(t)) return;
+        Block feet = t.getLocation().getBlock();
+        boolean lava = b.utilities % 2 == 1;
+        Material type = lava ? Material.LAVA : Material.COBWEB;
+        if (!(feet.getType().isAir() || feet.isReplaceable() && !feet.isLiquid())) return;
+        // No block update, so the lava stays one block and doesn't flow.
+        feet.setType(type, false);
+        placed.add(new Placed(feet, type, counter + (lava ? 60 : 120)));
+        b.utilities++;
+        b.utilityCd = lava ? 100 : 60;
+        b.body.swingMainHand();
+    }
+
+    private void expireUtilities(boolean all) {
+        placed.removeIf(p -> {
+            if (!all && counter < p.until) return false;
+            Material now = p.block.getType();
+            // Water may have turned the lava to obsidian in the meantime.
+            if (now == p.type || p.type == Material.LAVA && now == Material.OBSIDIAN) p.block.setType(Material.AIR, true);
+            return true;
+        });
+    }
+
+    public int utilityBlocks() { return placed.size(); }
 
     /** The Null always wear the server owner's Null kit (the bundled "nullsolider"): armour, sword and shield. */
     private void nullKit(EntityEquipment eq) {
@@ -184,6 +237,7 @@ public final class BotService implements Listener {
         generation++;
         int n = bots.size();
         for (Bot b : new ArrayList<>(bots.values())) remove(b);
+        expireUtilities(true);
         return n;
     }
 
@@ -193,6 +247,7 @@ public final class BotService implements Listener {
         long start = System.nanoTime(), budget = budgetMs * 1_000_000L;
         counter++;
         playerSpots.clear();
+        if (!placed.isEmpty()) expireUtilities(false);
         int n = order.size();
         for (int done = 0; done < n && !order.isEmpty(); done++) {
             if (System.nanoTime() - start > budget) break;
@@ -282,6 +337,7 @@ public final class BotService implements Listener {
         if (b.blockTicks > 0 && --b.blockTicks == 0) b.body.clearActiveItem();
         if (b.shieldOff > 0) b.shieldOff--;
         if (b.gappleCd > 0) b.gappleCd--;
+        if (b.utilityCd > 0) b.utilityCd--;
         if (b.critWindow > 0) b.critWindow--;
         Mannequin m = b.body;
         if (b.arch == Bot.Arch.TRADER) {
@@ -317,6 +373,7 @@ public final class BotService implements Listener {
         Vector to = t.getLocation().toVector().subtract(m.getLocation().toVector());
         double dist = to.length();
         if ((b.arch == Bot.Arch.STACKED || b.arch == Bot.Arch.CLOWN) && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
+        if (b.arch == Bot.Arch.CLOWN) utility(b, t, dist);
         switch (b.arch) {
             case ARCHER -> archer(b, t, to, dist);
             case MACE -> mace(b, t, to, dist);

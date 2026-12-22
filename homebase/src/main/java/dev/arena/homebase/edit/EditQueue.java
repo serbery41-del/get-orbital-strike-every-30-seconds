@@ -165,7 +165,7 @@ public final class EditQueue {
         }
         @Override public double progress() { return total == 0 ? 1 : (double) i / total; }
         @Override boolean step(long deadline) {
-            int minH = w.getMinHeight(), maxH = w.getMaxHeight();
+            int minH = w.getMinHeight(), maxH = dev.arena.homebase.core.Platform.maxY(w);
             int n = 0;
             while (i < total) {
                 if (System.nanoTime() > deadline) return false;
@@ -193,7 +193,7 @@ public final class EditQueue {
         }
         @Override public double progress() { return c.pos.length == 0 ? 1 : (double) i / c.pos.length; }
         @Override boolean step(long deadline) {
-            int minH = w.getMinHeight(), maxH = w.getMaxHeight();
+            int minH = w.getMinHeight(), maxH = dev.arena.homebase.core.Platform.maxY(w);
             int n = 0;
             while (i < c.pos.length) {
                 if (System.nanoTime() > deadline) return false;

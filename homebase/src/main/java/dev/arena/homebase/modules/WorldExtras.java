@@ -285,7 +285,7 @@ public final class WorldExtras {
                 for (int v = 0; v < veins; v++) {
                     int x = r.nextInt(16), z = r.nextInt(16), y = minY + r.nextInt(Math.max(1, maxY - minY));
                     for (int k = 0; k < 4 + r.nextInt(4); k++) {
-                        Block b = c.getBlock(Math.max(0, Math.min(15, x + r.nextInt(3) - 1)), Math.max(c.getWorld().getMinHeight(), Math.min(c.getWorld().getMaxHeight() - 1, y + r.nextInt(3) - 1)), Math.max(0, Math.min(15, z + r.nextInt(3) - 1)));
+                        Block b = c.getBlock(Math.max(0, Math.min(15, x + r.nextInt(3) - 1)), Math.max(c.getWorld().getMinHeight(), Math.min(dev.arena.homebase.core.Platform.maxY(c.getWorld()) - 1, y + r.nextInt(3) - 1)), Math.max(0, Math.min(15, z + r.nextInt(3) - 1)));
                         Material t = b.getType();
                         if (t == Material.STONE || t == Material.DEEPSLATE || t == Material.TUFF) b.setType(ore, false);
                     }

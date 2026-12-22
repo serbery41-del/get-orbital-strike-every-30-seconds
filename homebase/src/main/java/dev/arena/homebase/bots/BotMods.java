@@ -85,7 +85,8 @@ public final class BotMods {
                 String name = idx == 0 && arch != Bot.Arch.CLOWN && type.commanderTrim() != null ? type.label() + " Commander" : botName(arch, idx);
                 Bot b = hb.bots.spawn(spot, arch, tier, team, owner, name);
                 String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
-                if (material != null) BotService.trim(b.body.getEquipment(), trim(material));
+                if (arch == Bot.Arch.CLOWN && idx == 0) hb.bots.dressLeader(b.body.getEquipment());
+                else if (material != null) BotService.trim(b.body.getEquipment(), trim(material));
             }, 1L + k / 8);
         }
         return n;

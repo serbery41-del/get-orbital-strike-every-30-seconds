@@ -188,7 +188,7 @@ public final class PlayerMods {
             Player p = e.getEntity();
             Block b = p.getLocation().getBlock();
             for (int up = 0; up < 6 && !(b.getType().isAir() || b.isReplaceable()); up++) b = b.getRelative(BlockFace.UP);
-            if (!(b.getType().isAir() || b.isReplaceable()) || b.getY() >= b.getWorld().getMaxHeight() - 1 || b.getY() < b.getWorld().getMinHeight()) return;
+            if (!(b.getType().isAir() || b.isReplaceable()) || b.getY() >= dev.arena.homebase.core.Platform.maxY(b.getWorld()) - 1 || b.getY() < b.getWorld().getMinHeight()) return;
             List<ItemStack> drops = new ArrayList<>(e.getDrops());
             List<Block> chests = new ArrayList<>(List.of(b));
             Block second = b.getRelative(BlockFace.EAST);

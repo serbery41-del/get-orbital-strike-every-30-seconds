@@ -42,7 +42,7 @@ public final class PlayerExtras {
             String nick = hb.store.getString(hb.store.p(p.getUniqueId(), "nick"));
             if (nick == null || nick.isBlank() || p.getGameMode() == GameMode.SPECTATOR) { hide().removeEntry(p.getName()); return; }
             hide().addEntry(p.getName());
-            TextDisplay d = p.getWorld().spawn(p.getLocation(), TextDisplay.class, t -> {
+            TextDisplay d = dev.arena.homebase.core.Platform.spawn(p.getLocation(), TextDisplay.class, t -> {
                 t.text(Ui.mm(s("format"), Map.of("nick", nick, "name", p.getName())));
                 t.setBillboard(Display.Billboard.CENTER);
                 t.setPersistent(false);
@@ -245,7 +245,7 @@ public final class PlayerExtras {
         private final Map<UUID, ArmorStand> seats = new HashMap<>();
         private void sit(Player p, Location at) {
             stand(p);
-            ArmorStand a = at.getWorld().spawn(at, ArmorStand.class, s -> { s.setInvisible(true); s.setMarker(true); s.setGravity(false); s.setInvulnerable(true); s.setPersistent(false); s.setSmall(true); });
+            ArmorStand a = dev.arena.homebase.core.Platform.spawn(at, ArmorStand.class, s -> { s.setInvisible(true); s.setMarker(true); s.setGravity(false); s.setInvulnerable(true); s.setPersistent(false); s.setSmall(true); });
             a.addPassenger(p);
             seats.put(p.getUniqueId(), a);
         }

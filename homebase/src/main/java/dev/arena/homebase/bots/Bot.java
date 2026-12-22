@@ -28,6 +28,8 @@ public final class Bot {
     public boolean guard;
     public int age, attackCd, abilityCd, strafeDir = 1, strafeTimer, blockTicks, shieldOff, totems, gappleCd, drawTicks, lunge, critWait, critWindow;
     public boolean smashing, lungeHit;
+    /** Clown cobweb and lava: ticks until the next one, and how many were used. */
+    public int utilityCd, utilities;
     public long expiresAt;
 
     Bot(Mannequin body, Arch arch, Tier tier, String team, UUID owner) {

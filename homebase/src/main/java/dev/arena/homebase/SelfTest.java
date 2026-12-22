@@ -179,7 +179,7 @@ public final class SelfTest {
 
     private void edits(Runnable done) {
         World w = Bukkit.getWorlds().get(0);
-        int y = w.getMaxHeight() - 40, x0 = 30_000, z0 = 30_000;
+        int y = dev.arena.homebase.core.Platform.maxY(w) - 40, x0 = 30_000, z0 = 30_000;
         for (int cx = (x0 - 21) >> 4; cx <= (x0 + 21) >> 4; cx++) for (int cz = (z0 - 21) >> 4; cz <= (z0 + 21) >> 4; cz++) w.addPluginChunkTicket(cx, cz, hb);
         w.getChunkAtAsync(x0 >> 4, z0 >> 4).thenAccept(ch -> {
             Shapes.Shape s = new Shapes.Sphere(x0, y, z0, 20, false);
@@ -275,7 +275,7 @@ public final class SelfTest {
 
     /** The Null kit, the clown rule and the two silent cannons, on a stone pad high above the terrain. */
     private void extras(World w, Location near, Runnable done) {
-        int y = Math.min(w.getMaxHeight() - 60, near.getBlockY() + 40), x = near.getBlockX(), z = near.getBlockZ();
+        int y = Math.min(dev.arena.homebase.core.Platform.maxY(w) - 60, near.getBlockY() + 40), x = near.getBlockX(), z = near.getBlockZ();
         for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) w.getBlockAt(x + dx, y - 1, z + dz).setType(org.bukkit.Material.STONE, false);
         Location at = new Location(w, x + 0.5, y, z + 0.5);
         List<org.bukkit.entity.Entity> temp = new ArrayList<>();
@@ -303,6 +303,61 @@ public final class SelfTest {
             hb.bots.remove(other);
         } catch (Exception e) { check("clown_rule", false, e.toString()); }
 
+        newBehaviour(w, at, cannons, () -> anvilAndCubes(w, at, cannons, temp, done));
+    }
+
+    /** Black Null skin, the clown leader's kit, cobwebs and lava, and the TNT minecart cannon. */
+    private void newBehaviour(World w, Location at, dev.arena.homebase.modes.SilentCannons cannons, Runnable done) {
+        int x = at.getBlockX(), y = at.getBlockY(), z = at.getBlockZ();
+        Bot nul = hb.bots.spawn(at.clone().add(6, 0, 6), Bot.Arch.NULL, Bot.Tier.HARD, "skin", null, "N");
+        Bot leader = hb.bots.spawn(at.clone().add(-6, 0, -6), Bot.Arch.CLOWN, Bot.Tier.NORMAL, "lead", null, "Leader");
+        hb.bots.dressLeader(leader.body.getEquipment());
+        var held = leader.body.getEquipment().getItemInOffHand().getType();
+        check("clown_leader_kit", held == org.bukkit.Material.TOTEM_OF_UNDYING && leader.body.getEquipment().getItemInMainHand().getType() == org.bukkit.Material.NETHERITE_SWORD
+            && hb.bots.spared(leader.body), leader.body.getEquipment().getItemInMainHand().getType() + " / " + held);
+        hb.bots.remove(leader);
+        Bukkit.getScheduler().runTaskLater(hb, () -> {
+            var body = nul.body.getProfile().skinPatch().body();
+            check("null_black_skin", body != null && body.value().equals("block/black_concrete") && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(body));
+            hb.bots.remove(nul);
+            Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
+            Bot victim = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "v", null, "Victim");
+            boolean[] seen = new boolean[2];
+            var watch = Bukkit.getScheduler().runTaskTimer(hb, () -> {
+                for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) for (int dy = 0; dy < 3; dy++) {
+                    var type = w.getBlockAt(x + dx, y + dy, z + dz).getType();
+                    if (type == org.bukkit.Material.COBWEB) seen[0] = true;
+                    if (type == org.bukkit.Material.LAVA) seen[1] = true;
+                }
+            }, 1L, 2L);
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                watch.cancel();
+                hb.bots.removeAll();
+                int left = 0;
+                for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) for (int dy = 0; dy < 3; dy++) {
+                    var type = w.getBlockAt(x + dx, y + dy, z + dz).getType();
+                    if (type == org.bukkit.Material.COBWEB || type == org.bukkit.Material.LAVA) left++;
+                }
+                check("clown_utilities", seen[0] && seen[1] && left == 0 && hb.bots.utilityBlocks() == 0, "cobweb=" + seen[0] + " lava=" + seen[1] + " left after=" + left);
+                Bot target = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.NORMAL, null, null, "Cart target");
+                var carts = cannons.minecarts(null, at);
+                boolean quiet = carts.size() == 25 && carts.stream().allMatch(org.bukkit.entity.Entity::isSilent);
+                Bukkit.getScheduler().runTaskLater(hb, () -> {
+                    boolean hurt = !target.body.isValid() || target.body.isDead() || target.body.getHealth() < 24 || target.totems < 2;
+                    long flying = carts.stream().filter(org.bukkit.entity.Entity::isValid).count();
+                    int broken = 0;
+                    for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) if (w.getBlockAt(x + dx, y - 1, z + dz).getType().isAir()) broken++;
+                    check("minecart_cannon", quiet && hurt && flying == 0 && broken > 10, "silent=" + quiet + " hurt=" + hurt + " carts left=" + flying + " floor blocks broken=" + broken);
+                    hb.bots.remove(target);
+                    for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) w.getBlockAt(x + dx, y - 1, z + dz).setType(org.bukkit.Material.STONE, false);
+                    done.run();
+                }, 100L);
+            }, 160L);
+        }, 10L);
+    }
+
+    private void anvilAndCubes(World w, Location at, dev.arena.homebase.modes.SilentCannons cannons, List<org.bukkit.entity.Entity> temp, Runnable done) {
+        int x = at.getBlockX(), y = at.getBlockY(), z = at.getBlockZ();
         Bot target = hb.bots.spawn(at, Bot.Arch.STACKED, Bot.Tier.NORMAL, null, null, "Anvil target");
         var anvils = cannons.anvil(at);
         boolean silent = anvils.size() == 49 && anvils.stream().allMatch(org.bukkit.entity.Entity::isSilent);
