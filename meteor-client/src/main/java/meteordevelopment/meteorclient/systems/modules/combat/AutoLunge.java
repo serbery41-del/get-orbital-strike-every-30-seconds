@@ -62,11 +62,11 @@ public class AutoLunge extends Module {
 
     private final Setting<Integer> swapBackDelay = sgGeneral.add(new IntSetting.Builder()
         .name("swap-back-delay")
-        .description("Ticks to wait before swapping back (0 restores at end of the same tick, 1+ is safer on servers).")
-        .defaultValue(1)
-        .min(0)
+        .description("Ticks to wait before swapping back inside TickEvent.Pre (2+ avoids Grim Post held-item-change flags).")
+        .defaultValue(2)
+        .min(1)
         .max(10)
-        .sliderRange(0, 10)
+        .sliderRange(1, 10)
         .visible(swapBack::get)
         .build()
     );
@@ -141,7 +141,7 @@ public class AutoLunge extends Module {
 
     private int previousSlot = -1;
     private int swapBackTimer;
-    private boolean swapBackSameTick;
+    private boolean throwNextTick;
     private boolean throwAfterRestore;
     private int cooldownTimer;
     private int lastLungeLevel;
@@ -164,7 +164,7 @@ public class AutoLunge extends Module {
     private void resetState() {
         previousSlot = -1;
         swapBackTimer = 0;
-        swapBackSameTick = false;
+        throwNextTick = false;
         throwAfterRestore = false;
         cooldownTimer = 0;
         lastLungeLevel = 0;
@@ -194,14 +194,7 @@ public class AutoLunge extends Module {
 
         if (swapBack.get()) {
             if (previousSlot == -1) previousSlot = currentSlot;
-            int delay = swapBackDelay.get();
-            if (delay == 0) {
-                swapBackSameTick = true;
-                swapBackTimer = 0;
-            } else {
-                swapBackSameTick = false;
-                swapBackTimer = delay;
-            }
+            swapBackTimer = Math.max(1, swapBackDelay.get());
             throwAfterRestore = throwWindChargeAfter.get();
         }
     }
@@ -209,6 +202,14 @@ public class AutoLunge extends Module {
     @EventHandler
     private void onTickPre(TickEvent.Pre event) {
         if (cooldownTimer > 0) cooldownTimer--;
+
+        if (throwNextTick) {
+            throwNextTick = false;
+            if (mc.player != null && mc.gameMode != null && mc.player.getMainHandItem().is(Items.WIND_CHARGE)) {
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            }
+            return;
+        }
 
         if (swapBackTimer > 0) {
             swapBackTimer--;
@@ -218,24 +219,16 @@ public class AutoLunge extends Module {
         }
     }
 
-    @EventHandler
-    private void onTickPost(TickEvent.Post event) {
-        if (swapBackSameTick) {
-            swapBackSameTick = false;
-            restoreSlot(throwAfterRestore);
-        }
-    }
-
     private void restoreSlot(boolean shouldThrowWind) {
         if (mc.player != null && previousSlot >= 0 && previousSlot < 9) {
             InvUtils.swap(previousSlot, false);
-            if (shouldThrowWind && mc.gameMode != null && mc.player.getMainHandItem().is(Items.WIND_CHARGE)) {
-                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            if (shouldThrowWind) {
+                // Defer throwing by 1 tick so HELD_ITEM_CHANGE and USE_ITEM never share a tick.
+                throwNextTick = true;
             }
         }
         previousSlot = -1;
         swapBackTimer = 0;
-        swapBackSameTick = false;
         throwAfterRestore = false;
     }
 

@@ -7,6 +7,7 @@ package meteordevelopment.meteorclient.systems.modules.combat;
 
 import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
 import meteordevelopment.meteorclient.events.entity.player.DoAttackEvent;
+import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
@@ -462,6 +463,20 @@ public class AutoMace extends Module {
         .build()
     );
 
+    private final Setting<Boolean> strictPacketOrder = sgStealth.add(new BoolSetting.Builder()
+        .name("strict-packet-order")
+        .description("Eliminates Grim Post/PacketOrderO/PacketOrderE/Simulation flags by never sending raw look packets, never attacking inside post-movement callbacks, and keeping slot swaps and attacks on separate ticks.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> requireServerRaycast = sgStealth.add(new BoolSetting.Builder()
+        .name("require-server-raycast")
+        .description("Only attacks when the rotation ALREADY sent to the server raycasts onto the target's unexpanded hitbox (fixes Grim Hitboxes flags).")
+        .defaultValue(true)
+        .build()
+    );
+
     // Accuracy
 
     private final Setting<Double> accuracy = sgAccuracy.add(new DoubleSetting.Builder()
@@ -603,8 +618,8 @@ public class AutoMace extends Module {
 
     private final Setting<Double> range = sgTargeting.add(new DoubleSetting.Builder()
         .name("range")
-        .description("Maximum reach distance to attack targets (vanilla survival reach is ~3.0 blocks).")
-        .defaultValue(3.05)
+        .description("Maximum reach distance to attack targets (2.95 stays safely inside vanilla 3.0 survival reach).")
+        .defaultValue(2.95)
         .min(1.0)
         .sliderRange(1.0, 6.0)
         .build()
@@ -708,6 +723,12 @@ public class AutoMace extends Module {
     private long tickCounter;
     private final Map<Integer, Long> stunDisabledUntilTick = new HashMap<>();
 
+    private float serverYaw;
+    private float serverPitch;
+    private boolean hasServerRotation;
+    private boolean swappedSlotThisTick;
+    private boolean attackedThisTick;
+
     public AutoMace() {
         super(Categories.Combat, "auto-mace", "Breach/Density mace swapper with GCD-smoothed Legit/Silent aiming, NearestPart targeting, and Stun Slams.");
     }
@@ -715,6 +736,11 @@ public class AutoMace extends Module {
     @Override
     public void onActivate() {
         resetState();
+        if (mc.player != null) {
+            serverYaw = mc.player.getYRot();
+            serverPitch = mc.player.getXRot();
+            hasServerRotation = true;
+        }
     }
 
     @Override
@@ -732,7 +758,31 @@ public class AutoMace extends Module {
         swapBackTimer = 0;
         stunDisabledUntilTick.clear();
         tickCounter = 0;
+        hasServerRotation = false;
+        swappedSlotThisTick = false;
+        attackedThisTick = false;
         clearPendingStun();
+    }
+
+    @EventHandler
+    private void onPacketSent(PacketEvent.Sent event) {
+        if (event.packet instanceof ServerboundMovePlayerPacket packet) {
+            serverYaw = packet.getYRot(serverYaw);
+            serverPitch = packet.getXRot(serverPitch);
+            hasServerRotation = true;
+        }
+    }
+
+    private boolean isServerRayHitting(LivingEntity target) {
+        if (mc.player == null) return false;
+        float yaw = hasServerRotation ? serverYaw : mc.player.getYRot();
+        float pitch = hasServerRotation ? serverPitch : mc.player.getXRot();
+        double yawRad = Math.toRadians(yaw);
+        double pitchRad = Math.toRadians(pitch);
+        Vec3 dir = new Vec3(-Math.sin(yawRad) * Math.cos(pitchRad), -Math.sin(pitchRad), Math.cos(yawRad) * Math.cos(pitchRad));
+        Vec3 eye = mc.player.getEyePosition(1.0f);
+        Vec3 end = eye.add(dir.scale(range.get()));
+        return target.getBoundingBox().clip(eye, end).isPresent();
     }
 
     private boolean isShieldDisabled(LivingEntity target) {
@@ -896,12 +946,15 @@ public class AutoMace extends Module {
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         tickCounter++;
+        swappedSlotThisTick = false;
+        attackedThisTick = false;
 
         if (attackTimer > 0) attackTimer--;
         if (swapBackTimer > 0) {
             swapBackTimer--;
             if (swapBackTimer == 0 && pendingStunTargetId == -1) {
                 restorePendingSwap();
+                swappedSlotThisTick = true;
             }
         }
 
@@ -932,7 +985,9 @@ public class AutoMace extends Module {
 
                 // Pre-swap to the follow-up mace during stun-delay so the slam fires cleanly right when ready.
                 if (stunPreSwapMace.get() && stunWaitTicks > 0 && mc.player.getInventory().getSelectedSlot() != pick.slot) {
-                    InvUtils.swap(pick.slot, false);
+                    if (InvUtils.swap(pick.slot, false)) {
+                        swappedSlotThisTick = true;
+                    }
                 }
 
                 // Keep camera smoothly tracking the target during stun-delay in Legit mode.
@@ -1062,6 +1117,21 @@ public class AutoMace extends Module {
             Mth.clamp(Rotations.getPitch(aimVec) + pitchOffset, -90.0, 90.0),
             false);
 
+        if (strictPacketOrder.get()) {
+            // Rotate naturally via Meteor's movement-packet hook (no duplicate Rot packet!).
+            if (aimMode.get() == AimMode.Legit && legitMoveCamera.get()) {
+                mc.player.setYRot(missRot[0]);
+                mc.player.setXRot(missRot[1]);
+            } else {
+                Rotations.rotate(missRot[0], missRot[1], rotationPriority.get(), false, null);
+            }
+            if (!swappedSlotThisTick && swing.get()) {
+                mc.player.swing(InteractionHand.MAIN_HAND);
+                attackedThisTick = true;
+            }
+            return;
+        }
+
         if (mc.getConnection() != null) {
             mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
                 missRot[0], missRot[1], mc.player.onGround(), mc.player.horizontalCollision
@@ -1125,11 +1195,48 @@ public class AutoMace extends Module {
         double targetYaw = Rotations.getYaw(aimVec);
         double targetPitch = Rotations.getPitch(aimVec);
 
+        if (strictPacketOrder.get()) {
+            // Never swap slots and attack on the same tick (eliminates Grim Post & PacketOrderE).
+            if (attackedThisTick) return false;
+
+            if (mc.player.getInventory().getSelectedSlot() != slot) {
+                prepareSwapSlot(slot, doSwapBack);
+                // Queue rotation on this same tick so next tick's raycast is already aligned.
+                queueRotationOnly(aimVec, targetYaw, targetPitch);
+                lastModeLabel = label;
+                return false;
+            }
+            if (swappedSlotThisTick) {
+                queueRotationOnly(aimVec, targetYaw, targetPitch);
+                return false;
+            }
+
+            if (!queueRotationOnly(aimVec, targetYaw, targetPitch)) return false;
+
+            // Only attack when the rotation ALREADY sent to the server raycasts onto the target's hitbox (eliminates Grim Hitboxes).
+            if (requireServerRaycast.get() && !isServerRayHitting(target)) return false;
+
+            // Attack & swing strictly inside TickEvent.Pre (before sendPosition — eliminates Grim PacketOrderO & Post).
+            if (!target.isAlive()) return false;
+            if (doSwapBack && pendingSwapBackSlot == -1) {
+                pendingSwapBackSlot = mc.player.getInventory().getSelectedSlot();
+            }
+            if (doSwapBack) {
+                swapBackTimer = Math.max(1, swapBackDelay.get());
+            }
+            mc.gameMode.attack(mc.player, target);
+            if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
+            attackedThisTick = true;
+            lastModeLabel = label;
+            return true;
+        }
+
         if (aimMode.get() == AimMode.Legit) {
             if (!isWithinFov(aimVec, fov.get())) return false;
 
             if (legitMoveCamera.get()) {
                 float[] rot = smoothRotateToward(aimVec);
+                if (requireServerRaycast.get() && !isServerRayHitting(target)) return false;
                 if (getAngleBetween(rot[0], rot[1], aimVec) > legitHitFov.get()) return false;
                 executeHit(target, slot, doSwapBack, label);
                 return true;
@@ -1146,10 +1253,29 @@ public class AutoMace extends Module {
         return dispatchSilentAttack(target, slot, doSwapBack, label, quantized[0], quantized[1]);
     }
 
+    private boolean queueRotationOnly(Vec3 aimVec, double targetYaw, double targetPitch) {
+        if (mc.player == null) return false;
+        if (aimMode.get() == AimMode.Legit) {
+            if (!isWithinFov(aimVec, fov.get())) return false;
+            if (legitMoveCamera.get()) {
+                smoothRotateToward(aimVec);
+            } else {
+                float[] q = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(), targetYaw, targetPitch, true);
+                Rotations.rotate(q[0], q[1], rotationPriority.get(), false, null);
+            }
+            return true;
+        }
+
+        if (silentUseFov.get() && !isWithinFov(aimVec, fov.get())) return false;
+        float[] q = applyGcdAndJitter(mc.player.getYRot(), mc.player.getXRot(), targetYaw, targetPitch, true);
+        Rotations.rotate(q[0], q[1], rotationPriority.get(), false, null);
+        return true;
+    }
+
     private boolean dispatchSilentAttack(LivingEntity target, int slot, boolean doSwapBack, String label, double yaw, double pitch) {
         if (mc.player == null) return false;
 
-        if (instantOnRange.get() && mc.getConnection() != null) {
+        if (instantOnRange.get() && !strictPacketOrder.get() && mc.getConnection() != null) {
             // Send silent look packet and strike immediately so fast dives never miss the range window.
             mc.getConnection().send(new ServerboundMovePlayerPacket.Rot(
                 (float) yaw, (float) pitch, mc.player.onGround(), mc.player.horizontalCollision
@@ -1168,9 +1294,10 @@ public class AutoMace extends Module {
         int prevSlot = mc.player.getInventory().getSelectedSlot();
         if (slot != prevSlot) {
             if (!InvUtils.swap(slot, false)) return;
+            swappedSlotThisTick = true;
             if (doSwapBack) {
                 if (pendingSwapBackSlot == -1) pendingSwapBackSlot = prevSlot;
-                swapBackTimer = Math.max(0, swapBackDelay.get());
+                swapBackTimer = Math.max(strictPacketOrder.get() ? 1 : 0, swapBackDelay.get());
             } else {
                 pendingSwapBackSlot = -1;
                 swapBackTimer = 0;
@@ -1179,9 +1306,10 @@ public class AutoMace extends Module {
 
         mc.gameMode.attack(mc.player, target);
         if (swing.get()) mc.player.swing(InteractionHand.MAIN_HAND);
+        attackedThisTick = true;
         lastModeLabel = label;
 
-        if (doSwapBack && swapBackDelay.get() == 0 && pendingStunTargetId == -1) {
+        if (doSwapBack && !strictPacketOrder.get() && swapBackDelay.get() == 0 && pendingStunTargetId == -1) {
             restorePendingSwap();
         }
     }
@@ -1191,6 +1319,7 @@ public class AutoMace extends Module {
         int prevSlot = mc.player.getInventory().getSelectedSlot();
         if (slot == prevSlot) return;
         if (!InvUtils.swap(slot, false)) return;
+        swappedSlotThisTick = true;
         if (doSwapBack) {
             if (pendingSwapBackSlot == -1) pendingSwapBackSlot = prevSlot;
             swapBackTimer = Math.max(1, swapBackDelay.get());
