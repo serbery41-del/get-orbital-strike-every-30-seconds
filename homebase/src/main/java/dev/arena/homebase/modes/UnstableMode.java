@@ -1,6 +1,7 @@
 package dev.arena.homebase.modes;
 
 import dev.arena.homebase.bots.Bot;
+import dev.arena.homebase.bots.Names;
 import dev.arena.homebase.core.Ui;
 import dev.arena.homebase.modules.WorldMods;
 import java.util.*;
@@ -16,6 +17,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -27,11 +30,12 @@ import org.bukkit.util.Vector;
 
 /**
  * Unstable SMP (original Homebase take, inspired by the Unstable SMP): one-use orbital strike rods (nuke, stab,
- * dogs) with a 100-block reach, the Totem of Null (the only way to get Null), the Unstable Trader, bot armies and
- * three broken worlds (via World › Broken worlds).
+ * dogs) plus the other cannons (see {@link Cannons}) with a 100-block reach, the Totem of Null (the only way to get Null), the Unstable Trader, bot armies and
+ * the maps (via World › Broken worlds).
  */
 public final class UnstableMode extends Mode {
     private final List<Entity> temp = new ArrayList<>();
+    private Cannons cannons;
     private static final NamespacedKey USED = new NamespacedKey("homebase", "null_totem_used");
     /** Owner -> their Null (a Homebase bot, or a VexBot bot's name). */
     private final Map<UUID, Object> nulls = new HashMap<>();
@@ -41,12 +45,21 @@ public final class UnstableMode extends Mode {
         giver("unstable_strike_stab", () -> rod("stab", "Orbital Strike: Stab", "A column of TNT drills straight down"));
         giver("unstable_strike_dogs", () -> rod("dogs", "Orbital Strike: Dogs", i("dogs") + " armoured wolves drop in"));
         giver("unstable_totem_of_null", UnstableMode::totem);
+        for (Cannons.Info c : Cannons.ALL) giver("unstable_cannon_" + c.kind(), () -> rod(c.kind(), c.name(), c.lore()));
+        cannons = new Cannons(hb, this::later, temp);
         sub("unstable", (s, a) -> {
             String what = a.length == 0 ? "help" : a[0].toLowerCase(Locale.ROOT);
             switch (what) {
                 case "trader" -> { Player p = Ui.player(s); hb.bots.spawn(p.getLocation(), Bot.Arch.TRADER, Bot.Tier.NORMAL, null, null, "Unstable Trader"); Ui.ok(s, "Trader spawned."); }
-                case "worlds" -> Ui.info(s, "Broken worlds: " + WorldMods.BrokenWorlds.NAMES + (hb.modules.running("broken_worlds") ? " · /homebase worlds go <name>" : " · turn on World › Broken worlds first"));
-                default -> Ui.info(s, "/homebase unstable trader · worlds   (items: /homebase give unstable_strike_nuke|stab|dogs, unstable_totem_of_null)");
+                case "cannons" -> {
+                    Player p = Ui.player(s);
+                    for (String g : new ArrayList<>(hb.givers.keySet()))
+                        if (g.startsWith("unstable_strike_") || g.startsWith("unstable_cannon_"))
+                            p.getInventory().addItem(hb.givers.get(g).get()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+                    Ui.ok(s, "You got one of every strike and cannon rod.");
+                }
+                case "worlds" -> Ui.info(s, "Maps: " + WorldMods.BrokenWorlds.NAMES + (hb.modules.running("broken_worlds") ? " · /homebase worlds go <name>" : " · turn on World › Broken worlds first"));
+                default -> Ui.info(s, "/homebase unstable cannons · trader · worlds   (items: /homebase give unstable_strike_…, unstable_cannon_…, unstable_totem_of_null)");
             }
         });
         every(20, this::checkTotems);
@@ -83,7 +96,7 @@ public final class UnstableMode extends Mode {
 
     @Override public String rules() {
         return "Unstable: orbital strike rods are one-use: cast at a block up to 100 blocks away. Nuke (cooldown " + i("nuke_cd") + "s), Stab (" + i("stab_cd")
-            + "s) and Dogs (" + i("dogs_cd") + "s). Null only comes through a Totem of Null: carry one and Null guards you until that totem pops (one summon per totem). The Unstable Trader swaps strikes for nether stars and emeralds. Broken worlds may be open for exploring.";
+            + "s) and Dogs (" + i("dogs_cd") + "s). The other cannon rods (pearl, wither, mob, arrow, wind) share the Stab cooldown. Null only comes through a Totem of Null: carry one and Null guards you until that totem pops (one summon per totem). The Unstable Trader swaps strikes for nether stars and emeralds. Maps may be open for exploring.";
     }
     @Override public List<String> state(Player p) {
         List<String> l = new ArrayList<>();
@@ -105,19 +118,35 @@ public final class UnstableMode extends Mode {
         if (tag == null || !tag.startsWith("unstable_strike:")) return;
         e.setCancelled(true);
         String kind = tag.substring("unstable_strike:".length());
+        boolean strike = kind.equals("nuke") || kind.equals("stab") || kind.equals("dogs");
         Block target = p.getTargetBlockExact(100);
-        if (target == null) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
-        long left = cooldown(p, kind, i(kind + "_cd"));
+        if (target == null && !Cannons.AIMED.contains(kind)) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
+        long left = cooldown(p, kind, i(strike ? kind + "_cd" : "stab_cd"));
         if (left > 0) { p.sendActionBar(Component.text(kind + " ready in " + left + "s", Ui.GREY)); return; }
         SmpItems.consumeOne(p, rod);
-        Location at = target.getLocation().add(0.5, 1, 0.5);
+        Location at = target == null ? p.getLocation() : target.getLocation().add(0.5, 1, 0.5);
         switch (kind) {
             case "nuke" -> nuke(p, at);
             case "stab" -> stab(p, at);
             case "dogs" -> dogs(p, at);
-            default -> {}
+            default -> cannons.fire(kind, p, at);
         }
-        Bukkit.getServer().sendMessage(Component.text(p.getName() + " called an orbital " + kind + " strike!", Ui.mode("unstable")));
+        if (strike) Bukkit.getServer().sendMessage(Component.text(p.getName() + " called an orbital " + kind + " strike!", Ui.mode("unstable")));
+    }
+
+    @EventHandler
+    public void pearlLands(ProjectileHitEvent e) {
+        if (!(e.getEntity() instanceof EnderPearl pearl) || !pearl.hasMetadata(Cannons.PEARL)) return;
+        e.setCancelled(true);
+        Player p = Bukkit.getPlayer(UUID.fromString(pearl.getMetadata(Cannons.PEARL).get(0).asString()));
+        Location to = pearl.getLocation();
+        pearl.remove();
+        temp.remove(pearl);
+        if (p == null || p.isDead() || !p.getWorld().equals(to.getWorld())) return;
+        to.setYaw(p.getLocation().getYaw());
+        to.setPitch(p.getLocation().getPitch());
+        p.teleport(to.add(0, 0.2, 0), PlayerTeleportEvent.TeleportCause.PLUGIN);
+        p.setFallDistance(0);
     }
 
     private TNTPrimed tnt(Location l, int fuse, Player source, Vector velocity) {
@@ -219,17 +248,18 @@ public final class UnstableMode extends Mode {
         Location at = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(-2));
         p.getWorld().strikeLightningEffect(at);
         p.getWorld().spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 80, 0.4, 1, 0.4, 0.8);
-        String vex = hb.vex.active() ? hb.vex.spawn("NULL_" + p.getName(), at, Bot.Arch.NULL, Bot.Tier.HARD, p.getUniqueId()) : null;
+        String name = Names.nullName();
+        String vex = hb.vex.active() ? hb.vex.spawn(name, at, Bot.Arch.NULL, Bot.Tier.HARD, p.getUniqueId()) : null;
         if (vex != null) nulls.put(p.getUniqueId(), vex);
         else {
             try {
-                Bot b = hb.bots.spawn(at, Bot.Arch.NULL, Bot.Tier.HARD, "null-" + p.getName(), p.getUniqueId(), "Null");
+                Bot b = hb.bots.spawn(at, Bot.Arch.NULL, Bot.Tier.HARD, "null-" + p.getName(), p.getUniqueId(), name);
                 b.follow = true;
                 b.guard = true;
                 nulls.put(p.getUniqueId(), b);
             } catch (IllegalStateException ex) { p.sendActionBar(Component.text("Null can't come right now (bot limit)", Ui.WARN)); return; }
         }
-        p.sendMessage(Component.text("Null answers your Totem of Null. It guards you until the totem pops.", Ui.mode("unstable")));
+        p.sendMessage(Component.text("Null " + name + " answers your Totem of Null. It guards you until the totem pops.", Ui.mode("unstable")));
     }
 
     /** Sends Null away. popped=true shows the Unstable-style "fell out of the world" line. */

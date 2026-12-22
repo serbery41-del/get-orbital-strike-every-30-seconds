@@ -47,13 +47,14 @@ public final class VexBridge {
     public String preset(Bot.Tier t) { return switch (t) { case EASY -> "easy"; case NORMAL -> "medium"; case HARD -> hardPreset; }; }
 
     /** A valid, unused player name (VexBot bots are players, so names must be 3-16 of [A-Za-z0-9_]). */
-    public static String name(String wanted) {
+    public static String name(String wanted) { return name(wanted, x -> false); }
+    private static String name(String wanted, java.util.function.Predicate<String> taken) {
         String n = wanted == null ? "" : wanted.replaceAll("[^A-Za-z0-9_]", "");
         if (n.length() < 3) n = "Bot" + n;
-        if (n.length() > 12) n = n.substring(0, 12);
-        String base = n;
-        while (Bukkit.getPlayerExact(n) != null) n = base + ThreadLocalRandom.current().nextInt(1000);
-        return n.length() > 16 ? n.substring(0, 16) : n;
+        if (n.length() > 16) n = n.substring(0, 16);
+        String base = n.substring(0, Math.min(12, n.length()));
+        while (Bukkit.getPlayerExact(n) != null || taken.test(n)) n = base + ThreadLocalRandom.current().nextInt(1000);
+        return n;
     }
     private static String pos(Location l) { return String.format(Locale.ROOT, "%.1f %.1f %.1f", l.getX(), l.getY(), l.getZ()); }
 
@@ -63,7 +64,7 @@ public final class VexBridge {
      */
     public String spawn(String wanted, Location at, Bot.Arch arch, Bot.Tier tier, UUID owner) {
         if (!active()) return null;
-        String n = name(wanted);
+        String n = name(wanted, bots::contains);
         if (!run("spawn " + n + " " + pos(at))) return null;
         bots.add(n); pending.add(n);
         if (owner != null) owners.put(n, owner);
@@ -99,6 +100,8 @@ public final class VexBridge {
     public void attack(Player target, String bot) { run("attack " + target.getName() + " " + bot); }
     public void stop(String bot) { run("attack stop " + bot); }
     public void walk(String bot, Location to) { run("goto " + bot + " " + pos(to)); }
+    /** Makes an unowned bot this player's bot (when they order it around). */
+    public void claim(String bot, UUID owner) { owners.put(bot, owner); }
     public UUID owner(String bot) { return owners.get(bot); }
     public List<String> ownedBy(UUID owner) { List<String> l = new ArrayList<>(); owners.forEach((b, o) -> { if (o.equals(owner)) l.add(b); }); return l; }
     public boolean isVexBot(Player p) { return p != null && bots.contains(p.getName()); }

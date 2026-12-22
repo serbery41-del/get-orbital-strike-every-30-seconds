@@ -87,7 +87,9 @@ def first(cmd, wait):
     modes = [x.strip() for x in m.group(1).split(',') if x.strip()]
     assert sorted(modes) == sorted(MODES), 'all nine modes stacked: ' + str(modes)
     cmd('homebase give'); wait(r'Items: .*unstable_strike_nuke')
-    cmd('homebase worlds create null'); wait(r'Ready: homebase_null', 240)
+    for w in ['null', 'warfront', 'kingdom', 'skylands']:
+        cmd('homebase worlds create ' + w); wait(r'Ready: homebase_' + w, 240)
+    cmd('bot list'); wait(r'bots .*AI ')
     time.sleep(5)
 
 def second(cmd, wait):

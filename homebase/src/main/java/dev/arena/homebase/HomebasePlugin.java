@@ -46,6 +46,7 @@ public final class HomebasePlugin extends JavaPlugin {
     public void onEnable() {
         registry = new FeatureRegistry();
         settings = new Settings(this);
+        upgradeConfig();
         settings.writeDefaults(registry.all());
         settings.writeDefaults(List.of(FeatureRegistry.STACKING));
         getConfig().addDefault("menu.accent", "purple");
@@ -195,7 +196,7 @@ public final class HomebasePlugin extends JavaPlugin {
             case "selftest" -> new SelfTest(this, s, rest.length > 0 && rest[0].equalsIgnoreCase("quick")).start();
             default -> {
                 Commands.Handler h = commands.sub(sub);
-                if (h == null) throw new IllegalArgumentException("Unknown subcommand. Try /homebase help");
+                if (h == null) throw new IllegalArgumentException(Commands.SUB_FEATURE.containsKey(sub) ? commands.offMessage(Commands.SUB_FEATURE.get(sub)) : "Unknown subcommand. Try /homebase help");
                 h.run(s, rest);
             }
         }
@@ -235,6 +236,7 @@ public final class HomebasePlugin extends JavaPlugin {
     public void reloadAll() {
         modules.stopAll();
         reloadConfig();
+        upgradeConfig();
         settings.writeDefaults(registry.all());
         settings.writeDefaults(List.of(FeatureRegistry.STACKING));
         modules.startAll();
@@ -245,6 +247,21 @@ public final class HomebasePlugin extends JavaPlugin {
         } catch (ClassNotFoundException e) {
             getLogger().severe("This server has no native dialog API. Homebase needs Paper 1.21.11 or newer.");
         }
+    }
+
+    /**
+     * Version 1.1.0 saved Practice bots and Bot armies as off, which made /bot unavailable. Switch them on once for
+     * those configs; after that the admin's choice is kept. Call before the defaults are added.
+     */
+    private void upgradeConfig() {
+        if (getConfig().isSet("config_version")) return;
+        for (String id : new String[]{"bots", "bot_armies"})
+            if (getConfig().isSet("features." + id + ".enabled")) {
+                getConfig().set("features." + id + ".enabled", true);
+                getLogger().info("Upgraded config: " + id + " is now on, so /bot works.");
+            }
+        getConfig().set("config_version", 2);
+        saveConfig();
     }
 
     public void help(CommandSender s) {

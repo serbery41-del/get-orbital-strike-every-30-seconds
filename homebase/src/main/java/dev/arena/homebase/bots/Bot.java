@@ -7,7 +7,7 @@ import org.bukkit.entity.Mannequin;
 
 /** State for one bot. The body is a vanilla Mannequin (player-model entity); the AI lives in BotService. */
 public final class Bot {
-    public enum Arch { STACKED, ARCHER, MACE, SPEAR, SLAYER, NULL, TRADER }
+    public enum Arch { STACKED, ARCHER, MACE, SPEAR, SLAYER, NULL, TRADER, CLOWN }
     public enum Tier {
         EASY(0.6, 0.22, 22, 0.10), NORMAL(0.85, 0.27, 14, 0.04), HARD(1.0, 0.31, 11, 0.0);
         public final double damage, speed, aimError; public final int attackCd;
@@ -18,7 +18,7 @@ public final class Bot {
     public final Arch arch;
     public final Tier tier;
     public final String team;
-    public final UUID owner;
+    public UUID owner;
     public LivingEntity target;
     public Location walkTo;
     public boolean follow, stay;
@@ -30,9 +30,9 @@ public final class Bot {
 
     Bot(Mannequin body, Arch arch, Tier tier, String team, UUID owner) {
         this.body = body; this.arch = arch; this.tier = tier; this.team = team; this.owner = owner;
-        this.totems = arch == Arch.STACKED ? (tier == Tier.HARD ? 3 : tier == Tier.NORMAL ? 2 : 1) : 0;
+        this.totems = arch == Arch.STACKED ? (tier == Tier.HARD ? 3 : tier == Tier.NORMAL ? 2 : 1) : arch == Arch.CLOWN ? 1 : 0;
     }
 
-    public boolean hasShield() { return tier != Tier.EASY && (arch == Arch.MACE || arch == Arch.SPEAR || arch == Arch.STACKED); }
+    public boolean hasShield() { return tier != Tier.EASY && (arch == Arch.MACE || arch == Arch.SPEAR || arch == Arch.STACKED || arch == Arch.CLOWN); }
     public boolean blocking() { return blockTicks > 0 && shieldOff <= 0; }
 }

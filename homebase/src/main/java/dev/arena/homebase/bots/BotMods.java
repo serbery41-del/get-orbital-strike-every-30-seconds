@@ -16,13 +16,22 @@ public final class BotMods {
 
     static Bot.Arch arch(String s) {
         try { return Bot.Arch.valueOf(s.toUpperCase(Locale.ROOT)); }
-        catch (IllegalArgumentException e) { throw new IllegalArgumentException("Archetypes: stacked, archer, mace, spear, slayer, null"); }
+        catch (IllegalArgumentException e) { throw new IllegalArgumentException("Archetypes: stacked, archer, mace, spear, slayer, null, clown"); }
     }
     static Bot.Tier tier(String s) {
         try { return Bot.Tier.valueOf(s.toUpperCase(Locale.ROOT)); }
         catch (IllegalArgumentException e) { throw new IllegalArgumentException("Tiers: easy, normal, hard"); }
     }
     static String nice(Bot.Arch a) { String s = a.name().toLowerCase(Locale.ROOT); return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
+
+    /** Display name for a new bot: NULL get scrambled NULL names, the first of a clown army is its commander. */
+    static String botName(Bot.Arch a, int index) {
+        return switch (a) {
+            case NULL -> Names.nullName();
+            case CLOWN -> index == 0 ? Names.clownCommander() : "Clown Soldier #" + index;
+            default -> index < 0 ? nice(a) + " Bot" : nice(a) + " #" + (index + 1);
+        };
+    }
 
     /** Largest army this host can take right now: config cap, cores, free memory, current MSPT and the global bot limit. */
     public static int hostCap(int configCap, int globalMax, int current) {
@@ -48,7 +57,7 @@ public final class BotMods {
                     Player p = Ui.player(s);
                     Bot.Arch arch = a.length > 1 ? arch(a[1]) : Bot.Arch.STACKED;
                     Bot.Tier tier = a.length > 2 ? tier(a[2]) : Bot.Tier.NORMAL;
-                    String name = a.length > 3 ? a[3] : nice(arch) + " Bot";
+                    String name = a.length > 3 ? a[3] : botName(arch, -1);
                     if (hb.vex.active()) {
                         String n = hb.vex.spawn(name.replace(" ", ""), front(p, 3), arch, tier, null);
                         if (n != null) { Ui.ok(s, "VexBot bot " + n + " joined (" + hb.vex.preset(tier) + ", " + arch.name().toLowerCase(Locale.ROOT) + " gear)."); return; }
@@ -63,17 +72,30 @@ public final class BotMods {
                     Location to;
                     if (a.length >= 3) to = new Location(p.getWorld(), Double.parseDouble(a[1]), p.getLocation().getY(), Double.parseDouble(a[2]));
                     else { Block b = p.getTargetBlockExact(96); to = b == null ? p.getLocation() : b.getLocation().add(0.5, 1, 0.5); }
-                    List<Bot> mine = mine(p);
-                    if (mine.isEmpty()) { Bot near = nearest(p); if (near != null) mine = List.of(near); }
-                    for (String vb : hb.vex.ownedBy(p.getUniqueId())) hb.vex.walk(vb, to);
-                    if (mine.isEmpty() && !hb.vex.ownedBy(p.getUniqueId()).isEmpty()) { Ui.ok(s, "VexBot bots walking to " + to.getBlockX() + ", " + to.getBlockZ()); return; }
-                    if (mine.isEmpty()) throw new IllegalStateException("No bots nearby.");
+                    List<Bot> mine = squad(p);
+                    List<String> vex = vexSquad(p);
+                    if (mine.isEmpty() && vex.isEmpty()) throw new IllegalStateException("No bots nearby. /bot spawn first.");
+                    for (String vb : vex) hb.vex.walk(vb, to);
                     int n = 0;
                     for (Bot b : mine) { b.walkTo = to.clone().add((n % 5) - 2, 0, (n / 5) % 5 - 2); b.follow = false; b.target = null; n++; }
-                    Ui.ok(s, n + " bot(s) walking to " + to.getBlockX() + ", " + to.getBlockZ());
+                    Ui.ok(s, (n + vex.size()) + " bot(s) walking to " + to.getBlockX() + ", " + to.getBlockZ());
                 }
-                case "follow" -> { Player p = Ui.player(s); List<Bot> mine = mine(p); for (String vb : hb.vex.ownedBy(p.getUniqueId())) hb.vex.follow(vb, p); for (Bot b : mine) { b.follow = true; b.walkTo = null; b.stay = false; } Ui.ok(s, mine.size() + " bot(s) following you."); }
-                case "stay" -> { Player p = Ui.player(s); List<Bot> mine = mine(p); for (String vb : hb.vex.ownedBy(p.getUniqueId())) hb.vex.walk(vb, Bukkit.getPlayerExact(vb) == null ? p.getLocation() : Bukkit.getPlayerExact(vb).getLocation()); for (Bot b : mine) { b.follow = false; b.walkTo = null; b.stay = true; } Ui.ok(s, mine.size() + " bot(s) holding position."); }
+                case "follow" -> {
+                    Player p = Ui.player(s);
+                    List<Bot> mine = squad(p);
+                    List<String> vex = vexSquad(p);
+                    for (String vb : vex) hb.vex.follow(vb, p);
+                    for (Bot b : mine) { b.follow = true; b.walkTo = null; b.stay = false; if (p.equals(b.target)) b.target = null; }
+                    Ui.ok(s, (mine.size() + vex.size()) + " bot(s) following you.");
+                }
+                case "stay" -> {
+                    Player p = Ui.player(s);
+                    List<Bot> mine = squad(p);
+                    List<String> vex = vexSquad(p);
+                    for (String vb : vex) { Player bot = Bukkit.getPlayerExact(vb); hb.vex.walk(vb, bot == null ? p.getLocation() : bot.getLocation()); }
+                    for (Bot b : mine) { b.follow = false; b.walkTo = null; b.stay = true; if (p.equals(b.target)) b.target = null; }
+                    Ui.ok(s, (mine.size() + vex.size()) + " bot(s) holding position.");
+                }
                 case "list" -> {
                     Map<String, Integer> by = new TreeMap<>();
                     for (Bot b : hb.bots.all()) by.merge(b.arch.name().toLowerCase(Locale.ROOT) + "/" + b.tier.name().toLowerCase(Locale.ROOT) + (b.team == null ? "" : "/" + b.team), 1, Integer::sum);
@@ -96,7 +118,7 @@ public final class BotMods {
                     }
                     Ui.ok(s, "Removed " + n + " bot(s).");
                 }
-                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null> [easy|normal|hard] [name] · /bot army <count> <archetype|mixed> [tier] [team] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader");
+                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <archetype|mixed> [tier] [team] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader");
             }
         }
 
@@ -109,13 +131,28 @@ public final class BotMods {
             boolean mixed = a[2].equalsIgnoreCase("mixed");
             Bot.Arch arch = mixed ? null : arch(a[2]);
             Bot.Tier tier = a.length > 3 ? tier(a[3]) : Bot.Tier.NORMAL;
-            String team = a.length > 4 ? a[4] : "army-" + p.getName();
+            String team = a.length > 4 ? a[4] : (arch == Bot.Arch.CLOWN ? "clowns-" : arch == Bot.Arch.NULL ? "null-" : "army-") + p.getName();
             if (Bukkit.getAverageTickTime() > cfg.msptLimit()) throw new IllegalStateException(String.format(Locale.ROOT, "Server is busy (%.1f MSPT). Try a smaller army later.", Bukkit.getAverageTickTime()));
             int cap = hostCap(cfg.cap(), hb.bots.maxBots, hb.bots.count());
             int n = Math.min(want, cap);
             if (n <= 0) throw new IllegalStateException("No room for more bots on this host right now.");
             if (n < want) Ui.info(s, "Scaled the army down to " + n + " to protect performance.");
             Location base = front(p, 4);
+            // VexBot mass-spawn only offers random gear, so clown and NULL armies join one by one with their own names and gear.
+            if (hb.vex.active() && (arch == Bot.Arch.CLOWN || arch == Bot.Arch.NULL)) {
+                for (int k = 0; k < n; k++) {
+                    int idx = k;
+                    later(1 + k * 4, () -> {
+                        String bot = hb.vex.spawn(botName(arch, idx).replace(" ", "").replace("#", ""), base, arch, tier, p.getUniqueId());
+                        if (bot != null && arch == Bot.Arch.CLOWN && idx == 0) later(20, () -> {
+                            Player cmd = Bukkit.getPlayerExact(bot);
+                            if (cmd != null) BotService.trim(cmd.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
+                        });
+                    });
+                }
+                Ui.ok(s, "Raising " + n + " " + nice(arch) + " VexBot bots. They follow you.");
+                return;
+            }
             if (hb.vex.active() && hb.vex.army(team, n, base, tier, p)) {
                 Ui.ok(s, "VexBot is raising an army of " + n + " (team " + team + ", " + hb.vex.preset(tier) + "). They follow you in a circle.");
                 return;
@@ -129,9 +166,10 @@ public final class BotMods {
                 later(1 + k / 4, () -> {
                     if (!p.isOnline() || hb.bots.count() >= hb.bots.maxBots) return;
                     Location at = base.clone().add(side.clone().multiply((idx % cols - cols / 2.0) * 1.6)).add(fwd.clone().multiply((idx / cols) * 1.6));
-                    at.setY(at.getWorld().getHighestBlockYAt(at) + 1);
+                    at.setY(standY(at, base.getY()));
                     Bot.Arch ar = arch != null ? arch : pool[ThreadLocalRandom.current().nextInt(pool.length)];
-                    Bot b = hb.bots.spawn(at, ar, tier, team, p.getUniqueId(), nice(ar) + " #" + (idx + 1));
+                    Bot b = hb.bots.spawn(at, ar, tier, team, p.getUniqueId(), botName(ar, idx));
+                    if (ar == Bot.Arch.CLOWN && idx == 0) BotService.trim(b.body.getEquipment(), org.bukkit.inventory.meta.trim.TrimMaterial.GOLD);
                     b.follow = true;
                     spawned[0]++;
                 });
@@ -140,18 +178,40 @@ public final class BotMods {
         }
 
         private List<Bot> mine(Player p) { List<Bot> l = new ArrayList<>(); for (Bot b : hb.bots.all()) if (p.getUniqueId().equals(b.owner)) l.add(b); return l; }
-        private Bot nearest(Player p) {
-            Bot best = null; double bd = 32 * 32;
-            for (Bot b : hb.bots.all()) if (b.body.getWorld().equals(p.getWorld())) { double d = b.body.getLocation().distanceSquared(p.getLocation()); if (d < bd) { bd = d; best = b; } }
-            return best;
+        /** The player's bots, plus unowned practice bots nearby, which join the player when ordered around. */
+        private List<Bot> squad(Player p) {
+            for (Bot b : hb.bots.all())
+                if (b.owner == null && b.arch != Bot.Arch.TRADER && b.body.getWorld().equals(p.getWorld()) && b.body.getLocation().distanceSquared(p.getLocation()) < 32 * 32)
+                    b.owner = p.getUniqueId();
+            return mine(p);
+        }
+        private List<String> vexSquad(Player p) {
+            for (String n : hb.vex.names()) {
+                Player b = Bukkit.getPlayerExact(n);
+                if (hb.vex.owner(n) == null && b != null && b.getWorld().equals(p.getWorld()) && b.getLocation().distanceSquared(p.getLocation()) < 32 * 32)
+                    hb.vex.claim(n, p.getUniqueId());
+            }
+            return hb.vex.ownedBy(p.getUniqueId());
         }
     }
 
     static Location front(Player p, double dist) {
-        Location l = p.getLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(dist));
-        l.setY(l.getWorld().getHighestBlockYAt(l) + 1);
-        if (Math.abs(l.getY() - p.getLocation().getY()) > 6) l = p.getLocation();
+        // Use the yaw only: looking straight up or down must not produce an invalid (NaN) position.
+        double yaw = Math.toRadians(p.getLocation().getYaw());
+        Location l = p.getLocation().add(-Math.sin(yaw) * dist, 0, Math.cos(yaw) * dist);
+        l.setY(standY(l, p.getLocation().getY()));
         return l;
+    }
+
+    /** A free two-block space near the wanted height (so bots don't appear on cave or nether roofs). */
+    public static double standY(Location at, double y) {
+        org.bukkit.World w = at.getWorld();
+        int x = at.getBlockX(), z = at.getBlockZ(), base = (int) Math.floor(y);
+        for (int d : new int[]{0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6}) {
+            Block feet = w.getBlockAt(x, base + d, z);
+            if (feet.getRelative(0, -1, 0).getType().isSolid() && !feet.getType().isSolid() && !feet.getRelative(0, 1, 0).getType().isSolid()) return base + d;
+        }
+        return y;
     }
 
     /** Combat › VexBot bots: routes /bot, armies and the Totem of Null to VexBot when it is installed. */
@@ -162,6 +222,8 @@ public final class BotMods {
             if (VexBridge.installed()) {
                 hb.getLogger().info("VexBot " + hb.vex.version() + " found: Homebase bots will be VexBot bots (VexBot by Vortexal2, All Rights Reserved; not bundled).");
                 if (b("stats_off")) hb.vex.run("settings stats off");
+                // Lag savers from VexBot's settings page: no mob spawning around bots, no advancement checks.
+                for (String lag : List.of("botspawnmobs off", "botadvancements off")) hb.vex.run("settings " + lag);
             } else hb.getLogger().info("VexBot bots is on, but VexBot isn't installed; Homebase's own bots are used.");
             sub("vexbot", (s, a) -> {
                 if (a.length > 0 && a[0].equalsIgnoreCase("run") && a.length > 1) {

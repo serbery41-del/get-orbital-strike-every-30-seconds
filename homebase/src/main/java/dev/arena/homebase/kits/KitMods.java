@@ -76,7 +76,7 @@ public final class KitMods {
         @Override protected void onStop() { if (hb.bots.dresser != null) hb.bots.dresser = null; }
         /** Picks the kit for an archetype: per-archetype setting first, then a random kit from the army list. */
         public String pick(Bot.Arch arch) {
-            String own = s(arch.name().toLowerCase(Locale.ROOT)).trim();
+            String own = arch == Bot.Arch.CLOWN ? "clownsoldier" : s(arch.name().toLowerCase(Locale.ROOT)).trim();
             if (!own.isEmpty() && hb.kits.exists(own)) return own;
             List<String> pool = new ArrayList<>();
             for (String n : Parse.list(s("army_kits"))) if (hb.kits.exists(n.toLowerCase(Locale.ROOT))) pool.add(n.toLowerCase(Locale.ROOT));

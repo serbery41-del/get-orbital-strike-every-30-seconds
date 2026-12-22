@@ -11,7 +11,9 @@ An all-in-one SMP plugin you run with one command: `/homebase`. Every feature ha
   * one mode owns the base heart count
   * a snowball guard blocks kill rewards for farming
   * seasonal rotation is available
-* **Bots:** practice bots come in stacked, archer, mace, spear and Slayer archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. There are also the Unstable Null (from the Totem of Null only) and the Trader.
+* **Bots:** practice bots come in stacked, archer, mace, spear, Slayer and Clown archetypes, each at easy, normal or hard. Hard bots strafe, crit, chase pearls and raise a shield when you swing. Armies are sized to the server's free resources. There are also the Unstable Null and the Trader. `/bot army 20 clown` raises a Clown army (ClownSoldier kit, Silence-trimmed netherite, a gold-trimmed commander); NULL bots get random NULL names. `/bot` is on by default, and `/bot follow`, `walk` and `stay` also order unowned bots near you.
+* **Cannons:** one-use rods besides nuke, stab and dogs: orbital pearl (drops your team and bots on the target), wither, mob, arrow, orbital arrow, ender pearl and wind charge. `/homebase unstable cannons` gives one of each.
+* **Maps:** `/homebase worlds go <farlands|shattered|null|warfront|kingdom|skylands>` (turn on World › Broken worlds first).
 * **World Edit:** wooden-axe wand, `//set //replace //copy //paste //undo`, spheres, cylinders and pyramids (solid or hollow), plus brushes. All edits share at most **30 ms per tick**.
 * **Schematics:** `.litematic` files can be loaded and pasted. Null Capital is bundled (348×333×348, 1,735,752 blocks). Sign text and chest contents are not restored.
 * **Local only:** settings live in `config.yml` and player data in `data.yml`. There are no licence checks and no player-slot caps. Homebase makes no network calls unless you turn on Discord bridge (your webhook) or /skin Mojang lookups.

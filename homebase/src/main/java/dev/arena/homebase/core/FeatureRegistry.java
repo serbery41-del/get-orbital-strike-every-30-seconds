@@ -42,9 +42,9 @@ public final class FeatureRegistry {
     }
 
     private void combat() {
-        on(COMBAT, "bots", "Practice bots", "Fighting bots: stacked, archer, mace, spear, Slayer; easy, normal or hard", "PLAYER_HEAD", false, BotMods.Bots::new,
+        on(COMBAT, "bots", "Practice bots", "Fighting bots: stacked, archer, mace, spear, Slayer; easy, normal or hard", "PLAYER_HEAD", true, BotMods.Bots::new,
             num("max_bots", "Max bots on the server", 40, 1, 300), num("budget_ms", "Bot AI time per tick (ms)", 6, 1, 20));
-        on(COMBAT, "bot_armies", "Bot armies", "Spawn bot armies sized to what the server can handle", "IRON_SWORD", false, BotMods.Armies::new,
+        on(COMBAT, "bot_armies", "Bot armies", "Spawn bot armies sized to what the server can handle", "IRON_SWORD", true, BotMods.Armies::new,
             num("army_cap", "Largest army", 60, 2, 300), num("mspt_limit", "Refuse armies above this MSPT", 40, 10, 50));
         on(COMBAT, "totem_cooldown", "Totem cooldown", "Seconds before another totem can save you", "TOTEM_OF_UNDYING", false, CombatMods.TotemCooldown::new,
             num("seconds", "Cooldown (seconds)", 10, 1, 300));
@@ -170,7 +170,7 @@ public final class FeatureRegistry {
         on(WORLD, "weather_lock", "Weather lock", "Keeps the weather clear", "SUNFLOWER", false, WorldMods.WeatherLock::new);
         on(WORLD, "ground_item_cleanup", "Ground item cleanup", "Clears dropped items on a timer", "HOPPER", false, WorldMods.ItemCleanup::new,
             num("minutes", "Every (minutes)", 10, 1, 120), bool("warn", "Warn 30s before", true));
-        on(WORLD, "broken_worlds", "Broken worlds", "Three Unstable-style broken worlds: Far Lands, Shattered, Null", "CRYING_OBSIDIAN", false, WorldMods.BrokenWorlds::new);
+        on(WORLD, "broken_worlds", "Broken worlds", "Unstable-style maps: broken worlds, war front, arenas and more", "CRYING_OBSIDIAN", false, WorldMods.BrokenWorlds::new);
         on(WORLD, "villager_discount_cap", "Villager discount cap", "Limits zombie-cure and hero discounts", "EMERALD", false, WorldExtras.VillagerDiscountCap::new,
             num("max_percent", "Biggest discount (% of the price)", 50, 0, 100));
         on(WORLD, "villager_mover", "Villager mover", "Sneak + right-click a villager to carry it as an item", "LEAD", false, WorldExtras.VillagerMover::new);

@@ -65,7 +65,7 @@ Decisions in this pack are **recommendations for a Lifesteal + Bliss + Unstable 
 |---|---|---|---|---|---|
 | **Lifesteal** | Hearts are the stake; `/withdraw` turns hearts into items; craftable hearts | +1 heart / −1 heart (PvP only); 0 hearts → spectator | Everything | **Owns hearts:** Bliss Life/Astra and Level bonus hearts are ignored. Bans god apples. | **TUNED** (start 10, max 15) |
 | **Bliss** | Carry 1 gem for a passive. Tier 2 adds a right-click ability. Energy 0–10. | +1 energy / −1 energy; 0 energy → gem goes dark | Lifesteal, Unstable, Trim, Ranked | Energy above 5 adds up to +10% damage, below 5 removes it. This counts toward the damage cap. Life gem hearts are ignored under Lifesteal. | **TUNED** |
-| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Totem of Null (the only source of Null: carry it and Null guards you; when it pops Null is gone); Trader; 3 broken worlds | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** (long cooldowns) |
+| **Unstable** | One-use strike rods (nuke, stab, dogs, 100-block reach); Totem of Null (the only source of Null: carry it and Null guards you; when it pops Null is gone); Trader; 7 cannon rods (pearl, wither, mob, arrow, orbital arrow, ender pearl, wind charge; they share `stab_cd`); 6 maps | — | All | Strike TNT is capped per explosion and by `nuke_tnt`. The 18-damage hit cap keeps a nuke from one-shotting someone at full health. Strikes come from admins or events and from the Trader (nether star + 16 emerald blocks each). | **TUNED** (long cooldowns) |
 | **Ranked** | Elo with tiers: Bronze, Silver, Gold, Platinum, Diamond, Netherite | Elo change | All | **Elo always updates**, even when the snowball guard blocks loot. Bans crystals + anchors, which is our crystal decision. | **TUNED** |
 | **Trim** | Each trim pattern gives a perk; 4 pieces of one pattern give level II | — | All | Strength, resistance, invisibility and saturation stay at level I even with a full set. Silence and Host need a full set. | **ON** |
 | Strength | ±1 level per kill/death, ±6% damage each | ±1 | — | Stacks damage on top of Bliss energy and hits the cap constantly | OFF |
@@ -119,8 +119,8 @@ Legend:
 
 | # | Feature | id | Default | **Loadout** | Settings / reason |
 |---|---|---|---|---|---|
-| 1 | Practice bots | `bots` | off | **TUNED** | max_bots=24, budget_ms=4 · practice arena + events |
-| 2 | Bot armies | `bot_armies` | off | **TUNED** | army_cap=30, mspt_limit=35 · events only |
+| 1 | Practice bots | `bots` | on | **TUNED** | max_bots=24, budget_ms=4 · practice arena + events |
+| 2 | Bot armies | `bot_armies` | on | **TUNED** | army_cap=30, mspt_limit=35 · events only |
 | 3 | Totem cooldown | `totem_cooldown` | off | **TUNED** | seconds=10 · stops totem-chaining in Lifesteal fights |
 | 4 | Totem limit | `totem_limit` | off | **TUNED** | max=2 |
 | 5 | No totems | `no_totems` | off | **OFF** | too harsh with heart loss |
@@ -203,7 +203,7 @@ Legend:
 | 21 | Random teleport | `random_tp` | off | **TUNED** | ON, radius=2500, cooldown=600 |
 | 22 | Weather lock | `weather_lock` | off | **OFF** |  |
 | 23 | Ground item cleanup | `ground_item_cleanup` | off | **TUNED** | ON, minutes=10, warn=true |
-| 24 | Broken worlds | `broken_worlds` | off | **ON** | Unstable: farlands / shattered / null |
+| 24 | Broken worlds | `broken_worlds` | off | **ON** | Unstable: farlands / shattered / null / warfront / kingdom / skylands |
 | 25 | Villager discount cap | `villager_discount_cap` | off | **TUNED** | max_percent=50 · stops 1-emerald mending books |
 | 26 | Villager mover | `villager_mover` | off | **ON** | moving traders to a hall is a chore otherwise |
 | 27 | End opening timer | `end_open_timer` | off | **TUNED** | opens_at = week 2 of the season |
@@ -341,7 +341,7 @@ Legend:
 **Rule: never run World Edit, pregen and an army at the same time during peak hours.** Edits have the highest priority; armies are refused above `mspt_limit=35`.
 
 **Bots:**
-* `/bot spawn <stacked|archer|mace|spear|slayer> <easy|normal|hard> [name]` spawns one bot. Hard bots strafe, jump-crit, chase pearls, eat gapples, pop totems and raise a shield when you swing (an axe disables it).
+* `/bot spawn <stacked|archer|mace|spear|slayer|null|clown> <easy|normal|hard> [name]` spawns one bot. Hard bots strafe, jump-crit, chase pearls, eat gapples, pop totems and raise a shield when you swing (an axe disables it).
 * Practice arena: build a fenced area near spawn and spawn bots there. Bots are temporary; they vanish when their chunk unloads or on restart.
 * `/bot list` shows the count, AI ms per tick and teams. `/bot remove all` is the panic button.
 

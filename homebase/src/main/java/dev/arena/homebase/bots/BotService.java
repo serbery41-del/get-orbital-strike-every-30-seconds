@@ -66,7 +66,7 @@ public final class BotService implements Listener {
             b.getPersistentDataContainer().set(key, PersistentDataType.STRING, arch.name());
             equip(b.getEquipment(), arch, tier);
             if (dresser != null) { try { dresser.accept(arch, b.getEquipment()); } catch (Exception ex) { hb.getLogger().warning("Bot kit failed: " + ex); } }
-            double hp = switch (arch) { case SLAYER, NULL -> 60; case STACKED -> 24; case TRADER -> 40; default -> 20; };
+            double hp = switch (arch) { case SLAYER, NULL -> 60; case STACKED, CLOWN -> 24; case TRADER -> 40; default -> 20; };
             var attr = b.getAttribute(Attribute.MAX_HEALTH);
             if (attr != null) attr.setBaseValue(hp);
             b.setHealth(hp);
@@ -74,6 +74,8 @@ public final class BotService implements Listener {
             if (arch == Bot.Arch.TRADER) b.setImmovable(true);
         });
         Bot bot = new Bot(m, arch, tier, team, owner);
+        // Spread target searches over different ticks, so an army spawned together doesn't think in one spike.
+        bot.age = ThreadLocalRandom.current().nextInt(10);
         bots.put(m.getUniqueId(), bot);
         order.add(bot);
         return bot;
@@ -81,11 +83,11 @@ public final class BotService implements Listener {
 
     /** Default gear for an archetype and tier (also used for VexBot bots, which are real players). */
     public void equip(EntityEquipment eq, Bot.Arch arch, Bot.Tier t) {
-        boolean neth = t == Bot.Tier.HARD || arch == Bot.Arch.STACKED;
+        boolean neth = t == Bot.Tier.HARD || arch == Bot.Arch.STACKED || arch == Bot.Arch.CLOWN;
         int prot = t == Bot.Tier.HARD ? 4 : t == Bot.Tier.NORMAL ? 2 : 0;
         Material helm = neth ? Material.NETHERITE_HELMET : Material.DIAMOND_HELMET, chest = neth ? Material.NETHERITE_CHESTPLATE : Material.DIAMOND_CHESTPLATE,
             legs = neth ? Material.NETHERITE_LEGGINGS : Material.DIAMOND_LEGGINGS, boots = neth ? Material.NETHERITE_BOOTS : Material.DIAMOND_BOOTS;
-        if (t == Bot.Tier.EASY && arch != Bot.Arch.STACKED) { helm = Material.IRON_HELMET; chest = Material.IRON_CHESTPLATE; legs = Material.IRON_LEGGINGS; boots = Material.IRON_BOOTS; }
+        if (t == Bot.Tier.EASY && arch != Bot.Arch.STACKED && arch != Bot.Arch.CLOWN) { helm = Material.IRON_HELMET; chest = Material.IRON_CHESTPLATE; legs = Material.IRON_LEGGINGS; boots = Material.IRON_BOOTS; }
         if (arch == Bot.Arch.TRADER) { eq.setHelmet(item(Material.LEATHER_HELMET)); eq.setItemInMainHand(item(Material.EMERALD)); return; }
         eq.setHelmet(prot > 0 ? item(helm, Enchantment.PROTECTION, prot) : item(helm));
         eq.setChestplate(prot > 0 ? item(chest, Enchantment.PROTECTION, prot) : item(chest));
@@ -98,8 +100,17 @@ public final class BotService implements Listener {
             case SPEAR -> eq.setItemInMainHand(item(spear(t)));
             default -> eq.setItemInMainHand(item(sword, Enchantment.SHARPNESS, t == Bot.Tier.HARD ? 5 : 2));
         }
-        if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED)) eq.setItemInOffHand(item(Material.SHIELD));
+        if (arch == Bot.Arch.CLOWN) trim(eq, TrimMaterial.REDSTONE);
+        if (t != Bot.Tier.EASY && (arch == Bot.Arch.MACE || arch == Bot.Arch.SPEAR || arch == Bot.Arch.STACKED || arch == Bot.Arch.CLOWN)) eq.setItemInOffHand(item(Material.SHIELD));
         else if (arch == Bot.Arch.STACKED) eq.setItemInOffHand(item(Material.TOTEM_OF_UNDYING));
+    }
+
+    /** Nether Kingdom look: Silence-trimmed netherite, redstone for soldiers and gold for commanders. */
+    public static void trim(EntityEquipment eq, TrimMaterial material) {
+        ItemStack[] armour = eq.getArmorContents();
+        for (ItemStack i : armour)
+            if (i != null && i.getItemMeta() instanceof ArmorMeta m) { m.setTrim(new ArmorTrim(material, TrimPattern.SILENCE)); i.setItemMeta(m); }
+        eq.setArmorContents(armour);
     }
 
     private void listen() {
@@ -154,13 +165,20 @@ public final class BotService implements Listener {
         return false;
     }
 
+    /** Only players and other bots can be targets, so check those directly instead of searching every nearby entity. */
     private LivingEntity findTarget(Bot b) {
         LivingEntity best = null;
         double bestD = 32 * 32;
-        for (Entity e : b.body.getNearbyEntities(32, 16, 32)) {
-            if (!(e instanceof LivingEntity le) || !enemy(b, le)) continue;
-            double d = le.getLocation().distanceSquared(b.body.getLocation());
-            if (d < bestD) { bestD = d; best = le; }
+        Location here = b.body.getLocation();
+        for (Player p : b.body.getWorld().getPlayers()) {
+            double d = p.getLocation().distanceSquared(here);
+            if (d < bestD && enemy(b, p)) { bestD = d; best = p; }
+        }
+        if (b.team == null) return best;
+        for (Bot o : order) {
+            if (o == b || o.team == null || o.team.equals(b.team) || !o.body.getWorld().equals(here.getWorld())) continue;
+            double d = o.body.getLocation().distanceSquared(here);
+            if (d < bestD && enemy(b, o.body)) { bestD = d; best = o.body; }
         }
         return best;
     }
@@ -179,7 +197,7 @@ public final class BotService implements Listener {
             return;
         }
         boolean active = b.target != null || b.walkTo != null || b.follow;
-        if (!active && !nearPlayer(b) && counter % 10 != 0) return;
+        if (!active && !nearPlayer(b) && (counter + m.getEntityId()) % 10 != 0) return;
         if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 
@@ -203,7 +221,7 @@ public final class BotService implements Listener {
         face(m, t.getEyeLocation());
         Vector to = t.getLocation().toVector().subtract(m.getLocation().toVector());
         double dist = to.length();
-        if (b.arch == Bot.Arch.STACKED && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
+        if ((b.arch == Bot.Arch.STACKED || b.arch == Bot.Arch.CLOWN) && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
         switch (b.arch) {
             case ARCHER -> archer(b, t, to, dist);
             case MACE -> mace(b, t, to, dist);

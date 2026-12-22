@@ -3,6 +3,8 @@ package dev.arena.homebase;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.arena.homebase.bots.BotMods;
+import dev.arena.homebase.bots.Names;
+import dev.arena.homebase.core.Commands;
 import dev.arena.homebase.core.*;
 import dev.arena.homebase.edit.*;
 import dev.arena.homebase.modes.*;
@@ -36,6 +38,35 @@ class CoreTest {
         assertNull(unstable.setting("horn_cd"), "the Null Horn is gone: Null only comes from the Totem of Null");
         assertNotNull(unstable.setting("stab_tnt"));
         assertFalse(unstable.description.toLowerCase(Locale.ROOT).contains("horn"));
+    }
+
+    @Test void botCommandWorksOutOfTheBox() {
+        FeatureRegistry r = new FeatureRegistry();
+        assertTrue(r.get("bots").defaultOn);
+        assertTrue(r.get("bot_armies").defaultOn);
+    }
+
+    @Test void offCommandsNameARealFeature() throws IOException {
+        FeatureRegistry r = new FeatureRegistry();
+        String yml;
+        try (InputStream in = CoreTest.class.getResourceAsStream("/plugin.yml")) { yml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8); }
+        Map<String, Object> root = new org.yaml.snakeyaml.Yaml().load(yml);
+        @SuppressWarnings("unchecked") Map<String, Object> cmds = (Map<String, Object>) root.get("commands");
+        for (String c : cmds.keySet())
+            if (!List.of("homebase", "hb", "kit").contains(c)) assertTrue(Commands.COMMAND_FEATURE.containsKey(c), "no feature for /" + c);
+        for (String id : Commands.COMMAND_FEATURE.values()) assertNotNull(r.get(id), id);
+        for (String id : Commands.SUB_FEATURE.values()) assertNotNull(r.get(id), id);
+    }
+
+    @Test void nullNamesAreScrambledAndLegal() {
+        Random random = new Random(7);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 500; i++) {
+            String n = Names.nullName(random);
+            assertTrue(n.matches("[A-Za-z0-9_]{3,16}"), n);
+            seen.add(n);
+        }
+        assertTrue(seen.size() > 490, "names should be random: " + seen.size());
     }
 
     @Test void orbitalNukeRings() {

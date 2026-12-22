@@ -227,7 +227,7 @@ public final class BossMods {
                 case 1 -> { for (Player p : near) { pull(p, boss.getLocation(), 1.2); p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0)); }
                     w.spawnParticle(Particle.REVERSE_PORTAL, boss.getLocation().add(0, 1, 0), 150, 4, 1, 4, 0.1); }
                 case 2 -> { for (int n = 0; n < 2; n++) { LivingEntity s = (LivingEntity) w.spawnEntity(boss.getLocation().add(ThreadLocalRandom.current().nextInt(-4, 5), 0, ThreadLocalRandom.current().nextInt(-4, 5)), EntityType.ENDERMAN);
-                    minion(s); s.customName(Component.text("Null shade", colour())); if (s instanceof Mob m) m.setTarget(t); } }
+                    minion(s); s.customName(Component.text(dev.arena.homebase.bots.Names.nullName(), colour())); if (s instanceof Mob m) m.setTarget(t); } }
                 default -> { w.spawnParticle(Particle.EXPLOSION, boss.getLocation(), 6, 3, 0.2, 3, 0);
                     for (Player p : near) if (p.getLocation().distanceSquared(boss.getLocation()) < 7 * 7) { p.damage(8 * i("damage_percent") / 100.0, boss); p.setVelocity(new Vector(0, 1.1, 0)); } }
             }

@@ -16,7 +16,39 @@ public final class Commands implements CommandExecutor, TabCompleter {
     private final HomebasePlugin hb;
     private final Map<String, Entry> handlers = new HashMap<>();
     private final Map<String, Handler> subs = new TreeMap<>();
-    private final Map<String, String> owners = new HashMap<>();
+
+    /** Which feature provides each command, so a switched-off command can say what to turn on. */
+    public static final Map<String, String> COMMAND_FEATURE = byFeature(
+        "bots:bot", "world_edit:/wand,/pos1,/pos2,/set,/replace,/copy,/paste,/undo,/sphere,/hsphere,/cyl,/hcyl,/pyramid,/hpyramid,/brush",
+        "schematics:schem", "kits:kits", "lifesteal:withdraw", "duels:duel", "skin:skin", "teams:teams", "afk:afk", "sit:sit",
+        "player_shops:shop", "private_vaults:pv", "trash:trash", "portable_crafting:craft,anvil,stonecutter,smithing,enderchest",
+        "bounties:bounty", "homes:sethome,home,delhome,homes", "spawn:spawn,setspawn", "tpa:tpa,tpaccept,tpdeny", "back:back",
+        "trust:trust,untrust", "nicknames:nick", "playtime:playtime", "coords_hud:coords", "events:event", "reports:report",
+        "ip_bans:hipban,hunipban", "bans:hban,hunban", "mutes:hmute,hunmute", "kicks:hkick", "warnings:hwarn", "history:history",
+        "vanish:vanish", "staff_mode:staffmode", "freeze:freeze", "invsee:invsee", "endersee:endersee", "staff_chat:sc",
+        "clear_chat:clearchat", "broadcast:bc", "staff_list:staff", "random_tp:rtp");
+    /** The same for /homebase subcommands. */
+    public static final Map<String, String> SUB_FEATURE = byFeature(
+        "vexbot:vexbot", "glitch:glitch", "lifesteal:hearts", "ranked:ranked", "unstable:unstable", "recipe_editor:recipe", "events:event",
+        "koth:koth", "reports:reports", "block_rollback:undo", "log_export:export", "grief_log:grief", "lag_report:lag", "backups:backup",
+        "chunk_loaders:chunkloader", "pregen:pregen", "broken_worlds:worlds", "boss_wither_king:witherking", "boss_warden:warden", "boss_null_titan:nulltitan");
+
+    private static Map<String, String> byFeature(String... entries) {
+        Map<String, String> m = new HashMap<>();
+        for (String e : entries) {
+            int colon = e.indexOf(':');
+            for (String c : e.substring(colon + 1).split(",")) m.put(c, e.substring(0, colon));
+        }
+        return Map.copyOf(m);
+    }
+
+    /** Message for a command whose feature isn't running. */
+    public String offMessage(String featureId) {
+        Feature f = featureId == null ? null : hb.registry.get(featureId);
+        if (f == null) return "That command isn't available right now.";
+        if (hb.modules.running(f.id)) return f.name + " couldn't provide that command; check the server log.";
+        return "That feature (" + f.name + ") is turned off. Admins: /homebase toggle " + f.id + " on";
+    }
 
     public Commands(HomebasePlugin hb) { this.hb = hb; }
 
@@ -33,16 +65,12 @@ public final class Commands implements CommandExecutor, TabCompleter {
     public void unregisterSub(String name) { subs.remove(name.toLowerCase(Locale.ROOT)); }
     public Set<String> subNames() { return subs.keySet(); }
     public Handler sub(String name) { return subs.get(name.toLowerCase(Locale.ROOT)); }
-    /** Which feature a command belongs to, for "this feature is off" hints. */
-    public void owner(String command, String featureName) { owners.put(command, featureName); }
-
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(Locale.ROOT);
         Entry e = handlers.get(name);
         if (e == null) {
-            String owner = owners.get(name);
-            sender.sendMessage(Component.text(owner == null ? "That command isn't available right now." : "That feature (" + owner + ") is turned off.", NamedTextColor.RED));
+            sender.sendMessage(Component.text(offMessage(COMMAND_FEATURE.get(name)), NamedTextColor.RED));
             return true;
         }
         if (e.perm != null && !sender.hasPermission(e.perm)) {
@@ -74,7 +102,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
         } else if (name.equals("bot") && args.length == 1) {
             options.addAll(List.of("spawn", "army", "walk", "follow", "stay", "list", "remove", "trader"));
         } else if (name.equals("bot") && args.length == 2 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
-            options.addAll(List.of("stacked", "archer", "mace", "spear", "slayer", "null"));
+            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("10", "20", "40") : List.of("stacked", "archer", "mace", "spear", "slayer", "null", "clown"));
         } else if (name.equals("kit") && args.length == 1) {
             options.addAll(List.of("rules", "list", "preview"));
             if (sender.hasPermission("homebase.admin")) options.addAll(List.of("save", "give", "delete"));
@@ -83,7 +111,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("homebase.admin")) options.addAll(hb.kits.names());
             else if (sender instanceof Player p) options.addAll(claimable(p));
         } else if (name.equals("bot") && args.length == 3 && (args[0].equalsIgnoreCase("spawn") || args[0].equalsIgnoreCase("army"))) {
-            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("mixed", "stacked", "archer", "mace", "spear") : List.of("easy", "normal", "hard"));
+            options.addAll(args[0].equalsIgnoreCase("army") ? List.of("mixed", "clown", "null", "stacked", "archer", "mace", "spear", "slayer") : List.of("easy", "normal", "hard"));
         } else if (name.equals("duel") && args.length == 1) {
             options.addAll(List.of("accept", "deny"));
             for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());
@@ -103,7 +131,7 @@ public final class Commands implements CommandExecutor, TabCompleter {
                 case "reports" -> options.add("clear");
                 case "chunkloader" -> options.addAll(List.of("add", "remove", "list"));
                 case "witherking", "warden", "nulltitan" -> options.addAll(List.of("spawn", "kill"));
-                case "unstable" -> options.addAll(List.of("trader", "worlds"));
+                case "unstable" -> options.addAll(List.of("cannons", "trader", "worlds"));
                 case "toggle", "set" -> { for (dev.arena.homebase.core.Feature f : hb.registry.all()) options.add(f.id); }
                 default -> { for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName()); }
             }

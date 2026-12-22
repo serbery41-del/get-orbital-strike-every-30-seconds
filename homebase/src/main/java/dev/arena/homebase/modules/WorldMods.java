@@ -281,14 +281,14 @@ public final class WorldMods {
     // ---------------- broken worlds ----------------
 
     public static class BrokenWorlds extends Mod {
-        public static final List<String> NAMES = List.of("farlands", "shattered", "null");
+        public static final List<String> NAMES = List.of("farlands", "shattered", "null", "warfront", "kingdom", "skylands");
         @Override protected void onStart() {
             sub("worlds", (s, a) -> {
                 if (a.length == 0 || a[0].equalsIgnoreCase("list")) {
                     for (String n : NAMES) Ui.info(s, n + ": " + (Bukkit.getWorld("homebase_" + n) != null ? "loaded" : "not created"));
                     return;
                 }
-                if (a.length < 2) throw new IllegalArgumentException("/homebase worlds <create|go|unload> <farlands|shattered|null>");
+                if (a.length < 2) throw new IllegalArgumentException("/homebase worlds <create|go|unload> <" + String.join("|", NAMES) + ">");
                 String n = a[1].toLowerCase(Locale.ROOT);
                 if (!NAMES.contains(n)) throw new IllegalArgumentException("Worlds: " + NAMES);
                 switch (a[0].toLowerCase(Locale.ROOT)) {
@@ -305,14 +305,15 @@ public final class WorldMods {
             });
         }
         public static Location spawn(World w) {
-            int y = switch (w.getName()) { case "homebase_farlands" -> 201; case "homebase_shattered" -> 121; default -> 65; };
+            int y = switch (w.getName()) { case "homebase_farlands" -> 201; case "homebase_shattered" -> 121; case "homebase_skylands" -> 101; default -> 65; };
             return new Location(w, 0.5, y, 0.5);
         }
         public static World create(String n) {
             World w = Bukkit.getWorld("homebase_" + n);
             if (w != null) return w;
-            ChunkGenerator g = switch (n) { case "farlands" -> new FarLands(); case "shattered" -> new Shattered(); default -> new NullVoid(); };
-            w = new WorldCreator("homebase_" + n).generator(g).environment(n.equals("null") ? World.Environment.THE_END : World.Environment.NORMAL).generateStructures(false).createWorld();
+            ChunkGenerator g = switch (n) { case "farlands" -> new FarLands(); case "shattered" -> new Shattered();
+                case "warfront" -> new Warfront(); case "kingdom" -> new Kingdom(); case "skylands" -> new Skylands(); default -> new NullVoid(); };
+            w = new WorldCreator("homebase_" + n).generator(g).environment(n.equals("null") ? World.Environment.THE_END : n.equals("kingdom") ? World.Environment.NETHER : World.Environment.NORMAL).generateStructures(false).createWorld();
             if (w == null) throw new IllegalStateException("World creation failed");
             w.setSpawnLocation(spawn(w));
             return w;
@@ -387,6 +388,67 @@ public final class WorldMods {
                 int r = Math.max(0, 2 - y * 3 / height);
                 for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++)
                     d.setBlock(px + dx, base + y, pz + dz, (y + dx + dz) % 4 == 0 ? Material.CRYING_OBSIDIAN : Material.OBSIDIAN);
+            }
+        }
+    }
+
+    /** War front: a cratered field with trench lines and two camp walls (NULL black in the west, clown red in the east). */
+    public static class Warfront extends Gen {
+        @Override public void generateNoise(WorldInfo info, Random random, int cx, int cz, ChunkData d) {
+            SimplexOctaveGenerator n = noise(info);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                int wx = cx * 16 + x, wz = cz * 16 + z, ax = Math.abs(wx);
+                boolean spawn = ax < 8 && Math.abs(wz) < 8;
+                int height = spawn ? 64 : 64 + (int) Math.round(n.noise(wx, wz, 0.5, 0.5, true) * 3);
+                if (!spawn && n.noise(wx * 4.0, 500, wz * 4.0, 0.5, 0.5, true) > 0.45) height -= 3; // craters
+                if (ax >= 36 && ax <= 38 && Math.floorMod(wz, 40) > 5) height -= 3; // trenches, with crossings
+                d.setBlock(x, -64, z, Material.BEDROCK);
+                for (int y = -63; y <= height; y++)
+                    d.setBlock(x, y, z, y == height ? (spawn || height >= 64 ? Material.COARSE_DIRT : Material.GRAVEL) : y > height - 4 ? Material.DIRT : y < 0 ? Material.DEEPSLATE : Material.STONE);
+                boolean gate = Math.abs(wz) < 4;
+                if (ax >= 70 && ax <= 71 && Math.abs(wz) <= 48 && !gate) {
+                    int top = 72 + (Math.floorMod(wz, 2) == 0 ? 1 : 0);
+                    for (int y = height + 1; y <= top; y++) d.setBlock(x, y, z, wx < 0 ? Material.BLACK_CONCRETE : Material.RED_NETHER_BRICKS);
+                }
+            }
+        }
+    }
+
+    /** Nether Kingdom: a blackstone keep with gold-capped corner towers in a lava sea. */
+    public static class Kingdom extends Gen {
+        @Override public void generateNoise(WorldInfo info, Random random, int cx, int cz, ChunkData d) {
+            SimplexOctaveGenerator n = noise(info);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                int wx = cx * 16 + x, wz = cz * 16 + z, ax = Math.abs(wx), az = Math.abs(wz), edge = Math.max(ax, az);
+                d.setBlock(x, 0, z, Material.BEDROCK);
+                int ground = 44 + (int) (n.noise(wx, wz, 0.5, 0.5, true) * 16);
+                for (int y = 1; y <= Math.max(ground, 48); y++) d.setBlock(x, y, z, y <= ground ? Material.NETHERRACK : Material.LAVA);
+                if (edge <= 32) {
+                    for (int y = 48; y <= 64; y++) d.setBlock(x, y, z, y == 64 ? Material.POLISHED_BLACKSTONE : Material.BLACKSTONE);
+                    boolean tower = ax >= 27 && az >= 27, wall = edge >= 31 && Math.min(ax, az) > 4;
+                    int top = tower ? 82 : wall ? 72 + ((wx + wz) & 1) : 64;
+                    for (int y = 65; y <= top; y++) d.setBlock(x, y, z, tower && y == top ? Material.GILDED_BLACKSTONE : Material.POLISHED_BLACKSTONE_BRICKS);
+                } else if (Math.min(ax, az) <= 2 && edge <= 96) d.setBlock(x, 64, z, Material.NETHER_BRICKS); // bridges
+            }
+        }
+    }
+
+    /** Sky islands over the void, one per 48-block cell, for wind charge and pearl cannon fights. */
+    public static class Skylands extends Gen {
+        @Override public void generateNoise(WorldInfo info, Random random, int cx, int cz, ChunkData d) {
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                int wx = cx * 16 + x, wz = cz * 16 + z;
+                int gx = Math.floorDiv(wx + 24, 48), gz = Math.floorDiv(wz + 24, 48);
+                long h = (gx * 341873128712L + gz * 132897987541L) ^ info.getSeed();
+                h ^= h >>> 17;
+                boolean home = gx == 0 && gz == 0;
+                int radius = home ? 14 : 7 + (int) Math.floorMod(h, 10L);
+                int y = home ? 100 : 80 + (int) Math.floorMod(h >> 8, 45L);
+                double dist = Math.hypot(wx - gx * 48, wz - gz * 48);
+                if (dist > radius) continue;
+                int depth = 2 + (int) ((radius - dist) * 0.8);
+                for (int k = 0; k <= depth; k++)
+                    d.setBlock(x, y - k, z, k == 0 ? Material.GRASS_BLOCK : k < 3 ? Material.DIRT : Material.STONE);
             }
         }
     }

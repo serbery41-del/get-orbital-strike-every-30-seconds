@@ -216,12 +216,12 @@ public final class SelfTest {
         // Bots are temporary (non-persistent): with nobody nearby their chunk would unload and take them with it.
         for (int dx = -1; dx <= 2; dx++) for (int dz = -1; dz <= 1; dz++) w.addPluginChunkTicket((at.getBlockX() >> 4) + dx, (at.getBlockZ() >> 4) + dz, hb);
         try {
-            for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER))
+            for (Bot.Arch a : List.of(Bot.Arch.STACKED, Bot.Arch.ARCHER, Bot.Arch.MACE, Bot.Arch.SPEAR, Bot.Arch.SLAYER, Bot.Arch.CLOWN))
                 spawned.add(hb.bots.spawn(at.clone().add(spawned.size() * 2, 0, 0), a, Bot.Tier.HARD, "selftest-" + (spawned.size() % 2), null, "Test " + a.name()));
         } catch (Exception e) { check("bots_spawn", false, e.toString()); }
         Bukkit.getScheduler().runTaskLater(hb, () -> {
             long alive = spawned.stream().filter(b -> b.body.isValid()).count();
-            check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 5, alive + "/5 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
+            check("bots_spawn_tick", alive == spawned.size() && spawned.size() == 6, alive + "/6 alive after 60 ticks, ai " + String.format(Locale.ROOT, "%.2f", hb.bots.lastTickMs()) + " ms");
             for (Bot b : spawned) hb.bots.remove(b);
             w.removePluginChunkTickets(hb);
             check("bots_removed", spawned.stream().noneMatch(b -> b.body.isValid()), null);
