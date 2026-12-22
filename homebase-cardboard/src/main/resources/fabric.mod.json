@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "homebase-cardboard",
+  "version": "${version}",
+  "name": "Homebase Cardboard fixes",
+  "description": "Fills the gaps in Cardboard that the Homebase Paper plugin needs: menus, clicks and events.",
+  "environment": "*",
+  "entrypoints": { "main": ["dev.arena.homebase.cardboard.Shim"] },
+  "mixins": ["homebase-cardboard.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.1", "fabric-api": "*", "cardboard": "*", "minecraft": "1.21.11", "java": ">=21" }
+}

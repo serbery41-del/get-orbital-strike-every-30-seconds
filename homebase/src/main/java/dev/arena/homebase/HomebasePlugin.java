@@ -71,6 +71,7 @@ public final class HomebasePlugin extends JavaPlugin {
         modules = new Modules(this);
         resolver = new Resolver(this);
         modules.startAll();
+        if (dev.arena.homebase.core.Platform.CARDBOARD) getServer().getPluginManager().registerEvents(new dev.arena.homebase.core.CardboardChat(), this);
         onModulesChanged();
         try {
             Class.forName("io.papermc.paper.dialog.Dialog");
@@ -243,6 +244,7 @@ public final class HomebasePlugin extends JavaPlugin {
         settings.writeDefaults(registry.all());
         settings.writeDefaults(List.of(FeatureRegistry.STACKING));
         modules.startAll();
+        if (dev.arena.homebase.core.Platform.CARDBOARD) getServer().getPluginManager().registerEvents(new dev.arena.homebase.core.CardboardChat(), this);
         onModulesChanged();
         try {
             Class.forName("io.papermc.paper.dialog.Dialog");

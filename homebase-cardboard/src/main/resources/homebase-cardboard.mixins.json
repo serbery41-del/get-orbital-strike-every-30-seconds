@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "dev.arena.homebase.cardboard.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AnimalMixin", "AnvilMenuMixin", "BlocksAttacksMixin", "ClickMixin", "EditBookMixin", "EntityMixin", "FarmBlockMixin", "FireBlockMixin",
+    "LivingEntityMixin", "MobMixin", "PlayerMixin", "SmithingMenuMixin", "StructureStartMixin", "VillagerMixin", "WitherBossMixin", "WitherSkullMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
