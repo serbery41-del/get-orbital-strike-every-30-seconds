@@ -114,7 +114,9 @@ public final class BotMods {
 
     public static class Bots extends Mod {
         private Mirrors mirrors;
+        private CrowdService crowd;
         public Mirrors mirrors() { return mirrors; }
+        public CrowdService crowd() { return crowd; }
 
         @Override protected void onStart() {
             hb.bots.maxBots = i("max_bots");
@@ -124,10 +126,14 @@ public final class BotMods {
             command("bot", "homebase.admin", this::bot);
             mirrors = new Mirrors(hb);
             mirrors.start();
+            crowd = new CrowdService(hb);
+            crowd.start();
             sub("null", mirrors::nullCommand);
+            sub("crowd", crowd::command);
         }
         @Override protected void onStop() {
             if (mirrors != null) mirrors.stop();
+            if (crowd != null) crowd.stop();
             hb.bots.removeAll();
         }
 
@@ -153,6 +159,7 @@ public final class BotMods {
                     Ui.ok(s, "Spawned " + tier.name().toLowerCase(Locale.ROOT) + " " + arch.name().toLowerCase(Locale.ROOT) + " bot. It fights anyone in survival nearby.");
                 }
                 case "trader" -> { Player p = Ui.player(s); hb.bots.spawn(front(p, 2), Bot.Arch.TRADER, Bot.Tier.NORMAL, null, null, "Unstable Trader"); Ui.ok(s, "Trader spawned; right-click to trade."); }
+                case "crowd" -> crowd.command(s, Arrays.copyOfRange(a, 1, a.length));
                 case "army" -> army(s, a);
                 case "war" -> war(s, a);
                 case "walk" -> {
@@ -206,7 +213,7 @@ public final class BotMods {
                     }
                     Ui.ok(s, "Removed " + n + " bot(s).");
                 }
-                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot army <count> <army|archetype> [tier] [team] · /bot war <army> <army> [size] [tier] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader · /bot watch, confirm, rematch, record · /bot save|load|styles|forget · /bot formation · /bot attack · /bot dummy · /homebase null watch|stop");
+                default -> Ui.info(s, "/bot spawn <stacked|archer|mace|spear|slayer|null|clown> [easy|normal|hard] [name] · /bot crowd <1-10000> [arch|random] [wander|still] [radius] · /bot army <count> <army|archetype> [tier] [team] · /bot war <army> <army> [size] [tier] · /bot walk [x z] · /bot follow · /bot stay · /bot list · /bot remove [near|mine|all] · /bot trader · /bot watch, confirm, mimic, rematch, record · /bot save|load|styles|forget · /bot formation · /bot attack · /bot dummy · /homebase crowd · /homebase null watch|stop|mimic");
             }
         }
 

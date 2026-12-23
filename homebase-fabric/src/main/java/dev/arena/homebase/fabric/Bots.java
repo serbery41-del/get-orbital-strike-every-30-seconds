@@ -247,7 +247,7 @@ final class Bots {
 
     private static Item item(String id) { return BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(id)); }
 
-    private static void equip(ServerLevel level, LivingEntity body, String arch, boolean hard) {
+    static void equip(ServerLevel level, LivingEntity body, String arch, boolean hard) {
         boolean neth = hard || arch.equals("STACKED") || arch.equals("CLOWN");
         int prot = hard ? 4 : 2;
         body.setItemSlot(EquipmentSlot.HEAD, enchanted(level, neth ? Items.NETHERITE_HELMET : Items.DIAMOND_HELMET, Enchantments.PROTECTION, prot));
@@ -270,7 +270,7 @@ final class Bots {
         nullKit(level, body, Names.NullRank.SOLDIER);
     }
 
-    private static void nullKit(ServerLevel level, LivingEntity body, Names.NullRank rank) {
+    static void nullKit(ServerLevel level, LivingEntity body, Names.NullRank rank) {
         String[] order = switch (rank) {
             case COMMANDER -> new String[]{"nullcommander", "null_________", "null____y____", "nullsolider"};
             case GENERAL -> new String[]{"null_lead", "null_chungie", "null_sup", "nullsolider"};

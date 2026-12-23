@@ -26,6 +26,7 @@ public final class HomebaseFabric implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("homebase");
     static final Scheduler SCHEDULER = new Scheduler();
     static final Bots BOTS = new Bots();
+    static final Crowd CROWD = new Crowd();
     static final Cannons CANNONS = new Cannons();
     static final Builder BUILDER = new Builder();
     static final Features FEATURES = new Features();
@@ -37,12 +38,14 @@ public final class HomebaseFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             SCHEDULER.tick();
             BOTS.tick(server);
+            CROWD.tick(server);
             CANNONS.tick(server);
             BUILDER.tick();
             FEATURES.tick(server);
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             BOTS.removeAll();
+            CROWD.clear();
             CANNONS.clear();
             BUILDER.clear();
             FEATURES.clearTemp();
@@ -51,6 +54,7 @@ public final class HomebaseFabric implements ModInitializer {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
             // A bot saved with a chunk (after a crash or unload) has no brain any more: remove it.
             if (entity.getTags().contains(Bots.TAG) && !BOTS.isBot(entity)) SCHEDULER.later(1, entity::discard);
+            if (entity.getTags().contains(Crowd.TAG) && !CROWD.isCrowd(entity)) SCHEDULER.later(1, entity::discard);
             FEATURES.onEntityLoad(entity, level);
         });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(BOTS::allowDamage);
@@ -106,6 +110,52 @@ public final class HomebaseFabric implements ModInitializer {
                     })
                     .then(Commands.literal("remove")
                         .executes(c -> say(c.getSource(), "Removed " + BOTS.removeDummies(c.getSource().getPlayerOrException().getUUID()) + " dummy bot(s)."))))
+                .then(Commands.literal("crowd")
+                    .then(Commands.literal("clear").executes(c -> say(c.getSource(), "Removed " + CROWD.clear() + " frozen crowd bot(s).")))
+                    .then(Commands.literal("stats").executes(c -> say(c.getSource(), CROWD.statsLine())))
+                    .then(Commands.literal("wander")
+                        .then(Commands.argument("state", StringArgumentType.word()).executes(c -> {
+                            String v = StringArgumentType.getString(c, "state").toLowerCase();
+                            boolean on = v.equals("on") || v.equals("true") || v.equals("yes");
+                            CROWD.setWanderEnabled(on);
+                            return say(c.getSource(), "Frozen crowd 4-minute wander is now " + (on ? "ON" : "OFF") + ".");
+                        })))
+                    .then(Commands.argument("count", IntegerArgumentType.integer(1, Crowd.MAX_CROWD))
+                        .executes(c -> {
+                            ServerPlayer p = c.getSource().getPlayerOrException();
+                            int want = IntegerArgumentType.getInteger(c, "count");
+                            int n = CROWD.summon(p.level(), p.getX(), p.getY(), p.getZ(), want, "random", true, 0);
+                            return say(c.getSource(), "Queueing " + n + " frozen crowd bot(s) (mixed kits, 4m wander=on). /hb crowd stats · /hb crowd clear");
+                        })
+                        .then(Commands.argument("arch", StringArgumentType.word())
+                            .executes(c -> {
+                                ServerPlayer p = c.getSource().getPlayerOrException();
+                                int want = IntegerArgumentType.getInteger(c, "count");
+                                String arch = StringArgumentType.getString(c, "arch");
+                                int n = CROWD.summon(p.level(), p.getX(), p.getY(), p.getZ(), want, arch, true, 0);
+                                return say(c.getSource(), "Queueing " + n + " frozen crowd bot(s) (" + arch + ", 4m wander=on). /hb crowd stats · /hb crowd clear");
+                            })
+                            .then(Commands.argument("mode", StringArgumentType.word())
+                                .executes(c -> {
+                                    ServerPlayer p = c.getSource().getPlayerOrException();
+                                    int want = IntegerArgumentType.getInteger(c, "count");
+                                    String arch = StringArgumentType.getString(c, "arch");
+                                    String mode = StringArgumentType.getString(c, "mode").toLowerCase();
+                                    boolean wander = !(mode.equals("still") || mode.equals("freeze") || mode.equals("frozen") || mode.equals("off"));
+                                    int n = CROWD.summon(p.level(), p.getX(), p.getY(), p.getZ(), want, arch, wander, 0);
+                                    return say(c.getSource(), "Queueing " + n + " frozen crowd bot(s) (" + arch + ", 4m wander=" + (wander ? "on" : "off") + ").");
+                                })
+                                .then(Commands.argument("radius", IntegerArgumentType.integer(2, 256))
+                                    .executes(c -> {
+                                        ServerPlayer p = c.getSource().getPlayerOrException();
+                                        int want = IntegerArgumentType.getInteger(c, "count");
+                                        String arch = StringArgumentType.getString(c, "arch");
+                                        String mode = StringArgumentType.getString(c, "mode").toLowerCase();
+                                        boolean wander = !(mode.equals("still") || mode.equals("freeze") || mode.equals("frozen") || mode.equals("off"));
+                                        int radius = IntegerArgumentType.getInteger(c, "radius");
+                                        int n = CROWD.summon(p.level(), p.getX(), p.getY(), p.getZ(), want, arch, wander, radius);
+                                        return say(c.getSource(), "Queueing " + n + " frozen crowd bot(s) (" + arch + ", r=" + radius + ", 4m wander=" + (wander ? "on" : "off") + ").");
+                                    }))))))
                 .then(Commands.literal("bloodmoon")
                     .executes(c -> { FEATURES.startBloodMoon(c.getSource().getServer(), 10); return 1; })
                     .then(Commands.literal("stop").executes(c -> { FEATURES.stopBloodMoon(c.getSource().getServer()); return 1; }))

@@ -387,11 +387,20 @@ public final class SelfTest {
             double ai = hb.bots.averageTickMs(), mspt = Bukkit.getAverageTickTime();
             long engaged = all.stream().filter(b -> b.body.isValid() && b.target != null).count();
             long hurt = all.stream().filter(b -> !b.body.isValid() || b.body.isDead() || b.body.getHealth() < b.body.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue()).count();
-            check("bots_fight", engaged > alive / 2 && hurt > 10, engaged + " engaged, " + hurt + " hurt or fallen");
+                check("bots_fight", engaged > alive / 2 && hurt > 10, engaged + " engaged, " + hurt + " hurt or fallen");
             check("bots_crowd", all.size() == 300 && ai < hb.bots.budgetMs + 3, String.format(Locale.ROOT, "300 bots, %d alive after 200 ticks, AI avg %.2f ms/tick, server %.1f MSPT", alive, ai, mspt));
             for (Bot b : all) hb.bots.remove(b);
             hb.bots.maxBots = old;
-            done.run();
+            // Frozen crowd benchmark (50 zero-AI mannequins via CrowdService)
+            var fc = new dev.arena.homebase.bots.CrowdService(hb);
+            fc.summon(w, at.getX(), at.getY(), at.getZ(), 50, Bot.Arch.STACKED, true, true, 14.0);
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                int cnt = fc.count(), cells = fc.cells();
+                double avg = fc.averageTickMs();
+                fc.stop();
+                check("frozen_crowd", cnt == 50 && cells > 0 && avg < 2.0, String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick", cnt, cells, avg));
+                done.run();
+            }, 30L);
         }, 200L);
     }
 

@@ -232,7 +232,16 @@ final class SelfTest {
                 HomebaseFabric.BOTS.remove(d);
                 check("dummy_and_shield", shield, "hasShield=" + shield);
 
-                HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail);
+                HomebaseFabric.CROWD.resetStats();
+                int queued = HomebaseFabric.CROWD.summon(level, at.x, at.y, at.z, 50, "random", true, 12);
+                HomebaseFabric.SCHEDULER.later(25, () -> {
+                    int fc = HomebaseFabric.CROWD.count(), cells = HomebaseFabric.CROWD.cells();
+                    double avg = HomebaseFabric.CROWD.averageTickMs();
+                    HomebaseFabric.CROWD.clear();
+                    check("frozen_crowd", queued == 50 && fc == 50 && cells > 0 && avg < 2.0,
+                        String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick", fc, cells, avg));
+                    HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail);
+                });
             });
         });
     }
