@@ -27,12 +27,12 @@ public final class BotMods {
     }
     static String nice(Bot.Arch a) { String s = a.name().toLowerCase(Locale.ROOT); return Character.toUpperCase(s.charAt(0)) + s.substring(1); }
 
-    /** Display name for a new bot: NULL get scrambled NULL names, the first of a clown army is its commander. */
+    /** Display name for a new bot: NULL get scrambled NULL names, clowns and other armies get normal player names. */
     static String botName(Bot.Arch a, int index) {
         return switch (a) {
             case NULL -> Names.nullName();
-            case CLOWN -> index == 0 ? Names.clownCommander() : "Clown Soldier #" + index;
-            default -> index < 0 ? nice(a) + " Bot" : nice(a) + " #" + (index + 1);
+            case CLOWN -> Names.clownSoldier(index);
+            default -> index < 0 ? Names.normalName() : Names.normalName(index);
         };
     }
 
@@ -66,24 +66,31 @@ public final class BotMods {
             throw new IllegalStateException("Turn on Combat › Practice bots and Bot armies first.");
         if (Bukkit.getAverageTickTime() > cfg.msptLimit())
             throw new IllegalStateException(String.format(Locale.ROOT, "Server is busy (%.1f MSPT). Try a smaller army later.", Bukkit.getAverageTickTime()));
-        int n = Math.min(want, hostCap(cfg.cap(), hb.bots.maxBots, hb.bots.count()));
+        int reserved = hb.bots.count() + hb.bots.pendingSpawns;
+        int n = Math.min(want, hostCap(cfg.cap(), hb.bots.maxBots, reserved));
         if (n <= 0) throw new IllegalStateException("No room for more bots on this host right now.");
         Vector dir = fwd.clone().setY(0);
         if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
         dir.normalize();
         Vector side = new Vector(-dir.getZ(), 0, dir.getX());
         int generation = hb.bots.generation();
+        hb.bots.pendingSpawns += n;
         for (int k = 0; k < n; k++) {
             int idx = k;
             double[] slot = ArmyType.slot(k, n);
             Location at = base.clone().add(side.clone().multiply(slot[0])).add(dir.clone().multiply(slot[1]));
             Bukkit.getScheduler().runTaskLater(hb, () -> {
+                if (generation == hb.bots.generation()) hb.bots.pendingSpawns = Math.max(0, hb.bots.pendingSpawns - 1);
                 if (generation != hb.bots.generation() || !hb.modules.running("bot_armies") || hb.bots.count() >= hb.bots.maxBots) return;
+                if (at.getWorld() == null || !at.getChunk().isLoaded()) return;
                 Bot.Arch arch = arch(type.arch(idx));
                 Location spot = at.clone();
                 spot.setY(standY(spot, base.getY()));
-                String name = idx == 0 && arch != Bot.Arch.CLOWN && type.commanderTrim() != null ? type.label() + " Commander" : botName(arch, idx);
-                Bot b = hb.bots.spawn(spot, arch, tier, team, owner, name);
+                String name = idx == 0 && arch != Bot.Arch.CLOWN && type.commanderTrim() != null && !hb.bots.vanillaLook
+                    ? type.label() + " Commander" : botName(arch, idx);
+                Bot b;
+                try { b = hb.bots.spawn(spot, arch, tier, team, owner, name); }
+                catch (IllegalStateException ex) { return; }
                 String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
                 if (arch == Bot.Arch.CLOWN && idx == 0) hb.bots.dressLeader(b.body.getEquipment());
                 else if (material != null) BotService.trim(b.body.getEquipment(), trim(material));
@@ -110,6 +117,8 @@ public final class BotMods {
         @Override protected void onStart() {
             hb.bots.maxBots = i("max_bots");
             hb.bots.budgetMs = i("budget_ms");
+            int customNames = Names.loadCustomPool(new java.io.File(hb.getDataFolder(), "clown_names.txt"));
+            if (customNames > 0) hb.getLogger().info("Loaded " + customNames + " custom soldier names from clown_names.txt");
             command("bot", "homebase.admin", this::bot);
             mirrors = new Mirrors(hb);
             mirrors.start();

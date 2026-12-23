@@ -51,6 +51,17 @@ public final class BotService implements Listener {
     private final Map<World, Map<String, Grid<Bot>>> grids = new HashMap<>();
     private int gridAge = -100;
     public int maxBots = 500, budgetMs = 6;
+    /** Pending scheduled army spawns not yet added to bots, so concurrent raise()/war() never overshoot maxBots. */
+    public int pendingSpawns;
+    /** Scripted SMP defaults: vanilla player-style names with no colored tags or subtitles. */
+    public boolean vanillaLook = true;
+    /** Holds all bots in place for scripted scenes/dialogue. */
+    public boolean frozen;
+    /** Null actively aggro any non-exempt survival player who enters range (even if set to stay/guard). */
+    public boolean nullAggroClose = true;
+    /** Temporarily makes Null passive for scripted cutscenes. */
+    public boolean nullPassive;
+    public double nullAggroRadius = 32.0;
     /** Set by Kits › Bot kits: dresses new bots in a kit instead of the default gear. */
     public java.util.function.BiConsumer<Bot.Arch, EntityEquipment> dresser;
 
@@ -75,14 +86,34 @@ public final class BotService implements Listener {
         return m == null ? Material.TRIDENT : m;
     }
 
+    private void applyNameLook(Mannequin b, String name, Bot.Arch arch, Bot.Tier tier, String team) {
+        if (vanillaLook) {
+            b.customName(Component.text(name));
+            b.setCustomNameVisible(true);
+            b.setDescription(null);
+        } else {
+            b.customName(Component.text(name, arch == Bot.Arch.NULL ? Ui.mode("unstable") : tier == Bot.Tier.HARD ? Ui.BAD : tier == Bot.Tier.NORMAL ? Ui.WARN : Ui.ON));
+            b.setCustomNameVisible(true);
+            b.setDescription(Component.text(arch.name().toLowerCase(Locale.ROOT) + " · " + tier.name().toLowerCase(Locale.ROOT) + (team != null ? " · " + team : ""), Ui.GREY));
+        }
+    }
+
+    /** Updates every living bot's nameplate and subtitle immediately after toggling Vanilla Look. */
+    public void refreshVanillaLook() {
+        for (Bot b : bots.values()) {
+            if (!b.body.isValid()) continue;
+            Component existing = b.body.customName();
+            String plain = existing == null ? b.arch.name() : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(existing);
+            applyNameLook(b.body, plain, b.arch, b.tier, b.team);
+        }
+    }
+
     public Bot spawn(Location at, Bot.Arch arch, Bot.Tier tier, String team, UUID owner, String name) {
         if (bots.size() >= maxBots) throw new IllegalStateException("Bot limit reached (" + maxBots + "). Raise it in Combat › Practice bots.");
         listen();
         Mannequin m = dev.arena.homebase.core.Platform.spawn(at, Mannequin.class, b -> {
             b.setPersistent(false);
-            b.customName(Component.text(name, arch == Bot.Arch.NULL ? Ui.mode("unstable") : tier == Bot.Tier.HARD ? Ui.BAD : tier == Bot.Tier.NORMAL ? Ui.WARN : Ui.ON));
-            b.setCustomNameVisible(true);
-            b.setDescription(Component.text(arch.name().toLowerCase(Locale.ROOT) + " · " + tier.name().toLowerCase(Locale.ROOT) + (team != null ? " · " + team : ""), Ui.GREY));
+            applyNameLook(b, name, arch, tier, team);
             b.getPersistentDataContainer().set(key, PersistentDataType.STRING, arch.name());
             equip(b.getEquipment(), arch, tier);
             if (dresser != null) { try { dresser.accept(arch, b.getEquipment()); } catch (Exception ex) { hb.getLogger().warning("Bot kit failed: " + ex); } }
@@ -96,6 +127,12 @@ public final class BotService implements Listener {
             if (arch == Bot.Arch.CLOWN) b.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, PotionEffect.INFINITE_DURATION, 0, false, false));
             if (arch == Bot.Arch.TRADER) b.setImmovable(true);
         });
+        if (arch == Bot.Arch.NULL) {
+            // Re-sync skin patch once the entity is tracked in the world so nearby clients always receive the black skin.
+            Bukkit.getScheduler().runTaskLater(hb, () -> {
+                if (m.isValid()) applyBlackSkinNow(m);
+            }, 1L);
+        }
         Bot bot = new Bot(m, arch, tier, team, owner);
         // Spread target searches over different ticks, so an army spawned together doesn't think in one spike.
         bot.age = ThreadLocalRandom.current().nextInt(10);
@@ -135,6 +172,19 @@ public final class BotService implements Listener {
         // Cardboard drops the skin part of a profile; the Cardboard fixes mod sees the tag and writes it.
         if (dev.arena.homebase.core.Platform.CARDBOARD) return;
         m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft", "block/black_concrete"))).build());
+    }
+
+    /** Re-applies the black skin once tracked in the world so clients always receive the profile texture metadata. */
+    private void applyBlackSkinNow(Mannequin m) {
+        try {
+            if (!dev.arena.homebase.core.Platform.CARDBOARD) {
+                m.setProfile(ResolvableProfile.resolvableProfile().skinPatch(p -> p.body(Key.key("minecraft", "block/black_concrete"))).build());
+            }
+            Bukkit.dispatchCommand(Bukkit.createCommandSender(feedback -> {}),
+                "data merge entity " + m.getUniqueId() + " {profile:{texture:\"minecraft:block/black_concrete\"}}");
+        } catch (Exception ignored) {
+            // Keep the API profile patch applied above even if data command is restricted.
+        }
     }
 
     /** The clown army's leader wears the bundled "clown" kit. */
@@ -265,6 +315,7 @@ public final class BotService implements Listener {
 
     public int removeAll() {
         generation++;
+        pendingSpawns = 0;
         int n = bots.size();
         for (Bot b : new ArrayList<>(bots.values())) remove(b);
         expireUtilities(true);
@@ -278,13 +329,24 @@ public final class BotService implements Listener {
         counter++;
         playerSpots.clear();
         if (!placed.isEmpty()) expireUtilities(false);
+        if (frozen) {
+            lastTickMs = (System.nanoTime() - start) / 1e6;
+            totalMs += lastTickMs;
+            ticks++;
+            return;
+        }
         int n = order.size();
         for (int done = 0; done < n && !order.isEmpty(); done++) {
             if (System.nanoTime() - start > budget) break;
             if (cursor >= order.size()) cursor = 0;
             Bot b = order.get(cursor++);
-            if (!b.body.isValid() || b.body.isDead() || (b.expiresAt > 0 && System.currentTimeMillis() > b.expiresAt)) { remove(b); cursor = Math.max(0, cursor - 1); continue; }
-            try { think(b); } catch (Exception e) { hb.getLogger().warning("Bot AI error: " + e); remove(b); }
+            if (!b.body.isValid() || b.body.isDead() || (b.expiresAt > 0 && System.currentTimeMillis() > b.expiresAt)) {
+                int removedAt = cursor - 1;
+                remove(b);
+                cursor = Math.max(0, removedAt);
+                continue;
+            }
+            try { think(b); } catch (Exception e) { hb.getLogger().warning("Bot AI error: " + e); int removedAt = cursor - 1; remove(b); cursor = Math.max(0, removedAt); }
         }
         lastTickMs = (System.nanoTime() - start) / 1e6;
         totalMs += lastTickMs;
@@ -312,6 +374,7 @@ public final class BotService implements Listener {
 
     private boolean enemy(Bot b, LivingEntity e) {
         if (e == null || !e.isValid() || e.isDead() || e.equals(b.body) || !e.getWorld().equals(b.body.getWorld())) return false;
+        if (b.arch == Bot.Arch.NULL && nullPassive) return false;
         if (e instanceof Player p) {
             if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return false;
             if (p.getUniqueId().equals(b.owner)) return false;
@@ -325,9 +388,11 @@ public final class BotService implements Listener {
             if (b.arch == Bot.Arch.NULL) return o.arch != Bot.Arch.NULL;
             // Sent after it, or it attacked the owner: team or no team.
             if (b.owner != null && !b.owner.equals(o.owner) && e.getUniqueId().equals(b.provoker)) return true;
-            // The clown army goes for everyone who isn't a clown, whether or not either side has a team.
+            // Opposing teams always fight (including Clown vs Clown wars on different teams).
+            if (b.team != null && o.team != null && !b.team.equals(o.team)) return true;
+            // Un-teamed clowns go for everyone who isn't a clown.
             if (b.arch == Bot.Arch.CLOWN && o.arch != Bot.Arch.CLOWN) return b.team == null || !b.team.equals(o.team);
-            return b.team != null && o.team != null && !b.team.equals(o.team);
+            return false;
         }
         // A bot with an owner also fights the mob that attacked them, or that it was sent after.
         return b.owner != null && e instanceof Mob && e.getUniqueId().equals(b.provoker);
@@ -336,7 +401,8 @@ public final class BotService implements Listener {
     /** Only players and other bots can be targets, so check those directly instead of searching every nearby entity. */
     private LivingEntity findTarget(Bot b) {
         LivingEntity best = null;
-        double bestD = 32 * 32;
+        double range = b.arch == Bot.Arch.NULL ? Math.max(8.0, nullAggroRadius) : 32.0;
+        double bestD = range * range;
         Location here = b.body.getLocation();
         for (Player p : b.body.getWorld().getPlayers()) {
             double d = p.getLocation().distanceSquared(here);
@@ -390,11 +456,16 @@ public final class BotService implements Listener {
         if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
         Player leader = b.owner == null ? null : Bukkit.getPlayer(b.owner);
         if (b.arch == Bot.Arch.NULL && leader != null && leader.isOnline() && !leader.isDead()) supportLeader(b, leader);
-        if (b.age % 10 == 0 && !enemy(b, b.target)) b.target = b.guard && b.arch != Bot.Arch.CLOWN && b.arch != Bot.Arch.NULL ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        boolean nullScanNow = b.arch == Bot.Arch.NULL && nullAggroClose && !nullPassive && b.age % 2 == 0;
+        if ((b.age % 10 == 0 || nullScanNow) && !enemy(b, b.target)) {
+            if (b.arch == Bot.Arch.NULL && nullPassive) b.target = null;
+            else if (b.arch == Bot.Arch.NULL && nullAggroClose) b.target = findTarget(b);
+            else b.target = b.guard && b.arch != Bot.Arch.CLOWN && b.arch != Bot.Arch.NULL ? null : b.stay && b.target == null ? findTargetWithin(b, 8) : findTarget(b);
+        }
         // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
         if (b.arch == Bot.Arch.CLOWN && b.target != null && !b.target.getUniqueId().equals(b.provoker) && spared(b.target)) b.target = null;
-        // Null immediately spare anyone who picks up a Totem of Null.
-        if (b.arch == Bot.Arch.NULL && b.target != null && hasNullTotem(b.target)) b.target = null;
+        // Null immediately spare anyone who picks up a Totem of Null, or everyone if passive cutscene mode is on.
+        if (b.arch == Bot.Arch.NULL && b.target != null && (nullPassive || hasNullTotem(b.target))) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.getLocation().distanceSquared(m.getLocation()) > 48 * 48)) b.target = null;
 
         if (b.walkTo != null && b.target == null) {
@@ -952,7 +1023,7 @@ public final class BotService implements Listener {
             if (g.getKey().startsWith("unstable_strike")) list.add(recipe(g.getValue().get(), new ItemStack(Material.NETHER_STAR), new ItemStack(Material.EMERALD_BLOCK, 16)));
         list.removeIf(r -> hb.bans.banned(r.getResult().getType()));
         if (dev.arena.homebase.core.Platform.CARDBOARD) { shop(e.getPlayer(), list); return; }
-        Merchant merchant = Bukkit.createMerchant(Component.text("Unstable Trader", Ui.mode("unstable")));
+        Merchant merchant = Bukkit.createMerchant(vanillaLook ? Component.text("Unstable Trader") : Component.text("Unstable Trader", Ui.mode("unstable")));
         merchant.setRecipes(list);
         e.getPlayer().openMerchant(merchant, true);
     }
@@ -967,7 +1038,7 @@ public final class BotService implements Listener {
 
     private void shop(Player p, List<MerchantRecipe> offers) {
         Shop shop = new Shop(offers);
-        shop.inv = dev.arena.homebase.core.Platform.inventory(shop, 18, Component.text("Unstable Trader", Ui.mode("unstable")));
+        shop.inv = dev.arena.homebase.core.Platform.inventory(shop, 18, vanillaLook ? Component.text("Unstable Trader") : Component.text("Unstable Trader", Ui.mode("unstable")));
         for (int n = 0; n < offers.size() && n < 18; n++) {
             ItemStack shown = offers.get(n).getResult().clone();
             var meta = shown.getItemMeta();

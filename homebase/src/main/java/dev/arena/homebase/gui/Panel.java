@@ -147,6 +147,100 @@ public final class Panel {
         catch (IllegalStateException | IllegalArgumentException e) { armies(p, txt(String.valueOf(e.getMessage()), Ui.BAD)); }
     }
 
+    /** The Scripted tab: vanilla-look toggles, Null behavior, scene freezes, squads and dramatic cues for scripted SMPs. */
+    public void scripted(Player p, Component toast) { p.showDialog(scriptedDialog(p.getUniqueId(), toast)); }
+
+    public Dialog scriptedDialog(UUID viewer, Component toast) {
+        TextColor a = accent();
+        boolean vanilla = hb.bots.vanillaLook;
+        boolean aggro = hb.bots.nullAggroClose;
+        boolean passive = hb.bots.nullPassive;
+        boolean frozen = hb.bots.frozen;
+        List<DialogInput> inputs = List.of(
+            DialogInput.numberRange("null_radius", txt("Null aggro range (blocks)", Ui.WHITE), 8f, 64f).step(4f).initial((float) hb.bots.nullAggroRadius).width(ROW_W).build(),
+            DialogInput.text("cue_title", txt("Optional scene title cue", Ui.GREY)).width(ROW_W).maxLength(64).build()
+        );
+        List<ActionButton> right = new ArrayList<>();
+        right.add(row(viewer, icon("NAME_TAG", vanilla ? "●" : "○", vanilla ? Ui.ON : Ui.OFF),
+            "Vanilla look: " + (vanilla ? "ON" : "OFF"), Ui.WHITE, "plain white names, no subtitles or colored tab suffixes", (pl, v) -> {
+                hb.bots.vanillaLook = !hb.bots.vanillaLook;
+                hb.getConfig().set("scripted.vanilla_look", hb.bots.vanillaLook);
+                hb.saveConfig();
+                hb.refreshAllNames();
+                scripted(pl, txt("Vanilla look " + (hb.bots.vanillaLook ? "enabled (plain vanilla names)." : "disabled (colored debug names)."), Ui.ON));
+            }));
+        right.add(row(viewer, icon("ENDER_EYE", aggro ? "●" : "○", aggro ? Ui.ON : Ui.OFF),
+            "Null attack nearby: " + (aggro ? "ON" : "OFF"), Ui.WHITE, "Null aggro any non-exempt survival player in range", (pl, v) -> {
+                hb.bots.nullAggroClose = !hb.bots.nullAggroClose;
+                Float r = v.getFloat("null_radius");
+                if (r != null) hb.bots.nullAggroRadius = r;
+                hb.getConfig().set("scripted.null_aggro_close", hb.bots.nullAggroClose);
+                hb.getConfig().set("scripted.null_aggro_radius", hb.bots.nullAggroRadius);
+                hb.saveConfig();
+                scripted(pl, txt("Null attack nearby: " + (hb.bots.nullAggroClose ? "ON" : "OFF") + " (" + (int) hb.bots.nullAggroRadius + " blocks).", Ui.ON));
+            }));
+        right.add(row(viewer, icon("WHITE_BANNER", passive ? "●" : "○", passive ? Ui.WARN : Ui.OFF),
+            "Null passive (cutscene): " + (passive ? "ON" : "OFF"), Ui.WHITE, "stops Null attacking while filming dialogue", (pl, v) -> {
+                hb.bots.nullPassive = !hb.bots.nullPassive;
+                hb.getConfig().set("scripted.null_passive", hb.bots.nullPassive);
+                hb.saveConfig();
+                if (hb.bots.nullPassive) for (Bot b : hb.bots.all()) if (b.arch == Bot.Arch.NULL) b.target = null;
+                scripted(pl, txt("Null cutscene mode: " + (hb.bots.nullPassive ? "PASSIVE" : "HOSTILE") + ".", Ui.ON));
+            }));
+        right.add(row(viewer, icon("PACKED_ICE", frozen ? "●" : "○", frozen ? Ui.WARN : Ui.OFF),
+            "Freeze all bots: " + (frozen ? "ON" : "OFF"), Ui.WHITE, "holds every bot in place for dialogue/shots", (pl, v) -> {
+                hb.bots.frozen = !hb.bots.frozen;
+                scripted(pl, txt(hb.bots.frozen ? "All bots frozen in place." : "All bots unfrozen.", Ui.ON));
+            }));
+        right.add(row(viewer, icon("NETHERITE_SWORD", "⚔", a), "Spawn Null squad (5)", Ui.WHITE, "5 black-skinned Null ahead of you", (pl, v) -> scriptedAction(pl, () -> {
+            int n = BotMods.raise(hb, ArmyType.get("null"), 5, Bot.Tier.HARD, "null-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 4), pl.getLocation().getDirection());
+            return "Spawned " + n + " Null.";
+        })));
+        right.add(row(viewer, icon("REDSTONE", "⚔", a), "Spawn Clown squad (5)", Ui.WHITE, "5 clowns with normal player names", (pl, v) -> scriptedAction(pl, () -> {
+            int n = BotMods.raise(hb, ArmyType.get("clown"), 5, Bot.Tier.NORMAL, "clown-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 4), pl.getLocation().getDirection());
+            return "Spawned " + n + " clowns.";
+        })));
+        right.add(row(viewer, icon("ENDER_PEARL", "✦", a), "Ambush behind me (3 Null)", Ui.WHITE, "spawns 3 Null behind you with portal sound", (pl, v) -> scriptedAction(pl, () -> {
+            org.bukkit.util.Vector back = pl.getLocation().getDirection().setY(0).multiply(-1);
+            if (back.lengthSquared() < 1e-4) back = new org.bukkit.util.Vector(0, 0, -1);
+            Location behind = pl.getLocation().add(back.normalize().multiply(4));
+            behind.setY(BotMods.standY(behind, pl.getLocation().getY()));
+            pl.getWorld().spawnParticle(Particle.PORTAL, behind.clone().add(0, 1, 0), 80, 0.5, 1, 0.5, 0.6);
+            pl.getWorld().playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.6f);
+            int n = BotMods.raise(hb, ArmyType.get("null"), 3, Bot.Tier.HARD, "null-ambush-" + pl.getName(), null, behind, back);
+            return "Ambush! " + n + " Null spawned behind you.";
+        })));
+        right.add(row(viewer, icon("LIGHTNING_ROD", "⚡", Ui.WARN), "Cue: Lightning flash", Ui.WHITE, "harmless lightning bolt effect at your look spot", (pl, v) -> {
+            org.bukkit.block.Block hit = pl.getTargetBlockExact(80);
+            Location at = hit == null ? pl.getLocation() : hit.getLocation().add(0.5, 1, 0.5);
+            pl.getWorld().strikeLightningEffect(at);
+            scripted(pl, txt("Lightning cue fired.", Ui.ON));
+        }));
+        right.add(row(viewer, icon("BELL", "♪", a), "Cue: Enderman/Null sound", Ui.WHITE, "plays a low portal teleport cue for nearby players", (pl, v) -> {
+            pl.getWorld().playSound(pl.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.2f, 0.5f);
+            pl.getWorld().playSound(pl.getLocation(), Sound.AMBIENT_CAVE, 1.0f, 0.7f);
+            scripted(pl, txt("Sound cue played.", Ui.ON));
+        }));
+        right.add(row(viewer, icon("PAPER", "T", a), "Cue: Show title to all", Ui.WHITE, "shows the title text box above in plain white", (pl, v) -> {
+            String t = v.getText("cue_title");
+            if (t == null || t.isBlank()) { scripted(pl, txt("Type a scene title above first.", Ui.WARN)); return; }
+            for (Player o : Bukkit.getOnlinePlayers()) o.showTitle(net.kyori.adventure.title.Title.title(Component.text(t), Component.empty()));
+            scripted(pl, txt("Title cue shown.", Ui.ON));
+        }));
+        right.add(row(viewer, icon("CLOCK", "⟳", Ui.ON), "Refresh all nametags", Ui.WHITE, "re-applies current Vanilla Look setting to players & bots", (pl, v) -> {
+            hb.refreshAllNames();
+            scripted(pl, txt("Refreshed all player and bot nametags.", Ui.ON));
+        }));
+        right.add(row(viewer, "✕", "Dismiss all bots", "removes every bot & queued spawn", Ui.BAD, (pl, v) -> scriptedAction(pl, () -> "Removed " + (hb.bots.removeAll() + hb.vex.killAll()) + " bots.")));
+        String sub = "Vanilla look " + (vanilla ? "ON" : "OFF") + " · Null aggro " + (passive ? "PASSIVE" : aggro ? (int) hb.bots.nullAggroRadius + "m" : "GUARD") + " · " + (frozen ? "FROZEN" : hb.bots.count() + " bots active");
+        return dialog(icon("WRITABLE_BOOK", "✎", a).append(txt(" Scripted", Ui.WHITE).decorate(TextDecoration.BOLD)), header(sub, toast), inputs, sidebar(viewer, "scripted"), right);
+    }
+
+    private void scriptedAction(Player p, java.util.function.Supplier<String> action) {
+        try { scripted(p, txt(action.get(), Ui.ON)); }
+        catch (IllegalStateException | IllegalArgumentException e) { scripted(p, txt(String.valueOf(e.getMessage()), Ui.BAD)); }
+    }
+
     /** The Maps tab: built-in builds, then whatever is in plugins/Homebase/maps, 20 per page. */
     public void maps(Player p, Component toast, int page) {
         if (hb.maps.found() == null) {
@@ -181,6 +275,7 @@ public final class Panel {
         out.add(button(viewer, icon("OAK_DOOR", "⌂", a).append(txt(" Homebase", Ui.WHITE).decorate(TextDecoration.BOLD)), txt("Home", Ui.GREY), SIDE_W, (p, v) -> home(p, null)));
         out.add(side(viewer, icon("COMPASS", "⌂", selected.equals("home") ? a : Ui.GREY), "Home", null, selected.equals("home"), (p, v) -> home(p, null)));
         out.add(side(viewer, icon("IRON_SWORD", "⚔", selected.equals("armies") ? a : Ui.GREY), "Armies", ArmyType.ALL.size(), selected.equals("armies"), (p, v) -> armies(p, null)));
+        out.add(side(viewer, icon("WRITABLE_BOOK", "✎", selected.equals("scripted") ? a : Ui.GREY), "Scripted", null, selected.equals("scripted"), (p, v) -> scripted(p, null)));
         out.add(side(viewer, icon("FILLED_MAP", "▦", selected.equals("maps") ? a : Ui.GREY), "Maps", null, selected.equals("maps"), (p, v) -> maps(p, null, 0)));
         for (Feature.Cat c : Feature.Cat.values()) {
             if (c == Feature.Cat.BOSSES) continue;

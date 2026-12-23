@@ -53,6 +53,10 @@ public final class HomebasePlugin extends JavaPlugin {
         getConfig().addDefault("menu.accent", "purple");
         getConfig().addDefault("menu.mode_colours", true);
         getConfig().addDefault("menu.pictures", true);
+        getConfig().addDefault("scripted.vanilla_look", true);
+        getConfig().addDefault("scripted.null_aggro_close", true);
+        getConfig().addDefault("scripted.null_passive", false);
+        getConfig().addDefault("scripted.null_aggro_radius", 32);
         getConfig().addDefault("rules", List.of("Be respectful in chat.", "No cheats, x-ray or duping.", "No griefing or stealing from trusted bases.", "Staff decisions are final; appeal politely."));
         getConfig().options().copyDefaults(true);
         saveConfig();
@@ -64,6 +68,7 @@ public final class HomebasePlugin extends JavaPlugin {
         bans = new Bans(this);
         edits = new EditQueue(this);
         bots = new BotService(this);
+        syncScriptedConfig();
         vex = new VexBridge(this);
         kits = new KitLibrary(this);
         panel = new Panel(this);
@@ -104,7 +109,21 @@ public final class HomebasePlugin extends JavaPlugin {
         if (resolver != null) resolver.refresh();
     }
 
-    /** Tab/display name = nickname (if any) + SMP suffixes. */
+    /** Copies scripted SMP settings from config.yml into the live BotService. */
+    public void syncScriptedConfig() {
+        if (bots == null) return;
+        bots.vanillaLook = getConfig().getBoolean("scripted.vanilla_look", true);
+        bots.nullAggroClose = getConfig().getBoolean("scripted.null_aggro_close", true);
+        bots.nullPassive = getConfig().getBoolean("scripted.null_passive", false);
+        bots.nullAggroRadius = Math.max(8.0, Math.min(64.0, getConfig().getDouble("scripted.null_aggro_radius", 32.0)));
+    }
+
+    public void refreshAllNames() {
+        for (Player p : Bukkit.getOnlinePlayers()) refreshName(p);
+        if (bots != null) bots.refreshVanillaLook();
+    }
+
+    /** Tab/display name = nickname (if any) + SMP suffixes (plain vanilla when Scripted › Vanilla look is on). */
     public void refreshName(Player p) {
         String base = p.getName();
         if (modules != null && modules.running("nicknames")) {
@@ -113,6 +132,10 @@ public final class HomebasePlugin extends JavaPlugin {
         }
         Component name = Component.text(base);
         p.displayName(name);
+        if (bots != null && bots.vanillaLook) {
+            p.playerListName(name);
+            return;
+        }
         Component list = name;
         if (resolver != null) for (Mode m : resolver.modes()) {
             String s = m.suffix(p);

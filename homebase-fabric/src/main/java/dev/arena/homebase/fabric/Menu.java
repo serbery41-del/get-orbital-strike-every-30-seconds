@@ -67,11 +67,56 @@ final class Menu {
     static void home(ServerPlayer p) {
         Page page = new Page();
         page.put(19, "iron_sword", "Armies", "Null, Clown, Nether Kingdom and more", () -> armies(p));
+        page.put(20, "writable_book", "Scripted", "Vanilla names, Null aggro, freeze bots & squads", () -> scripted(p));
         page.put(21, "filled_map", "Maps", "Arenas, the NULL Capital and your map packs", () -> maps(p, 0));
         page.put(23, "fishing_rod", "Cannons and Null items", "One-shot rods, horn and totem", () -> items(p));
         page.put(25, "redstone", "SMP & Tools", "Blood moon, Last stand, Auto smelt, Supply drops & dummy", () -> tools(p));
         page.put(49, "barrier", "Close", null, p::closeContainer);
         page.open(p, "Homebase");
+    }
+
+    static void scripted(ServerPlayer p) {
+        Page page = new Page();
+        Bots b = HomebaseFabric.BOTS;
+        page.put(10, "name_tag", "Vanilla look: " + (b.vanillaLook ? "ON" : "OFF"), "Plain white names with no colors", () -> {
+            b.vanillaLook = !b.vanillaLook;
+            b.refreshVanillaLook();
+            scripted(p);
+        });
+        page.put(12, "ender_eye", "Null attack nearby: " + (b.nullAggroClose ? "ON" : "OFF"), "Null aggro survival players in " + (int) b.nullAggroRadius + " blocks", () -> {
+            b.nullAggroClose = !b.nullAggroClose;
+            scripted(p);
+        });
+        page.put(14, "white_banner", "Null passive (cutscene): " + (b.nullPassive ? "ON" : "OFF"), "Stops Null attacking during dialogue", () -> {
+            b.nullPassive = !b.nullPassive;
+            if (b.nullPassive) for (Bots.Bot bot : b.all()) if (bot.arch.equals("NULL")) bot.target = null;
+            scripted(p);
+        });
+        page.put(16, "packed_ice", "Freeze all bots: " + (b.frozen ? "ON" : "OFF"), "Holds every bot in place for scenes", () -> {
+            b.frozen = !b.frozen;
+            scripted(p);
+        });
+        page.put(28, "netherite_sword", "Spawn Null squad (5)", "5 black-skinned Null ahead of you", () -> {
+            int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot(), 4), p.getYRot(), ArmyType.get("null"), 5, true, "null", p.getUUID());
+            p.closeContainer();
+            note(p, "Spawned " + n + " Null");
+        });
+        page.put(30, "redstone", "Spawn Clown squad (5)", "5 clowns with normal player names", () -> {
+            int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot(), 4), p.getYRot(), ArmyType.get("clown"), 5, false, "clown", p.getUUID());
+            p.closeContainer();
+            note(p, "Spawned " + n + " clowns");
+        });
+        page.put(32, "ender_pearl", "Ambush behind me (3 Null)", "Spawns 3 Null behind you", () -> {
+            int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot() + 180, 4), p.getYRot(), ArmyType.get("null"), 3, true, "null-ambush", null);
+            p.closeContainer();
+            note(p, "Ambush: " + n + " Null");
+        });
+        page.put(34, "lava_bucket", "Dismiss all bots", "Removes every bot & queued spawn", () -> {
+            note(p, "Removed " + b.removeAll() + " bots");
+            scripted(p);
+        });
+        page.put(49, "arrow", "Back", null, () -> home(p));
+        page.open(p, "Scripted");
     }
 
     static void armies(ServerPlayer p) {

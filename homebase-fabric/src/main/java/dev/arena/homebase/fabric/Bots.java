@@ -89,9 +89,14 @@ final class Bots {
     private final Map<UUID, Bot> bots = new HashMap<>();
     private final List<Bot> order = new ArrayList<>();
     private final Map<ServerLevel, Map<String, Grid<Bot>>> grids = new HashMap<>();
-    private int cursor, counter, gridAge = -100, generation;
+    private int cursor, counter, gridAge = -100, generation, pendingSpawns;
     private double totalMs;
     private long ticks;
+    boolean vanillaLook = true;
+    boolean frozen;
+    boolean nullAggroClose = true;
+    boolean nullPassive;
+    double nullAggroRadius = 32.0;
 
     int count() { return bots.size(); }
     boolean isBot(Entity e) { return e != null && bots.containsKey(e.getUUID()); }
@@ -102,6 +107,7 @@ final class Bots {
     /** Also cancels soldiers still queued to spawn. */
     int removeAll() {
         generation++;
+        pendingSpawns = 0;
         expireUtilities(true);
         int n = order.size();
         for (Bot b : order) b.body.discard();
@@ -136,13 +142,27 @@ final class Bots {
 
     private static boolean solid(ServerLevel level, BlockPos p) { return level.getBlockState(p).blocksMotion(); }
 
+    void refreshVanillaLook() {
+        for (Bot b : order) {
+            if (b.body.isRemoved()) continue;
+            Component existing = b.body.getCustomName();
+            String plain = existing == null ? b.arch : existing.getString();
+            b.body.setCustomName(vanillaLook
+                ? Component.literal(plain)
+                : Component.literal(plain).withStyle(b.arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : b.hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
+            b.body.setCustomNameVisible(true);
+        }
+    }
+
     Bot spawn(ServerLevel level, Vec3 at, float yaw, String arch, boolean hard, String team, UUID owner, String name) {
         if (bots.size() >= MAX) return null;
         Entity raw = EntityType.MANNEQUIN.create(level, EntitySpawnReason.COMMAND);
         if (!(raw instanceof LivingEntity body)) return null;
         body.snapTo(at.x, at.y, at.z, yaw, 0);
         body.addTag(TAG);
-        body.setCustomName(Component.literal(name).withStyle(arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
+        body.setCustomName(vanillaLook
+            ? Component.literal(name)
+            : Component.literal(name).withStyle(arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
         body.setCustomNameVisible(true);
         equip(level, body, arch, hard);
         double hp = switch (arch) { case "SLAYER", "NULL" -> 60; case "STACKED", "CLOWN" -> 24; default -> 20; };
@@ -158,7 +178,11 @@ final class Bots {
         bots.put(body.getUUID(), bot);
         order.add(bot);
         if (!level.addFreshEntity(body)) { remove(bot); return null; }
-        if (arch.equals("NULL")) blackSkin(level, body);
+        if (arch.equals("NULL")) {
+            blackSkin(level, body);
+            // Re-apply once tracked so nearby clients definitely receive the black skin profile metadata.
+            HomebaseFabric.SCHEDULER.later(1, () -> { if (!body.isRemoved()) blackSkin(level, body); });
+        }
         return bot;
     }
 
@@ -319,21 +343,24 @@ final class Bots {
 
     /** Raises an army in ranks behind base, eight bots per tick. Returns how many will spawn. */
     int raise(ServerLevel level, Vec3 base, float yaw, ArmyType type, int want, boolean hard, String team, UUID owner) {
-        int n = Math.max(0, Math.min(want, MAX - bots.size()));
+        int n = Math.max(0, Math.min(want, MAX - (bots.size() + pendingSpawns)));
+        if (n <= 0) return 0;
         double r = Math.toRadians(yaw);
         Vec3 dir = new Vec3(-Math.sin(r), 0, Math.cos(r)), side = new Vec3(-dir.z, 0, dir.x);
         int queued = generation;
+        pendingSpawns += n;
         for (int k = 0; k < n; k++) {
             int idx = k;
             double[] slot = ArmyType.slot(k, n);
             Vec3 at = base.add(side.scale(slot[0])).add(dir.scale(slot[1]));
             HomebaseFabric.SCHEDULER.later(1 + k / 8, () -> {
+                if (queued == generation) pendingSpawns = Math.max(0, pendingSpawns - 1);
                 if (queued != generation) return;
                 String arch = type.arch(idx);
                 String name = arch.equals("NULL") ? Names.nullName()
-                    : idx == 0 && arch.equals("CLOWN") ? Names.clownCommander()
-                    : idx == 0 && type.commanderTrim() != null ? type.label() + " Commander"
-                    : type.label().replace(" Army", "") + " #" + (idx + 1);
+                    : arch.equals("CLOWN") ? Names.clownSoldier(idx)
+                    : idx == 0 && type.commanderTrim() != null && !vanillaLook ? type.label() + " Commander"
+                    : Names.normalName(idx);
                 Bot b = spawn(level, new Vec3(at.x, standY(level, at.x, base.y, at.z), at.z), yaw, arch, hard, team, owner, name);
                 String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
                 if (b == null) return;
@@ -348,7 +375,7 @@ final class Bots {
     int war(ServerLevel level, Vec3 from, float yaw, ArmyType a, ArmyType b, int each, boolean hard, UUID owner) {
         Vec3 mid = front(from, yaw, 14);
         int n = raise(level, front(mid, yaw + 90, 8), yaw + 90, a, each, hard, a.id() + "-red", owner);
-        int m = raise(level, front(mid, yaw - 90, 8), yaw - 90, b, Math.min(each, MAX - bots.size() - n), hard, b.id() + "-blue", owner);
+        int m = raise(level, front(mid, yaw - 90, 8), yaw - 90, b, Math.min(each, Math.max(0, n)), hard, b.id() + "-blue", owner);
         return n + m;
     }
 
@@ -358,6 +385,11 @@ final class Bots {
         long start = System.nanoTime(), budget = BUDGET_MS * 1_000_000L;
         counter++;
         if (!placed.isEmpty()) expireUtilities(false);
+        if (frozen) {
+            totalMs += (System.nanoTime() - start) / 1e6;
+            ticks++;
+            return;
+        }
         int n = order.size();
         for (int done = 0; done < n && !order.isEmpty(); done++) {
             if (System.nanoTime() - start > budget) break;
@@ -376,6 +408,7 @@ final class Bots {
 
     private boolean enemy(Bot b, LivingEntity e) {
         if (e == null || e.isRemoved() || !e.isAlive() || e == b.body || e.level() != b.body.level()) return false;
+        if (b.arch.equals("NULL") && nullPassive) return false;
         if (e instanceof ServerPlayer p) {
             if (p.isCreative() || p.isSpectator() || p.getUUID().equals(b.owner)) return false;
             if (b.arch.equals("NULL") && hasNullTotem(p)) return false;
@@ -384,7 +417,7 @@ final class Bots {
         Bot o = bots.get(e.getUUID());
         if (o == null || o.dummy) return false;
         if (b.arch.equals("NULL")) return !o.arch.equals("NULL");
-        return !o.team.equals(b.team);
+        return b.team == null || o.team == null ? !o.arch.equals(b.arch) : !Objects.equals(o.team, b.team);
     }
 
     private void wander(Bot b, ServerLevel level) {
@@ -531,7 +564,8 @@ final class Bots {
 
     private LivingEntity findTarget(Bot b, ServerLevel level) {
         LivingEntity best = null;
-        double bestD = 32 * 32;
+        double range = b.arch.equals("NULL") ? Math.max(8.0, nullAggroRadius) : 32.0;
+        double bestD = range * range;
         for (ServerPlayer p : level.players()) {
             double d = p.distanceToSqr(b.body);
             if (d < bestD && picks(b, p)) { bestD = d; best = p; }
@@ -540,11 +574,11 @@ final class Bots {
             gridAge = counter;
             grids.clear();
             for (Bot o : order) grids.computeIfAbsent((ServerLevel) o.body.level(), l -> new HashMap<>())
-                .computeIfAbsent(o.team, t -> new Grid<>()).add(o.body.getX(), o.body.getY(), o.body.getZ(), o);
+                .computeIfAbsent(o.team == null ? "" : o.team, t -> new Grid<>()).add(o.body.getX(), o.body.getY(), o.body.getZ(), o);
         }
         for (Map.Entry<String, Grid<Bot>> team : grids.getOrDefault(level, Map.of()).entrySet()) {
-            if (team.getKey().equals(b.team)) continue;
-            Bot o = team.getValue().nearest(b.body.getX(), b.body.getY(), b.body.getZ(), Math.sqrt(bestD), x -> picks(b, x.body));
+            if (b.team != null && team.getKey().equals(b.team)) continue;
+            Bot o = team.getValue().nearest(b.body.getX(), b.body.getY(), b.body.getZ(), Math.sqrt(bestD), x -> x != b && picks(b, x.body));
             if (o != null && o.body.distanceToSqr(b.body) < bestD) { bestD = o.body.distanceToSqr(b.body); best = o.body; }
         }
         return best;
@@ -566,11 +600,16 @@ final class Bots {
         if (b.arch.equals("NULL") && leader != null && leader.isAlive() && leader.level() == level) supportLeader(b, level, leader);
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (b.target == null && !b.follow && b.age % 10 != 0 && !nearPlayer(level, me)) return;
-        if (b.age % 10 == 0 && (!b.guard || b.arch.equals("CLOWN") || b.arch.equals("NULL")) && !enemy(b, b.target))
-            b.target = b.stay ? findTargetWithin(b, level, 8) : findTarget(b, level);
+        boolean nullScanNow = b.arch.equals("NULL") && nullAggroClose && !nullPassive && b.age % 2 == 0;
+        if ((b.age % 10 == 0 || nullScanNow) && !enemy(b, b.target)) {
+            if (b.arch.equals("NULL") && nullPassive) b.target = null;
+            else if (b.arch.equals("NULL") && nullAggroClose) b.target = findTarget(b, level);
+            else if (!b.guard || b.arch.equals("CLOWN") || b.arch.equals("NULL"))
+                b.target = b.stay ? findTargetWithin(b, level, 8) : findTarget(b, level);
+        }
         // A clown drops a target that turns invisible or puts the trims on, unless that target attacked first.
         if (b.arch.equals("CLOWN") && b.target != null && !b.target.getUUID().equals(b.provoker) && spared(b.target)) b.target = null;
-        if (b.arch.equals("NULL") && b.target != null && hasNullTotem(b.target)) b.target = null;
+        if (b.arch.equals("NULL") && b.target != null && (nullPassive || hasNullTotem(b.target))) b.target = null;
         if (b.target != null && (!enemy(b, b.target) || b.target.distanceToSqr(me) > 48 * 48)) b.target = null;
         if (b.walkTo != null && b.target == null) {
             Vec3 to = b.walkTo.subtract(me.position());

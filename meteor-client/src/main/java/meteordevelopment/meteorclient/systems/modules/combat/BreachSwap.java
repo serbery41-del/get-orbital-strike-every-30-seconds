@@ -6,6 +6,7 @@
 package meteordevelopment.meteorclient.systems.modules.combat;
 
 import meteordevelopment.meteorclient.events.entity.player.AttackEntityEvent;
+import meteordevelopment.meteorclient.events.entity.player.DoAttackEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Categories;
@@ -14,11 +15,13 @@ import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.phys.EntityHitResult;
 
 /**
  * Lightweight manual-hit attribute swapper strictly for Breach, Density, and optional shield-breaking axe swaps.
@@ -45,10 +48,24 @@ public class BreachSwap extends Module {
 
     private final Setting<Double> breachMinArmor = sgGeneral.add(new DoubleSetting.Builder()
         .name("breach-min-armor")
-        .description("Minimum target armor before prioritizing Breach.")
-        .defaultValue(8.0)
+        .description("Minimum target armor before prioritizing Breach on ground.")
+        .defaultValue(0.0)
         .min(0.0)
         .sliderRange(0.0, 30.0)
+        .build()
+    );
+
+    private final Setting<Boolean> strictGroundBreachAirDensity = sgGeneral.add(new BoolSetting.Builder()
+        .name("strict-ground-breach-air-density")
+        .description("Strictly uses Breach on ground only and Density in air only.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> strictPacketOrder = sgGeneral.add(new BoolSetting.Builder()
+        .name("strict-packet-order")
+        .description("Swaps cleanly in TickEvent.Pre and attacks on the following tick to avoid Grim PacketOrderO/Post flags.")
+        .defaultValue(true)
         .build()
     );
 
@@ -102,83 +119,148 @@ public class BreachSwap extends Module {
 
     private int previousSlot = -1;
     private int restoreTimer;
+    private int queuedSwapSlot = -1;
+    private int queuedTargetId = -1;
+    private String queuedLabel;
+    private boolean swappedThisTick;
     private String lastSwap;
 
     public BreachSwap() {
-        super(Categories.Combat, "breach-swap", "Swaps cleanly between Breach and Density maces on manual attacks.");
+        super(Categories.Combat, "breach-swap", "Swaps cleanly between Breach (ground) and Density (air) maces on manual attacks.");
     }
 
     @Override
     public void onDeactivate() {
         restore();
+        queuedSwapSlot = -1;
+        queuedTargetId = -1;
+        queuedLabel = null;
+        swappedThisTick = false;
         lastSwap = null;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (restoreTimer > 0) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        swappedThisTick = false;
+
+        if (queuedSwapSlot != -1) {
+            if (mc.player.getInventory().getSelectedSlot() != queuedSwapSlot) {
+                int current = mc.player.getInventory().getSelectedSlot();
+                if (InvUtils.swap(queuedSwapSlot, false)) {
+                    swappedThisTick = true;
+                    lastSwap = queuedLabel;
+                    if (swapBack.get() && previousSlot == -1) previousSlot = current;
+                } else {
+                    queuedSwapSlot = -1;
+                    queuedTargetId = -1;
+                    queuedLabel = null;
+                }
+                return;
+            }
+            // Slot is already active on this tick: execute the deferred hit cleanly in TickEvent.Pre.
+            queuedSwapSlot = -1;
+            if (queuedTargetId != -1 && mc.level.getEntity(queuedTargetId) instanceof LivingEntity target && target.isAlive()) {
+                mc.gameMode.attack(mc.player, target);
+                mc.player.swing(InteractionHand.MAIN_HAND);
+                if (swapBack.get()) restoreTimer = Math.max(1, swapBackDelay.get());
+            }
+            queuedTargetId = -1;
+            queuedLabel = null;
+            return;
+        }
+
+        if (restoreTimer > 0 && !swappedThisTick) {
             restoreTimer--;
             if (restoreTimer == 0) restore();
         }
     }
 
     @EventHandler
-    private void onAttack(AttackEntityEvent event) {
-        if (mc.player == null || !(event.entity instanceof LivingEntity target)) return;
+    private void onDoAttack(DoAttackEvent event) {
+        if (!strictPacketOrder.get() || mc.player == null || !(mc.hitResult instanceof EntityHitResult ehr) || !(ehr.getEntity() instanceof LivingEntity target)) return;
 
         ItemStack held = mc.player.getMainHandItem();
-        if (onlyFromWeapon.get() && !held.is(ItemTags.SWORDS) && !held.is(ItemTags.AXES) && !(held.getItem() instanceof MaceItem)) {
-            return;
-        }
+        if (onlyFromWeapon.get() && !held.is(ItemTags.SWORDS) && !held.is(ItemTags.AXES) && !(held.getItem() instanceof MaceItem)) return;
 
-        int slot = -1;
-        String label = null;
+        Pick pick = pickSlot(target);
+        if (pick == null || pick.slot == mc.player.getInventory().getSelectedSlot()) return;
 
-        if (axeOnShield.get() && target.isBlocking()) {
-            slot = findAxe();
-            label = "AXE";
-        }
+        // Cancel the raw click so the slot swap happens strictly in TickEvent.Pre before the attack packet.
+        queuedSwapSlot = pick.slot;
+        queuedTargetId = target.getId();
+        queuedLabel = pick.label;
+        event.cancel();
+    }
 
-        if (slot == -1) {
-            boolean falling = !mc.player.onGround() && !mc.player.isFallFlying() && mc.player.fallDistance >= densityMinFall.get();
-            double armor = target.getAttributeValue(Attributes.ARMOR);
+    @EventHandler
+    private void onAttack(AttackEntityEvent event) {
+        if (strictPacketOrder.get() || mc.player == null || !(event.entity instanceof LivingEntity target)) return;
 
-            switch (mode.get()) {
-                case Breach -> {
-                    slot = findMace(true, false);
-                    label = "BREACH";
-                }
-                case Density -> {
-                    slot = findMace(false, true);
-                    label = "DENSITY";
-                }
-                case Smart -> {
-                    if (falling) {
-                        slot = findMace(false, true);
-                        label = "DENSITY";
-                        if (slot == -1) {
-                            slot = findMace(true, false);
-                            label = "BREACH";
-                        }
-                    } else if (armor >= breachMinArmor.get()) {
-                        slot = findMace(true, false);
-                        label = "BREACH";
-                    }
-                }
-            }
-        }
+        ItemStack held = mc.player.getMainHandItem();
+        if (onlyFromWeapon.get() && !held.is(ItemTags.SWORDS) && !held.is(ItemTags.AXES) && !(held.getItem() instanceof MaceItem)) return;
 
-        if (slot == -1 || slot == mc.player.getInventory().getSelectedSlot()) return;
+        Pick pick = pickSlot(target);
+        if (pick == null || pick.slot == mc.player.getInventory().getSelectedSlot()) return;
 
         int current = mc.player.getInventory().getSelectedSlot();
-        if (InvUtils.swap(slot, false)) {
-            lastSwap = label;
+        if (InvUtils.swap(pick.slot, false)) {
+            lastSwap = pick.label;
             if (swapBack.get()) {
                 if (previousSlot == -1) previousSlot = current;
                 restoreTimer = Math.max(1, swapBackDelay.get());
             }
         }
     }
+
+    private Pick pickSlot(LivingEntity target) {
+        if (mc.player == null) return null;
+        if (axeOnShield.get() && target.isBlocking()) {
+            int axe = findAxe();
+            if (axe != -1) return new Pick(axe, "AXE");
+        }
+
+        boolean inAir = !mc.player.onGround() && !mc.player.isFallFlying();
+        boolean fallingEnough = inAir && mc.player.fallDistance >= densityMinFall.get();
+        double armor = target.getAttributeValue(Attributes.ARMOR);
+
+        return switch (mode.get()) {
+            case Breach -> {
+                if (strictGroundBreachAirDensity.get() && inAir) yield null;
+                int s = findMace(true, false);
+                yield s == -1 ? null : new Pick(s, "BREACH");
+            }
+            case Density -> {
+                if (strictGroundBreachAirDensity.get() && !inAir) yield null;
+                int s = findMace(false, true);
+                yield s == -1 ? null : new Pick(s, "DENSITY");
+            }
+            case Smart -> {
+                if (strictGroundBreachAirDensity.get()) {
+                    if (inAir) {
+                        int s = findMace(false, true);
+                        yield s == -1 ? null : new Pick(s, "DENSITY");
+                    } else if (armor >= breachMinArmor.get()) {
+                        int s = findMace(true, false);
+                        yield s == -1 ? null : new Pick(s, "BREACH");
+                    }
+                    yield null;
+                }
+                if (fallingEnough) {
+                    int s = findMace(false, true);
+                    if (s != -1) yield new Pick(s, "DENSITY");
+                    s = findMace(true, false);
+                    yield s == -1 ? null : new Pick(s, "BREACH");
+                } else if (armor >= breachMinArmor.get()) {
+                    int s = findMace(true, false);
+                    yield s == -1 ? null : new Pick(s, "BREACH");
+                }
+                yield null;
+            }
+        };
+    }
+
+    private record Pick(int slot, String label) {}
 
     private void restore() {
         if (mc.player != null && previousSlot >= 0 && previousSlot < 9) {
