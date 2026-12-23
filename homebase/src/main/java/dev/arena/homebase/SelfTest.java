@@ -126,7 +126,7 @@ public final class SelfTest {
     }
 
     private void registry(Runnable done) {
-        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 36, Feature.Cat.ITEMS, 19, Feature.Cat.WORLD, 38, Feature.Cat.PLAYERS, 33, Feature.Cat.STAFF, 36, Feature.Cat.PLUGINS, 9,
+        Map<Feature.Cat, Integer> want = Map.of(Feature.Cat.COMBAT, 37, Feature.Cat.ITEMS, 19, Feature.Cat.WORLD, 40, Feature.Cat.PLAYERS, 39, Feature.Cat.STAFF, 37, Feature.Cat.PLUGINS, 9,
             Feature.Cat.KITS, 3, Feature.Cat.BOSSES, 3);
         int modules = 0;
         for (var e : want.entrySet()) modules += hb.registry.in(e.getKey()).size();
