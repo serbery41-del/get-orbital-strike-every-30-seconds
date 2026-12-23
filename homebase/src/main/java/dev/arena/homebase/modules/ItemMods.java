@@ -38,7 +38,7 @@ public final class ItemMods {
             every(40, () -> {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (exempt(p)) continue;
-                    limits.forEach((m, max) -> { if (Inv.cap(p, EnumSet.of(m), max) > 0) p.sendActionBar(Component.text("You can carry at most " + max + " " + Bans.pretty(m), Ui.WARN)); });
+                    limits.forEach((m, max) -> { if (Inv.cap(p, EnumSet.of(m), max) > 0) {} });
                 }
             });
         }
@@ -48,7 +48,7 @@ public final class ItemMods {
         @Override protected void onStart() {
             Set<Material> boxes = EnumSet.noneOf(Material.class);
             for (Material m : Material.values()) if (!m.isLegacy() && m.name().endsWith("SHULKER_BOX")) boxes.add(m);
-            every(40, () -> { for (Player p : Bukkit.getOnlinePlayers()) if (!exempt(p) && Inv.cap(p, boxes, i("max")) > 0) p.sendActionBar(Component.text("Too many shulker boxes", Ui.WARN)); });
+            every(40, () -> { for (Player p : Bukkit.getOnlinePlayers()) if (!exempt(p) && Inv.cap(p, boxes, i("max")) > 0) {} });
         }
     }
 
@@ -137,12 +137,12 @@ public final class ItemMods {
             return i != null && i.getItemMeta() instanceof PotionMeta pm && pm.getBasePotionType() != null && banned().contains(pm.getBasePotionType());
         }
         @EventHandler(ignoreCancelled = true)
-        public void drink(PlayerItemConsumeEvent e) { if (!exempt(e.getPlayer()) && bad(e.getItem())) { e.setCancelled(true); e.getPlayer().sendActionBar(Component.text("That potion is banned", Ui.BAD)); } }
+        public void drink(PlayerItemConsumeEvent e) { if (!exempt(e.getPlayer()) && bad(e.getItem())) { e.setCancelled(true); {} } }
         @EventHandler(ignoreCancelled = true)
         public void thrown(ProjectileLaunchEvent e) {
             if (e.getEntity() instanceof ThrownPotion tp && bad(tp.getItem()) && !(tp.getShooter() instanceof Player p && exempt(p))) {
                 e.setCancelled(true);
-                if (tp.getShooter() instanceof Player p) p.sendActionBar(Component.text("That potion is banned", Ui.BAD));
+                if (tp.getShooter() instanceof Player p) {}
             }
         }
         @EventHandler(ignoreCancelled = true)

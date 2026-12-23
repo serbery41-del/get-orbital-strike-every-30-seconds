@@ -57,6 +57,8 @@ public final class HomebaseFabric implements ModInitializer {
             if (entity.getTags().contains(Crowd.TAG) && !CROWD.isCrowd(entity)) SCHEDULER.later(1, entity::discard);
             FEATURES.onEntityLoad(entity, level);
         });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+            SCHEDULER.later(1, () -> FEATURES.applyTabVisibility(server, handler.getPlayer())));
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(BOTS::allowDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register(FEATURES::onAfterDamage);
         ServerLivingEntityEvents.ALLOW_DEATH.register(BOTS::allowDeath);
@@ -183,6 +185,49 @@ public final class HomebaseFabric implements ModInitializer {
                                 return say(c.getSource(), id + " is now " + (on ? "ON" : "OFF") + ".");
                             }))))
                 .then(Commands.literal("dismiss").executes(c -> say(c.getSource(), "Removed " + BOTS.removeAll() + " bots")))
+                .then(Commands.literal("tablist")
+                    .executes(c -> {
+                        boolean next = !FEATURES.hideTabList;
+                        FEATURES.setHideTabList(c.getSource().getServer(), next);
+                        return say(c.getSource(), "Tab list is now " + (next ? "HIDDEN." : "VISIBLE."));
+                    })
+                    .then(Commands.argument("state", StringArgumentType.word()).executes(c -> {
+                        String v = StringArgumentType.getString(c, "state").toLowerCase();
+                        boolean hide = v.equals("hide") || v.equals("off") || v.equals("true");
+                        FEATURES.setHideTabList(c.getSource().getServer(), hide);
+                        return say(c.getSource(), "Tab list is now " + (hide ? "HIDDEN." : "VISIBLE."));
+                    })))
+                .then(Commands.literal("voice")
+                    .executes(c -> say(c.getSource(), "Voice presets: " + dev.arena.homebase.common.VoicePresets.ids()
+                        + " · invis=" + FEATURES.invisVoice + " · overrides=" + FEATURES.playerVoices.size()))
+                    .then(Commands.literal("invis")
+                        .then(Commands.argument("preset", StringArgumentType.word()).executes(c -> {
+                            String pr = StringArgumentType.getString(c, "preset");
+                            if (!dev.arena.homebase.common.VoicePresets.valid(pr))
+                                return say(c.getSource(), "Presets: " + dev.arena.homebase.common.VoicePresets.ids());
+                            FEATURES.setInvisVoice(pr);
+                            return say(c.getSource(), "Invisible voice preset: " + dev.arena.homebase.common.VoicePresets.get(pr).label());
+                        })))
+                    .then(Commands.literal("set")
+                        .then(Commands.argument("player", EntityArgument.player())
+                            .then(Commands.argument("preset", StringArgumentType.word()).executes(c -> {
+                                ServerPlayer t = EntityArgument.getPlayer(c, "player");
+                                String pr = StringArgumentType.getString(c, "preset");
+                                if (!dev.arena.homebase.common.VoicePresets.valid(pr))
+                                    return say(c.getSource(), "Presets: " + dev.arena.homebase.common.VoicePresets.ids());
+                                FEATURES.setPlayerVoice(t.getUUID(), pr);
+                                return say(c.getSource(), t.getName().getString() + " voice -> " + dev.arena.homebase.common.VoicePresets.get(pr).label());
+                            }))))
+                    .then(Commands.literal("clear")
+                        .executes(c -> {
+                            FEATURES.clearAllVoices();
+                            return say(c.getSource(), "Cleared all player voice overrides.");
+                        })
+                        .then(Commands.argument("player", EntityArgument.player()).executes(c -> {
+                            ServerPlayer t = EntityArgument.getPlayer(c, "player");
+                            FEATURES.setPlayerVoice(t.getUUID(), "off");
+                            return say(c.getSource(), "Cleared voice override for " + t.getName().getString());
+                        }))))
                 .then(Commands.literal("give")
                     .then(Commands.argument("item", StringArgumentType.word())
                         .executes(c -> say(c.getSource(), CANNONS.give(c.getSource().getPlayerOrException(), StringArgumentType.getString(c, "item"))))))

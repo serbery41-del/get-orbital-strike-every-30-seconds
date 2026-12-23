@@ -62,7 +62,7 @@ final class Menu {
     }
 
     /** Short results go on the action bar, never in chat. */
-    private static void note(ServerPlayer p, String text) { p.displayClientMessage(Component.literal(text), true); }
+    private static void note(ServerPlayer p, String text) {}
 
     static void home(ServerPlayer p) {
         Page page = new Page();
@@ -98,6 +98,22 @@ final class Menu {
         });
         page.put(16, "packed_ice", "Freeze all bots: " + (b.frozen ? "ON" : "OFF"), "Holds every bot in place for scenes", () -> {
             b.frozen = !b.frozen;
+            scripted(p);
+        });
+        page.put(19, "spyglass", "Hide tab list: " + (HomebaseFabric.FEATURES.hideTabList ? "ON" : "OFF"), "Hides players from TAB list only", () -> {
+            HomebaseFabric.FEATURES.setHideTabList(p.level().getServer(), !HomebaseFabric.FEATURES.hideTabList);
+            scripted(p);
+        });
+        var iv = dev.arena.homebase.common.VoicePresets.get(HomebaseFabric.FEATURES.invisVoice);
+        page.put(21, "sculk_sensor", "Invis voice: " + iv.label(), iv.description() + " (click to cycle)", () -> {
+            var next = dev.arena.homebase.common.VoicePresets.next(HomebaseFabric.FEATURES.invisVoice);
+            HomebaseFabric.FEATURES.setInvisVoice(next.id());
+            scripted(p);
+        });
+        var mv = dev.arena.homebase.common.VoicePresets.get(HomebaseFabric.FEATURES.playerVoices.getOrDefault(p.getUUID(), "off"));
+        page.put(23, "note_block", "My voice: " + mv.label(), mv.description() + " (click to cycle)", () -> {
+            var next = dev.arena.homebase.common.VoicePresets.next(mv.id());
+            HomebaseFabric.FEATURES.setPlayerVoice(p.getUUID(), next.id());
             scripted(p);
         });
         page.put(28, "netherite_sword", "Spawn Null squad (5)", "5 black-skinned Null ahead of you", () -> {

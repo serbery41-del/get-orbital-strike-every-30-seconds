@@ -73,6 +73,9 @@ final class Features {
     private boolean bloodMoon;
     private long bloodMoonEndsAt, lastNight = -1;
     private int ticks;
+    boolean hideTabList = true;
+    String invisVoice = "off";
+    final Map<UUID, String> playerVoices = new HashMap<>();
 
     void init() {
         try {
@@ -80,6 +83,75 @@ final class Features {
                 try (Reader r = Files.newBufferedReader(STORE_FILE)) { props.load(r); }
             }
         } catch (IOException e) { HomebaseFabric.LOG.warn("Could not read {}: {}", STORE_FILE, e.getMessage()); }
+        hideTabList = Boolean.parseBoolean(props.getProperty("scripted.hide_tab_list", "true"));
+        invisVoice = dev.arena.homebase.common.VoicePresets.get(props.getProperty("scripted.invis_voice", "off")).id();
+        playerVoices.clear();
+        for (String key : props.stringPropertyNames()) {
+            if (key.startsWith("scripted.voice.")) {
+                try {
+                    UUID id = UUID.fromString(key.substring("scripted.voice.".length()));
+                    String val = dev.arena.homebase.common.VoicePresets.get(props.getProperty(key)).id();
+                    if (!val.equals("off")) playerVoices.put(id, val);
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
+    }
+
+    void setHideTabList(MinecraftServer server, boolean hide) {
+        hideTabList = hide;
+        props.setProperty("scripted.hide_tab_list", Boolean.toString(hide));
+        save();
+        applyAllTabVisibility(server);
+    }
+
+    void applyAllTabVisibility(MinecraftServer server) {
+        if (server == null) return;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) applyTabVisibility(server, p);
+    }
+
+    void applyTabVisibility(MinecraftServer server, ServerPlayer target) {
+        if (server == null || target == null) return;
+        List<ServerPlayer> all = server.getPlayerList().getPlayers();
+        if (all.isEmpty()) return;
+        if (hideTabList) {
+            List<UUID> remove = new ArrayList<>();
+            for (ServerPlayer o : all) if (!o.getUUID().equals(target.getUUID())) remove.add(o.getUUID());
+            if (!remove.isEmpty()) {
+                target.connection.send(new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(remove));
+                List<UUID> self = List.of(target.getUUID());
+                var pkt = new net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket(self);
+                for (ServerPlayer o : all) if (!o.getUUID().equals(target.getUUID())) o.connection.send(pkt);
+            }
+        } else {
+            var addAll = net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(all);
+            target.connection.send(addAll);
+            var addSelf = net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(target));
+            for (ServerPlayer o : all) if (!o.getUUID().equals(target.getUUID())) o.connection.send(addSelf);
+        }
+    }
+
+    void setInvisVoice(String presetId) {
+        invisVoice = dev.arena.homebase.common.VoicePresets.get(presetId).id();
+        props.setProperty("scripted.invis_voice", invisVoice);
+        save();
+    }
+
+    void clearAllVoices() {
+        playerVoices.clear();
+        props.stringPropertyNames().stream().filter(k -> k.startsWith("scripted.voice.")).toList().forEach(props::remove);
+        save();
+    }
+
+    void setPlayerVoice(UUID id, String presetId) {
+        String norm = dev.arena.homebase.common.VoicePresets.get(presetId).id();
+        if (norm.equals("off")) {
+            playerVoices.remove(id);
+            props.remove("scripted.voice." + id);
+        } else {
+            playerVoices.put(id, norm);
+            props.setProperty("scripted.voice." + id, norm);
+        }
+        save();
     }
 
     void save() {
@@ -162,7 +234,7 @@ final class Features {
         p.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1, false, true));
         p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0, false, true));
         p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 18, 0.4, 0.6, 0.4, 0.15);
-                p.displayClientMessage(Component.literal("Last Stand!").withStyle(ChatFormatting.GOLD), true);
+                {}
     }
 
     void onDeath(LivingEntity victim, DamageSource source) {

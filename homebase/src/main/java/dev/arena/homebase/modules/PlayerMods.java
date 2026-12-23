@@ -221,7 +221,7 @@ public final class PlayerMods {
         public void open(PlayerInteractEvent e) {
             if (e.getClickedBlock() != null && e.getClickedBlock().getType() == Material.CHEST && !allowed(e.getPlayer(), e.getClickedBlock())) {
                 e.setCancelled(true);
-                e.getPlayer().sendActionBar(Component.text("That death chest is locked for now", Ui.BAD));
+                {}
             }
         }
         @EventHandler(ignoreCancelled = true)
@@ -331,7 +331,7 @@ public final class PlayerMods {
                     Player p = Bukkit.getPlayer(id);
                     if (p == null) continue;
                     Location l = p.getLocation();
-                    p.sendActionBar(Component.text(String.format(Locale.ROOT, "XYZ %d %d %d · %s", l.getBlockX(), l.getBlockY(), l.getBlockZ(), facing(l.getYaw())), Ui.GREY));
+                    {}
                 }
             });
         }

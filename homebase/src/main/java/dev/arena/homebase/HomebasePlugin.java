@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.12.0";
+    public static final String VERSION = "1.13.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -40,6 +40,8 @@ public final class HomebasePlugin extends JavaPlugin {
     public Panel panel;
     public dev.arena.homebase.edit.Maps maps;
     public PlayerPages pages;
+    public dev.arena.homebase.modules.VoiceService voice;
+    public boolean hideTabList = true;
     /** Admin "/homebase give <name>" items, registered by running modes. */
     public final Map<String, Supplier<ItemStack>> givers = new TreeMap<>();
 
@@ -54,6 +56,8 @@ public final class HomebasePlugin extends JavaPlugin {
         getConfig().addDefault("menu.mode_colours", true);
         getConfig().addDefault("menu.pictures", true);
         getConfig().addDefault("scripted.vanilla_look", true);
+        getConfig().addDefault("scripted.hide_tab_list", true);
+        getConfig().addDefault("scripted.invis_voice", "off");
         getConfig().addDefault("scripted.null_aggro_close", true);
         getConfig().addDefault("scripted.null_passive", false);
         getConfig().addDefault("scripted.null_aggro_radius", 32);
@@ -69,6 +73,7 @@ public final class HomebasePlugin extends JavaPlugin {
         bans = new Bans(this);
         edits = new EditQueue(this);
         bots = new BotService(this);
+        voice = new dev.arena.homebase.modules.VoiceService(this);
         syncScriptedConfig();
         vex = new VexBridge(this);
         kits = new KitLibrary(this);
@@ -77,6 +82,17 @@ public final class HomebasePlugin extends JavaPlugin {
         modules = new Modules(this);
         resolver = new Resolver(this);
         modules.startAll();
+        getServer().getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler
+            public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+                refreshName(e.getPlayer());
+                Bukkit.getScheduler().runTaskLater(HomebasePlugin.this, () -> applyTabVisibility(e.getPlayer()), 1L);
+            }
+            @org.bukkit.event.EventHandler
+            public void onQuit(org.bukkit.event.player.PlayerQuitEvent e) {
+                if (voice != null) voice.onQuit(e.getPlayer().getUniqueId());
+            }
+        }, this);
         if (dev.arena.homebase.core.Platform.CARDBOARD) getServer().getPluginManager().registerEvents(new dev.arena.homebase.core.CardboardChat(), this);
         onModulesChanged();
         try {
@@ -110,14 +126,47 @@ public final class HomebasePlugin extends JavaPlugin {
         if (resolver != null) resolver.refresh();
     }
 
-    /** Copies scripted SMP settings from config.yml into the live BotService. */
+    /** Copies scripted SMP settings from config.yml into the live BotService and tab/voice services. */
     public void syncScriptedConfig() {
         if (bots == null) return;
         bots.vanillaLook = getConfig().getBoolean("scripted.vanilla_look", true);
+        hideTabList = getConfig().getBoolean("scripted.hide_tab_list", true);
         bots.nullAggroClose = getConfig().getBoolean("scripted.null_aggro_close", true);
         bots.nullPassive = getConfig().getBoolean("scripted.null_passive", false);
         bots.nullAggroRadius = Math.max(8.0, Math.min(64.0, getConfig().getDouble("scripted.null_aggro_radius", 32.0)));
         bots.clownUtilities = getConfig().getBoolean("scripted.clown_utilities", false);
+        if (voice != null) voice.reload();
+        applyAllTabVisibility();
+    }
+
+    public void applyAllTabVisibility() {
+        for (Player p : Bukkit.getOnlinePlayers()) applyTabVisibility(p);
+    }
+
+    /** Hides or shows players in the TAB list while keeping their in-world player models completely visible. */
+    public void applyTabVisibility(Player target) {
+        if (target == null || !target.isOnline()) return;
+        try {
+            if (hideTabList) {
+                target.sendPlayerListHeaderAndFooter(Component.empty(), Component.empty());
+                for (Player other : Bukkit.getOnlinePlayers()) {
+                    if (!other.equals(target)) {
+                        target.unlistPlayer(other);
+                        other.unlistPlayer(target);
+                    }
+                }
+            } else {
+                var vanish = modules == null ? null : modules.get("vanish", dev.arena.homebase.modules.StaffMods.Vanish.class);
+                for (Player other : Bukkit.getOnlinePlayers()) {
+                    if (!other.equals(target)) {
+                        if (vanish == null || other.canSee(target)) other.listPlayer(target);
+                        if (vanish == null || target.canSee(other)) target.listPlayer(other);
+                    }
+                }
+            }
+        } catch (NoSuchMethodError | UnsupportedOperationException ignored) {
+            // Safe fallback on Cardboard/older API bridges without unlistPlayer.
+        }
     }
 
     public void refreshAllNames() {
@@ -174,6 +223,17 @@ public final class HomebasePlugin extends JavaPlugin {
             }
             case "help" -> help(s);
             case "maps" -> maps.command(s, rest);
+            case "voice" -> voice.command(s, rest);
+            case "tablist" -> {
+                boolean on = rest.length > 0
+                    ? (rest[0].equalsIgnoreCase("hide") || rest[0].equalsIgnoreCase("off"))
+                    : !hideTabList;
+                hideTabList = on;
+                getConfig().set("scripted.hide_tab_list", hideTabList);
+                saveConfig();
+                applyAllTabVisibility();
+                Ui.ok(s, "Tab list is now " + (hideTabList ? "HIDDEN." : "VISIBLE."));
+            }
             case "reload" -> { reloadAll(); Ui.ok(s, "Reloaded config.yml · " + status()); }
             case "features" -> {
                 for (Feature.Cat c : Feature.Cat.values()) {

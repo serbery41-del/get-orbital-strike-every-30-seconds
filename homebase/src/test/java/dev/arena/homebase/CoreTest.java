@@ -128,6 +128,29 @@ class CoreTest {
         assertEquals(Names.NullRank.COMMANDER, Names.nullRank("null_________"));
     }
 
+    @Test void voicePresetsProcessCleanly() {
+        var all = dev.arena.homebase.common.VoicePresets.ALL;
+        assertEquals(9, all.size(), "off + deep + chip + 6 more = 9 entries");
+        assertTrue(dev.arena.homebase.common.VoicePresets.valid("deep"));
+        assertTrue(dev.arena.homebase.common.VoicePresets.valid("chip"));
+        assertEquals("deep", dev.arena.homebase.common.VoicePresets.resolve("deep", true, "chip").id());
+        assertEquals("chip", dev.arena.homebase.common.VoicePresets.resolve(null, true, "chip").id());
+        assertEquals("off", dev.arena.homebase.common.VoicePresets.resolve(null, false, "chip").id());
+        for (var p : all) {
+            short[] frame = new short[960];
+            for (int i = 0; i < frame.length; i++) frame[i] = (short) (Math.sin(i * 0.08) * 12000);
+            short[] copy = frame.clone();
+            dev.arena.homebase.common.VoicePresets.processPcm(copy, p, new dev.arena.homebase.common.VoicePresets.State());
+            if (p == dev.arena.homebase.common.VoicePresets.OFF) {
+                assertArrayEquals(frame, copy);
+            } else {
+                boolean changed = false;
+                for (int i = 0; i < frame.length; i++) if (frame[i] != copy[i]) { changed = true; break; }
+                assertTrue(changed, "preset should modify audio: " + p.id());
+            }
+        }
+    }
+
     @Test void orbitalNukeRings() {
         List<Strike.Charge> c = Strike.nuke(300, 42);
         assertEquals(300, c.size(), "uses the whole TNT cap");

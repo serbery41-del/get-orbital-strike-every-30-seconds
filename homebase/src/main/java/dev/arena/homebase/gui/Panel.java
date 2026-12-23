@@ -37,6 +37,7 @@ public final class Panel {
     public record Extra(String label, String tooltip, Click click) {}
 
     private final HomebasePlugin hb;
+    private final Map<UUID, String> playerVoicePick = new HashMap<>();
     private final Map<String, List<Extra>> extras = new HashMap<>();
 
     public Panel(HomebasePlugin hb) {
@@ -158,9 +159,52 @@ public final class Panel {
         boolean frozen = hb.bots.frozen;
         List<DialogInput> inputs = List.of(
             DialogInput.numberRange("null_radius", txt("Null aggro range (blocks)", Ui.WHITE), 8f, 64f).step(4f).initial((float) hb.bots.nullAggroRadius).width(ROW_W).build(),
-            DialogInput.text("cue_title", txt("Optional scene title cue", Ui.GREY)).width(ROW_W).maxLength(64).build()
+            DialogInput.text("cue_title", txt("Optional scene title cue", Ui.GREY)).width(ROW_W).maxLength(64).build(),
+            DialogInput.text("voice_player", txt("Voice target player (any player)", Ui.GREY)).width(ROW_W).maxLength(32).build()
         );
         List<ActionButton> right = new ArrayList<>();
+        boolean hideTab = hb.hideTabList;
+        right.add(row(viewer, icon("SPYGLASS", hideTab ? "●" : "○", hideTab ? Ui.ON : Ui.OFF),
+            "Hide tab list: " + (hideTab ? "ON" : "OFF"), Ui.WHITE, "hides players from the TAB list while keeping them visible", (pl, v) -> {
+                hb.hideTabList = !hb.hideTabList;
+                hb.getConfig().set("scripted.hide_tab_list", hb.hideTabList);
+                hb.saveConfig();
+                hb.applyAllTabVisibility();
+                scripted(pl, txt("Tab list is now " + (hb.hideTabList ? "HIDDEN." : "VISIBLE."), Ui.ON));
+            }));
+        var curInvisVoice = dev.arena.homebase.common.VoicePresets.get(hb.voice.invisPreset());
+        right.add(row(viewer, icon("SCULK_SENSOR", "♪", curInvisVoice == dev.arena.homebase.common.VoicePresets.OFF ? Ui.OFF : a),
+            "Invis voice: " + curInvisVoice.label(), Ui.WHITE, curInvisVoice.description() + " (click to cycle 8 presets)", (pl, v) -> {
+                var next = dev.arena.homebase.common.VoicePresets.next(hb.voice.invisPreset());
+                hb.voice.setInvisPreset(next.id());
+                scripted(pl, txt("Invisible player voice: " + next.label() + " (" + next.description() + ")"
+                    + (hb.voice.svcInstalled() ? "" : " · needs Simple Voice Chat for live audio"), Ui.ON));
+            }));
+        String pickedId = playerVoicePick.getOrDefault(viewer, "deep");
+        var pickedPreset = dev.arena.homebase.common.VoicePresets.get(pickedId);
+        right.add(row(viewer, icon("NOTE_BLOCK", "♪", a),
+            "Player voice preset: " + pickedPreset.label(), Ui.WHITE, pickedPreset.description() + " (click to cycle)", (pl, v) -> {
+                var next = dev.arena.homebase.common.VoicePresets.next(pickedId);
+                playerVoicePick.put(viewer, next.id());
+                scripted(pl, txt("Selected player voice preset: " + next.label() + " · " + next.description(), Ui.ON));
+            }));
+        right.add(row(viewer, icon("AMETHYST_CLUSTER", "♪", Ui.ON),
+            "Apply voice to player", Ui.WHITE, "applies selected preset to typed player (visible or invis)", (pl, v) -> {
+                String who = v.getText("voice_player");
+                Player target = (who == null || who.isBlank()) ? pl : Bukkit.getPlayerExact(who.trim());
+                if (target == null) { scripted(pl, txt("Player not online: " + who, Ui.BAD)); return; }
+                hb.voice.setPlayerPreset(target.getUniqueId(), pickedPreset.id());
+                scripted(pl, txt(target.getName() + " voice -> " + pickedPreset.label()
+                    + (hb.voice.svcInstalled() ? "." : " (needs Simple Voice Chat for live audio)."), Ui.ON));
+            }));
+        right.add(row(viewer, icon("BARRIER", "✕", Ui.WARN),
+            "Clear player voice", Ui.WHITE, "resets typed player (or you) back to normal voice", (pl, v) -> {
+                String who = v.getText("voice_player");
+                Player target = (who == null || who.isBlank()) ? pl : Bukkit.getPlayerExact(who.trim());
+                if (target == null) { scripted(pl, txt("Player not online: " + who, Ui.BAD)); return; }
+                hb.voice.clearPlayer(target.getUniqueId());
+                scripted(pl, txt("Cleared voice override for " + target.getName() + ".", Ui.ON));
+            }));
         right.add(row(viewer, icon("NAME_TAG", vanilla ? "●" : "○", vanilla ? Ui.ON : Ui.OFF),
             "Vanilla look: " + (vanilla ? "ON" : "OFF"), Ui.WHITE, "plain white names, no subtitles or colored tab suffixes", (pl, v) -> {
                 hb.bots.vanillaLook = !hb.bots.vanillaLook;

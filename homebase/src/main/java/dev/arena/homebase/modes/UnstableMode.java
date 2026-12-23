@@ -153,9 +153,9 @@ public final class UnstableMode extends Mode {
         Block target = p.getTargetBlockExact(100);
         boolean quiet = Cannons.SILENT.contains(kind);
         if (target == null && quiet) return;
-        if (target == null && !Cannons.AIMED.contains(kind)) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
+        if (target == null && !Cannons.AIMED.contains(kind)) { {} return; }
         long left = strike ? cooldown(p, kind, i(kind + "_cd")) : 0; // strike cooldowns are 0 unless an admin sets one
-        if (left > 0) { p.sendActionBar(Component.text(kind + " ready in " + left + "s", Ui.GREY)); return; }
+        if (left > 0) { {} return; }
         if (!quiet) SmpItems.consumeOne(p, rod);
         else SmpItems.consumeOne(p, rod);
         Location at = target == null ? p.getLocation() : target.getLocation().add(0.5, 1, 0.5);
@@ -332,7 +332,7 @@ public final class UnstableMode extends Mode {
         Player p = e.getPlayer();
         if (!"unstable_null_horn".equals(SmpItems.tag(e.getItem())) || p.hasCooldown(Material.GOAT_HORN)) return;
         Guard g = nulls.get(p.getUniqueId());
-        if (g == null) { p.sendActionBar(Component.text("No Null to call: carry a Totem of Null first", Ui.WARN)); return; }
+        if (g == null) { {} return; }
         gather(p, g);
     }
 
@@ -420,7 +420,7 @@ public final class UnstableMode extends Mode {
                 b.follow = true;
                 b.guard = true;
                 g.own.add(b);
-            } catch (IllegalStateException ex) { p.sendActionBar(Component.text("Only " + k + " Null could come (bot limit)", Ui.WARN)); return; }
+            } catch (IllegalStateException ex) { {} return; }
         }
     }
 

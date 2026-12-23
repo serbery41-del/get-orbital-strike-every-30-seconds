@@ -119,7 +119,7 @@ public final class CombatMods {
             if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && e.getClickedBlock().getType() == Material.RESPAWN_ANCHOR
                 && e.getClickedBlock().getWorld().getEnvironment() != World.Environment.NETHER) {
                 e.setCancelled(true);
-                e.getPlayer().sendActionBar(Component.text("Anchor bombing is turned off", Ui.BAD));
+                {}
             }
         }
     }
@@ -130,7 +130,7 @@ public final class CombatMods {
             if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !Tag.BEDS.isTagged(e.getClickedBlock().getType())) return;
             if (e.getClickedBlock().getWorld().getEnvironment() != World.Environment.NORMAL) {
                 e.setCancelled(true);
-                e.getPlayer().sendActionBar(Component.text("Bed bombing is turned off", Ui.BAD));
+                {}
             }
         }
     }
@@ -150,7 +150,7 @@ public final class CombatMods {
                     Player p = Bukkit.getPlayer(id);
                     long left = hb.tags.remaining(id);
                     if (p == null) continue;
-                    p.sendActionBar(left > 0 ? Component.text("⚔ In combat · " + (left / 1000 + 1) + "s", Ui.BAD) : Component.text("Out of combat", Ui.ON));
+                    {}
                 }
             });
         }
@@ -235,8 +235,8 @@ public final class CombatMods {
         public void hit(EntityDamageByEntityEvent e) {
             Player a = Inv.attacker(e.getDamager());
             if (a == null || !(e.getEntity() instanceof Player v) || a.equals(v)) return;
-            if (fresh(v)) { e.setCancelled(true); a.sendActionBar(Component.text(v.getName() + " is a new player and protected for now", Ui.WARN)); }
-            else if (fresh(a)) { e.setCancelled(true); a.sendActionBar(Component.text("You can't fight while new-player protection is on", Ui.WARN)); }
+            if (fresh(v)) { e.setCancelled(true); {} }
+            else if (fresh(a)) { e.setCancelled(true); {} }
         }
     }
 }

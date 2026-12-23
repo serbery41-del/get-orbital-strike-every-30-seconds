@@ -95,7 +95,7 @@ public final class BlissMode extends Mode {
         return m;
     }
     @Override public double power(Player p) { return (energy(p) - 5) * 0.5; }
-    @Override public void kill(Player k, Player v, boolean rewarded) { if (!rewarded) spared.add(v.getUniqueId()); else { energy(k, energy(k) + 1); k.sendActionBar(Component.text("Energy " + energy(k) + "/10", Ui.mode("bliss"))); } }
+    @Override public void kill(Player k, Player v, boolean rewarded) { if (!rewarded) spared.add(v.getUniqueId()); else { energy(k, energy(k) + 1); {} } }
     @Override public void death(Player v, Player killer) {
         if (wasSpared(v)) return;
         energy(v, energy(v) - 1);
@@ -133,9 +133,9 @@ public final class BlissMode extends Mode {
         if (tag == null) return;
         if (tag.equals("bliss_energy")) {
             e.setCancelled(true);
-            if (energy(p) >= 10) { p.sendActionBar(Component.text("Energy is full", Ui.WARN)); return; }
+            if (energy(p) >= 10) { {} return; }
             SmpItems.consumeOne(p, it); energy(p, energy(p) + 1); hb.refreshName(p);
-            p.sendActionBar(Component.text("Energy " + energy(p) + "/10", Ui.mode("bliss")));
+            {}
         } else if (tag.equals("bliss_upgrader")) {
             e.setCancelled(true);
             for (ItemStack i : p.getInventory().getContents()) {
@@ -149,16 +149,16 @@ public final class BlissMode extends Mode {
                     return;
                 }
             }
-            p.sendActionBar(Component.text("No tier 1 gem to upgrade", Ui.WARN));
+            {}
         } else if (tag.startsWith("bliss_gem:")) {
             e.setCancelled(true);
             String[] parts = tag.split(":");
             Gem g = Gem.valueOf(parts[1]);
             int tier = Integer.parseInt(parts[2]);
-            if (tier < 2) { p.sendActionBar(Component.text("Tier 2 unlocks this gem's ability", Ui.GREY)); return; }
-            if (energy(p) <= 0) { p.sendActionBar(Component.text("Your gem is dark (0 energy)", Ui.BAD)); return; }
+            if (tier < 2) { {} return; }
+            if (energy(p) <= 0) { {} return; }
             long left = cooldown(p, "gem", g.ultimate ? i("cooldown2") : i("cooldown1"));
-            if (left > 0) { p.sendActionBar(Component.text(g.label + " ready in " + left + "s", Ui.GREY)); return; }
+            if (left > 0) { {} return; }
             ability(p, g);
         }
     }
@@ -180,12 +180,12 @@ public final class BlissMode extends Mode {
             case PUFF -> { p.setVelocity(new Vector(0, 1.6, 0)); p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 120, 0)); }
             case WEALTH -> {
                 ItemStack i = p.getInventory().getItemInOffHand();
-                if (!(i.getItemMeta() instanceof Damageable d) || i.getType().getMaxDurability() <= 0) { p.sendActionBar(Component.text("Hold a damaged item in your off hand", Ui.WARN)); return; }
+                if (!(i.getItemMeta() instanceof Damageable d) || i.getType().getMaxDurability() <= 0) { {} return; }
                 d.setDamage(Math.max(0, d.getDamage() - i.getType().getMaxDurability() / 4)); i.setItemMeta(d);
             }
             case ASTRA -> { for (LivingEntity t : enemies(p, 10)) { t.setVelocity(p.getLocation().toVector().subtract(t.getLocation().toVector()).normalize().multiply(1.2).setY(0.3)); t.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 120, 0)); } w.spawnParticle(Particle.REVERSE_PORTAL, p.getLocation(), 200, 5, 2, 5, 0.1); }
             case ECLIPSE -> { for (LivingEntity t : enemies(p, 12)) { t.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 120, 0)); t.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0)); } }
         }
-        p.sendActionBar(Component.text(g.label + " gem used", Ui.mode("bliss")));
+        {}
     }
 }

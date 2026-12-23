@@ -620,7 +620,7 @@ public final class Mirrors implements Listener {
         if (d == null || now - d[3] > 3000) dummies.put(b.body.getUniqueId(), d = new double[]{0, 0, now, now});
         d[0] += damage; d[1]++; d[3] = now;
         double seconds = Math.max(1, (d[3] - d[2]) / 1000);
-        p.sendActionBar(net.kyori.adventure.text.Component.text(String.format(Locale.ROOT, "%.1f damage · %d hits · %.1f total · %.1f a second", damage, (int) d[1], d[0], d[0] / seconds), Ui.WHITE));
+        
     }
 
     @EventHandler

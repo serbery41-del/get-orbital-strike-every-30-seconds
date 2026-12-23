@@ -395,8 +395,8 @@ public final class BotService implements Listener {
         if (b.arch == Bot.Arch.NULL && nullPassive) return false;
         if (e instanceof Player p) {
             if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) return false;
-            // Clowns attack everyone, even the player who summoned them!
-            if (b.arch != Bot.Arch.CLOWN && p.getUniqueId().equals(b.owner)) return false;
+            // Clowns and Null attack everyone, even the player who summoned them!
+            if (b.arch != Bot.Arch.CLOWN && b.arch != Bot.Arch.NULL && p.getUniqueId().equals(b.owner)) return false;
             if (b.arch == Bot.Arch.NULL && hasNullTotem(p)) return false;
             return true;
         }
@@ -476,7 +476,7 @@ public final class BotService implements Listener {
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (!active && b.age % 10 != 0 && !nearPlayer(b)) return;
         Player leader = b.owner == null ? null : Bukkit.getPlayer(b.owner);
-        if (b.arch == Bot.Arch.NULL && leader != null && leader.isOnline() && !leader.isDead()) supportLeader(b, leader);
+        if (b.arch == Bot.Arch.NULL && leader != null && leader.isOnline() && !leader.isDead() && hasNullTotem(leader)) supportLeader(b, leader);
         boolean nullScanNow = b.arch == Bot.Arch.NULL && nullAggroClose && !nullPassive && b.age % 2 == 0;
         if ((b.age % 10 == 0 || nullScanNow) && !enemy(b, b.target)) {
             if (b.arch == Bot.Arch.NULL && nullPassive) b.target = null;
@@ -951,12 +951,12 @@ public final class BotService implements Listener {
             if (leaderHurtAt.size() > 512) leaderHurtAt.entrySet().removeIf(en -> counter - en.getValue() > 1200);
             leaderHurtAt.put(owner.getUniqueId(), counter);
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
-            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (o.arch != Bot.Arch.CLOWN && owner.getUniqueId().equals(o.owner) && o.target == null) defend(o, le);
+            if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (o.arch != Bot.Arch.CLOWN && o.arch != Bot.Arch.NULL && owner.getUniqueId().equals(o.owner) && o.target == null) defend(o, le);
         }
-        // Guards join in when their owner attacks something (clowns ignore allegiance and attack everyone).
+        // Guards join in when their owner attacks something (clowns and Null ignore allegiance and attack everyone without a Totem of Null).
         Entity hitter = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
         if (hitter instanceof Player owner && e.getEntity() instanceof LivingEntity victim)
-            for (Bot o : bots.values()) if (o.arch != Bot.Arch.CLOWN && o.guard && owner.getUniqueId().equals(o.owner)) defend(o, victim);
+            for (Bot o : bots.values()) if (o.arch != Bot.Arch.CLOWN && o.arch != Bot.Arch.NULL && o.guard && owner.getUniqueId().equals(o.owner)) defend(o, victim);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

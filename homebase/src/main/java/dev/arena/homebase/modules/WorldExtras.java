@@ -98,7 +98,7 @@ public final class WorldExtras {
             long left = opensAt() - System.currentTimeMillis();
             if (left <= 0 || exempt(e.getPlayer())) return;
             e.setCancelled(true);
-            e.getPlayer().sendActionBar(Component.text(opensAt() == Long.MAX_VALUE ? "The End is closed." : "The End opens in " + Parse.human(left), Ui.WARN));
+            {}
         }
     }
 
@@ -175,7 +175,7 @@ public final class WorldExtras {
             if (m != Material.HOPPER || exempt(e.getPlayer())) return;
             int n = 0;
             for (BlockState s : e.getBlockPlaced().getChunk().getTileEntities()) if (s.getType() == Material.HOPPER) n++;
-            if (n > i("per_chunk")) { e.setCancelled(true); e.getPlayer().sendActionBar(Component.text("This chunk already has " + (n - 1) + " hoppers (max " + i("per_chunk") + ")", Ui.WARN)); }
+            if (n > i("per_chunk")) { e.setCancelled(true); {} }
         }
         @EventHandler(ignoreCancelled = true)
         public void cart(EntityPlaceEvent e) {

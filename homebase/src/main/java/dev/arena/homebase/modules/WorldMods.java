@@ -150,7 +150,7 @@ public final class WorldMods {
         public void click(PlayerInteractEntityEvent e) {
             if ((e.getRightClicked() instanceof Villager || e.getRightClicked() instanceof WanderingTrader) && !hb.bots.isBot(e.getRightClicked())) {
                 e.setCancelled(true);
-                e.getPlayer().sendActionBar(Component.text("Villager trading is turned off", Ui.WARN));
+                {}
             }
         }
     }
@@ -198,7 +198,7 @@ public final class WorldMods {
         public void portal(PlayerPortalEvent e) {
             if (e.getTo() != null && e.getTo().getWorld() != null && e.getTo().getWorld().getEnvironment() == env && !exempt(e.getPlayer())) {
                 e.setCancelled(true);
-                e.getPlayer().sendActionBar(Component.text("That dimension is closed", Ui.WARN));
+                {}
             }
         }
         @EventHandler(ignoreCancelled = true)

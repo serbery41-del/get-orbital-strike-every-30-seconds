@@ -426,8 +426,8 @@ final class Bots {
         if (b.arch.equals("NULL") && nullPassive) return false;
         if (e instanceof ServerPlayer p) {
             if (p.isCreative() || p.isSpectator()) return false;
-            // Clowns attack everyone, even the player who summoned them!
-            if (!b.arch.equals("CLOWN") && p.getUUID().equals(b.owner)) return false;
+            // Clowns and Null attack everyone, even the player who summoned them!
+            if (!b.arch.equals("CLOWN") && !b.arch.equals("NULL") && p.getUUID().equals(b.owner)) return false;
             if (b.arch.equals("NULL") && hasNullTotem(p)) return false;
             return true;
         }
@@ -612,7 +612,7 @@ final class Bots {
         LivingEntity me = b.body;
         if (b.dummy) return;
         ServerPlayer leader = b.owner == null ? null : server.getPlayerList().getPlayer(b.owner);
-        if (b.arch.equals("NULL") && leader != null && leader.isAlive() && leader.level() == level) supportLeader(b, level, leader);
+        if (b.arch.equals("NULL") && leader != null && leader.isAlive() && leader.level() == level && hasNullTotem(leader)) supportLeader(b, level, leader);
         // Idle bots far from players only wake to look for a target (the same beat as the search below).
         if (b.target == null && !b.follow && b.age % 10 != 0 && !nearPlayer(level, me)) return;
         boolean nullScanNow = b.arch.equals("NULL") && nullAggroClose && !nullPassive && b.age % 2 == 0;
@@ -771,8 +771,7 @@ final class Bots {
                     if (b.dummyStartMs == 0 || now - b.dummyStartMs > 5000) { b.dummyStartMs = now; b.dummyDamage = 0; }
                     b.dummyDamage += amount;
                     double secs = Math.max(0.5, (now - b.dummyStartMs) / 1000.0);
-                    sp.displayClientMessage(Component.literal(String.format(Locale.ROOT, "Dummy: %.1f dmg · %.1f DPS", amount, b.dummyDamage / secs))
-                        .withStyle(ChatFormatting.GOLD), true);
+                    {}
                 }
                 return false;
             }
@@ -796,10 +795,10 @@ final class Bots {
         if (victim instanceof ServerPlayer owner) {
             leaderHurtAt.put(owner.getUUID(), counter);
             if (attacker instanceof LivingEntity le)
-                for (Bot o : order) if (owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUUID(); }
+                for (Bot o : order) if (!o.arch.equals("CLOWN") && !o.arch.equals("NULL") && owner.getUUID().equals(o.owner) && o.target == null && enemy(o, le)) { o.target = le; o.provoker = le.getUUID(); }
         }
         if (attacker instanceof ServerPlayer owner)
-            for (Bot o : order) if (o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUUID(); }
+            for (Bot o : order) if (!o.arch.equals("CLOWN") && !o.arch.equals("NULL") && o.guard && owner.getUUID().equals(o.owner) && enemy(o, victim)) { o.target = victim; o.provoker = victim.getUUID(); }
         return true;
     }
 

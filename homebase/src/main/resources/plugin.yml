@@ -2,7 +2,7 @@ name: Homebase
 version: '${project.version}'
 main: dev.arena.homebase.HomebasePlugin
 api-version: '1.21.11'
-softdepend: [VexBot]
+softdepend: [VexBot, voicechat]
 description: All-in-one SMP suite. 171 switchable features, 9 stackable SMP modes, bots and World Edit. No licence checks, local storage only.
 authors: [Homebase]
 commands:

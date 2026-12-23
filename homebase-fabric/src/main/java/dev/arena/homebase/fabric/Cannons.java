@@ -114,7 +114,7 @@ final class Cannons {
         boolean aimed = kind.equals("arrows") || kind.equals("enderpearl");
         if (hit.getType() == HitResult.Type.MISS && !aimed) {
             if (kind.equals("anvil") || kind.equals("sulfur") || kind.equals("minecart")) return InteractionResult.SUCCESS;
-            p.displayClientMessage(Component.literal("Look at a block within 160 blocks"), true);
+            {}
             return InteractionResult.SUCCESS;
         }
         switch (kind) {

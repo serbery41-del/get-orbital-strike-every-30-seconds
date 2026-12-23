@@ -108,7 +108,7 @@ public final class Maps {
     public void command(org.bukkit.command.CommandSender s, String[] a) {
         if (a.length >= 2 && a[0].equalsIgnoreCase("load")) {
             Player p = Ui.player(s);
-            load(p, a[1], text -> p.sendActionBar(net.kyori.adventure.text.Component.text(text, Ui.WARN)));
+            load(p, a[1], text -> {});
             return;
         }
         scan(list -> {

@@ -64,9 +64,9 @@ public final class LifestealMode extends Mode {
 
     @Override public void kill(Player k, Player v, boolean rewarded) {
         if (!rewarded) { spared.add(v.getUniqueId()); return; }
-        if (hearts(k) >= i("max")) { k.sendActionBar(Component.text("Max hearts: the heart dropped instead", Ui.WARN)); k.getWorld().dropItem(v.getLocation(), heart()); return; }
+        if (hearts(k) >= i("max")) { {} k.getWorld().dropItem(v.getLocation(), heart()); return; }
         set(k, hearts(k) + 1);
-        k.sendActionBar(Component.text("+1 heart (" + hearts(k) + ")", Ui.mode("lifesteal")));
+        {}
     }
     @Override public void death(Player v, Player killer) {
         if (wasSpared(v) || killer == null && !b("natural")) return;
@@ -90,10 +90,10 @@ public final class LifestealMode extends Mode {
         ItemStack it = p.getInventory().getItemInMainHand();
         if (!"lifesteal_heart".equals(SmpItems.tag(it))) return;
         e.setCancelled(true);
-        if (hearts(p) >= i("max")) { p.sendActionBar(Component.text("Already at max hearts", Ui.WARN)); return; }
+        if (hearts(p) >= i("max")) { {} return; }
         SmpItems.consumeOne(p, it);
         set(p, hearts(p) + 1);
         hb.refreshName(p);
-        p.sendActionBar(Component.text("+1 heart (" + hearts(p) + ")", Ui.mode("lifesteal")));
+        {}
     }
 }

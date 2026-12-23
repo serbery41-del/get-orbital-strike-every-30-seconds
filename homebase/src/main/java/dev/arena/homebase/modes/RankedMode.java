@@ -38,7 +38,7 @@ public final class RankedMode extends Mode {
         int[] r = Stacking.elo(elo(k), elo(v), i("k"));
         int gain = r[0] - elo(k);
         pset(k, "elo", r[0]); pset(v, "elo", r[1]);
-        k.sendActionBar(Component.text("+" + gain + " Elo (" + r[0] + ", " + rank(r[0]) + ")", Ui.mode("ranked")));
+        {}
         v.sendMessage(Component.text("-" + gain + " Elo (" + r[1] + ", " + rank(r[1]) + ")", Ui.mode("ranked")));
     }
     @Override public double power(Player p) { return (elo(p) - i("start")) / 200.0; }

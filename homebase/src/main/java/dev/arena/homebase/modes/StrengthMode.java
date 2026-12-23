@@ -26,7 +26,7 @@ public final class StrengthMode extends Mode {
         if (!rewarded) { spared.add(v.getUniqueId()); return; }
         int before = level(k);
         set(k, before + 1);
-        if (level(k) > before) k.sendActionBar(Component.text("Strength " + fmt(level(k)), Ui.mode("strength")));
+        if (level(k) > before) {}
     }
     @Override public void death(Player v, Player killer) {
         if (killer == null || wasSpared(v)) return;
@@ -47,10 +47,10 @@ public final class StrengthMode extends Mode {
         if (!"strength_shard".equals(SmpItems.tag(held))) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
-        if (level(p) >= i("max")) { p.sendActionBar(Component.text("Already at max strength", Ui.WARN)); return; }
+        if (level(p) >= i("max")) { {} return; }
         SmpItems.consumeOne(p, held);
         set(p, level(p) + 1);
-        p.sendActionBar(Component.text("Strength " + fmt(level(p)), Ui.mode("strength")));
+        {}
         hb.refreshName(p);
     }
 }

@@ -52,7 +52,7 @@ public final class Bans implements Listener {
 
     private boolean bad(ItemStack i) { return i != null && banned.containsKey(i.getType()); }
     private boolean exempt(HumanEntity p) { return p.hasPermission("homebase.exempt"); }
-    private void tell(Player p, Material m) { p.sendActionBar(Component.text(pretty(m) + " is banned on this server", Ui.BAD)); }
+    private void tell(Player p, Material m) {  }
     public static String pretty(Material m) {
         String s = m.name().toLowerCase(Locale.ROOT).replace('_', ' ');
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);

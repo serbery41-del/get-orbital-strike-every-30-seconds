@@ -118,7 +118,7 @@ public final class ExtraMods {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, ticks, 1, false, true));
             p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, ticks, 0, false, true));
             p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.15);
-            p.sendActionBar(Component.text("Last Stand!", Ui.WARN));
+            {}
         }
     }
 
@@ -154,7 +154,7 @@ public final class ExtraMods {
             long now = System.currentTimeMillis();
             if (now < cooldowns.getOrDefault(p.getUniqueId(), 0L)) {
                 long left = (cooldowns.get(p.getUniqueId()) - now + 999) / 1000;
-                p.sendActionBar(Component.text("Grapple ready in " + left + "s", Ui.WARN));
+                {}
                 return;
             }
             Location to = e.getHook().getLocation();

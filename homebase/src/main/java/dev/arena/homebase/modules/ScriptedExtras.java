@@ -199,7 +199,7 @@ public final class ScriptedExtras {
             p.setFallDistance(0);
             p.teleport(dest, PlayerTeleportEvent.TeleportCause.PLUGIN);
             p.getWorld().spawnParticle(Particle.PORTAL, dest.clone().add(0, 1, 0), 30, 0.4, 0.6, 0.4, 0.2);
-            p.sendActionBar(Component.text("Saved from the void.", Ui.ON));
+            {}
         }
     }
 
