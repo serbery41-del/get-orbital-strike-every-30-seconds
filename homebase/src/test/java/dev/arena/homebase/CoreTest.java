@@ -213,7 +213,7 @@ class CoreTest {
         @SuppressWarnings("unchecked") Map<String, Object> cmds = (Map<String, Object>) root.get("commands");
         for (String c : List.of("homebase", "kit", "kits", "duel", "bot", "teams", "shop", "pv", "bounty", "report", "event", "afk", "sit", "skin", "trash", "craft", "hipban", "hunipban"))
             assertTrue(cmds.containsKey(c), "plugin.yml is missing /" + c);
-        assertEquals(List.of("VexBot"), root.get("softdepend"));
+        assertEquals(List.of("VexBot", "voicechat"), root.get("softdepend"));
     }
 
     @Test void kitPatterns() {
