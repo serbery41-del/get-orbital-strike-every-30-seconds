@@ -292,6 +292,7 @@ final class Crowd {
         tick++;
         flushDeaths(server);
         processSpawnQueue(start);
+        long steadyStart = System.nanoTime();
         int looked = 0;
 
         if (!all.isEmpty()) {
@@ -311,12 +312,12 @@ final class Crowd {
             int n = all.size();
             boolean halfRate = n > 2_000;
             if (!halfRate || (tick & 1) == 0) {
-                looked = updateGaze(server, start, n > 1_000 ? MIN_ANGLE_LARGE_DEG : MIN_ANGLE_DEG);
+                looked = updateGaze(server, steadyStart, n > 1_000 ? MIN_ANGLE_LARGE_DEG : MIN_ANGLE_DEG);
             }
         }
 
         lastLooked = looked;
-        lastTickMs = (System.nanoTime() - start) / 1e6;
+        lastTickMs = (System.nanoTime() - steadyStart) / 1e6;
         totalTickMs += lastTickMs;
         statTicks++;
     }

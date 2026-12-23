@@ -460,6 +460,7 @@ public final class CrowdService implements Listener {
         tick++;
         flushDeaths();
         processSpawnQueue(start);
+        long steadyStart = System.nanoTime();
         int looked = 0;
 
         if (!all.isEmpty()) {
@@ -484,12 +485,12 @@ public final class CrowdService implements Listener {
             int n = all.size();
             boolean halfRate = n > 2_000 || (n > 200 && Bukkit.getAverageTickTime() > 38.0);
             if (!halfRate || (tick & 1) == 0) {
-                looked = updateGaze(start, n > 1_000 ? MIN_ANGLE_LARGE_DEG : MIN_ANGLE_DEG);
+                looked = updateGaze(steadyStart, n > 1_000 ? MIN_ANGLE_LARGE_DEG : MIN_ANGLE_DEG);
             }
         }
 
         lastLooked = looked;
-        lastTickMs = (System.nanoTime() - start) / 1e6;
+        lastTickMs = (System.nanoTime() - steadyStart) / 1e6;
         totalTickMs += lastTickMs;
         statTicks++;
     }
