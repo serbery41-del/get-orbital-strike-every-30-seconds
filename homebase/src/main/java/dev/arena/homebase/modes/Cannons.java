@@ -35,7 +35,7 @@ final class Cannons {
     /** These fire along your view, so they don't need a block in range. */
     static final Set<String> AIMED = Set.of("arrow", "enderpearl");
     static final String PEARL = "homebase_cannon_pearl", ARROW = "homebase_cannon_arrow";
-    static final float SKULL_POWER = 7f;
+    static final float SKULL_POWER = 20f;
 
     private final HomebasePlugin hb;
     private final BiConsumer<Long, Runnable> later;
@@ -95,40 +95,81 @@ final class Cannons {
             List<Bot> own = new ArrayList<>();
             for (Bot b : hb.bots.all()) if (p.getUniqueId().equals(b.owner) && b.body.isValid()) own.add(b);
             if (squad.isEmpty() && own.isEmpty() && p.isOnline()) squad.add(p); // nobody to send: go yourself
-            for (Player o : squad) { o.teleport(spread(at, n++), PlayerTeleportEvent.TeleportCause.PLUGIN); o.setFallDistance(0); }
-            for (Bot b : own) { b.body.teleport(spread(at, n++)); b.walkTo = null; b.follow = false; b.guard = false; b.stay = false; }
+            if (at.getWorld() == null) return;
+            for (Player o : squad) {
+                if (!o.isOnline() || o.isDead()) continue;
+                o.teleport(spread(at, n++), PlayerTeleportEvent.TeleportCause.PLUGIN);
+                o.setFallDistance(0);
+            }
+            for (Bot b : own) {
+                if (!b.body.isValid()) continue;
+                b.body.teleport(spread(at, n++));
+                b.walkTo = null; b.follow = false; b.guard = false; b.stay = false;
+            }
             at.getWorld().spawnParticle(Particle.PORTAL, at.clone().add(0, 1, 0), 120, 2, 1, 2, 0.8);
         });
     }
 
     private static Location spread(Location at, int n) { return at.clone().add((n % 5) - 2, 0, (n / 5) % 5 - 2); }
 
-    /** 160 charged skulls in four waves, spreading outwards, each with a much bigger blast. */
+    /**
+     * Spoke's Wither Cannon: 240 silent charged blue wither skulls in 6 dense sweeping concentric waves
+     * with dark soul-fire & squid-ink sky trails. Inner core drills straight through bases while angled
+     * outer rings obliterate everything within ~28 blocks.
+     */
     private void wither(Player p, Location at) {
-        at.getWorld().playSound(at, Sound.ENTITY_WITHER_SPAWN, 3, 0.8f);
-        for (int k = 0; k < 160; k++) {
+        World w = at.getWorld();
+        if (w == null) return;
+        for (int k = 0; k < 240; k++) {
             int wave = k / 40;
-            double a = (k % 40) * Math.PI / 20 + wave * 0.08, r = (k % 2 == 0 ? 1.0 : 0.55) * (3 + wave * 5);
-            Location from = above(at, 40).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            later.accept(5L + wave * 8L, () -> temporary(Platform.spawn(from, WitherSkull.class, s -> {
-                s.setCharged(true);
-                s.setShooter(p);
-                s.setVelocity(new Vector(0, -1.8, 0));
-                s.setMetadata("homebase_strike", new FixedMetadataValue(hb, true));
-            }), 15));
+            int idx = k % 40;
+            double a = idx * (Math.PI * 2.0 / 40.0) + wave * 0.14;
+            double ring = wave == 0 ? 1.5 : (idx % 2 == 0 ? 1.0 : 0.62) * (4.0 + wave * 4.8);
+            Location from = above(at, 46 + wave * 3).add(Math.cos(a) * ring, 0, Math.sin(a) * ring);
+            // Slight inward convergence on outer rings so skulls sweep dramatically across the target zone.
+            Vector vel = new Vector(-Math.cos(a) * (wave == 0 ? 0.0 : 0.22), -2.4, -Math.sin(a) * (wave == 0 ? 0.0 : 0.22));
+            later.accept(3L + wave * 6L, () -> {
+                if (from.getWorld() == null) return;
+                WitherSkull sk = temporary(Platform.spawn(from, WitherSkull.class, s -> {
+                    s.setCharged(true);
+                    s.setSilent(true);
+                    s.setShooter(p);
+                    s.setVelocity(vel);
+                    s.setMetadata("homebase_strike", new FixedMetadataValue(hb, true));
+                }), 15);
+                from.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, from, 4, 0.25, 0.4, 0.25, 0.02);
+                from.getWorld().spawnParticle(Particle.SQUID_INK, from, 2, 0.2, 0.2, 0.2, 0.01);
+                // Periodic trailing particles along the skull's descent (no sound).
+                for (long t = 2; t <= 16; t += 2) {
+                    later.accept(t, () -> {
+                        if (sk.isValid()) {
+                            Location l = sk.getLocation();
+                            l.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, l, 2, 0.12, 0.12, 0.12, 0.01);
+                            l.getWorld().spawnParticle(Particle.SQUID_INK, l, 1, 0.08, 0.08, 0.08, 0.0);
+                        }
+                    });
+                }
+            });
         }
     }
 
     private void mobs(Player p, Location at) {
         LivingEntity victim = victim(p, at);
-        List<Class<? extends Mob>> types = List.of(Warden.class, Warden.class, Creaking.class, Creaking.class, Creaking.class, Creaking.class,
-            PiglinBrute.class, PiglinBrute.class, PiglinBrute.class, PiglinBrute.class);
+        List<Class<? extends Mob>> types = List.of(
+            Warden.class, Warden.class, Warden.class, Warden.class,
+            Creaking.class, Creaking.class, Creaking.class, Creaking.class, Creaking.class, Creaking.class, Creaking.class, Creaking.class,
+            PiglinBrute.class, PiglinBrute.class, PiglinBrute.class, PiglinBrute.class, PiglinBrute.class,
+            PiglinBrute.class, PiglinBrute.class, PiglinBrute.class, PiglinBrute.class, PiglinBrute.class);
         for (int k = 0; k < types.size(); k++) {
             Class<? extends Mob> type = types.get(k);
-            Location from = above(at, 4).add(rnd(4), 0, rnd(4));
-            later.accept(1L + k * 2L, () -> {
+            Location from = above(at, 4).add(rnd(6), 0, rnd(6));
+            later.accept(1L + k, () -> {
                 Mob m = temporary(Platform.spawn(from, (Class<Mob>) type, e -> {
+                    e.setSilent(true);
                     if (e instanceof PiglinBrute brute) brute.setImmuneToZombification(true);
+                    e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH, 20 * 60, 3, false, false));
+                    e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, 20 * 60, 1, false, false));
+                    e.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.RESISTANCE, 20 * 60, 1, false, false));
                 }), 60);
                 m.getWorld().spawnParticle(Particle.PORTAL, m.getLocation(), 30, 0.3, 0.6, 0.3, 0.5);
                 if (victim != null && victim.isValid()) {
@@ -153,6 +194,7 @@ final class Cannons {
     private void arrow(Player p, Location from, Vector velocity) {
         Arrow a = temporary(Platform.spawn(from, Arrow.class, x -> {
             x.setShooter(p);
+            x.setSilent(true);
             x.setVelocity(velocity);
             x.setCritical(true);
             x.setPierceLevel(5);
@@ -164,7 +206,6 @@ final class Cannons {
 
     /** 200 piercing arrows in one second, aimed where you look when each burst leaves. */
     private void arrows(Player p) {
-        p.getWorld().playSound(p.getEyeLocation(), Sound.ITEM_CROSSBOW_SHOOT, 2, 0.6f);
         for (int burst = 0; burst < 20; burst++) {
             later.accept(1L + burst, () -> {
                 if (!p.isOnline()) return;
@@ -188,23 +229,36 @@ final class Cannons {
     private void enderPearl(Player p) {
         Vector dir = p.getEyeLocation().getDirection();
         EnderPearl pearl = Platform.spawn(p.getEyeLocation().add(dir), EnderPearl.class, e -> {
+            e.setSilent(true);
             e.setMetadata(PEARL, new FixedMetadataValue(hb, p.getUniqueId().toString()));
-            e.setVelocity(dir.clone().multiply(4.5));
+            e.setVelocity(dir.clone().multiply(10.0));
         });
         temporary(pearl, 30);
-        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 1.5f, 1.4f);
     }
 
     private void wind(Player p, Location at) {
-        for (int k = 0; k < 16; k++) {
-            double a = k * Math.PI / 4, r = k < 8 ? 1.5 : 3.5;
-            Location from = above(at, 12).add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            later.accept(1L + k / 4, () -> temporary(Platform.spawn(from, WindCharge.class, w -> {
+        // 10x stronger: 160 silent wind charges in sweeping concentric rings + huge upward shockwave impulse.
+        for (int k = 0; k < 160; k++) {
+            int ring = k / 32;
+            double a = (k % 32) * (Math.PI * 2.0 / 32.0) + ring * 0.1;
+            double r = 1.2 + ring * 1.8;
+            Location from = above(at, 12 + ring * 2).add(Math.cos(a) * r, 0, Math.sin(a) * r);
+            later.accept(1L + ring * 2L, () -> temporary(Platform.spawn(from, WindCharge.class, w -> {
+                w.setSilent(true);
                 w.setShooter(p);
-                w.setVelocity(new Vector(0, -1.2, 0));
+                w.setVelocity(new Vector(0, -2.2, 0));
             }), 8));
         }
-        at.getWorld().playSound(at, Sound.ENTITY_BREEZE_SHOOT, 2, 0.8f);
+        if (at.getWorld() != null) {
+            later.accept(6L, () -> {
+                for (Entity en : at.getWorld().getNearbyEntities(at, 12, 8, 12)) {
+                    if (!(en instanceof LivingEntity le) || en.equals(p)) continue;
+                    Vector away = le.getLocation().toVector().subtract(at.toVector()).setY(0);
+                    if (away.lengthSquared() < 1e-4) away = new Vector(1, 0, 0);
+                    le.setVelocity(away.normalize().multiply(3.0).setY(2.0));
+                }
+            });
+        }
     }
 
     private static double rnd(double r) { return ThreadLocalRandom.current().nextDouble(-r, r); }

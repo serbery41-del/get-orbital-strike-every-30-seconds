@@ -38,7 +38,6 @@ public final class LevelMode extends Mode {
         int after = level(p);
         if (after > before) {
             p.showTitle(Title.title(Component.text("Level " + after, Ui.mode("level")), Component.text(perkAt(after), Ui.GREY)));
-            p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1, 1.2f);
             hb.refreshName(p);
         }
     }

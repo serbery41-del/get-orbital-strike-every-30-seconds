@@ -7,11 +7,11 @@ import java.util.function.Predicate;
 /** The maths of the two silent cannons (anvil and sulfur cube), shared by both editions. */
 public final class Silent {
     private Silent() {}
-    public static final int ANVIL_HEIGHT = 30, ANVIL_MAX_DAMAGE = 40;
-    public static final float ANVIL_DAMAGE_PER_BLOCK = 2f;
+    public static final int ANVIL_HEIGHT = 30, ANVIL_MAX_DAMAGE = 400;
+    public static final float ANVIL_DAMAGE_PER_BLOCK = 20f;
     public static final int CUBES = 9, FUSE = 120, LIFE = FUSE + 2;
-    public static final double BLAST_RADIUS = 4;
-    public static final float BLAST_DAMAGE = 24;
+    public static final double BLAST_RADIUS = 7;
+    public static final float BLAST_DAMAGE = 240;
 
     /** 49 anvils over a 7x7 square, the centre first. {dx, extra height, dz} */
     public static List<double[]> anvils() {

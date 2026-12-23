@@ -152,6 +152,8 @@ final class SelfTest {
             && HomebaseFabric.BOTS.spared(leader.body), leader.body.getMainHandItem() + " / " + leader.body.getOffhandItem());
         HomebaseFabric.BOTS.remove(leader);
 
+        boolean prevUtil = HomebaseFabric.BOTS.clownUtilities;
+        HomebaseFabric.BOTS.clownUtilities = true;
         HomebaseFabric.BOTS.spawn(level, at, 0, "CLOWN", false, "c", null, "Clown");
         HomebaseFabric.BOTS.spawn(level, at.add(3, 0, 0), 0, "STACKED", false, "v", null, "Victim");
         boolean[] seen = new boolean[2];
@@ -162,6 +164,7 @@ final class SelfTest {
             }
         });
         HomebaseFabric.SCHEDULER.later(160, () -> {
+            HomebaseFabric.BOTS.clownUtilities = prevUtil;
             HomebaseFabric.BOTS.removeAll();
             int left = 0;
             for (BlockPos p : BlockPos.betweenClosed(-8, 250, -8, 8, 252, 8))

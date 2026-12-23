@@ -173,19 +173,18 @@ public final class BlissMode extends Mode {
     private void ability(Player p, Gem g) {
         World w = p.getWorld();
         switch (g) {
-            case FIRE -> { for (LivingEntity t : enemies(p, 6)) t.setFireTicks(100); w.spawnParticle(Particle.FLAME, p.getLocation(), 80, 3, 1, 3, 0.02); w.playSound(p, Sound.ITEM_FIRECHARGE_USE, 1, 1); }
-            case SPEED -> { p.setVelocity(p.getLocation().getDirection().multiply(1.8).setY(0.35)); w.playSound(p, Sound.ENTITY_BREEZE_JUMP, 1, 1.4f); }
+            case FIRE -> { for (LivingEntity t : enemies(p, 6)) t.setFireTicks(100); w.spawnParticle(Particle.FLAME, p.getLocation(), 80, 3, 1, 3, 0.02); }
+            case SPEED -> p.setVelocity(p.getLocation().getDirection().multiply(1.8).setY(0.35));
             case STRENGTH -> p.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 160, 1));
             case LIFE -> { var max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH); p.setHealth(Math.min(max == null ? 20 : max.getValue(), p.getHealth() + 12)); w.spawnParticle(Particle.HEART, p.getLocation().add(0, 2, 0), 8, 0.5, 0.3, 0.5); }
-            case PUFF -> { p.setVelocity(new Vector(0, 1.6, 0)); p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 120, 0)); w.playSound(p, Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1, 1); }
+            case PUFF -> { p.setVelocity(new Vector(0, 1.6, 0)); p.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 120, 0)); }
             case WEALTH -> {
                 ItemStack i = p.getInventory().getItemInOffHand();
                 if (!(i.getItemMeta() instanceof Damageable d) || i.getType().getMaxDurability() <= 0) { p.sendActionBar(Component.text("Hold a damaged item in your off hand", Ui.WARN)); return; }
                 d.setDamage(Math.max(0, d.getDamage() - i.getType().getMaxDurability() / 4)); i.setItemMeta(d);
-                w.playSound(p, Sound.BLOCK_ANVIL_USE, 0.6f, 1.6f);
             }
             case ASTRA -> { for (LivingEntity t : enemies(p, 10)) { t.setVelocity(p.getLocation().toVector().subtract(t.getLocation().toVector()).normalize().multiply(1.2).setY(0.3)); t.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 120, 0)); } w.spawnParticle(Particle.REVERSE_PORTAL, p.getLocation(), 200, 5, 2, 5, 0.1); }
-            case ECLIPSE -> { for (LivingEntity t : enemies(p, 12)) { t.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 120, 0)); t.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0)); } w.playSound(p, Sound.ENTITY_WARDEN_SONIC_BOOM, 0.6f, 0.6f); }
+            case ECLIPSE -> { for (LivingEntity t : enemies(p, 12)) { t.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 120, 0)); t.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0)); } }
         }
         p.sendActionBar(Component.text(g.label + " gem used", Ui.mode("bliss")));
     }

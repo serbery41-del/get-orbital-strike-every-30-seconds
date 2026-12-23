@@ -75,7 +75,6 @@ public final class InfuseMode extends Mode {
         if (left > 0) { p.sendActionBar(Component.text("Spark ready in " + left + "s", Ui.GREY)); return; }
         sparkUntil.put(p.getUniqueId(), System.currentTimeMillis() + i("spark_seconds") * 1000L);
         p.getWorld().spawnParticle(Particle.ENCHANT, p.getLocation().add(0, 1, 0), 60, 0.5, 1, 0.5, 0.5);
-        p.getWorld().playSound(p, Sound.BLOCK_BEACON_POWER_SELECT, 1, 1.4f);
         p.sendActionBar(Component.text("Sparked for " + i("spark_seconds") + "s", Ui.mode("infuse")));
     }
 }

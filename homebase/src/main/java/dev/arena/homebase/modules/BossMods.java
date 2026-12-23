@@ -168,8 +168,7 @@ public final class BossMods {
             Player t = near.get(ThreadLocalRandom.current().nextInt(near.size()));
             switch (beat % 4) {
                 case 0 -> { for (int n = 0; n < 3; n++) { Location l = boss.getLocation().add(ThreadLocalRandom.current().nextInt(-3, 4), 0, ThreadLocalRandom.current().nextInt(-3, 4));
-                    LivingEntity g = (LivingEntity) dev.arena.homebase.core.Platform.spawn(l, EntityType.WITHER_SKELETON); minion(g); if (g instanceof Mob m) m.setTarget(t); }
-                    boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_WITHER_AMBIENT, 2f, 0.6f); }
+                    LivingEntity g = (LivingEntity) dev.arena.homebase.core.Platform.spawn(l, EntityType.WITHER_SKELETON); minion(g); if (g instanceof Mob m) m.setTarget(t); } }
                 case 1, 3 -> { for (Player p : near) { WitherSkull sk = boss.launchProjectile(WitherSkull.class, p.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector()).normalize().multiply(0.8)); sk.setCharged(beat % 8 == 1); } }
                 default -> { Vector v = t.getLocation().toVector().subtract(boss.getLocation().toVector()); if (v.lengthSquared() > 4) boss.setVelocity(v.normalize().multiply(1.4).setY(0.6));
                     boss.getWorld().spawnParticle(Particle.SMOKE, boss.getLocation(), 40, 0.6, 0.4, 0.6, 0.02); }
@@ -190,7 +189,7 @@ public final class BossMods {
         @Override protected void attack(LivingEntity boss, List<Player> near, int beat) {
             if (boss instanceof Warden w) for (Player p : near) w.setAnger(p, 150);
             switch (beat % 3) {
-                case 0 -> { for (Player p : near) p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0)); boss.getWorld().playSound(boss.getLocation(), Sound.ENTITY_WARDEN_ROAR, 3f, 0.8f); }
+                case 0 -> { for (Player p : near) p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0)); }
                 case 1 -> { boss.getWorld().spawnParticle(Particle.SONIC_BOOM, boss.getLocation().add(0, 1, 0), 8, 2, 0.2, 2, 0);
                     for (Player p : near) if (p.getLocation().distanceSquared(boss.getLocation()) < 8 * 8) { p.damage(6 * i("damage_percent") / 100.0, boss); p.setVelocity(p.getLocation().toVector().subtract(boss.getLocation().toVector()).normalize().multiply(1.2).setY(0.5)); } }
                 default -> { for (Player p : near) if (p.getLocation().distanceSquared(boss.getLocation()) > 14 * 14) { pull(p, boss.getLocation(), 1.6); p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 1)); } }
@@ -223,7 +222,7 @@ public final class BossMods {
             switch (beat % 4) {
                 case 0 -> { Location behind = t.getLocation().subtract(t.getLocation().getDirection().setY(0).normalize().multiply(3));
                     behind.setY(w.getHighestBlockYAt(behind) + 1);
-                    w.spawnParticle(Particle.PORTAL, boss.getLocation().add(0, 2, 0), 80, 1, 2, 1, 0.5); boss.teleport(behind); w.playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 2f, 0.5f); }
+                    w.spawnParticle(Particle.PORTAL, boss.getLocation().add(0, 2, 0), 80, 1, 2, 1, 0.5); boss.teleport(behind); }
                 case 1 -> { for (Player p : near) { pull(p, boss.getLocation(), 1.2); p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0)); }
                     w.spawnParticle(Particle.REVERSE_PORTAL, boss.getLocation().add(0, 1, 0), 150, 4, 1, 4, 0.1); }
                 case 2 -> { for (int n = 0; n < 2; n++) { LivingEntity s = (LivingEntity) dev.arena.homebase.core.Platform.spawn(boss.getLocation().add(ThreadLocalRandom.current().nextInt(-4, 5), 0, ThreadLocalRandom.current().nextInt(-4, 5)), EntityType.ENDERMAN);

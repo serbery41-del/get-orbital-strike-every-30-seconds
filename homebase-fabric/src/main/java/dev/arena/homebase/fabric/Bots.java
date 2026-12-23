@@ -97,6 +97,7 @@ final class Bots {
     boolean nullAggroClose = true;
     boolean nullPassive;
     double nullAggroRadius = 32.0;
+    boolean clownUtilities = false;
 
     int count() { return bots.size(); }
     boolean isBot(Entity e) { return e != null && bots.containsKey(e.getUUID()); }
@@ -146,7 +147,7 @@ final class Bots {
         for (Bot b : order) {
             if (b.body.isRemoved()) continue;
             Component existing = b.body.getCustomName();
-            String plain = existing == null ? b.arch : existing.getString();
+            String plain = existing == null ? (b.arch.equals("NULL") ? Names.nullName() : Names.normalName()) : existing.getString();
             b.body.setCustomName(vanillaLook
                 ? Component.literal(plain)
                 : Component.literal(plain).withStyle(b.arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : b.hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
@@ -359,7 +360,6 @@ final class Bots {
                 String arch = type.arch(idx);
                 String name = arch.equals("NULL") ? Names.nullName()
                     : arch.equals("CLOWN") ? Names.clownSoldier(idx)
-                    : idx == 0 && type.commanderTrim() != null && !vanillaLook ? type.label() + " Commander"
                     : Names.normalName(idx);
                 Bot b = spawn(level, new Vec3(at.x, standY(level, at.x, base.y, at.z), at.z), yaw, arch, hard, team, owner, name);
                 String material = idx == 0 && type.commanderTrim() != null ? type.commanderTrim() : type.trim();
@@ -474,7 +474,6 @@ final class Bots {
         pot.setDeltaMovement(vel);
         level.addFreshEntity(pot);
         me.swing(InteractionHand.MAIN_HAND, true);
-        sound(level, me, SoundEvents.SPLASH_POTION_THROW);
     }
 
     private LivingEntity findTargetWithin(Bot b, ServerLevel level, double r) {
@@ -486,7 +485,6 @@ final class Bots {
         b.gappleCd = 240;
         b.body.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
         b.body.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2400, 0));
-        sound(level, b.body, SoundEvents.PLAYER_BURP);
     }
 
     private static Vec3 formationSpot(ServerPlayer owner, double[] slot) {
@@ -645,13 +643,12 @@ final class Bots {
             me.startUsingItem(InteractionHand.OFF_HAND);
             b.blockTicks = 12;
         }
-        if (b.arch.equals("CLOWN")) utility(b, level, t, dist);
+        if (b.arch.equals("CLOWN") && clownUtilities) utility(b, level, t, dist);
         if (b.arch.equals("ARCHER")) { archer(b, level, t, to, dist, speed); return; }
         if ((b.arch.equals("SLAYER") || b.arch.equals("NULL")) && b.abilityCd <= 0 && dist > 3 && dist < 20) blink(b, level, t);
         if (b.arch.equals("MACE") && me.onGround() && dist >= 3 && dist <= 9 && b.abilityCd <= 0) {
             Vec3 v = new Vec3(to.x, 0, to.z).normalize().scale(0.45);
             me.setDeltaMovement(v.x, 1.0, v.z);
-            sound(level, me, SoundEvents.WIND_CHARGE_BURST.value());
             b.abilityCd = b.hard ? 50 : 80;
             return;
         }
@@ -697,7 +694,6 @@ final class Bots {
         level.addFreshEntity(a);
         // Stuck arrows would otherwise pile up and lag big archer armies.
         HomebaseFabric.SCHEDULER.later(100, a::discard);
-        sound(level, me, SoundEvents.ARROW_SHOOT);
         b.abilityCd = b.hard ? 14 : 22;
     }
 
@@ -710,12 +706,11 @@ final class Bots {
         if (solid(level, p) || solid(level, p.above())) return;
         level.sendParticles(ParticleTypes.PORTAL, b.body.getX(), b.body.getY() + 1, b.body.getZ(), 20, 0.3, 0.6, 0.3, 0.5);
         b.body.teleportTo(behind.x, behind.y, behind.z);
-        sound(level, b.body, SoundEvents.ENDERMAN_TELEPORT);
         b.abilityCd = b.hard ? 60 : 100;
     }
 
     static void sound(ServerLevel level, Entity at, SoundEvent sound) {
-        level.playSound(null, at.getX(), at.getY(), at.getZ(), sound, SoundSource.HOSTILE, 1f, 1f);
+        // All sound effects disabled.
     }
 
     private static void face(LivingEntity me, Vec3 point) {
@@ -768,8 +763,7 @@ final class Bots {
                 if (flat.lengthSqr() > 0 && facing.dot(flat.normalize()) > 0.3) {
                     if (le instanceof ServerPlayer sp && sp.getMainHandItem().getItem().toString().endsWith("_axe")) {
                         b.shieldOff = 100; b.blockTicks = 0; b.body.stopUsingItem();
-                        sound((ServerLevel) b.body.level(), b.body, SoundEvents.SHIELD_BREAK.value());
-                    } else sound((ServerLevel) b.body.level(), b.body, SoundEvents.SHIELD_BLOCK.value());
+                    }
                     return false;
                 }
             }

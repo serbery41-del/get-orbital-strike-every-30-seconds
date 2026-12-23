@@ -86,8 +86,9 @@ public final class BotMods {
                 Bot.Arch arch = arch(type.arch(idx));
                 Location spot = at.clone();
                 spot.setY(standY(spot, base.getY()));
-                String name = idx == 0 && arch != Bot.Arch.CLOWN && type.commanderTrim() != null && !hb.bots.vanillaLook
-                    ? type.label() + " Commander" : botName(arch, idx);
+        // Never produce "Null_1" or "Clown Soldier #1" style names anywhere.
+        String name = idx == 0 && arch != Bot.Arch.CLOWN && arch != Bot.Arch.NULL && type.commanderTrim() != null && !hb.bots.vanillaLook
+            ? Names.normalName(0) : botName(arch, idx);
                 Bot b;
                 try { b = hb.bots.spawn(spot, arch, tier, team, owner, name); }
                 catch (IllegalStateException ex) { return; }

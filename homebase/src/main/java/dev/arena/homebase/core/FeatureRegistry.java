@@ -102,6 +102,8 @@ public final class FeatureRegistry {
         on(COMBAT, "blood_moon", "Blood moon", "Stronger, faster monsters with extra loot: /homebase bloodmoon", "REDSTONE", false, ExtraMods.BloodMoon::new,
             num("chance", "Night chance (%)", 15, 0, 100), num("minutes", "Duration (minutes)", 10, 1, 60),
             num("damage_bonus", "Extra mob damage (%)", 35, 0, 200), num("loot_multiplier", "Loot multiplier", 2, 1, 5));
+        on(COMBAT, "hit_freeze_frame", "Hit impact flash", "Silent crit & flash particles on heavy hits and totem pops", "BLAZE_POWDER", false, ScriptedExtras.HitFreezeFrame::new,
+            num("min_damage", "Minimum hit damage", 10, 1, 100), bool("brief_slow", "Tiny slowness impact on big hits", false));
         on(COMBAT, "last_stand", "Last stand", "Brief Speed and Resistance burst at low health", "GOLDEN_APPLE", false, ExtraMods.LastStand::new,
             num("health", "Trigger health (half-hearts)", 8, 2, 18), num("seconds", "Burst length (s)", 5, 1, 30), num("cooldown", "Cooldown (s)", 45, 5, 600));
     }
@@ -207,6 +209,9 @@ public final class FeatureRegistry {
         on(WORLD, "supply_drops", "Supply drops", "Loot crates drop from the sky with flare particles: /homebase supplydrop", "CHEST", false, ExtraMods.SupplyDrops::new,
             num("minutes", "Every (minutes)", 30, 1, 360), num("radius", "Radius from spawn (blocks)", 250, 20, 5000),
             text("loot", "Loot ITEM:max, ...", "DIAMOND:6,GOLDEN_APPLE:6,ENDER_PEARL:8,TOTEM_OF_UNDYING:1,NETHERITE_INGOT:1"));
+        on(WORLD, "no_wither_grief", "No wither grief", "Stops natural withers and skulls breaking blocks (cannons bypass)", "WITHER_ROSE", false, ScriptedExtras.NoWitherGrief::new);
+        on(WORLD, "auto_torch", "Auto torch", "Places a torch from your inventory when mining in the dark", "TORCH", false, ScriptedExtras.AutoTorch::new,
+            num("max_light", "Max light level", 6, 0, 15));
     }
 
     private void players() {
@@ -230,6 +235,16 @@ public final class FeatureRegistry {
         on(PLAYERS, "first_join_kit", "First join kit", "Items new players start with", "BUNDLE", false, PlayerMods.FirstJoinKit::new,
             text("items", "ITEM:amount, ...", "STONE_SWORD:1,BREAD:16"));
         on(PLAYERS, "keep_xp", "Keep XP", "Players keep their levels on death", "EXPERIENCE_BOTTLE", false, PlayerMods.KeepXp::new);
+        on(PLAYERS, "no_fall_damage", "No fall damage", "Disables fall damage for survival players", "FEATHER", false, ScriptedExtras.NoFallDamage::new,
+            num("min_blocks", "Ignore falls above (blocks)", 0, 0, 100));
+        on(PLAYERS, "no_hunger", "No hunger", "Keeps hunger and saturation full", "COOKED_BEEF", false, ScriptedExtras.NoHunger::new);
+        on(PLAYERS, "keep_inventory", "Keep inventory", "Keep items and XP on death without touching gamerules", "CHEST", false, ScriptedExtras.KeepInventory::new,
+            bool("keep_xp", "Also keep XP", true));
+        on(PLAYERS, "instant_respawn", "Instant respawn", "Respawn immediately with zero death-screen delay", "TOTEM_OF_UNDYING", false, ScriptedExtras.InstantRespawn::new);
+        on(PLAYERS, "double_jump", "Double jump", "Smooth survival double jump", "RABBIT_FOOT", false, ScriptedExtras.DoubleJump::new,
+            num("power", "Power (tenths)", 12, 5, 30), num("cooldown", "Cooldown (seconds)", 2, 0, 30), bool("no_fall", "Safe fall after jump", true));
+        on(PLAYERS, "no_void_death", "No void death", "Saves players who fall into the void back to spawn", "ENDER_PEARL", false, ScriptedExtras.NoVoidDeath::new,
+            num("depth", "Blocks below min height", 4, 0, 64));
         on(PLAYERS, "hide_death_messages", "Hide death messages", "No death messages in chat", "SKELETON_SKULL", false, PlayerMods.HideDeaths::new);
         on(PLAYERS, "player_heads", "Player heads", "Players drop their head when killed by a player", "PLAYER_HEAD", false, PlayerMods.PlayerHeads::new);
         on(PLAYERS, "sleep_percentage", "Sleep percentage", "Share of players needed to skip the night", "WHITE_BED", true, PlayerMods.SleepPercent::new,
@@ -324,6 +339,8 @@ public final class FeatureRegistry {
             bool("deaths", "Deaths", true), bool("start_stop", "Server start and stop", true));
         on(STAFF, "log_export", "Log export", "Zip grief logs, punishments and reports: /homebase export", "PAPER", false, StaffExtras.LogExport::new,
             num("days", "Days to include", 7, 1, 365));
+        on(STAFF, "silent_join", "Silent join/quit", "Hides join and leave messages for clean filming", "GHAST_TEAR", false, ScriptedExtras.SilentJoin::new,
+            bool("all_players", "Hide for all players (not just admins)", false));
     }
 
     private void plugins() {
@@ -360,7 +377,7 @@ public final class FeatureRegistry {
     }
 
     private void kits() {
-        on(KITS, "kits", "Kits", "Players claim kits with /kits (161 kits from KIts.zip plus your own)", "BUNDLE", true, KitMods.Kits::new,
+        on(KITS, "kits", "Kits", "Players claim kits with /kits (623 kits from KIts.zip plus your own)", "BUNDLE", true, KitMods.Kits::new,
             bool("bundled", "Show the KIts.zip kits", true), text("allowed", "Kits players may claim (* wildcards, blank = none)", "pvp_*"),
             num("cooldown", "Seconds between claims of the same kit", 600, 0, 86400), bool("combat_block", "No claiming while in combat", true), bool("replace", "Clear the inventory first", false));
         on(KITS, "respawn_kit", "Respawn kit", "Give a kit every time a player respawns", "TOTEM_OF_UNDYING", false, KitMods.RespawnKit::new,

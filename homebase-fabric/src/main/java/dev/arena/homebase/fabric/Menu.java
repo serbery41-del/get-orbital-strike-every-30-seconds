@@ -92,6 +92,10 @@ final class Menu {
             if (b.nullPassive) for (Bots.Bot bot : b.all()) if (bot.arch.equals("NULL")) bot.target = null;
             scripted(p);
         });
+        page.put(15, "cobweb", "Clown lava/cobwebs: " + (b.clownUtilities ? "ON" : "OFF"), "OFF = normal melee combat", () -> {
+            b.clownUtilities = !b.clownUtilities;
+            scripted(p);
+        });
         page.put(16, "packed_ice", "Freeze all bots: " + (b.frozen ? "ON" : "OFF"), "Holds every bot in place for scenes", () -> {
             b.frozen = !b.frozen;
             scripted(p);

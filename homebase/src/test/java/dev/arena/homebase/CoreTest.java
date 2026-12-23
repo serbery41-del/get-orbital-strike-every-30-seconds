@@ -34,7 +34,7 @@ class CoreTest {
         assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
         assertEquals(3, r.in(Feature.Cat.KITS).size());
         assertEquals(3, r.in(Feature.Cat.BOSSES).size());
-        assertEquals(177, r.size(), "161 from 1.0 + 10 new in 1.1 + 6 new in 1.8");
+        assertEquals(187, r.size(), "161 from 1.0 + 10 new in 1.1 + 6 new in 1.8 + 10 new in 1.10");
         for (Feature f : r.all()) assertTrue(f.implemented(), f.id + " should be built in 1.1");
         for (Feature f : r.in(Feature.Cat.BOSSES)) assertFalse(f.locked(), f.id);
         for (Feature f : r.in(Feature.Cat.PLUGINS)) assertNotNull(f.setting("bans"), f.id);

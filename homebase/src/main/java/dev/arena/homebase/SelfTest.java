@@ -131,10 +131,10 @@ public final class SelfTest {
         int modules = 0;
         for (var e : want.entrySet()) modules += hb.registry.in(e.getKey()).size();
         boolean counts = want.entrySet().stream().allMatch(e -> hb.registry.in(e.getKey()).size() == e.getValue());
-        check("registry_counts", counts && modules == 177 && hb.registry.size() == 177, "modules=" + modules + " total=" + hb.registry.size());
+        check("registry_counts", counts && modules == 187 && hb.registry.size() == 187, "modules=" + modules + " total=" + hb.registry.size());
         check("all_built", hb.implementedCount() == hb.registry.size(), hb.implementedCount() + " of " + hb.registry.size() + " built");
         int[] kits = hb.kits.verifyAll();
-        check("kits_load", kits[0] >= 161 && kits[3] == 0, kits[0] + " kits, " + kits[1] + " stacks, " + kits[2] + " unreadable items, " + kits[3] + " missing");
+        check("kits_load", kits[0] >= 600 && kits[3] == 0, kits[0] + " kits, " + kits[1] + " stacks, " + kits[2] + " unreadable items, " + kits[3] + " missing");
         boolean settingsOk = true;
         for (Feature f : hb.registry.all()) for (Feature.Setting st : f.settings) {
             try { if (st.kind() == Feature.Kind.INT) hb.settings.i(f, st.key()); else if (st.kind() == Feature.Kind.BOOL) hb.settings.b(f, st.key()); else hb.settings.s(f, st.key()); }
@@ -456,6 +456,8 @@ public final class SelfTest {
         check("null_totem_default", dev.arena.homebase.modes.UnstableMode.NULL_GUARD == 50, "count=" + dev.arena.homebase.modes.UnstableMode.NULL_GUARD);
         check("null_black_skin", black && !nul.body.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY), String.valueOf(dev.arena.homebase.core.Platform.CARDBOARD ? nul.body.getScoreboardTags() : body));
             hb.bots.remove(nul);
+            boolean prevUtil = hb.bots.clownUtilities;
+            hb.bots.clownUtilities = true;
             Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
             Bot victim = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.STACKED, Bot.Tier.NORMAL, "v", null, "Victim");
             boolean[] seen = new boolean[2];
@@ -468,6 +470,7 @@ public final class SelfTest {
             }, 1L, 2L);
             Bukkit.getScheduler().runTaskLater(hb, () -> {
                 watch.cancel();
+                hb.bots.clownUtilities = prevUtil;
                 hb.bots.removeAll();
                 int left = 0;
                 for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) for (int dy = 0; dy < 3; dy++) {

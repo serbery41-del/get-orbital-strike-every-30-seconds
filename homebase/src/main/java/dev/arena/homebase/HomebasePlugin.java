@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.9.0";
+    public static final String VERSION = "1.10.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -57,6 +57,7 @@ public final class HomebasePlugin extends JavaPlugin {
         getConfig().addDefault("scripted.null_aggro_close", true);
         getConfig().addDefault("scripted.null_passive", false);
         getConfig().addDefault("scripted.null_aggro_radius", 32);
+        getConfig().addDefault("scripted.clown_utilities", false);
         getConfig().addDefault("rules", List.of("Be respectful in chat.", "No cheats, x-ray or duping.", "No griefing or stealing from trusted bases.", "Staff decisions are final; appeal politely."));
         getConfig().options().copyDefaults(true);
         saveConfig();
@@ -116,6 +117,7 @@ public final class HomebasePlugin extends JavaPlugin {
         bots.nullAggroClose = getConfig().getBoolean("scripted.null_aggro_close", true);
         bots.nullPassive = getConfig().getBoolean("scripted.null_passive", false);
         bots.nullAggroRadius = Math.max(8.0, Math.min(64.0, getConfig().getDouble("scripted.null_aggro_radius", 32.0)));
+        bots.clownUtilities = getConfig().getBoolean("scripted.clown_utilities", false);
     }
 
     public void refreshAllNames() {

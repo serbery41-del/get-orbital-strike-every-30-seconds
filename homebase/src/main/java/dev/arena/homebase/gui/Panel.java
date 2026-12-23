@@ -200,13 +200,20 @@ public final class Panel {
             int n = BotMods.raise(hb, ArmyType.get("clown"), 5, Bot.Tier.NORMAL, "clown-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 4), pl.getLocation().getDirection());
             return "Spawned " + n + " clowns.";
         })));
-        right.add(row(viewer, icon("ENDER_PEARL", "✦", a), "Ambush behind me (3 Null)", Ui.WHITE, "spawns 3 Null behind you with portal sound", (pl, v) -> scriptedAction(pl, () -> {
+        boolean clownUtil = hb.bots.clownUtilities;
+        right.add(row(viewer, icon("COBWEB", clownUtil ? "●" : "○", clownUtil ? Ui.WARN : Ui.OFF),
+            "Clown lava/cobwebs: " + (clownUtil ? "ON" : "OFF"), Ui.WHITE, "OFF = clowns attack normally without spamming lava/cobwebs", (pl, v) -> {
+                hb.bots.clownUtilities = !hb.bots.clownUtilities;
+                hb.getConfig().set("scripted.clown_utilities", hb.bots.clownUtilities);
+                hb.saveConfig();
+                scripted(pl, txt("Clown lava/cobwebs: " + (hb.bots.clownUtilities ? "ON" : "OFF (normal melee)") + ".", Ui.ON));
+            }));
+        right.add(row(viewer, icon("ENDER_PEARL", "✦", a), "Ambush behind me (3 Null)", Ui.WHITE, "spawns 3 Null behind you with portal burst", (pl, v) -> scriptedAction(pl, () -> {
             org.bukkit.util.Vector back = pl.getLocation().getDirection().setY(0).multiply(-1);
             if (back.lengthSquared() < 1e-4) back = new org.bukkit.util.Vector(0, 0, -1);
             Location behind = pl.getLocation().add(back.normalize().multiply(4));
             behind.setY(BotMods.standY(behind, pl.getLocation().getY()));
             pl.getWorld().spawnParticle(Particle.PORTAL, behind.clone().add(0, 1, 0), 80, 0.5, 1, 0.5, 0.6);
-            pl.getWorld().playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 1.0f, 0.6f);
             int n = BotMods.raise(hb, ArmyType.get("null"), 3, Bot.Tier.HARD, "null-ambush-" + pl.getName(), null, behind, back);
             return "Ambush! " + n + " Null spawned behind you.";
         })));
@@ -216,10 +223,9 @@ public final class Panel {
             pl.getWorld().strikeLightningEffect(at);
             scripted(pl, txt("Lightning cue fired.", Ui.ON));
         }));
-        right.add(row(viewer, icon("BELL", "♪", a), "Cue: Enderman/Null sound", Ui.WHITE, "plays a low portal teleport cue for nearby players", (pl, v) -> {
-            pl.getWorld().playSound(pl.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 1.2f, 0.5f);
-            pl.getWorld().playSound(pl.getLocation(), Sound.AMBIENT_CAVE, 1.0f, 0.7f);
-            scripted(pl, txt("Sound cue played.", Ui.ON));
+        right.add(row(viewer, icon("ENDER_EYE", "✦", a), "Cue: Null portal burst", Ui.WHITE, "silent purple portal particle burst around you", (pl, v) -> {
+            pl.getWorld().spawnParticle(Particle.REVERSE_PORTAL, pl.getLocation().add(0, 1, 0), 120, 2.5, 1.2, 2.5, 0.15);
+            scripted(pl, txt("Portal burst cue played.", Ui.ON));
         }));
         right.add(row(viewer, icon("PAPER", "T", a), "Cue: Show title to all", Ui.WHITE, "shows the title text box above in plain white", (pl, v) -> {
             String t = v.getText("cue_title");

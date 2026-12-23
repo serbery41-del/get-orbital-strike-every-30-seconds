@@ -108,8 +108,6 @@ final class Cannons {
         HitResult hit = p.pick(160, 1f, false);
         Vec3 target = hit.getLocation();
         if (kind.equals("horn")) {
-            SoundEvent dream = SoundEvent.createVariableRangeEvent(Identifier.parse("minecraft:item.goat_horn.sound.7"));
-            world.playSound(null, p.getX(), p.getY(), p.getZ(), dream, SoundSource.RECORDS, 16f, 1f);
             gather(p, world, p.position(), true);
             return InteractionResult.SUCCESS;
         }
@@ -141,11 +139,15 @@ final class Cannons {
 
     // ---------------- cannons ----------------
 
-    private static void tnt(ServerLevel level, LivingEntity owner, double x, double y, double z, double vx, double vz, int fuse) {
+    private static void tnt(ServerLevel level, LivingEntity owner, double x, double y, double z, double vx, double vy, double vz, int fuse) {
         PrimedTnt t = new PrimedTnt(level, x, y, z, owner);
-        t.setDeltaMovement(vx, 0, vz);
+        t.setDeltaMovement(vx, vy, vz);
         t.setFuse(fuse);
+        t.setSilent(true);
         level.addFreshEntity(t);
+    }
+    private static void tnt(ServerLevel level, LivingEntity owner, double x, double y, double z, double vx, double vz, int fuse) {
+        tnt(level, owner, x, y, z, vx, 0, vz, fuse);
     }
 
     /** Every charge leaves one point high above the target in the same tick and arcs out into rings. */
@@ -162,32 +164,50 @@ final class Cannons {
         return charges.size();
     }
 
+    /** Clean laser-straight Wemmbu Stab Shot: centered silent 3x3 shaft + 10x depth blast punch. */
     private void stab(ServerLevel level, LivingEntity owner, Vec3 at, int cap) {
-        List<Integer> ys = Strike.stab((int) Math.floor(at.y), level.getMinY() + 1, cap);
-        double top = Math.min(level.getMaxY() - 1, at.y + Strike.DROP);
-        int fall = Strike.fallTicks(Math.max(1, top - at.y));
+        int bx = (int) Math.floor(at.x), bz = (int) Math.floor(at.z);
+        double cx = bx + 0.5, cz = bz + 0.5;
+        int startY = (int) Math.floor(at.y);
+        List<Integer> ys = Strike.stab(startY, level.getMinY() + 1, cap);
+        double top = Math.min(level.getMaxY() - 1, startY + Strike.DROP);
+        int beamTicks = 18;
         HomebaseFabric.SCHEDULER.later(30, () -> {
-            tnt(level, owner, at.x, top, at.z, 0, 0, fall);
+            tnt(level, owner, cx, top, cz, 0, -(top - startY) / beamTicks, 0, beamTicks);
             for (int n = 0; n < ys.size(); n++) {
                 int y = ys.get(n);
-                HomebaseFabric.SCHEDULER.later(fall + n / 2 + 1, () -> {
-                    BlockPos below = BlockPos.containing(at.x, y - 1, at.z);
-                    if (level.getBlockState(below).getBlock().getExplosionResistance() < 1200) tnt(level, owner, at.x, y, at.z, 0, 0, 1);
+                boolean blast = n % 2 == 0;
+                boolean shock = n % 8 == 0;
+                HomebaseFabric.SCHEDULER.later(beamTicks + n / 4 + 1, () -> {
+                    BlockPos below = new BlockPos(bx, y - 1, bz);
+                    if (level.getBlockState(below).getBlock().getExplosionResistance() >= 1200) return;
+                    for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) {
+                        BlockPos bp = new BlockPos(bx + dx, y + dy, bz + dz);
+                        if (!level.getBlockState(bp).isAir() && level.getBlockState(bp).getBlock().getExplosionResistance() < 1200)
+                            level.removeBlock(bp, false);
+                    }
+                    if (blast) tnt(level, owner, cx, y, cz, 0, -0.4, 0, 1);
+                    if (shock) level.explode(owner, cx, y, cz, 8.0f, Level.ExplosionInteraction.MOB);
                 });
             }
         });
     }
 
-    /** 160 charged skulls in four waves; each one ends in a blast far bigger than a normal skull. */
+    /** Spoke's Wither Cannon: 240 silent blue charged skulls in 6 sweeping concentric angled waves. */
     private void wither(ServerLevel level, ServerPlayer p, Vec3 at) {
-        for (int k = 0; k < 160; k++) {
+        for (int k = 0; k < 240; k++) {
             int wave = k / 40;
-            double a = (k % 40) * Math.PI / 20 + wave * 0.08, r = (k % 2 == 0 ? 1.0 : 0.55) * (3 + wave * 5);
-            Vec3 from = new Vec3(at.x + Math.cos(a) * r, Math.min(level.getMaxY() - 1, at.y + 40), at.z + Math.sin(a) * r);
-            HomebaseFabric.SCHEDULER.later(5 + wave * 8L, () -> {
-                WitherSkull s = new WitherSkull(level, p, new Vec3(0, -1, 0));
+            int idx = k % 40;
+            double a = idx * (Math.PI * 2.0 / 40.0) + wave * 0.14;
+            double r = wave == 0 ? 1.5 : (idx % 2 == 0 ? 1.0 : 0.62) * (4.0 + wave * 4.8);
+            Vec3 from = new Vec3(at.x + Math.cos(a) * r, Math.min(level.getMaxY() - 1, at.y + 46 + wave * 3), at.z + Math.sin(a) * r);
+            Vec3 vel = new Vec3(-Math.cos(a) * (wave == 0 ? 0.0 : 0.22), -2.4, -Math.sin(a) * (wave == 0 ? 0.0 : 0.22));
+            HomebaseFabric.SCHEDULER.later(3 + wave * 6L, () -> {
+                WitherSkull s = new WitherSkull(level, p, vel);
                 s.setPos(from.x, from.y, from.z);
+                s.setDeltaMovement(vel);
                 s.setDangerous(true);
+                s.setSilent(true);
                 level.addFreshEntity(s);
                 skulls.add(new Skull(s, level));
             });
@@ -244,13 +264,16 @@ final class Cannons {
 
     private void dogs(ServerLevel level, ServerPlayer p, Vec3 at) {
         LivingEntity victim = victim(level, p, at);
-        for (int k = 0; k < 20; k++) {
+        for (int k = 0; k < 80; k++) {
             double x = at.x + rnd(4), y = at.y + 20 + k % 5, z = at.z + rnd(4);
             HomebaseFabric.SCHEDULER.later(1 + k / 10, () -> {
                 Entity e = temporary(level, EntityType.WOLF, x, y, z, 60);
                 if (e instanceof TamableAnimal wolf) {
+                    wolf.setSilent(true);
                     wolf.tame(p);
                     wolf.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+                    wolf.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.STRENGTH, 20 * 60, 4, false, false));
+                    wolf.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SPEED, 20 * 60, 2, false, false));
                     if (victim != null) wolf.setTarget(victim);
                 }
             });
@@ -259,14 +282,23 @@ final class Cannons {
 
     private void mobs(ServerLevel level, ServerPlayer p, Vec3 at) {
         LivingEntity victim = victim(level, p, at);
-        List<EntityType<?>> types = List.of(EntityType.WARDEN, EntityType.WARDEN, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING,
-            EntityType.CREAKING, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE);
+        List<EntityType<?>> types = List.of(
+            EntityType.WARDEN, EntityType.WARDEN, EntityType.WARDEN, EntityType.WARDEN,
+            EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING, EntityType.CREAKING,
+            EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE,
+            EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE, EntityType.PIGLIN_BRUTE);
         for (int k = 0; k < types.size(); k++) {
             EntityType<?> type = types.get(k);
             double x = at.x + rnd(4), z = at.z + rnd(4);
             HomebaseFabric.SCHEDULER.later(1 + k * 2L, () -> {
                 Entity e = temporary(level, type, x, at.y + 4, z, 60);
+                if (e != null) e.setSilent(true);
                 if (e instanceof AbstractPiglin piglin) piglin.setImmuneToZombification(true);
+                if (e instanceof Mob m) {
+                    m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.STRENGTH, 20 * 60, 3, false, false));
+                    m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SPEED, 20 * 60, 1, false, false));
+                    m.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 20 * 60, 1, false, false));
+                }
                 if (e instanceof Mob m && victim != null) {
                     if (m instanceof Warden w) w.increaseAngerAt(victim, 150, false);
                     m.setTarget(victim);
@@ -297,22 +329,37 @@ final class Cannons {
         if (!(e instanceof Projectile pearl)) return;
         pearl.snapTo(from.x, from.y, from.z, 0, 0);
         pearl.setOwner(p);
-        pearl.setDeltaMovement(dir.scale(4.5));
+        pearl.setSilent(true);
+        pearl.setDeltaMovement(dir.scale(10.0));
         level.addFreshEntity(pearl);
     }
 
     private void wind(ServerLevel level, ServerPlayer p, Vec3 at) {
-        for (int k = 0; k < 16; k++) {
-            double a = k * Math.PI / 4, r = k < 8 ? 1.5 : 3.5;
-            double x = at.x + Math.cos(a) * r, y = at.y + 12, z = at.z + Math.sin(a) * r;
-            HomebaseFabric.SCHEDULER.later(1 + k / 4, () -> {
+        for (int k = 0; k < 160; k++) {
+            int ring = k / 32;
+            double a = (k % 32) * (Math.PI * 2.0 / 32.0) + ring * 0.1;
+            double r = 1.2 + ring * 1.8;
+            double x = at.x + Math.cos(a) * r, y = at.y + 12 + ring * 2, z = at.z + Math.sin(a) * r;
+            HomebaseFabric.SCHEDULER.later(1 + ring * 2L, () -> {
                 Entity e = temporary(level, EntityType.WIND_CHARGE, x, y, z, 8);
                 if (e instanceof Projectile charge) {
+                    charge.setSilent(true);
                     charge.setOwner(p);
-                    charge.setDeltaMovement(0, -1.2, 0);
+                    charge.setDeltaMovement(0, -2.2, 0);
                 }
             });
         }
+        HomebaseFabric.SCHEDULER.later(6, () -> {
+            for (LivingEntity le : level.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(at.x - 12, at.y - 8, at.z - 12, at.x + 12, at.y + 8, at.z + 12))) {
+                if (le == p) continue;
+                Vec3 away = le.position().subtract(at);
+                away = new Vec3(away.x, 0, away.z);
+                if (away.lengthSqr() < 1e-4) away = new Vec3(1, 0, 0);
+                away = away.normalize();
+                le.setDeltaMovement(away.x * 3.0, 2.0, away.z * 3.0);
+                le.hurtMarked = true;
+            }
+        });
     }
 
     /** Brings the player's bots to a spot: around them for the horn, into the fight for the pearl cannon. */
@@ -335,7 +382,7 @@ final class Cannons {
         for (Iterator<Skull> it = skulls.iterator(); it.hasNext(); ) {
             Skull s = it.next();
             if (s.skull.isRemoved()) {
-                s.level.explode(null, s.skull.getX(), s.skull.getY(), s.skull.getZ(), 7f, Level.ExplosionInteraction.MOB);
+                s.level.explode(null, s.skull.getX(), s.skull.getY(), s.skull.getZ(), 20f, Level.ExplosionInteraction.MOB);
                 it.remove();
             } else if (s.skull.tickCount > 100) {
                 s.skull.discard();

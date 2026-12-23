@@ -16,7 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
 /**
- * Every kit Homebase knows: the 161 bundled kits imported from KIts.zip (resources/kits, VexBot's slot layout:
+ * Every kit Homebase knows: the 623 bundled kits imported from KIts.zip (resources/kits, VexBot's slot layout:
  * 0-8 hotbar, 9-35 inventory, 36 boots, 37 leggings, 38 chestplate, 39 helmet, 40 offhand, optional "ender"),
  * plus kits admins save in game (data.yml "kits.<name>"). Saved kits with the same name win over bundled ones.
  * Kit items are data only: nothing inside a kit (books, block data, custom data) is ever run as a command.

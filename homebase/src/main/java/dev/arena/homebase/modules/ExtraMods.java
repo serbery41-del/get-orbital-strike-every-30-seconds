@@ -54,10 +54,7 @@ public final class ExtraMods {
             active = true;
             endsAt = System.currentTimeMillis() + durationMs;
             World w = Bukkit.getWorlds().get(0);
-            if (w != null) {
-                w.setTime(13500);
-                for (Player p : w.getPlayers()) p.playSound(p.getLocation(), Sound.AMBIENT_CAVE, 1f, 0.6f);
-            }
+            if (w != null) w.setTime(13500);
             Platform.broadcast(Component.text("☾ A Blood Moon rises! Monsters grow stronger and drop extra loot.", Ui.BAD));
         }
 
@@ -121,7 +118,6 @@ public final class ExtraMods {
             p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, ticks, 1, false, true));
             p.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, ticks, 0, false, true));
             p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 18, 0.4, 0.6, 0.4, 0.15);
-            p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.5f, 1.6f);
             p.sendActionBar(Component.text("Last Stand!", Ui.WARN));
         }
     }
@@ -167,7 +163,6 @@ public final class ExtraMods {
             double scale = Math.max(0.8, i("power") / 10.0);
             Vector vel = dir.normalize().multiply(Math.min(2.6, 0.9 + dir.length() * 0.08 * scale)).setY(Math.min(1.15, Math.max(0.45, dir.getY() * 0.12 + 0.5)));
             p.setVelocity(vel);
-            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1f, 1.3f);
             p.getWorld().spawnParticle(Particle.CLOUD, p.getLocation(), 10, 0.25, 0.15, 0.25, 0.05);
             cooldowns.put(p.getUniqueId(), now + i("cooldown") * 1000L);
             if (b("no_fall")) safeFall.put(p.getUniqueId(), now + 4000L);

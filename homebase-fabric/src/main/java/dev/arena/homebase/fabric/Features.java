@@ -107,8 +107,7 @@ final class Features {
         bloodMoonEndsAt = System.currentTimeMillis() + Math.max(1, Math.min(60, minutes)) * 60_000L;
         ServerLevel overworld = server.overworld();
         overworld.setDayTime(13500);
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) Bots.sound(overworld, p, SoundEvents.AMBIENT_CAVE.value());
-        broadcast(server, "☾ A Blood Moon rises! Monsters grow stronger and drop extra loot.", ChatFormatting.RED);
+                broadcast(server, "☾ A Blood Moon rises! Monsters grow stronger and drop extra loot.", ChatFormatting.RED);
     }
 
     void stopBloodMoon(MinecraftServer server) {
@@ -163,8 +162,7 @@ final class Features {
         p.addEffect(new MobEffectInstance(MobEffects.SPEED, 100, 1, false, true));
         p.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 100, 0, false, true));
         p.level().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 18, 0.4, 0.6, 0.4, 0.15);
-        Bots.sound(p.level(), p, SoundEvents.TOTEM_USE);
-        p.displayClientMessage(Component.literal("Last Stand!").withStyle(ChatFormatting.GOLD), true);
+                p.displayClientMessage(Component.literal("Last Stand!").withStyle(ChatFormatting.GOLD), true);
     }
 
     void onDeath(LivingEntity victim, DamageSource source) {

@@ -62,6 +62,8 @@ public final class BotService implements Listener {
     /** Temporarily makes Null passive for scripted cutscenes. */
     public boolean nullPassive;
     public double nullAggroRadius = 32.0;
+    /** Whether clown soldiers place cobwebs and lava during combat (default false: normal melee combat). */
+    public boolean clownUtilities = false;
     /** Set by Kits › Bot kits: dresses new bots in a kit instead of the default gear. */
     public java.util.function.BiConsumer<Bot.Arch, EntityEquipment> dresser;
 
@@ -103,7 +105,9 @@ public final class BotService implements Listener {
         for (Bot b : bots.values()) {
             if (!b.body.isValid()) continue;
             Component existing = b.body.customName();
-            String plain = existing == null ? b.arch.name() : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(existing);
+            String plain = existing == null
+                ? (b.arch == Bot.Arch.NULL ? Names.nullName() : Names.normalName())
+                : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(existing);
             applyNameLook(b.body, plain, b.arch, b.tier, b.team);
         }
     }
@@ -511,7 +515,7 @@ public final class BotService implements Listener {
         double dist = to.length();
         if (b.mimic != null) { mimic(b, t, to, dist); return; }
         if ((b.arch == Bot.Arch.STACKED || b.arch == Bot.Arch.CLOWN) && m.getHealth() < 8 && b.gappleCd <= 0) gapple(b);
-        if (b.arch == Bot.Arch.CLOWN) utility(b, t, dist);
+        if (b.arch == Bot.Arch.CLOWN && clownUtilities) utility(b, t, dist);
         switch (b.arch) {
             case ARCHER -> archer(b, t, to, dist);
             case MACE -> mace(b, t, to, dist);
@@ -583,8 +587,7 @@ public final class BotService implements Listener {
         ItemStack pot = new ItemStack(Material.SPLASH_POTION);
         if (pot.getItemMeta() instanceof PotionMeta pm) { pm.setBasePotionType(type); pot.setItemMeta(pm); }
         m.swingMainHand();
-        m.getWorld().playSound(from, Sound.ENTITY_SPLASH_POTION_THROW, 0.8f, 1.0f);
-        SplashPotion thrown = m.launchProjectile(SplashPotion.class, vel);
+                SplashPotion thrown = m.launchProjectile(SplashPotion.class, vel);
         thrown.setItem(pot);
         lastNullPotion = type;
         nullPotionsThrown++;
@@ -690,8 +693,7 @@ public final class BotService implements Listener {
         a.setDamage(2.0 * b.tier.damage);
         // Stuck arrows would otherwise pile up for a minute each and lag big archer armies.
         Bukkit.getScheduler().runTaskLater(hb, a::remove, 100L);
-        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_ARROW_SHOOT, 1f, 1f);
-        b.abilityCd = b.tier == Bot.Tier.HARD ? 14 : b.tier == Bot.Tier.NORMAL ? 22 : 34;
+                b.abilityCd = b.tier == Bot.Tier.HARD ? 14 : b.tier == Bot.Tier.NORMAL ? 22 : 34;
     }
 
     /** Wind-burst jump, then a smash that scales with fall distance like a real mace. */
@@ -704,17 +706,15 @@ public final class BotService implements Listener {
                 double bonus = Math.min(fall, 3) * 4 + Math.max(0, Math.min(fall - 3, 5)) * 2 + Math.max(0, fall - 8);
                 hit(b, t, 6 + bonus, false);
                 m.getWorld().spawnParticle(Particle.EXPLOSION, t.getLocation(), 1);
-                m.getWorld().playSound(t.getLocation(), Sound.ITEM_MACE_SMASH_GROUND_HEAVY, 1f, 1f);
-                m.setFallDistance(0);
+                                m.setFallDistance(0);
                 b.smashing = false;
-            } else if (m.isOnGround() && m.getVelocity().getY() <= 0 && b.abilityCd < 50) b.smashing = false;
+            } else if ((m.isOnGround() && m.getVelocity().getY() <= 0 && b.abilityCd < 50) || b.abilityCd <= 0) b.smashing = false;
             return;
         }
         if (m.isOnGround() && dist >= 3 && dist <= 9 && b.abilityCd <= 0 && m.hasLineOfSight(t)) {
             Vector v = to.clone().setY(0).normalize().multiply(0.45);
             v.setY(1.15);
             m.setVelocity(v);
-            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f);
             m.getWorld().spawnParticle(Particle.GUST_EMITTER_SMALL, m.getLocation(), 1);
             b.smashing = true;
             b.abilityCd = b.tier == Bot.Tier.HARD ? 50 : b.tier == Bot.Tier.NORMAL ? 70 : 100;
@@ -739,8 +739,7 @@ public final class BotService implements Listener {
             Vector v = to.clone().setY(0).normalize().multiply(1.1);
             v.setY(0.15);
             m.setVelocity(v);
-            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1f, 0.7f);
-            b.lunge = 8; b.lungeHit = false;
+                        b.lunge = 8; b.lungeHit = false;
             b.abilityCd = b.tier == Bot.Tier.HARD ? 40 : b.tier == Bot.Tier.NORMAL ? 60 : 90;
             return;
         }
@@ -754,10 +753,10 @@ public final class BotService implements Listener {
             Vector back = t.getLocation().getDirection().setY(0);
             if (back.lengthSquared() < 1e-4) back = to.clone().setY(0);
             Location behind = t.getLocation().subtract(back.normalize().multiply(2));
-            if (!behind.getBlock().getType().isSolid() && !behind.clone().add(0, 1, 0).getBlock().getType().isSolid()) {
+            behind.setY(BotMods.standY(behind, t.getLocation().getY()));
+            if (behind.getY() >= t.getLocation().getY() - 4 && !behind.getBlock().getType().isSolid() && !behind.clone().add(0, 1, 0).getBlock().getType().isSolid()) {
                 m.getWorld().spawnParticle(Particle.PORTAL, m.getLocation().add(0, 1, 0), 30, 0.3, 0.6, 0.3, 0.5);
                 m.teleport(behind);
-                m.getWorld().playSound(behind, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, b.arch == Bot.Arch.NULL ? 0.5f : 1f);
                 b.critWindow = 12;
                 b.attackCd = Math.min(b.attackCd, 3);
             }
@@ -771,8 +770,7 @@ public final class BotService implements Listener {
         m.setHealth(Math.min(m.getHealth() + 4, m.getAttribute(Attribute.MAX_HEALTH).getValue()));
         m.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
         m.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
-        m.getWorld().playSound(m.getLocation(), Sound.ENTITY_GENERIC_EAT, 1f, 1f);
-        b.gappleCd = b.tier == Bot.Tier.HARD ? 200 : 400;
+                b.gappleCd = b.tier == Bot.Tier.HARD ? 200 : 400;
     }
 
     // ---------------- mirror bots ----------------
@@ -861,7 +859,6 @@ public final class BotService implements Listener {
         if (x.winds > 0 && p.windRate() > 0 && m.isOnGround() && dist >= 3 && dist <= 8 && r.nextDouble() < p.windRate() / 1200) {
             x.winds--;
             m.setVelocity(to.clone().setY(0).normalize().multiply(0.4).setY(1.0));
-            m.getWorld().playSound(m.getLocation(), Sound.ENTITY_WIND_CHARGE_WIND_BURST, 1f, 1f);
         }
         if (m.isOnGround() && r.nextDouble() < p.jumpRate() / 20) { Vector v = m.getVelocity(); v.setY(0.42); m.setVelocity(v); }
         if (b.blockTicks == 0 && b.shieldOff <= 0 && dist < 4.5 && b.attackCd > 5 && r.nextDouble() < p.blockRate() / 6
@@ -917,8 +914,7 @@ public final class BotService implements Listener {
                     e.setCancelled(true);
                     if (le instanceof Player pl && pl.getInventory().getItemInMainHand().getType().name().endsWith("_AXE")) {
                         b.shieldOff = 100; b.blockTicks = 0; b.body.clearActiveItem();
-                        b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_SHIELD_BREAK, 1f, 1f);
-                    } else b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_SHIELD_BLOCK, 1f, 1f);
+                        }
                     return;
                 }
             }
@@ -927,6 +923,7 @@ public final class BotService implements Listener {
         }
         // Defend owners: their bots go after whoever hit them.
         if (e.getEntity() instanceof Player owner) {
+            if (leaderHurtAt.size() > 512) leaderHurtAt.entrySet().removeIf(en -> counter - en.getValue() > 1200);
             leaderHurtAt.put(owner.getUniqueId(), counter);
             Entity src = e.getDamager() instanceof Projectile p && p.getShooter() instanceof Entity sh ? sh : e.getDamager();
             if (src instanceof LivingEntity le) for (Bot o : bots.values()) if (owner.getUniqueId().equals(o.owner) && o.target == null) defend(o, le);
@@ -950,8 +947,7 @@ public final class BotService implements Listener {
             b.body.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 900, 1));
             b.body.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 100, 1));
             b.body.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 800, 0));
-            b.body.getWorld().playSound(b.body.getLocation(), Sound.ITEM_TOTEM_USE, 1f, 1f);
-        }
+                    }
     }
 
     /** Hard bots (and some normal ones) raise their shield when a nearby enemy swings at them. */
@@ -985,16 +981,14 @@ public final class BotService implements Listener {
             double d = b.body.getLocation().distance(land);
             if (d < 8 || d > 60) continue;
             b.body.swingMainHand();
-            b.body.getWorld().playSound(b.body.getLocation(), Sound.ENTITY_ENDER_PEARL_THROW, 1f, 1f);
-            Location from = b.body.getLocation();
+                        Location from = b.body.getLocation();
             Bukkit.getScheduler().runTaskLater(hb, () -> {
                 if (!b.body.isValid()) return;
                 Location to = land.clone().add(ThreadLocalRandom.current().nextDouble(-1.5, 1.5), 0, ThreadLocalRandom.current().nextDouble(-1.5, 1.5));
                 if (to.getBlock().getType().isSolid()) to = land.clone();
                 b.body.getWorld().spawnParticle(Particle.PORTAL, from, 20);
                 b.body.teleport(to);
-                b.body.getWorld().playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1.2f);
-            }, Math.max(8, (long) (d / 1.5)));
+                            }, Math.max(8, (long) (d / 1.5)));
         }
     }
 

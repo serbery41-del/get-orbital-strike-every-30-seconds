@@ -156,8 +156,8 @@ public final class UnstableMode extends Mode {
         if (target == null && !Cannons.AIMED.contains(kind)) { p.sendActionBar(Component.text("No block in range (100)", Ui.WARN)); return; }
         long left = strike ? cooldown(p, kind, i(kind + "_cd")) : 0; // strike cooldowns are 0 unless an admin sets one
         if (left > 0) { p.sendActionBar(Component.text(kind + " ready in " + left + "s", Ui.GREY)); return; }
-        SmpItems.consumeOne(p, rod);
-        if (!quiet) p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1, 1);
+        if (!quiet) SmpItems.consumeOne(p, rod);
+        else SmpItems.consumeOne(p, rod);
         Location at = target == null ? p.getLocation() : target.getLocation().add(0.5, 1, 0.5);
         switch (kind) {
             case "nuke" -> nuke(p, at);
@@ -185,6 +185,7 @@ public final class UnstableMode extends Mode {
     private TNTPrimed tnt(Location l, int fuse, Player source, Vector velocity) {
         TNTPrimed t = Platform.spawn(l, TNTPrimed.class, x -> {
             x.setFuseTicks(fuse);
+            x.setSilent(true);
             x.setSource(source);
             x.setVelocity(velocity);
             x.setMetadata("homebase_strike", new FixedMetadataValue(hb, true));
@@ -217,38 +218,82 @@ public final class UnstableMode extends Mode {
         return out;
     }
 
-    /** Wemmbu's stab: a TNT every 2 blocks with a 1-tick fuse, two per tick from the top, stopping at obsidian-hard blocks. */
+    /**
+     * Clean laser-straight Wemmbu Stab Shot: exact block-centered silent beam drops straight down
+     * from the sky with zero horizontal drift, then carves a crisp 3x3 vertical shaft down to bedrock/obsidian.
+     */
     private void stab(Player p, Location at) {
         World w = at.getWorld();
-        List<Integer> ys = Strike.stab(at.getBlockY(), w.getMinHeight() + 1, i("stab_tnt"));
-        double top = Math.min(Platform.maxY(w) - 2, at.getY() + Strike.DROP);
-        int fall = Strike.fallTicks(Math.max(1, top - at.getY()));
+        if (w == null) return;
+        int bx = at.getBlockX();
+        int bz = at.getBlockZ();
+        double cx = bx + 0.5;
+        double cz = bz + 0.5;
+        int startY = at.getBlockY();
+        int minY = w.getMinHeight() + 1;
+        List<Integer> ys = Strike.stab(startY, minY, i("stab_tnt"));
+        double top = Math.min(Platform.maxY(w) - 2, startY + Strike.DROP);
+        int beamTicks = 18;
         later(CHARGE, () -> {
-            // The shot you can watch coming in; the column drills down the moment it arrives.
-            tnt(new Location(w, at.getX(), top, at.getZ()), fall, p, new Vector());
-            later(fall, () -> drill(p, w, at.getX(), at.getZ(), ys, 0));
+            // Crisp vertical sky laser column falling straight into the target block center.
+            for (int t = 0; t < beamTicks; t++) {
+                int step = t;
+                later(step, () -> {
+                    double frac = (double) step / beamTicks;
+                    double y = top - (top - startY) * frac;
+                    w.spawnParticle(Particle.END_ROD, new Location(w, cx, y, cz), 6, 0.08, 1.4, 0.08, 0.0);
+                    w.spawnParticle(Particle.SMOKE, new Location(w, cx, y + 1.0, cz), 4, 0.1, 0.8, 0.1, 0.01);
+                });
+            }
+            // Centered silent pilot charge that lands dead-on (zero horizontal wobble).
+            tnt(new Location(w, cx, top, cz), beamTicks, p, new Vector(0, -(top - startY) / beamTicks, 0));
+            later(beamTicks, () -> drill(p, w, bx, bz, ys, 0));
         });
     }
-    private void drill(Player p, World w, double x, double z, List<Integer> ys, int from) {
-        for (int n = from; n < Math.min(ys.size(), from + 2); n++) {
-            Block b = w.getBlockAt((int) Math.floor(x), ys.get(n) - 1, (int) Math.floor(z));
-            if (dev.arena.homebase.core.Platform.blastResistance(b.getType()) >= 1200) return;
-            tnt(new Location(w, x, ys.get(n), z), 1, p, new Vector());
+    private void drill(Player p, World w, int bx, int bz, List<Integer> ys, int from) {
+        double cx = bx + 0.5, cz = bz + 0.5;
+        int end = Math.min(ys.size(), from + 4);
+        for (int n = from; n < end; n++) {
+            int y = ys.get(n);
+            Block center = w.getBlockAt(bx, y - 1, bz);
+            if (dev.arena.homebase.core.Platform.blastResistance(center.getType()) >= 1200) return;
+            // Carve a razor-clean 3x3 vertical shaft down through non-obsidian blocks (no ugly jagged overhangs).
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        Block b = w.getBlockAt(bx + dx, y + dy, bz + dz);
+                        if (!b.getType().isAir() && dev.arena.homebase.core.Platform.blastResistance(b.getType()) < 1200) {
+                            b.setType(Material.AIR, false);
+                        }
+                    }
+                }
+            }
+            if (n % 2 == 0) {
+                tnt(new Location(w, cx, y, cz), 1, p, new Vector(0, -0.4, 0));
+                // 10x punch: extra silent downward blast ring every 8 vertical blocks while keeping the shaft razor-clean.
+                if (n % 8 == 0) {
+                    w.createExplosion(cx, y, cz, 8.0f, false, true, p);
+                }
+            }
+            w.spawnParticle(Particle.EXPLOSION, new Location(w, cx, y, cz), 1, 0.3, 0.3, 0.3, 0.0);
         }
-        if (from + 2 < ys.size()) later(1, () -> drill(p, w, x, z, ys, from + 2));
+        if (end < ys.size()) later(1, () -> drill(p, w, bx, bz, ys, end));
     }
 
     private void dogs(Player p, Location at) {
-        int n = i("dogs");
+        int n = Math.min(200, i("dogs") * 2);
         Player victim = null; double best = 400;
         for (Player o : at.getWorld().getPlayers()) if (!o.equals(p) && o.getGameMode() == GameMode.SURVIVAL) { double d = o.getLocation().distanceSquared(at); if (d < best) { best = d; victim = o; } }
         Player tgt = victim;
         for (int k = 0; k < n; k++) {
-            Location l = at.clone().add(ThreadLocalRandom.current().nextDouble(-4, 4), 20 + k % 5, ThreadLocalRandom.current().nextDouble(-4, 4));
-            later(1 + k / 10, () -> {
+            Location l = at.clone().add(ThreadLocalRandom.current().nextDouble(-6, 6), 20 + k % 5, ThreadLocalRandom.current().nextDouble(-6, 6));
+            later(1 + k / 12, () -> {
                 Wolf wolf = Platform.spawn(l, Wolf.class, w -> {
+                    w.setSilent(true);
                     w.setTamed(true); w.setOwner(p);
                     w.getEquipment().setItem(EquipmentSlot.BODY, new ItemStack(Material.WOLF_ARMOR));
+                    w.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH, 20 * 60, 4, false, false));
+                    w.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED, 20 * 60, 2, false, false));
                     w.setRemoveWhenFarAway(true);
                     w.setPersistent(false);
                 });
@@ -263,7 +308,7 @@ public final class UnstableMode extends Mode {
     public void explode(EntityExplodeEvent e) {
         if (!e.getEntity().hasMetadata("homebase_strike")) return;
         e.setYield(0f);
-        int cap = e.getEntity() instanceof WitherSkull ? 700 : 400;
+        int cap = e.getEntity() instanceof WitherSkull ? 4000 : 400;
         if (e.blockList().size() > cap) e.blockList().subList(cap, e.blockList().size()).clear();
     }
 
@@ -276,7 +321,7 @@ public final class UnstableMode extends Mode {
     /** Cannon arrows ignore the short immunity after a hit, so a volley lands every arrow (and pops totems). */
     @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
     public void arrowHits(ProjectileHitEvent e) {
-        if (e.getEntity().hasMetadata(Cannons.ARROW) && e.getHitEntity() instanceof LivingEntity target) target.setNoDamageTicks(0);
+        if (e.getEntity().hasMetadata(Cannons.ARROW) && e.getHitEntity() instanceof LivingEntity target && target.isValid()) target.setNoDamageTicks(0);
     }
 
     // ---------------- Null Horn ----------------
