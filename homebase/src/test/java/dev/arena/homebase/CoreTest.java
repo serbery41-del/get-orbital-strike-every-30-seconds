@@ -26,11 +26,11 @@ class CoreTest {
 
     @Test void registryMatchesTheReferencePanel() {
         FeatureRegistry r = new FeatureRegistry();
-        assertEquals(36, r.in(Feature.Cat.COMBAT).size());
+        assertEquals(37, r.in(Feature.Cat.COMBAT).size());
         assertEquals(19, r.in(Feature.Cat.ITEMS).size());
-        assertEquals(38, r.in(Feature.Cat.WORLD).size());
-        assertEquals(33, r.in(Feature.Cat.PLAYERS).size());
-        assertEquals(36, r.in(Feature.Cat.STAFF).size());
+        assertEquals(40, r.in(Feature.Cat.WORLD).size());
+        assertEquals(39, r.in(Feature.Cat.PLAYERS).size());
+        assertEquals(37, r.in(Feature.Cat.STAFF).size());
         assertEquals(9, r.in(Feature.Cat.PLUGINS).size());
         assertEquals(3, r.in(Feature.Cat.KITS).size());
         assertEquals(3, r.in(Feature.Cat.BOSSES).size());
