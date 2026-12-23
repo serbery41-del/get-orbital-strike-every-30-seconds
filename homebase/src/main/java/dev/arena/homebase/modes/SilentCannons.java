@@ -138,6 +138,9 @@ public final class SilentCannons {
     private void blast(Player shooter, Entity cube, Location centre) {
         World w = centre.getWorld();
         double r = Silent.BLAST_RADIUS + 1;
+        if (hb.crowd != null) {
+            hb.crowd.blast(w, centre.getX(), centre.getY(), centre.getZ(), r, shooter == null ? null : shooter.getName());
+        }
         for (Entity e : w.getNearbyEntities(centre, r, r, r)) {
             if (!(e instanceof LivingEntity le) || le.isInvulnerable()) continue;
             if (e instanceof Player p && (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR)) continue;

@@ -137,18 +137,43 @@ class CoreTest {
         assertEquals("chip", dev.arena.homebase.common.VoicePresets.resolve(null, true, "chip").id());
         assertEquals("off", dev.arena.homebase.common.VoicePresets.resolve(null, false, "chip").id());
         for (var p : all) {
-            short[] frame = new short[960];
-            for (int i = 0; i < frame.length; i++) frame[i] = (short) (Math.sin(i * 0.08) * 12000);
-            short[] copy = frame.clone();
-            dev.arena.homebase.common.VoicePresets.processPcm(copy, p, new dev.arena.homebase.common.VoicePresets.State());
-            if (p == dev.arena.homebase.common.VoicePresets.OFF) {
-                assertArrayEquals(frame, copy);
-            } else {
-                boolean changed = false;
-                for (int i = 0; i < frame.length; i++) if (frame[i] != copy[i]) { changed = true; break; }
+            var state = new dev.arena.homebase.common.VoicePresets.State();
+            boolean changed = false;
+            int maxBoundaryJump = 0;
+            short prevLast = 0;
+            for (int f = 0; f < 8; f++) {
+                short[] frame = new short[960];
+                for (int i = 0; i < frame.length; i++) {
+                    int idx = f * frame.length + i;
+                    frame[i] = (short) (Math.sin(idx * 0.04) * 12000);
+                }
+                short[] copy = frame.clone();
+                dev.arena.homebase.common.VoicePresets.processPcm(copy, p, state);
+                if (p == dev.arena.homebase.common.VoicePresets.OFF) {
+                    assertArrayEquals(frame, copy);
+                } else {
+                    if (f >= 2) maxBoundaryJump = Math.max(maxBoundaryJump, Math.abs(copy[0] - prevLast));
+                    prevLast = copy[copy.length - 1];
+                    for (int i = 0; i < frame.length; i++) if (frame[i] != copy[i]) changed = true;
+                }
+            }
+            if (p != dev.arena.homebase.common.VoicePresets.OFF) {
                 assertTrue(changed, "preset should modify audio: " + p.id());
+                if (p.id().equals("deep") || p.id().equals("chip")) {
+                    assertTrue(maxBoundaryJump < 8000, "Hann shifter should avoid harsh frame-edge clicks for " + p.id() + " (jump=" + maxBoundaryJump + ")");
+                }
             }
         }
+    }
+
+    @Test void crowdDeathBatchFormatting() {
+        List<String> small = List.of("A died", "B died", "C died");
+        assertEquals(3, dev.arena.homebase.bots.CrowdService.formatDeathBatch(small, 3).size());
+        List<String> big = List.of("A was blown up", "B was blown up", "C was blown up", "D was blown up", "E was blown up", "F was blown up");
+        List<String> out = dev.arena.homebase.bots.CrowdService.formatDeathBatch(big, 50);
+        assertEquals(6, out.size(), "5 individual lines + 1 summary line");
+        assertEquals("...and 45 more were obliterated!", out.get(5));
+        assertTrue(dev.arena.homebase.bots.CrowdService.formatDeathBatch(List.of(), 0).isEmpty());
     }
 
     @Test void orbitalNukeRings() {

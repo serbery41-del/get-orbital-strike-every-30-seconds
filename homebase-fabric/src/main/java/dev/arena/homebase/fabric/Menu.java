@@ -116,6 +116,14 @@ final class Menu {
             HomebaseFabric.FEATURES.setPlayerVoice(p.getUUID(), next.id());
             scripted(p);
         });
+        page.put(24, "tnt", "Crowd blasts kill: " + (HomebaseFabric.CROWD.blastsKill() ? "ON" : "OFF"), "Lets nukes/explosions kill crowd bots", () -> {
+            HomebaseFabric.CROWD.setBlastsKill(!HomebaseFabric.CROWD.blastsKill());
+            scripted(p);
+        });
+        page.put(25, "skeleton_skull", "Crowd death msgs: " + (HomebaseFabric.CROWD.deathMessages() ? "ON" : "OFF"), "Batched death messages on mass blasts", () -> {
+            HomebaseFabric.CROWD.setDeathMessages(!HomebaseFabric.CROWD.deathMessages());
+            scripted(p);
+        });
         page.put(28, "netherite_sword", "Spawn Null squad (5)", "5 black-skinned Null ahead of you", () -> {
             int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot(), 8), p.getYRot(), ArmyType.get("null"), 5, true, "null", p.getUUID());
             p.closeContainer();

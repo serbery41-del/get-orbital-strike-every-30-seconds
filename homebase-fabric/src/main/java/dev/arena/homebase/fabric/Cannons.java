@@ -113,8 +113,6 @@ final class Cannons {
         }
         boolean aimed = kind.equals("arrows") || kind.equals("enderpearl");
         if (hit.getType() == HitResult.Type.MISS && !aimed) {
-            if (kind.equals("anvil") || kind.equals("sulfur") || kind.equals("minecart")) return InteractionResult.SUCCESS;
-            {}
             return InteractionResult.SUCCESS;
         }
         switch (kind) {
@@ -187,7 +185,10 @@ final class Cannons {
                             level.removeBlock(bp, false);
                     }
                     if (blast) tnt(level, owner, cx, y, cz, 0, -0.4, 0, 1);
-                    if (shock) level.explode(owner, cx, y, cz, 8.0f, Level.ExplosionInteraction.MOB);
+                    if (shock) {
+                        HomebaseFabric.CROWD.blast(level, new Vec3(cx, y, cz), 16.0, owner == null ? null : owner.getName().getString());
+                        level.explode(owner, cx, y, cz, 8.0f, Level.ExplosionInteraction.MOB);
+                    }
                 });
             }
         });
@@ -382,6 +383,7 @@ final class Cannons {
         for (Iterator<Skull> it = skulls.iterator(); it.hasNext(); ) {
             Skull s = it.next();
             if (s.skull.isRemoved()) {
+                HomebaseFabric.CROWD.blast(s.level, s.skull.position(), 24.0, null);
                 s.level.explode(null, s.skull.getX(), s.skull.getY(), s.skull.getZ(), 20f, Level.ExplosionInteraction.MOB);
                 it.remove();
             } else if (s.skull.tickCount > 100) {

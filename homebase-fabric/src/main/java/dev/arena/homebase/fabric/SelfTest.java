@@ -237,9 +237,13 @@ final class SelfTest {
                 HomebaseFabric.SCHEDULER.later(25, () -> {
                     int fc = HomebaseFabric.CROWD.count(), cells = HomebaseFabric.CROWD.cells();
                     double avg = HomebaseFabric.CROWD.averageTickMs();
+                    int killed = HomebaseFabric.CROWD.blast(level, at, 24.0, "NukeTest");
+                    HomebaseFabric.CROWD.flushDeaths(level.getServer());
+                    int left = HomebaseFabric.CROWD.count(), leftCells = HomebaseFabric.CROWD.cells();
+                    int lines = HomebaseFabric.CROWD.emittedDeathLines();
                     HomebaseFabric.CROWD.clear();
-                    check("frozen_crowd", queued == 50 && fc == 50 && cells > 0 && avg < 2.0,
-                        String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick", fc, cells, avg));
+                    check("frozen_crowd", queued == 50 && fc == 50 && cells > 0 && avg < 2.0 && killed == 50 && left == 0 && leftCells == 0 && lines == 6,
+                        String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick, blast killed=%d, left=%d, lines=%d", fc, cells, avg, killed, left, lines));
                     HomebaseFabric.LOG.info("HOMEBASE_SELFTEST_DONE pass={} fail={}", pass, fail);
                 });
             });

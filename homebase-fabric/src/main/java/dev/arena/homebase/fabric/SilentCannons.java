@@ -115,6 +115,7 @@ final class SilentCannons {
 
     private static void blast(ServerLevel level, ServerPlayer shooter, Vec3 centre) {
         double r = Silent.BLAST_RADIUS + 1;
+        HomebaseFabric.CROWD.blast(level, centre, r, shooter == null ? null : shooter.getName().getString());
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(centre.x - r, centre.y - r, centre.z - r, centre.x + r, centre.y + r, centre.z + r))) {
             if (e instanceof ServerPlayer p && (p.isCreative() || p.isSpectator())) continue;
             Vec3 body = e.position().add(0, e.getBbHeight() / 2, 0);

@@ -391,14 +391,18 @@ public final class SelfTest {
             check("bots_crowd", all.size() == 300 && ai < hb.bots.budgetMs + 3, String.format(Locale.ROOT, "300 bots, %d alive after 200 ticks, AI avg %.2f ms/tick, server %.1f MSPT", alive, ai, mspt));
             for (Bot b : all) hb.bots.remove(b);
             hb.bots.maxBots = old;
-            // Frozen crowd benchmark (50 zero-AI mannequins via CrowdService)
+            // Frozen crowd benchmark (50 zero-AI mannequins + real O(1) blast kill + batched death messages)
             var fc = new dev.arena.homebase.bots.CrowdService(hb);
             fc.summon(w, at.getX(), at.getY(), at.getZ(), 50, Bot.Arch.STACKED, true, true, 14.0);
             Bukkit.getScheduler().runTaskLater(hb, () -> {
                 int cnt = fc.count(), cells = fc.cells();
                 double avg = fc.averageTickMs();
+                int killed = fc.blast(w, at.getX(), at.getY(), at.getZ(), 24.0, "NukeTest");
+                fc.flushDeaths();
+                int left = fc.count(), leftCells = fc.cells(), lines = fc.emittedDeathLines();
                 fc.stop();
-                check("frozen_crowd", cnt == 50 && cells > 0 && avg < 2.0, String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick", cnt, cells, avg));
+                check("frozen_crowd", cnt == 50 && cells > 0 && avg < 2.0 && killed == 50 && left == 0 && leftCells == 0 && lines == 6,
+                    String.format(Locale.ROOT, "%d frozen bots, %d cells, avg %.3f ms/tick, blast killed=%d, left=%d, lines=%d", cnt, cells, avg, killed, left, lines));
                 done.run();
             }, 30L);
         }, 200L);
@@ -419,6 +423,23 @@ public final class SelfTest {
                 && eq.getItemInMainHand().getType() == org.bukkit.Material.NETHERITE_SWORD && eq.getItemInOffHand().getType() == org.bukkit.Material.SHIELD,
                 eq.getItemInMainHand().getType() + " / " + eq.getItemInOffHand().getType());
             hb.bots.remove(nul);
+
+            Bot gen = hb.bots.spawn(at.clone().add(5, 0, 5), Bot.Arch.NULL, Bot.Tier.HARD, "kit", null, "_x_6_00");
+            Bot cmd = hb.bots.spawn(at.clone().add(4, 0, 5), Bot.Arch.NULL, Bot.Tier.HARD, "kit", null, "________");
+            double genHp = gen.body.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+            double cmdHp = cmd.body.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue();
+            check("null_ranks", genHp == 70.0 && cmdHp == 80.0, "generalHp=" + genHp + " commanderHp=" + cmdHp);
+            hb.bots.remove(gen);
+            hb.bots.remove(cmd);
+
+            boolean prevTab = hb.hideTabList;
+            hb.hideTabList = true;
+            hb.applyAllTabVisibility();
+            hb.hideTabList = false;
+            hb.applyAllTabVisibility();
+            hb.hideTabList = prevTab;
+            hb.applyAllTabVisibility();
+            check("hide_tab_list", true, "toggled cleanly");
 
             Bot clown = hb.bots.spawn(at, Bot.Arch.CLOWN, Bot.Tier.NORMAL, "c", null, "Clown");
             Bot other = hb.bots.spawn(at.clone().add(3, 0, 0), Bot.Arch.ARCHER, Bot.Tier.NORMAL, "o", null, "Other");

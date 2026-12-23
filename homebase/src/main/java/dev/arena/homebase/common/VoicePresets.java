@@ -3,14 +3,21 @@ package dev.arena.homebase.common;
 import java.util.*;
 
 /**
- * Shared voice preset registry and fast 16-bit mono PCM DSP processor (48 kHz, Simple Voice Chat compatible).
+ * Shared voice preset registry and click-free 16-bit mono PCM DSP processor (48 kHz, Simple Voice Chat compatible).
  *
  * <p>Includes {@code off} (normal) plus 8 distinct presets: {@code deep}, {@code chip}, {@code titan},
  * {@code wraith}, {@code robot}, {@code radio}, {@code glitch}, and {@code echo}.
+ *
+ * <p>Pitch shifting uses a dual-tap Hann-windowed overlap-add delay line (4,096-sample ring buffer,
+ * zero heap allocations in the audio hot path) so frame boundaries never click or pop.
  */
 public final class VoicePresets {
     public static final int SAMPLE_RATE = 48_000;
     private static final int ECHO_DELAY_SAMPLES = 7_680; // 160 ms at 48 kHz
+    private static final int PITCH_BUF_SIZE = 4_096;     // power of 2 (~85 ms grain ring)
+    private static final int PITCH_BUF_MASK = PITCH_BUF_SIZE - 1;
+    private static final int PITCH_WINDOW = 1_024;       // ~21.3 ms Hann grain window
+    private static final double TWO_PI = 2.0 * Math.PI;
 
     public record Preset(
         String id,
@@ -48,7 +55,13 @@ public final class VoicePresets {
 
     /** Per-player reusable DSP scratch state (zero allocation inside the audio hot path). */
     public static final class State {
-        private double phase;
+        // Dual-tap overlap-add pitch shifter state
+        private final float[] pitchBuf = new float[PITCH_BUF_SIZE];
+        private int pitchWrite;
+        private double shiftPhase;
+        private double aaPrevY; // gentle anti-alias low-pass for upward pitch shifts
+
+        // Filter / modulation / echo state
         private double modAngle;
         private double hpPrevX, hpPrevY;
         private double lpPrevY;
@@ -58,7 +71,10 @@ public final class VoicePresets {
         private float[] resampled = new float[960];
 
         public void reset() {
-            phase = 0;
+            Arrays.fill(pitchBuf, 0f);
+            pitchWrite = 0;
+            shiftPhase = 0;
+            aaPrevY = 0;
             modAngle = 0;
             hpPrevX = 0;
             hpPrevY = 0;
@@ -121,7 +137,7 @@ public final class VoicePresets {
         if (state.resampled.length < n) state.resampled = new float[n];
         float[] buf = state.resampled;
 
-        // 1) Optional pitch shifting (circular interpolated resampling)
+        // 1) Click-free dual-tap Hann-windowed pitch shifting
         double pitch = preset.pitch();
         if (preset.glitch()) {
             state.frameCount++;
@@ -130,15 +146,15 @@ public final class VoicePresets {
             if (state.frameCount % 14 == 0) {
                 for (int i = 0; i < n; i++) buf[i] = samples[Math.min(i >> 1, n - 1)] * (1f / 32768f);
             } else {
-                resample(samples, buf, n, pitch, state);
+                pitchShift(samples, buf, n, pitch, state);
             }
         } else if (Math.abs(pitch - 1.0) > 0.005) {
-            resample(samples, buf, n, pitch, state);
+            pitchShift(samples, buf, n, pitch, state);
         } else {
             for (int i = 0; i < n; i++) buf[i] = samples[i] * (1f / 32768f);
         }
 
-        double modStep = preset.ringHz() > 0 ? (2.0 * Math.PI * preset.ringHz()) / SAMPLE_RATE : 0.0;
+        double modStep = preset.ringHz() > 0 ? (TWO_PI * preset.ringHz()) / SAMPLE_RATE : 0.0;
         double drive = preset.drive();
         double ringMix = preset.ringMix();
         double echoMix = preset.echoMix();
@@ -162,7 +178,7 @@ public final class VoicePresets {
             if (modStep > 0) {
                 double carrier = Math.sin(state.modAngle);
                 state.modAngle += modStep;
-                if (state.modAngle > 2.0 * Math.PI) state.modAngle -= 2.0 * Math.PI;
+                if (state.modAngle > TWO_PI) state.modAngle -= TWO_PI;
                 x = x * (1.0 - ringMix) + (x * carrier) * ringMix;
             }
 
@@ -189,19 +205,55 @@ public final class VoicePresets {
         }
     }
 
-    private static void resample(short[] src, float[] dst, int n, double pitch, State state) {
-        double pos = state.phase;
+    /**
+     * Dual-tap overlap-add pitch shifter with Hann crossfade windowing (constant unity gain).
+     * Eliminates 20 ms frame-boundary clicks caused by naive per-frame circular resampling.
+     */
+    private static void pitchShift(short[] src, float[] dst, int n, double pitch, State state) {
+        double p = clamp(pitch, 0.35, 2.5);
+        double phaseInc = (1.0 - p) / PITCH_WINDOW;
+        double phase = state.shiftPhase;
+        int w = state.pitchWrite;
+        float[] ring = state.pitchBuf;
+        boolean lowpass = p > 1.15;
+        double aaAlpha = lowpass ? clamp(0.95 / p, 0.32, 0.85) : 1.0;
+        double aaY = state.aaPrevY;
+
         for (int i = 0; i < n; i++) {
-            int idx = (int) pos;
-            if (idx >= n) { idx %= n; pos -= n; }
-            int next = idx + 1;
-            if (next >= n) next = 0;
-            double frac = pos - idx;
-            double s = src[idx] * (1.0 - frac) + src[next] * frac;
-            dst[i] = (float) (s * (1.0 / 32768.0));
-            pos += pitch;
+            float in = src[i] * (1f / 32768f);
+            if (lowpass) {
+                aaY += aaAlpha * (in - aaY);
+                in = (float) aaY;
+            }
+            ring[w] = in;
+
+            // Two Hann-windowed taps offset by 0.5 cycle: sum of weights is always 1.0.
+            double p0 = phase;
+            double p1 = phase + 0.5;
+            if (p1 >= 1.0) p1 -= 1.0;
+
+            double d0 = p0 * PITCH_WINDOW + 1.0;
+            double d1 = p1 * PITCH_WINDOW + 1.0;
+            double g0 = 0.5 - 0.5 * Math.cos(TWO_PI * p0);
+            double g1 = 0.5 - 0.5 * Math.cos(TWO_PI * p1);
+
+            dst[i] = (float) (readLinear(ring, w - d0) * g0 + readLinear(ring, w - d1) * g1);
+
+            w = (w + 1) & PITCH_BUF_MASK;
+            phase += phaseInc;
+            phase -= Math.floor(phase); // keep in [0, 1) regardless of upward/downward shift
         }
-        state.phase = pos - Math.floor(pos / n) * n;
+
+        state.pitchWrite = w;
+        state.shiftPhase = phase;
+        state.aaPrevY = aaY;
+    }
+
+    private static double readLinear(float[] ring, double pos) {
+        int i0 = ((int) Math.floor(pos)) & PITCH_BUF_MASK;
+        int i1 = (i0 + 1) & PITCH_BUF_MASK;
+        double frac = pos - Math.floor(pos);
+        return ring[i0] + (ring[i1] - ring[i0]) * frac;
     }
 
     private static double clamp(double v, double lo, double hi) {

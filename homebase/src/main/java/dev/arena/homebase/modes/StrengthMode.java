@@ -26,7 +26,6 @@ public final class StrengthMode extends Mode {
         if (!rewarded) { spared.add(v.getUniqueId()); return; }
         int before = level(k);
         set(k, before + 1);
-        if (level(k) > before) {}
     }
     @Override public void death(Player v, Player killer) {
         if (killer == null || wasSpared(v)) return;

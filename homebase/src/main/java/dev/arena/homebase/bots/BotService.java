@@ -815,7 +815,7 @@ public final class BotService implements Listener {
         if (dist > 40) { m.teleport(p.getLocation()); return; }
         face(m, p.getEyeLocation());
         if (dist > 4) move(b, to, b.tier.speed * 0.8);
-        else if (dist < 3 && b.guard) strafe(b, to, 0.12);
+        else if (dist < 3 && b.guard && b.arch != Bot.Arch.NULL) strafe(b, to, 0.12);
         else if (dist < 6) strafe(b, to, 0.1);
     }
 

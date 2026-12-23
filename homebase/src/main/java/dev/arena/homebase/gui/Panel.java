@@ -205,6 +205,20 @@ public final class Panel {
                 hb.voice.clearPlayer(target.getUniqueId());
                 scripted(pl, txt("Cleared voice override for " + target.getName() + ".", Ui.ON));
             }));
+        if (hb.crowd != null) {
+            boolean killable = hb.crowd.blastsKill();
+            right.add(row(viewer, icon("TNT", killable ? "●" : "○", killable ? Ui.ON : Ui.OFF),
+                "Crowd blasts kill: " + (killable ? "ON" : "OFF"), Ui.WHITE, "lets nukes/explosions/hits kill /bot crowd bots in O(1)", (pl, v) -> {
+                    hb.crowd.setBlastsKill(!hb.crowd.blastsKill());
+                    scripted(pl, txt("Crowd blasts kill: " + (hb.crowd.blastsKill() ? "ON" : "OFF (invulnerable)") + ".", Ui.ON));
+                }));
+            boolean dmsg = hb.crowd.deathMessages();
+            right.add(row(viewer, icon("SKELETON_SKULL", dmsg ? "●" : "○", dmsg ? Ui.ON : Ui.OFF),
+                "Crowd death msgs: " + (dmsg ? "ON" : "OFF"), Ui.WHITE, "posts batched death messages when crowd bots die", (pl, v) -> {
+                    hb.crowd.setDeathMessages(!hb.crowd.deathMessages());
+                    scripted(pl, txt("Crowd death messages: " + (hb.crowd.deathMessages() ? "ON (auto-batched)" : "OFF") + ".", Ui.ON));
+                }));
+        }
         right.add(row(viewer, icon("NAME_TAG", vanilla ? "●" : "○", vanilla ? Ui.ON : Ui.OFF),
             "Vanilla look: " + (vanilla ? "ON" : "OFF"), Ui.WHITE, "plain white names, no subtitles or colored tab suffixes", (pl, v) -> {
                 hb.bots.vanillaLook = !hb.bots.vanillaLook;

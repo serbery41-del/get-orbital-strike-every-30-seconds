@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.13.0";
+    public static final String VERSION = "1.14.0";
 
     public FeatureRegistry registry;
     public Settings settings;
@@ -41,6 +41,7 @@ public final class HomebasePlugin extends JavaPlugin {
     public dev.arena.homebase.edit.Maps maps;
     public PlayerPages pages;
     public dev.arena.homebase.modules.VoiceService voice;
+    public dev.arena.homebase.bots.CrowdService crowd;
     public boolean hideTabList = true;
     /** Admin "/homebase give <name>" items, registered by running modes. */
     public final Map<String, Supplier<ItemStack>> givers = new TreeMap<>();
@@ -165,7 +166,21 @@ public final class HomebasePlugin extends JavaPlugin {
                 }
             }
         } catch (NoSuchMethodError | UnsupportedOperationException ignored) {
-            // Safe fallback on Cardboard/older API bridges without unlistPlayer.
+            // Cardboard packet fallback: hides/shows players in the TAB list directly without affecting bodies.
+            try {
+                Class<?> ev = Class.forName("dev.arena.homebase.cardboard.Events");
+                java.lang.reflect.Method m = ev.getMethod("setTabVisible", Object.class, Object.class, boolean.class);
+                var vanish = modules == null ? null : modules.get("vanish", dev.arena.homebase.modules.StaffMods.Vanish.class);
+                for (Player other : Bukkit.getOnlinePlayers()) {
+                    if (other.equals(target)) continue;
+                    boolean showOther = !hideTabList && (vanish == null || target.canSee(other));
+                    boolean showTarget = !hideTabList && (vanish == null || other.canSee(target));
+                    m.invoke(null, other, target, showOther);
+                    m.invoke(null, target, other, showTarget);
+                }
+            } catch (Throwable ignored2) {
+                // Bridge without packet helper.
+            }
         }
     }
 

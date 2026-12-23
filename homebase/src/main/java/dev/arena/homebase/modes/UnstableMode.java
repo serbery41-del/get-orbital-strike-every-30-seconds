@@ -332,7 +332,7 @@ public final class UnstableMode extends Mode {
         Player p = e.getPlayer();
         if (!"unstable_null_horn".equals(SmpItems.tag(e.getItem())) || p.hasCooldown(Material.GOAT_HORN)) return;
         Guard g = nulls.get(p.getUniqueId());
-        if (g == null) { {} return; }
+        if (g == null) return;
         gather(p, g);
     }
 

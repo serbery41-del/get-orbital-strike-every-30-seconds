@@ -8,6 +8,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -15,29 +17,27 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Ultra-lightweight frozen crowd of up to 10,000 Mannequin bots on Fabric 1.21.11.
  *
- * <p>Uses the same zero-lag strategy as Paper CrowdService:
- * <ul>
- *   <li>Completely separate from {@link Bots} combat AI and tick loop.</li>
- *   <li>No gravity, no physics, invulnerable, silent.</li>
- *   <li>Spatial chunk buckets: only inspects cells near real online players.</li>
- *   <li>Hard 1.5 ms/tick budget + 3-degree angle hysteresis.</li>
- *   <li>4,800-slot timing wheel for staggered 4-minute wanders (~2 bots/tick at 10k).</li>
- *   <li>Cached EquipmentSlot ItemStack templates per archetype/rank.</li>
- * </ul>
+ * <p>Uses O(1) swap-and-pop removal across all indices, zero-allocation gaze scratch arrays,
+ * adaptive 2-tick gaze cadence above 2,000 bots, 4,800-slot wander wheel, O(affected cells)
+ * {@link #blast} kills, and rate-limited death messages (first 5 + summary on mass blasts).
  */
 final class Crowd {
     static final String TAG = "homebase_crowd";
     static final int MAX_CROWD = 10_000;
     static final int WANDER_INTERVAL = 4_800; // 4 minutes at 20 TPS
+    private static final int DEATH_MSG_INDIVIDUAL_CAP = 5;
+    private static final int DEATH_MSG_BATCH_THRESHOLD = 8;
     private static final int LOOK_RANGE = 48;
     private static final int LOOK_RANGE_SQ = LOOK_RANGE * LOOK_RANGE;
     private static final int LOOK_CELL_RADIUS = (LOOK_RANGE + 15) >> 4;
     private static final int WANDER_VIEW_SQ = 80 * 80;
     private static final float MIN_ANGLE_DEG = 3.0f;
+    private static final float MIN_ANGLE_LARGE_DEG = 4.5f;
     private static final long BUDGET_NANOS = 1_500_000L;
     private static final long SPAWN_BUDGET_NANOS = 2_000_000L;
     private static final int SPAWN_BATCH_MAX = 64;
@@ -49,18 +49,24 @@ final class Crowd {
 
     private static final class Slot {
         final LivingEntity body;
+        final UUID id;
+        final String name;
         final ResourceKey<Level> dim;
         final double homeX, homeY, homeZ;
         final int phase;
         int cx, cz;
+        int allIdx = -1, cellIdx = -1, wheelIdx = -1, moveIdx = -1;
         double x, y, z;
         float lastYaw = Float.NaN, lastPitch = Float.NaN;
-        boolean walking;
+        boolean dead;
         double toX, toY, toZ;
         int walkTicksLeft;
 
-        Slot(LivingEntity body, ResourceKey<Level> dim, double x, double y, double z, int phase) {
-            this.body = body; this.dim = dim;
+        Slot(LivingEntity body, String name, ResourceKey<Level> dim, double x, double y, double z, int phase) {
+            this.body = body;
+            this.id = body.getUUID();
+            this.name = name;
+            this.dim = dim;
             this.homeX = x; this.homeY = y; this.homeZ = z;
             this.x = x; this.y = y; this.z = z;
             this.cx = ((int) Math.floor(x)) >> 4;
@@ -85,19 +91,27 @@ final class Crowd {
     }
 
     private final List<Slot> all = new ArrayList<>();
-    private final Set<UUID> uuids = new HashSet<>();
+    private final Map<UUID, Slot> byId = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<Long, List<Slot>>> grid = new HashMap<>();
     @SuppressWarnings("unchecked")
     private final List<Slot>[] wheel = new List[WANDER_INTERVAL];
     private final List<Slot> moving = new ArrayList<>();
     private final Deque<ActiveJob> jobs = new ArrayDeque<>();
-    private final List<double[]> playerScratch = new ArrayList<>();
     private final List<Long> activeKeys = new ArrayList<>();
     private final Set<Long> seenKeys = new HashSet<>();
+    private double[] px = new double[16], py = new double[16], pz = new double[16];
+    private int playerCount;
+
+    private final List<String> pendingDeaths = new ArrayList<>();
+    private int totalDeathsThisTick;
+    private int totalKilled;
+    private int emittedDeathLines;
 
     private int tick;
     private int cellCursor;
     private boolean wanderEnabled = true;
+    private boolean blastsKill = true;
+    private boolean deathMessages = true;
     private double lastTickMs, totalTickMs;
     private long statTicks;
     private int lastLooked;
@@ -122,34 +136,50 @@ final class Crowd {
         for (var m : grid.values()) s += m.size();
         return s;
     }
-    boolean isCrowd(Entity e) { return e != null && uuids.contains(e.getUUID()); }
+    int totalKilled() { return totalKilled; }
+    int emittedDeathLines() { return emittedDeathLines; }
+    boolean isCrowd(Entity e) { return e != null && byId.containsKey(e.getUUID()); }
     boolean wanderEnabled() { return wanderEnabled; }
     void setWanderEnabled(boolean on) {
         this.wanderEnabled = on;
         if (!on) {
-            for (Slot sl : moving) sl.walking = false;
+            for (int i = moving.size() - 1; i >= 0; i--) moving.get(i).moveIdx = -1;
             moving.clear();
         }
     }
+    boolean blastsKill() { return blastsKill; }
+    void setBlastsKill(boolean on) {
+        this.blastsKill = on;
+        for (int i = 0, n = all.size(); i < n; i++) {
+            Slot sl = all.get(i);
+            if (!sl.dead && !sl.body.isRemoved()) sl.body.setInvulnerable(!on);
+        }
+    }
+    boolean deathMessages() { return deathMessages; }
+    void setDeathMessages(boolean on) { this.deathMessages = on; }
     double lastTickMs() { return lastTickMs; }
     double averageTickMs() { return statTicks == 0 ? 0 : totalTickMs / statTicks; }
-    void resetStats() { statTicks = 0; totalTickMs = 0; }
+    void resetStats() { statTicks = 0; totalTickMs = 0; totalKilled = 0; emittedDeathLines = 0; }
 
     String statsLine() {
         return String.format(Locale.ROOT,
-            "Crowd: %d/%d frozen (+%d queued) · %d chunk cells · %d wandering · gaze avg %.3f ms/tick (last %.3f ms, %d checked) · 4m wander=%s",
+            "Crowd: %d/%d frozen (+%d queued) · %d cells · %d wandering · gaze avg %.3f ms/tick (last %.3f ms, %d checked) · wander=%s · blasts=%s · deaths=%s",
             count(), MAX_CROWD, pending(), cells(), moving.size(), averageTickMs(), lastTickMs, lastLooked,
-            wanderEnabled ? "on" : "off");
+            wanderEnabled ? "on" : "off", blastsKill ? "on" : "off", deathMessages ? "on" : "off");
     }
 
     int clear() {
         jobs.clear();
+        pendingDeaths.clear();
+        totalDeathsThisTick = 0;
         int n = all.size();
-        for (Slot s : all) {
+        for (int i = 0; i < n; i++) {
+            Slot s = all.get(i);
+            s.dead = true;
             if (!s.body.isRemoved()) s.body.discard();
         }
         all.clear();
-        uuids.clear();
+        byId.clear();
         grid.clear();
         moving.clear();
         Arrays.fill(wheel, null);
@@ -163,15 +193,104 @@ final class Crowd {
         int n = Math.min(want, room);
         boolean randomArch = archOrRandom == null || archOrRandom.isBlank() || archOrRandom.equalsIgnoreCase("random");
         String arch = randomArch ? "STACKED" : archOrRandom.toUpperCase(Locale.ROOT);
-        this.wanderEnabled = wander;
+        setWanderEnabled(wander);
         double r = radius > 0 ? Math.max(2.0, Math.min(256.0, radius)) : Math.max(6.0, Math.sqrt(n) * 1.45);
         jobs.add(new ActiveJob(level, x, y, z, r, arch, randomArch, n));
         return n;
     }
 
+    // ---------------- Blast & Damage handling ----------------
+
+    /** Intercepts damage to crowd bots so explosions/lethal hits remove them in O(1) without loot/sound lag. */
+    boolean handleDamage(LivingEntity victim, DamageSource source, float amount) {
+        Slot sl = byId.get(victim.getUUID());
+        if (sl == null) return true; // not a crowd bot
+        if (!blastsKill || sl.dead) return false;
+        boolean explosion = source.is(DamageTypeTags.IS_EXPLOSION);
+        if (explosion || amount >= victim.getHealth()) {
+            Entity attacker = source.getEntity();
+            String who = attacker != null ? attacker.getName().getString() : null;
+            String msg = explosion
+                ? (who != null ? sl.name + " was blown up by " + who : sl.name + " was blown up")
+                : (who != null ? sl.name + " was slain by " + who : sl.name + " died");
+            killSlot(sl, msg);
+            return false;
+        }
+        return true;
+    }
+
+    /** Kills crowd bots inside a spherical blast radius in O(affected chunk cells). */
+    int blast(ServerLevel level, Vec3 centre, double radius, String attacker) {
+        if (!blastsKill || level == null || all.isEmpty() || radius <= 0) return 0;
+        var wMap = grid.get(level.dimension());
+        if (wMap == null || wMap.isEmpty()) return 0;
+        double rSq = radius * radius;
+        int cellR = (((int) Math.ceil(radius)) + 15) >> 4;
+        int bcx = ((int) Math.floor(centre.x)) >> 4;
+        int bcz = ((int) Math.floor(centre.z)) >> 4;
+        int killed = 0;
+
+        for (int dx = -cellR; dx <= cellR; dx++) {
+            for (int dz = -cellR; dz <= cellR; dz++) {
+                long k = chunkKey(bcx + dx, bcz + dz);
+                List<Slot> cell = wMap.get(k);
+                if (cell == null || cell.isEmpty()) continue;
+                for (int i = cell.size() - 1; i >= 0; i--) {
+                    Slot sl = cell.get(i);
+                    double ox = sl.x - centre.x, oy = (sl.y + 0.9) - centre.y, oz = sl.z - centre.z;
+                    if (ox * ox + oy * oy + oz * oz <= rSq) {
+                        killSlot(sl, attacker == null || attacker.isBlank()
+                            ? sl.name + " was blown up"
+                            : sl.name + " was blown up by " + attacker);
+                        killed++;
+                    }
+                }
+            }
+        }
+        // Deaths are flushed once per tick in tick() so a 300-TNT nuke emits at most one crisp batch!
+        return killed;
+    }
+
+    private void killSlot(Slot sl, String message) {
+        if (sl.dead) return;
+        sl.dead = true;
+        removeSlot(sl);
+        if (!sl.body.isRemoved()) sl.body.discard();
+        totalKilled++;
+        if (deathMessages && message != null) {
+            totalDeathsThisTick++;
+            if (pendingDeaths.size() < DEATH_MSG_BATCH_THRESHOLD) pendingDeaths.add(message);
+        }
+    }
+
+    void flushDeaths(MinecraftServer server) {
+        if (totalDeathsThisTick <= 0) return;
+        int count = totalDeathsThisTick;
+        List<String> lines;
+        if (count <= DEATH_MSG_BATCH_THRESHOLD) {
+            lines = new ArrayList<>(pendingDeaths);
+        } else {
+            int shown = Math.min(DEATH_MSG_INDIVIDUAL_CAP, pendingDeaths.size());
+            lines = new ArrayList<>(shown + 1);
+            for (int i = 0; i < shown; i++) lines.add(pendingDeaths.get(i));
+            int rest = count - shown;
+            if (rest > 0) lines.add("...and " + rest + " more were obliterated!");
+        }
+        pendingDeaths.clear();
+        totalDeathsThisTick = 0;
+        for (String line : lines) {
+            Component msg = Component.literal(line);
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) p.sendSystemMessage(msg);
+            emittedDeathLines++;
+        }
+    }
+
+    // ---------------- Tick loop ----------------
+
     void tick(MinecraftServer server) {
         long start = System.nanoTime();
         tick++;
+        flushDeaths(server);
         processSpawnQueue(start);
         int looked = 0;
 
@@ -181,15 +300,19 @@ final class Crowd {
                 if (due != null && !due.isEmpty()) {
                     for (int i = due.size() - 1; i >= 0; i--) {
                         Slot sl = due.get(i);
-                        if (sl.body.isRemoved()) { removeSlot(sl, due, i); continue; }
-                        if (!sl.walking && anyPlayerWithin(server, sl.dim, sl.x, sl.z, WANDER_VIEW_SQ)) {
+                        if (sl.dead || sl.body.isRemoved()) { sl.dead = true; removeSlot(sl); continue; }
+                        if (sl.moveIdx < 0 && anyPlayerWithin(server, sl.dim, sl.x, sl.z, WANDER_VIEW_SQ)) {
                             beginWander(server, sl);
                         }
                     }
                 }
             }
-            if (!moving.isEmpty()) stepWanderers(server);
-            looked = updateGaze(server, start);
+            if (!moving.isEmpty()) stepWanderers();
+            int n = all.size();
+            boolean halfRate = n > 2_000;
+            if (!halfRate || (tick & 1) == 0) {
+                looked = updateGaze(server, start, n > 1_000 ? MIN_ANGLE_LARGE_DEG : MIN_ANGLE_DEG);
+            }
         }
 
         lastLooked = looked;
@@ -212,9 +335,7 @@ final class Crowd {
             double ang = idx * 2.399963229728653;
             double tx = job.cx + Math.cos(ang) * r;
             double tz = job.cz + Math.sin(ang) * r;
-            int chunkX = ((int) Math.floor(tx)) >> 4;
-            int chunkZ = ((int) Math.floor(tz)) >> 4;
-            if (!job.level.hasChunk(chunkX, chunkZ)) continue;
+            if (!job.level.hasChunk(((int) Math.floor(tx)) >> 4, ((int) Math.floor(tz)) >> 4)) continue;
             double ty = Bots.standY(job.level, tx, job.cy, tz);
             String arch = job.randomArch ? RANDOM_POOL[ThreadLocalRandom.current().nextInt(RANDOM_POOL.length)] : job.arch;
             spawnFrozen(job.level, tx, ty, tz, arch, job);
@@ -237,7 +358,7 @@ final class Crowd {
         body.snapTo(x, y, z, 0, 0);
         body.addTag(TAG);
         body.setNoGravity(true);
-        body.setInvulnerable(true);
+        body.setInvulnerable(!blastsKill);
         body.setSilent(true);
         body.noPhysics = true;
         body.setCustomName(Component.literal(name));
@@ -256,54 +377,105 @@ final class Crowd {
 
         if (!level.addFreshEntity(body)) return;
         int phase = ThreadLocalRandom.current().nextInt(WANDER_INTERVAL);
-        Slot sl = new Slot(body, level.dimension(), x, y, z, phase);
+        Slot sl = new Slot(body, name, level.dimension(), x, y, z, phase);
+        sl.allIdx = all.size();
         all.add(sl);
-        uuids.add(body.getUUID());
-        wheelBucket(phase).add(sl);
+        byId.put(sl.id, sl);
+        List<Slot> wb = wheelBucket(phase);
+        sl.wheelIdx = wb.size();
+        wb.add(sl);
         addToGrid(sl);
     }
 
+    // ---------------- O(1) swap-and-pop collections ----------------
+
     private void addToGrid(Slot sl) {
-        grid.computeIfAbsent(sl.dim, k -> new HashMap<>())
-            .computeIfAbsent(chunkKey(sl.cx, sl.cz), k -> new ArrayList<>(4))
-            .add(sl);
+        List<Slot> cell = grid.computeIfAbsent(sl.dim, k -> new HashMap<>())
+            .computeIfAbsent(chunkKey(sl.cx, sl.cz), k -> new ArrayList<>(4));
+        sl.cellIdx = cell.size();
+        cell.add(sl);
+    }
+
+    private void removeFromGrid(Slot sl) {
+        if (sl.cellIdx < 0) return;
+        var wMap = grid.get(sl.dim);
+        if (wMap != null) {
+            long k = chunkKey(sl.cx, sl.cz);
+            var cell = wMap.get(k);
+            if (cell != null) {
+                int last = cell.size() - 1;
+                if (sl.cellIdx <= last) {
+                    Slot tail = cell.remove(last);
+                    if (sl.cellIdx < last) {
+                        cell.set(sl.cellIdx, tail);
+                        tail.cellIdx = sl.cellIdx;
+                    }
+                }
+                if (cell.isEmpty()) wMap.remove(k);
+            }
+        }
+        sl.cellIdx = -1;
     }
 
     private void moveGridCell(Slot sl, int newCx, int newCz) {
         if (sl.cx == newCx && sl.cz == newCz) return;
-        var wMap = grid.get(sl.dim);
-        if (wMap != null) {
-            long ok = chunkKey(sl.cx, sl.cz);
-            var list = wMap.get(ok);
-            if (list != null) {
-                list.remove(sl);
-                if (list.isEmpty()) wMap.remove(ok);
-            }
-        }
+        removeFromGrid(sl);
         sl.cx = newCx; sl.cz = newCz;
         addToGrid(sl);
     }
 
-    private void removeSlot(Slot sl, List<Slot> wheelBucket, int wheelIndex) {
-        wheelBucket.remove(wheelIndex);
-        all.remove(sl);
-        uuids.remove(sl.body.getUUID());
-        moving.remove(sl);
-        var wMap = grid.get(sl.dim);
-        if (wMap != null) {
-            long k = chunkKey(sl.cx, sl.cz);
-            var list = wMap.get(k);
-            if (list != null) {
-                list.remove(sl);
-                if (list.isEmpty()) wMap.remove(k);
+    private void removeFromMoving(Slot sl) {
+        int idx = sl.moveIdx;
+        if (idx < 0) return;
+        int last = moving.size() - 1;
+        Slot tail = moving.remove(last);
+        if (idx < last) {
+            moving.set(idx, tail);
+            tail.moveIdx = idx;
+        }
+        sl.moveIdx = -1;
+    }
+
+    private void removeSlot(Slot sl) {
+        byId.remove(sl.id);
+        removeFromGrid(sl);
+        removeFromMoving(sl);
+        if (sl.wheelIdx >= 0) {
+            List<Slot> wb = wheel[sl.phase];
+            if (wb != null) {
+                int last = wb.size() - 1;
+                if (sl.wheelIdx <= last) {
+                    Slot tail = wb.remove(last);
+                    if (sl.wheelIdx < last) {
+                        wb.set(sl.wheelIdx, tail);
+                        tail.wheelIdx = sl.wheelIdx;
+                    }
+                }
             }
+            sl.wheelIdx = -1;
+        }
+        if (sl.allIdx >= 0) {
+            int last = all.size() - 1;
+            if (sl.allIdx <= last) {
+                Slot tail = all.remove(last);
+                if (sl.allIdx < last) {
+                    all.set(sl.allIdx, tail);
+                    tail.allIdx = sl.allIdx;
+                }
+            }
+            sl.allIdx = -1;
         }
     }
+
+    // ---------------- Wander & Zero-alloc Gaze ----------------
 
     private static boolean anyPlayerWithin(MinecraftServer server, ResourceKey<Level> dim, double x, double z, double distSq) {
         ServerLevel level = server.getLevel(dim);
         if (level == null) return false;
-        for (ServerPlayer p : level.players()) {
+        List<ServerPlayer> players = level.players();
+        for (int i = 0, n = players.size(); i < n; i++) {
+            ServerPlayer p = players.get(i);
+            if (!p.isAlive()) continue;
             double dx = p.getX() - x, dz = p.getZ() - z;
             if (dx * dx + dz * dz <= distSq) return true;
         }
@@ -323,23 +495,18 @@ final class Crowd {
         if (Math.abs(ty - sl.homeY) > 3.0) return;
         sl.toX = tx; sl.toY = ty; sl.toZ = tz;
         sl.walkTicksLeft = 24 + r.nextInt(20);
-        sl.walking = true;
+        sl.moveIdx = moving.size();
         moving.add(sl);
     }
 
-    private void stepWanderers(MinecraftServer server) {
+    private void stepWanderers() {
         for (int i = moving.size() - 1; i >= 0; i--) {
             Slot sl = moving.get(i);
-            if (sl.body.isRemoved()) {
-                sl.walking = false;
-                moving.remove(i);
-                continue;
-            }
+            if (sl.dead || sl.body.isRemoved()) { sl.dead = true; removeSlot(sl); continue; }
             double dx = sl.toX - sl.x, dy = sl.toY - sl.y, dz = sl.toZ - sl.z;
             double dSq = dx * dx + dz * dz;
             if (sl.walkTicksLeft <= 0 || dSq < 0.04) {
-                sl.walking = false;
-                moving.remove(i);
+                removeFromMoving(sl);
                 continue;
             }
             double len = Math.sqrt(dSq);
@@ -357,7 +524,15 @@ final class Crowd {
         }
     }
 
-    private int updateGaze(MinecraftServer server, long start) {
+    private void ensurePlayerScratch(int need) {
+        if (px.length >= need) return;
+        int cap = Math.max(need, px.length << 1);
+        px = Arrays.copyOf(px, cap);
+        py = Arrays.copyOf(py, cap);
+        pz = Arrays.copyOf(pz, cap);
+    }
+
+    private int updateGaze(MinecraftServer server, long start, float minAngle) {
         long deadline = start + BUDGET_NANOS;
         int checked = 0;
 
@@ -367,26 +542,29 @@ final class Crowd {
             List<ServerPlayer> players = level.players();
             if (players.isEmpty()) continue;
 
-            playerScratch.clear();
+            ensurePlayerScratch(players.size());
+            playerCount = 0;
             activeKeys.clear();
             seenKeys.clear();
-            for (ServerPlayer p : players) {
-                if (p.isSpectator()) continue;
+            Map<Long, List<Slot>> wMap = entry.getValue();
+            for (int pi = 0, pn = players.size(); pi < pn; pi++) {
+                ServerPlayer p = players.get(pi);
+                if (!p.isAlive() || p.isSpectator()) continue;
                 double ex = p.getX(), ey = p.getEyeY(), ez = p.getZ();
-                playerScratch.add(new double[]{ex, ey, ez});
+                int slot = playerCount++;
+                px[slot] = ex; py[slot] = ey; pz[slot] = ez;
                 int pcx = ((int) Math.floor(ex)) >> 4;
                 int pcz = ((int) Math.floor(ez)) >> 4;
                 for (int dx = -LOOK_CELL_RADIUS; dx <= LOOK_CELL_RADIUS; dx++) {
                     for (int dz = -LOOK_CELL_RADIUS; dz <= LOOK_CELL_RADIUS; dz++) {
                         long k = chunkKey(pcx + dx, pcz + dz);
-                        if (entry.getValue().containsKey(k) && seenKeys.add(k)) activeKeys.add(k);
+                        if (wMap.containsKey(k) && seenKeys.add(k)) activeKeys.add(k);
                     }
                 }
             }
-            if (playerScratch.isEmpty() || activeKeys.isEmpty()) continue;
+            if (playerCount == 0 || activeKeys.isEmpty()) continue;
 
             int numCells = activeKeys.size();
-            Map<Long, List<Slot>> wMap = entry.getValue();
             for (int done = 0; done < numCells; done++) {
                 if (System.nanoTime() >= deadline) return checked;
                 if (cellCursor >= numCells) cellCursor = 0;
@@ -395,25 +573,16 @@ final class Crowd {
                 if (cell == null || cell.isEmpty()) continue;
                 for (int i = cell.size() - 1; i >= 0; i--) {
                     Slot sl = cell.get(i);
-                    if (sl.body.isRemoved()) {
-                        cell.remove(i);
-                        all.remove(sl);
-                        uuids.remove(sl.body.getUUID());
-                        List<Slot> wb = wheel[sl.phase];
-                        if (wb != null) wb.remove(sl);
-                        moving.remove(sl);
-                        continue;
-                    }
-                    if (sl.walking) continue;
+                    if (sl.dead || sl.body.isRemoved()) { sl.dead = true; removeSlot(sl); continue; }
+                    if (sl.moveIdx >= 0) continue;
                     double bestD = LOOK_RANGE_SQ;
                     double tx = 0, ty = 0, tz = 0;
                     boolean found = false;
                     double by = sl.y + 1.62;
-                    for (int pi = 0, pn = playerScratch.size(); pi < pn; pi++) {
-                        double[] pe = playerScratch.get(pi);
-                        double dx = pe[0] - sl.x, dy = pe[1] - by, dz = pe[2] - sl.z;
+                    for (int pi = 0; pi < playerCount; pi++) {
+                        double dx = px[pi] - sl.x, dy = py[pi] - by, dz = pz[pi] - sl.z;
                         double d = dx * dx + dy * dy + dz * dz;
-                        if (d < bestD) { bestD = d; tx = pe[0]; ty = pe[1]; tz = pe[2]; found = true; }
+                        if (d < bestD) { bestD = d; tx = px[pi]; ty = py[pi]; tz = pz[pi]; found = true; }
                     }
                     if (!found) continue;
                     checked++;
@@ -422,8 +591,8 @@ final class Crowd {
                     float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
                     float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.max(0.01, horiz)));
                     if (!Float.isNaN(sl.lastYaw)
-                        && Math.abs(wrapDeg(yaw - sl.lastYaw)) < MIN_ANGLE_DEG
-                        && Math.abs(pitch - sl.lastPitch) < MIN_ANGLE_DEG) {
+                        && Math.abs(wrapDeg(yaw - sl.lastYaw)) < minAngle
+                        && Math.abs(pitch - sl.lastPitch) < minAngle) {
                         continue;
                     }
                     sl.body.setYRot(yaw);
@@ -434,7 +603,6 @@ final class Crowd {
                     sl.lastPitch = pitch;
                     if ((checked & 31) == 0 && System.nanoTime() >= deadline) return checked;
                 }
-                if (cell.isEmpty()) wMap.remove(k);
             }
         }
         return checked;

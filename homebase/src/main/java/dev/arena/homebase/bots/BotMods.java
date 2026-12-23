@@ -127,12 +127,13 @@ public final class BotMods {
             mirrors = new Mirrors(hb);
             mirrors.start();
             crowd = new CrowdService(hb);
+            hb.crowd = crowd;
             sub("null", mirrors::nullCommand);
             sub("crowd", crowd::command);
         }
         @Override protected void onStop() {
             if (mirrors != null) mirrors.stop();
-            if (crowd != null) crowd.stop();
+            if (crowd != null) { crowd.stop(); if (hb.crowd == crowd) hb.crowd = null; }
             hb.bots.removeAll();
         }
 

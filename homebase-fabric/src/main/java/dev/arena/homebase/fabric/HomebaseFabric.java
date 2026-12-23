@@ -59,7 +59,8 @@ public final class HomebaseFabric implements ModInitializer {
         });
         net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
             SCHEDULER.later(1, () -> FEATURES.applyTabVisibility(server, handler.getPlayer())));
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register(BOTS::allowDamage);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+            HomebaseFabric.CROWD.handleDamage(entity, source, amount) && BOTS.allowDamage(entity, source, amount));
         ServerLivingEntityEvents.AFTER_DAMAGE.register(FEATURES::onAfterDamage);
         ServerLivingEntityEvents.ALLOW_DEATH.register(BOTS::allowDeath);
         ServerLivingEntityEvents.AFTER_DEATH.register(FEATURES::onDeath);
@@ -121,6 +122,20 @@ public final class HomebaseFabric implements ModInitializer {
                             boolean on = v.equals("on") || v.equals("true") || v.equals("yes");
                             CROWD.setWanderEnabled(on);
                             return say(c.getSource(), "Frozen crowd 4-minute wander is now " + (on ? "ON" : "OFF") + ".");
+                        })))
+                    .then(Commands.literal("blasts")
+                        .then(Commands.argument("state", StringArgumentType.word()).executes(c -> {
+                            String v = StringArgumentType.getString(c, "state").toLowerCase();
+                            boolean on = v.equals("on") || v.equals("true") || v.equals("yes");
+                            CROWD.setBlastsKill(on);
+                            return say(c.getSource(), "Crowd bots killed by explosions/hits: " + (on ? "ON" : "OFF (invulnerable)") + ".");
+                        })))
+                    .then(Commands.literal("deaths")
+                        .then(Commands.argument("state", StringArgumentType.word()).executes(c -> {
+                            String v = StringArgumentType.getString(c, "state").toLowerCase();
+                            boolean on = v.equals("on") || v.equals("true") || v.equals("yes");
+                            CROWD.setDeathMessages(on);
+                            return say(c.getSource(), "Crowd death messages: " + (on ? "ON (auto-batched on mass blasts)" : "OFF") + ".");
                         })))
                     .then(Commands.argument("count", IntegerArgumentType.integer(1, Crowd.MAX_CROWD))
                         .executes(c -> {

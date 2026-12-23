@@ -24,6 +24,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.ClipContext;
@@ -198,6 +199,20 @@ public final class Events {
     public static net.minecraft.network.chat.Component nmsListName(ServerPlayer sp) {
         ListName n = listNames.get(sp);
         return n == null ? null : n.vanilla();
+    }
+
+    /** Hides or shows a player inside another viewer's TAB list without hiding their in-world body. */
+    public static void setTabVisible(Object targetCraft, Object viewerCraft, boolean visible) {
+        ServerPlayer target = (ServerPlayer) call(targetCraft, "getHandle");
+        ServerPlayer viewer = (ServerPlayer) call(viewerCraft, "getHandle");
+        if (viewer == null || target == null || viewer.connection == null) return;
+        safely("setTabVisible", () -> {
+            if (visible) {
+                viewer.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(target)));
+            } else {
+                viewer.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(target.getUUID())));
+            }
+        });
     }
 
     private static Method particleParam;
