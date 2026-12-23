@@ -1,0 +1,37 @@
+{
+  "required": true,
+  "package": "dev.arena.homebase.cardboard.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AnimalMixin",
+    "AnvilMenuMixin",
+    "BlocksAttacksMixin",
+    "BukkitLoggerMixin",
+    "ClickMixin",
+    "CraftEntityMixin",
+    "CraftLivingEntityMixin",
+    "CraftPlayerMixin",
+    "CraftWorldMixin",
+    "CraftZombieMixin",
+    "EditBookMixin",
+    "EndermanLeaveBlockGoalMixin",
+    "EndermanTakeBlockGoalMixin",
+    "EntityMixin",
+    "FarmBlockMixin",
+    "FireBlockMixin",
+    "IceBlockMixin",
+    "LivingEntityMixin",
+    "MobMixin",
+    "PlayerMixin",
+    "ServerPlayerTabMixin",
+    "SmithingMenuMixin",
+    "StructureStartMixin",
+    "VillagerMixin",
+    "WitherBossMixin",
+    "WitherSkullMixin",
+    "ZombieMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

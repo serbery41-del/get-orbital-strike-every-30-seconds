@@ -1,0 +1,39 @@
+name: Inspect VexBot Paper API (never redistributed)
+on:
+  push:
+    paths: ['.github/workflows/vexbot-inspect.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '21'}
+      - name: Download and inspect
+        run: |
+          set -e
+          python3 - <<'PY'
+          import json,urllib.request,urllib.parse,hashlib
+          q=urllib.parse.urlencode({'loaders':json.dumps(['paper']),'game_versions':json.dumps(['1.21.11'])})
+          req=urllib.request.Request('https://api.modrinth.com/v2/project/vexbot/version?'+q,headers={'User-Agent':'homebase-ci/1.0 (compat inspection)'})
+          vs=json.load(urllib.request.urlopen(req,timeout=60))
+          print('versions:',[v['version_number'] for v in vs][:10])
+          v=vs[0]; f=[x for x in v['files'] if x.get('primary')] or v['files']; f=f[0]
+          data=urllib.request.urlopen(urllib.request.Request(f['url'],headers={'User-Agent':'homebase-ci/1.0'}),timeout=120).read()
+          assert hashlib.sha512(data).hexdigest()==f['hashes']['sha512']
+          open('/tmp/vexbot.jar','wb').write(data)
+          open('/tmp/vexbot-version.txt','w').write(v['version_number']+' '+f['filename']+' '+f['url'])
+          PY
+          cd /tmp && mkdir -p x && cd x && unzip -q -o ../vexbot.jar
+          { for c in $(cd /tmp && mkdir -p x && cd x && unzip -q -o ../vexbot.jar && find vexbot -name '*.class' | sed 's|\.class$||' | grep -E 'Settings|command|TotemOfNull|BotManager|FakePlayer'); do javap -p -c -constants -cp /tmp/vexbot.jar "$c" | grep -E '// String ' | sed 's/.*\/\/ String //' | grep -iE 'joinmess|join_mess|join mess|quitmess|deathmess|leave mess|nulljoin|null_join' | sed "s|^|$c: |"; done | awk '!seen[$0]++'
+          } > /tmp/report.txt 2>&1
+          wc -c /tmp/report.txt
+          python3 -c "import base64,json,pathlib;pathlib.Path('/tmp/req.json').write_text(json.dumps({'encoding':'base64','content':base64.b64encode(pathlib.Path('/tmp/report.txt').read_bytes()).decode()}))"
+          sha=$(gh api --method POST repos/${{ github.repository }}/git/blobs --input /tmp/req.json --jq .sha)
+          echo "::notice::VEXBOT_REPORT_BLOB=$sha"
+          head -c 3800 /tmp/report.txt | python3 -c "import sys;print('::notice::'+sys.stdin.read().replace('%','%25').replace('\n','%0A'))"

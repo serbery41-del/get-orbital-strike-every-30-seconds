@@ -1,0 +1,153 @@
+name: Homebase Paper build and verification
+on:
+  push:
+    paths: ['homebase/**', 'homebase-fabric/**', 'homebase-cardboard/**', '.github/workflows/homebase.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fabric:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the Fabric mod
+        working-directory: homebase-fabric
+        run: |
+          set -o pipefail
+          ./gradlew build 2>&1 | tee /tmp/fabric-build.log || {
+            python3 -c 'import pathlib,re; s=pathlib.Path("/tmp/fabric-build.log").read_text(); l=s.splitlines(); e=[]; [e.extend(l[i:i+4]) for i,x in enumerate(l) if "error:" in x or "What went wrong" in x]; t="\n".join(e) or s[-3500:]; t=re.sub(r"/home/runner/\S*?/dev/arena/homebase/","",t); [print("::error::"+t[i:i+3800].replace("%","%25").replace("\r","%0D").replace("\n","%0A")) for i in range(0,min(len(t),30000),3800)]'
+            exit 1
+          }
+      - name: Real Fabric 1.21.11 server self-test
+        run: |
+          set -o pipefail
+          python3 homebase-fabric/scripts/smoke_fabric.py 2>&1 | tee /tmp/fabric-smoke.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/fabric-smoke.log").read_text(); l=[x for x in s.splitlines() if "HOMEBASE_SELFTEST" in x or "Exception" in x or "Error" in x or "at dev.arena" in x][:40]; t="\n".join(l)+"\n----\n"+s[-2000:]; print("::error::"+t[:3900].replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          python3 -c 'import pathlib; print("::notice::FABRIC_RUNTIME="+pathlib.Path("homebase-fabric/build/verification-fabric.json").read_text().replace("\n"," ")[:3900])'
+      - uses: actions/upload-artifact@v5
+        with:
+          name: homebase-fabric
+          path: |
+            homebase-fabric/build/libs/homebase-fabric-*.jar
+            homebase-fabric/build/verification-fabric.json
+  cardboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: homebase/pom.xml
+      - run: mvn -q -B -f homebase/pom.xml package -DskipTests
+      - name: Build the Cardboard fixes mod
+        working-directory: homebase-cardboard
+        run: ../homebase-fabric/gradlew -p . build
+      - name: Paper plugin on a real Fabric server through Cardboard
+        run: |
+          set -o pipefail
+          python3 homebase-cardboard/scripts/smoke_cardboard.py 2>&1 | tee /tmp/cardboard-smoke.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/cardboard-smoke.log").read_text(); l=[x for x in s.splitlines() if "SELFTEST FAIL" in x or "Exception" in x or "Error" in x or "at dev.arena" in x][:40]; t="\n".join(l)+"\n----\n"+s[-2000:]; print("::error::"+t[:3900].replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          python3 -c 'import json; r=json.load(open("homebase-cardboard/build/verification-cardboard.json")); print("::notice::CARDBOARD_RUNTIME pass=%d fail=%d" % (r["pass"], r["fail"]))'
+      - uses: actions/upload-artifact@v5
+        with:
+          name: homebase-cardboard
+          path: |
+            homebase-cardboard/build/libs/homebase-cardboard-*.jar
+            homebase-cardboard/build/verification-cardboard.json
+  build:
+    needs: [fabric, cardboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: homebase/pom.xml
+      - name: Compile and run regression tests
+        run: |
+          set -o pipefail
+          mvn -B -f homebase/pom.xml verify 2>&1 | tee /tmp/homebase-build.log || {
+            python3 - <<'PY'
+          import pathlib,re
+          s=pathlib.Path('/tmp/homebase-build.log').read_text()
+          errs=[re.sub(r'^.*?/dev/arena/homebase/','',l.replace('[ERROR] ','')) for l in s.splitlines() if l.startswith('[ERROR] /') or ('FAIL' in l and 'Tests run' in l) or l.startswith('[ERROR]   ')]
+          if not errs: errs=s.splitlines()[-60:]
+          chunk=''
+          out=[]
+          for e in errs:
+              if len(chunk)+len(e)>3800: out.append(chunk); chunk=''
+              chunk+=e+'\n'
+          out.append(chunk)
+          for c in out[:9]: print('::error::'+c.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+          PY
+            exit 1
+          }
+      - name: Real Paper 1.21.11 startup, self-test and restart
+        run: |
+          set -o pipefail
+          python3 homebase/scripts/smoke_paper.py 2>&1 | tee /tmp/homebase-smoke.log || {
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/homebase-smoke.log").read_text(); l=[x for x in s.splitlines() if "HOMEBASE_SELFTEST FAIL" in x or "Exception" in x or "Error" in x or "at dev.arena" in x][:40]; t="\n".join(l)+"\n----\n"+s[-2500:]; print("::error::"+t.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit 1
+          }
+          python3 -c 'import pathlib; print("::notice::HOMEBASE_RUNTIME="+pathlib.Path("/tmp/homebase-runtime/verification.json").read_text().replace("\n"," ")[:3900])'
+      - name: Bundle
+        run: |
+          V=$(sed -n 's:.*<version>\([0-9.]*\)</version>.*:\1:p' homebase/pom.xml | head -1)
+          mkdir -p /tmp/homebase-bundle
+          cp homebase/target/Homebase-$V.jar /tmp/homebase-bundle/
+          cp homebase/*.md /tmp/homebase-bundle/ 2>/dev/null || true
+          cp /tmp/homebase-runtime/verification.json /tmp/homebase-bundle/
+          tar -czf /tmp/homebase-bundle/source.tar.gz homebase/src homebase/pom.xml homebase/scripts .github/workflows/homebase.yml
+          cd /tmp/homebase-bundle && zip -r /tmp/Homebase-$V-Paper-1.21.11.zip .
+          echo "::notice::HOMEBASE_BUNDLE=Homebase-$V-Paper-1.21.11.zip"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: homebase-build-and-tests
+          path: |
+            homebase/target/Homebase-*.jar
+            homebase/target/surefire-reports/
+            /tmp/Homebase-*-Paper-1.21.11.zip
+            /tmp/homebase-runtime/verification.json
+            /tmp/homebase-runtime/logs/latest.log
+          if-no-files-found: warn
+      - uses: actions/download-artifact@v5
+        with:
+          name: homebase-fabric
+          path: /tmp/fabric/build
+      - uses: actions/download-artifact@v5
+        with:
+          name: homebase-cardboard
+          path: /tmp/cardboard
+      - name: Publish the release (only when homebase/release/v<version>.md exists and is not yet released)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V=$(sed -n 's:.*<version>\([0-9.]*\)</version>.*:\1:p' homebase/pom.xml | head -1)
+          TAG=homebase-v$V-paper-1.21.11
+          if [ ! -f homebase/release/v$V.md ] || gh release view "$TAG" >/dev/null 2>&1; then echo "Nothing to publish"; exit 0; fi
+          mkdir -p /tmp/rel
+          cp /tmp/fabric/build/libs/homebase-fabric-$V.jar /tmp/rel/Homebase-$V-Fabric-1.21.11.jar
+          cp /tmp/fabric/build/verification-fabric.json /tmp/rel/
+          cp /tmp/cardboard/libs/homebase-cardboard-$V.jar /tmp/rel/Homebase-$V-Cardboard-fixes-1.21.11.jar
+          cp /tmp/cardboard/verification-cardboard.json /tmp/rel/
+          cp homebase/target/Homebase-$V.jar /tmp/Homebase-$V-Paper-1.21.11.zip /tmp/homebase-runtime/verification.json /tmp/rel/
+          (cd /tmp/rel && sha256sum Homebase-* verification*.json > SHA256SUMS.txt)
+          gh release create "$TAG" /tmp/rel/* --target "$GITHUB_SHA" --title "Homebase $V (Paper and Fabric, 1.21.11)" --notes-file homebase/release/v$V.md --latest
+          echo "::notice::HOMEBASE_RELEASE=$(gh release view "$TAG" --json url --jq .url)"

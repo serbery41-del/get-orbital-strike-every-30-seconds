@@ -1,0 +1,26 @@
+{
+  "structures": [
+    {
+      "structure": "voidfarlands:void_sanctum",
+      "weight": 1
+    },
+    {
+      "structure": "voidfarlands:loot_vault",
+      "weight": 1
+    },
+    {
+      "structure": "voidfarlands:ruined_bridge",
+      "weight": 1
+    },
+    {
+      "structure": "voidfarlands:suspended_monolith",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 195722,
+    "spacing": 12,
+    "separation": 5
+  }
+}

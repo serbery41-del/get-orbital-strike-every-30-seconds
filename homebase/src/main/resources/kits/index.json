@@ -1,0 +1,3743 @@
+{
+ "source": "KIts.zip (all kits imported from Google Drive; vexbot:nbt stripped; JSON item view kept)",
+ "kits": [
+  {
+   "id": "bandit",
+   "items": 10,
+   "group": "clown",
+   "sha256": "2a7b1ec1c011d794"
+  },
+  {
+   "id": "bandit_normal",
+   "items": 36,
+   "group": "clown",
+   "sha256": "d1026193ce2e9e63"
+  },
+  {
+   "id": "bandit_normal_2",
+   "items": 36,
+   "group": "clown",
+   "sha256": "d564e384cc220cb5"
+  },
+  {
+   "id": "bandit_normal_3",
+   "items": 34,
+   "group": "clown",
+   "sha256": "b0e0f45570b2287c"
+  },
+  {
+   "id": "carts",
+   "items": 41,
+   "group": "other",
+   "sha256": "c8197235b4365b53"
+  },
+  {
+   "id": "clown",
+   "items": 41,
+   "group": "clown",
+   "sha256": "c85f25ef151c2ff6"
+  },
+  {
+   "id": "clownpeirce",
+   "items": 41,
+   "group": "clown",
+   "sha256": "46b29610a3d11cac"
+  },
+  {
+   "id": "clownpierce",
+   "items": 41,
+   "group": "clown",
+   "sha256": "9b788b603072d92d"
+  },
+  {
+   "id": "clownpiercet",
+   "items": 41,
+   "group": "clown",
+   "sha256": "e725c38bde320c6e"
+  },
+  {
+   "id": "clownsoldier",
+   "items": 11,
+   "group": "clown",
+   "sha256": "f3e28db8e922f3f0"
+  },
+  {
+   "id": "cmlawdiamond",
+   "items": 41,
+   "group": "clown",
+   "sha256": "082025730ce81f93"
+  },
+  {
+   "id": "cmlawdiamond_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d6f78769d1d4e2f4"
+  },
+  {
+   "id": "cmlawneth",
+   "items": 41,
+   "group": "clown",
+   "sha256": "65c7fd48d4eb6fbb"
+  },
+  {
+   "id": "cmlawneth_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "647eeb22e627cbc5"
+  },
+  {
+   "id": "commandernull",
+   "items": 39,
+   "group": "null",
+   "sha256": "3c1e9689ffae73ca"
+  },
+  {
+   "id": "dialaw",
+   "items": 13,
+   "group": "clown",
+   "sha256": "a8d1090580c979bf"
+  },
+  {
+   "id": "eggchanlawbattle",
+   "items": 41,
+   "group": "clown",
+   "sha256": "e4f85d11a0e82080"
+  },
+  {
+   "id": "eggchanlawbattle_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "118510718b6821c0"
+  },
+  {
+   "id": "eggchanlawbattle_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "118510718b6821c0"
+  },
+  {
+   "id": "enderchest",
+   "items": 28,
+   "group": "other",
+   "sha256": "9f564c6b73e92d12"
+  },
+  {
+   "id": "flamemafiamesa",
+   "items": 41,
+   "group": "clown",
+   "sha256": "489c66803f82c66d"
+  },
+  {
+   "id": "flamemafiamesa_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a69f4b4cb2844aeb"
+  },
+  {
+   "id": "flamemafiamesa_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a69f4b4cb2844aeb"
+  },
+  {
+   "id": "flamemafiamesa_4",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a69f4b4cb2844aeb"
+  },
+  {
+   "id": "flamemafiamesa_5",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a69f4b4cb2844aeb"
+  },
+  {
+   "id": "flamemafiamesa_6",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a69f4b4cb2844aeb"
+  },
+  {
+   "id": "flamevswemmbumafia",
+   "items": 40,
+   "group": "clown",
+   "sha256": "3a93b206b7069f9a"
+  },
+  {
+   "id": "flamevswemmbumafia_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5ac7bfc4a8f3a30"
+  },
+  {
+   "id": "flamevswemmbumafia_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5ac7bfc4a8f3a30"
+  },
+  {
+   "id": "flamevswemmbumafia_4",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5ac7bfc4a8f3a30"
+  },
+  {
+   "id": "flamevswemmbumafia_5",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5ac7bfc4a8f3a30"
+  },
+  {
+   "id": "flamevswemmbumafia_6",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5ac7bfc4a8f3a30"
+  },
+  {
+   "id": "insta_cart_echest",
+   "items": 27,
+   "group": "other",
+   "sha256": "ba53eedb19a06102"
+  },
+  {
+   "id": "insta_cart_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "af4c659a4649e55f"
+  },
+  {
+   "id": "jadennull",
+   "items": 37,
+   "group": "null",
+   "sha256": "c79ae7905e2c5247"
+  },
+  {
+   "id": "jumperwhonull",
+   "items": 41,
+   "group": "null",
+   "sha256": "32661582399f8d00"
+  },
+  {
+   "id": "law",
+   "items": 7,
+   "group": "clown",
+   "sha256": "479c848db8ace71b"
+  },
+  {
+   "id": "law20",
+   "items": 14,
+   "group": "clown",
+   "sha256": "a558b5496fa4a672"
+  },
+  {
+   "id": "law20_2",
+   "items": 12,
+   "group": "clown",
+   "sha256": "56869cc8ad0f097f"
+  },
+  {
+   "id": "law20_3",
+   "items": 14,
+   "group": "clown",
+   "sha256": "a558b5496fa4a672"
+  },
+  {
+   "id": "law20_4",
+   "items": 12,
+   "group": "clown",
+   "sha256": "56869cc8ad0f097f"
+  },
+  {
+   "id": "law20_5",
+   "items": 14,
+   "group": "clown",
+   "sha256": "a558b5496fa4a672"
+  },
+  {
+   "id": "law20_6",
+   "items": 12,
+   "group": "clown",
+   "sha256": "56869cc8ad0f097f"
+  },
+  {
+   "id": "lawcommander",
+   "items": 68,
+   "group": "clown",
+   "sha256": "3c1fabdcc4680010"
+  },
+  {
+   "id": "lawdia",
+   "items": 44,
+   "group": "clown",
+   "sha256": "37640e4d31abd296"
+  },
+  {
+   "id": "lawparrotarmy",
+   "items": 37,
+   "group": "clown",
+   "sha256": "518487b6ec023f20"
+  },
+  {
+   "id": "lawparrotarmy_2",
+   "items": 37,
+   "group": "clown",
+   "sha256": "518487b6ec023f20"
+  },
+  {
+   "id": "lawparrotarmy_3",
+   "items": 37,
+   "group": "clown",
+   "sha256": "c317f76ee0c1971b"
+  },
+  {
+   "id": "lawparrotarmy_4",
+   "items": 37,
+   "group": "clown",
+   "sha256": "c317f76ee0c1971b"
+  },
+  {
+   "id": "lawparrotarmy_5",
+   "items": 37,
+   "group": "clown",
+   "sha256": "c317f76ee0c1971b"
+  },
+  {
+   "id": "lawparrotarmy_6",
+   "items": 37,
+   "group": "clown",
+   "sha256": "c317f76ee0c1971b"
+  },
+  {
+   "id": "lawsoliderhq",
+   "items": 37,
+   "group": "clown",
+   "sha256": "ee97a0b20e14211e"
+  },
+  {
+   "id": "lawsoliderhq_2",
+   "items": 33,
+   "group": "clown",
+   "sha256": "c457f47d41f4b310"
+  },
+  {
+   "id": "lawsoliderhq_3",
+   "items": 33,
+   "group": "clown",
+   "sha256": "6dc120b5e84561fc"
+  },
+  {
+   "id": "lawsoliderhq_4",
+   "items": 33,
+   "group": "clown",
+   "sha256": "6dc120b5e84561fc"
+  },
+  {
+   "id": "lawsoliderhq_5",
+   "items": 33,
+   "group": "clown",
+   "sha256": "6dc120b5e84561fc"
+  },
+  {
+   "id": "lawsoliderhq_6",
+   "items": 33,
+   "group": "clown",
+   "sha256": "6dc120b5e84561fc"
+  },
+  {
+   "id": "mafia",
+   "items": 41,
+   "group": "clown",
+   "sha256": "46ede08a53a59f5b"
+  },
+  {
+   "id": "mafia_kit_upgraded",
+   "items": 41,
+   "group": "clown",
+   "sha256": "582a42409e952b5e"
+  },
+  {
+   "id": "mafia_notrim",
+   "items": 41,
+   "group": "clown",
+   "sha256": "36298d66b0b5d306"
+  },
+  {
+   "id": "mafiacop",
+   "items": 40,
+   "group": "clown",
+   "sha256": "73f8276b0f4505e7"
+  },
+  {
+   "id": "mafiadia",
+   "items": 41,
+   "group": "clown",
+   "sha256": "6ac110373208794f"
+  },
+  {
+   "id": "mafiairon",
+   "items": 41,
+   "group": "clown",
+   "sha256": "5bfbc49f27c56bea"
+  },
+  {
+   "id": "mapiccnull",
+   "items": 41,
+   "group": "null",
+   "sha256": "8aa45ff5131e9659"
+  },
+  {
+   "id": "minutenull",
+   "items": 39,
+   "group": "null",
+   "sha256": "5952bef71b103038"
+  },
+  {
+   "id": "minutenull2",
+   "items": 36,
+   "group": "null",
+   "sha256": "26f8ea476f63ab51"
+  },
+  {
+   "id": "nethlaw",
+   "items": 7,
+   "group": "clown",
+   "sha256": "de8062e5cbe5c9c6"
+  },
+  {
+   "id": "normal_bandit",
+   "items": 22,
+   "group": "clown",
+   "sha256": "6d0714d1e3a93850"
+  },
+  {
+   "id": "null",
+   "items": 31,
+   "group": "null",
+   "sha256": "d4090f11e9bfd1ba"
+  },
+  {
+   "id": "null_________",
+   "items": 41,
+   "group": "null",
+   "sha256": "779902b323887e58"
+  },
+  {
+   "id": "null____y____",
+   "items": 41,
+   "group": "null",
+   "sha256": "c25dc2144f92db9c"
+  },
+  {
+   "id": "null_chungie",
+   "items": 41,
+   "group": "null",
+   "sha256": "5164503d0ac99490"
+  },
+  {
+   "id": "null_lead",
+   "items": 39,
+   "group": "null",
+   "sha256": "bbde3cd69e50293f"
+  },
+  {
+   "id": "null_sup",
+   "items": 35,
+   "group": "null",
+   "sha256": "6df09bedc6d23210"
+  },
+  {
+   "id": "nullarmy",
+   "items": 26,
+   "group": "null",
+   "sha256": "eefa7cac8b2a69aa"
+  },
+  {
+   "id": "nullarmy_2",
+   "items": 31,
+   "group": "null",
+   "sha256": "85f5cb927ac25a27"
+  },
+  {
+   "id": "nullarmy_2_2",
+   "items": 28,
+   "group": "null",
+   "sha256": "4ab6b1f12373cd5d"
+  },
+  {
+   "id": "nullcomander",
+   "items": 34,
+   "group": "null",
+   "sha256": "922a374bf8b08ff1"
+  },
+  {
+   "id": "nullcomandert",
+   "items": 35,
+   "group": "null",
+   "sha256": "06c5fd83fdd168c9"
+  },
+  {
+   "id": "nullcommander",
+   "items": 41,
+   "group": "null",
+   "sha256": "0aee1fe0d674365a"
+  },
+  {
+   "id": "nullcommander_2",
+   "items": 41,
+   "group": "null",
+   "sha256": "bdfbadac20fbf66a"
+  },
+  {
+   "id": "nullcommanderweak",
+   "items": 41,
+   "group": "null",
+   "sha256": "0300d2f6a6630d31"
+  },
+  {
+   "id": "nulljamatop",
+   "items": 41,
+   "group": "null",
+   "sha256": "390a4f8ffac1c876"
+  },
+  {
+   "id": "nullplayer1",
+   "items": 23,
+   "group": "null",
+   "sha256": "2792624486df633c"
+  },
+  {
+   "id": "nullsolider",
+   "items": 31,
+   "group": "null",
+   "sha256": "8624fffab09b70ba"
+  },
+  {
+   "id": "nullsolider_2",
+   "items": 35,
+   "group": "null",
+   "sha256": "dc25a0b7c311e67a"
+  },
+  {
+   "id": "nullspoke",
+   "items": 30,
+   "group": "spoke",
+   "sha256": "d91c8dba8001493d"
+  },
+  {
+   "id": "nullspokearmy",
+   "items": 9,
+   "group": "spoke",
+   "sha256": "02a34c40e69af7eb"
+  },
+  {
+   "id": "parrotarmykit",
+   "items": 37,
+   "group": "other",
+   "sha256": "5b6d9a9340d96bea"
+  },
+  {
+   "id": "parrotarmykit_2",
+   "items": 37,
+   "group": "other",
+   "sha256": "a5c19b7a326a8404"
+  },
+  {
+   "id": "parrotarmykit_3",
+   "items": 37,
+   "group": "other",
+   "sha256": "e203b41ace1fa2fa"
+  },
+  {
+   "id": "parrotarmykit_4",
+   "items": 37,
+   "group": "other",
+   "sha256": "29de168afc11bc22"
+  },
+  {
+   "id": "parrotarmykit_5",
+   "items": 37,
+   "group": "other",
+   "sha256": "e203b41ace1fa2fa"
+  },
+  {
+   "id": "parrotarmykit_6",
+   "items": 37,
+   "group": "other",
+   "sha256": "29de168afc11bc22"
+  },
+  {
+   "id": "prisonbreaklawhqlawmen",
+   "items": 22,
+   "group": "clown",
+   "sha256": "267df2adf4cb5061"
+  },
+  {
+   "id": "prisonbreaklawhqlawmen2",
+   "items": 24,
+   "group": "clown",
+   "sha256": "37ac846b816e9ddc"
+  },
+  {
+   "id": "prisonbreaklawprisonlawmen",
+   "items": 23,
+   "group": "clown",
+   "sha256": "ef59fb17aabfcd57"
+  },
+  {
+   "id": "prisonbreaksargelaw",
+   "items": 41,
+   "group": "clown",
+   "sha256": "c86c4b87a50fca38"
+  },
+  {
+   "id": "prisonbreaksargelawbot",
+   "items": 41,
+   "group": "clown",
+   "sha256": "d5144157cd5aa99b"
+  },
+  {
+   "id": "prisonbreaksargelawbotprison",
+   "items": 41,
+   "group": "clown",
+   "sha256": "71e852fc28bb95d1"
+  },
+  {
+   "id": "prisonbreaksargelawprison",
+   "items": 41,
+   "group": "clown",
+   "sha256": "7b54634f65fa090f"
+  },
+  {
+   "id": "prisonbreakspokeishere",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "273f172de740e337"
+  },
+  {
+   "id": "prisonbreakspokeisherebot",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "72640504a6759b57"
+  },
+  {
+   "id": "pvp_axe",
+   "items": 10,
+   "group": "pvp",
+   "sha256": "f58e11fd60ad5ec0"
+  },
+  {
+   "id": "pvp_cart",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "975e55e6fecc4933"
+  },
+  {
+   "id": "pvp_diasmp",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "cd6808a2ccdd56d9"
+  },
+  {
+   "id": "pvp_mace",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "02a57c8b6ddca1f4"
+  },
+  {
+   "id": "pvp_moneysmp",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "4dcd3056d75337ab"
+  },
+  {
+   "id": "pvp_nethop",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "8482c0d67bc0926a"
+  },
+  {
+   "id": "pvp_pot",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "23e1e6126337858e"
+  },
+  {
+   "id": "pvp_smp",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "22ad8ec88fbd6005"
+  },
+  {
+   "id": "pvp_spearmace",
+   "items": 41,
+   "group": "pvp",
+   "sha256": "b403abe05a1b7640"
+  },
+  {
+   "id": "pvp_sword",
+   "items": 6,
+   "group": "pvp",
+   "sha256": "e2da2e2e77f6932b"
+  },
+  {
+   "id": "pvp_uhc",
+   "items": 22,
+   "group": "pvp",
+   "sha256": "4182cec420d368b7"
+  },
+  {
+   "id": "royalarmycivil",
+   "items": 29,
+   "group": "other",
+   "sha256": "3520d75d747b3c91"
+  },
+  {
+   "id": "royalarmycivil_2",
+   "items": 29,
+   "group": "other",
+   "sha256": "6451561aece707c6"
+  },
+  {
+   "id": "royalarmycivil_3",
+   "items": 29,
+   "group": "other",
+   "sha256": "6451561aece707c6"
+  },
+  {
+   "id": "sarge_law",
+   "items": 27,
+   "group": "clown",
+   "sha256": "22e074b239d8b631"
+  },
+  {
+   "id": "sargelaw",
+   "items": 68,
+   "group": "clown",
+   "sha256": "23d9d350a51cd49a"
+  },
+  {
+   "id": "sargelawbot",
+   "items": 41,
+   "group": "clown",
+   "sha256": "2c520a19a6c264c1"
+  },
+  {
+   "id": "sargelawbot_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "cc8b1909104fffbf"
+  },
+  {
+   "id": "sargelawt",
+   "items": 41,
+   "group": "clown",
+   "sha256": "5b083bb20fb66c9d"
+  },
+  {
+   "id": "spoke",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "352fcab18d0d2ab1"
+  },
+  {
+   "id": "spoke99accuracy",
+   "items": 44,
+   "group": "spoke",
+   "sha256": "1da800fa7b78a9df"
+  },
+  {
+   "id": "spoke_fightlaw",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "e3314c1b98f1e4ce"
+  },
+  {
+   "id": "spoke_fightlaw_2",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "7ece770e324db13c"
+  },
+  {
+   "id": "spoke_fightlaw_3",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "7ece770e324db13c"
+  },
+  {
+   "id": "spokeafterpurgatoryv4",
+   "items": 44,
+   "group": "spoke",
+   "sha256": "8fed7d2dc2e5a4ea"
+  },
+  {
+   "id": "spokefarlands",
+   "items": 40,
+   "group": "spoke",
+   "sha256": "d497d3f95a1f3af1"
+  },
+  {
+   "id": "spokeisherenull",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "9f8490dee91391df"
+  },
+  {
+   "id": "spokeisheret",
+   "items": 40,
+   "group": "spoke",
+   "sha256": "aef505653dc637ba"
+  },
+  {
+   "id": "spokeishereuvsw",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "f31be3028dadb631"
+  },
+  {
+   "id": "spokenewvideo",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "7769e4e6ecfac3c8"
+  },
+  {
+   "id": "spokenull",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "79bf10f81bb27211"
+  },
+  {
+   "id": "spokenull_2",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "db8ca6bcabd956b7"
+  },
+  {
+   "id": "spokepoor",
+   "items": 17,
+   "group": "spoke",
+   "sha256": "fefc67b9d2b59171"
+  },
+  {
+   "id": "spokepurgatory",
+   "items": 40,
+   "group": "spoke",
+   "sha256": "f090792d0f9a4ac8"
+  },
+  {
+   "id": "spokestrong",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "a4852869ff8cc586"
+  },
+  {
+   "id": "spokezam",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "7674924a88934d4a"
+  },
+  {
+   "id": "swightbanditcart",
+   "items": 41,
+   "group": "clown",
+   "sha256": "17db60e6da8130f6"
+  },
+  {
+   "id": "swightbanditcart_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "ea9ab0a31ee6fb9f"
+  },
+  {
+   "id": "swightbanditsmp",
+   "items": 41,
+   "group": "clown",
+   "sha256": "fcec6410edcaddc4"
+  },
+  {
+   "id": "swightbanditsmp_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "9f23abeee24351b3"
+  },
+  {
+   "id": "wemmbulawfight",
+   "items": 41,
+   "group": "clown",
+   "sha256": "c63d2167e09140c3"
+  },
+  {
+   "id": "wemmbulawfight_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "300576bb1cc9819d"
+  },
+  {
+   "id": "wemmbulawfight_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "300576bb1cc9819d"
+  },
+  {
+   "id": "wemmbumesamafia",
+   "items": 41,
+   "group": "clown",
+   "sha256": "3a2d67ba4f61489e"
+  },
+  {
+   "id": "wemmbumesamafia_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "1e4c4817f31b0f20"
+  },
+  {
+   "id": "wemmbumesamafia_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "1e4c4817f31b0f20"
+  },
+  {
+   "id": "wemmbumesamafia_4",
+   "items": 41,
+   "group": "clown",
+   "sha256": "1e4c4817f31b0f20"
+  },
+  {
+   "id": "wemmbumesamafia_5",
+   "items": 41,
+   "group": "clown",
+   "sha256": "1e4c4817f31b0f20"
+  },
+  {
+   "id": "wemmbumesamafia_6",
+   "items": 41,
+   "group": "clown",
+   "sha256": "1e4c4817f31b0f20"
+  },
+  {
+   "id": "wemmbunull",
+   "items": 41,
+   "group": "null",
+   "sha256": "a683343876b1a22e"
+  },
+  {
+   "id": "wemmbunull2",
+   "items": 41,
+   "group": "null",
+   "sha256": "b2fec9aa37711c4e"
+  },
+  {
+   "id": "wemmbunull_2",
+   "items": 41,
+   "group": "null",
+   "sha256": "f25042feaf634c3d"
+  },
+  {
+   "id": "wemmbuvsflamemafia",
+   "items": 41,
+   "group": "clown",
+   "sha256": "c3f18fc7d57c5e46"
+  },
+  {
+   "id": "wemmbuvsflamemafia_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a455cf7f83bf46ac"
+  },
+  {
+   "id": "wemmbuvsflamemafia_3",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a455cf7f83bf46ac"
+  },
+  {
+   "id": "wemmbuvsflamemafia_4",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a455cf7f83bf46ac"
+  },
+  {
+   "id": "wemmbuvsflamemafia_5",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a455cf7f83bf46ac"
+  },
+  {
+   "id": "wemmbuvsflamemafia_6",
+   "items": 41,
+   "group": "clown",
+   "sha256": "a455cf7f83bf46ac"
+  },
+  {
+   "id": "4blaze",
+   "items": 41,
+   "group": "other",
+   "sha256": "34fb732d8ba03749"
+  },
+  {
+   "id": "airokun",
+   "items": 41,
+   "group": "other",
+   "sha256": "d33823e6b82a86d1"
+  },
+  {
+   "id": "arachn1d1",
+   "items": 41,
+   "group": "other",
+   "sha256": "6c4e1dba05e73bff"
+  },
+  {
+   "id": "arachn1darachn1d",
+   "items": 41,
+   "group": "other",
+   "sha256": "31f97ef621f29646"
+  },
+  {
+   "id": "arachn1d_chungies",
+   "items": 24,
+   "group": "other",
+   "sha256": "d82ba5656207377b"
+  },
+  {
+   "id": "arachnidchungie",
+   "items": 9,
+   "group": "other",
+   "sha256": "cd027bcc35ac1f76"
+  },
+  {
+   "id": "arachnid_wemmbu",
+   "items": 40,
+   "group": "wemmbu",
+   "sha256": "161c8b65970d340d"
+  },
+  {
+   "id": "ashswag",
+   "items": 40,
+   "group": "other",
+   "sha256": "77e321a23a91f784"
+  },
+  {
+   "id": "ayylamar",
+   "items": 41,
+   "group": "other",
+   "sha256": "bcaa54c61828ab21"
+  },
+  {
+   "id": "baablut",
+   "items": 13,
+   "group": "other",
+   "sha256": "4d8855ec3f7875e0"
+  },
+  {
+   "id": "bandit_normal_3_2",
+   "items": 34,
+   "group": "clown",
+   "sha256": "c136be77a3e4bacc"
+  },
+  {
+   "id": "bigcheekishhh",
+   "items": 63,
+   "group": "other",
+   "sha256": "ca95ca83b95a7e83"
+  },
+  {
+   "id": "billy",
+   "items": 41,
+   "group": "other",
+   "sha256": "bbaf5602a1295f12"
+  },
+  {
+   "id": "boosfert",
+   "items": 9,
+   "group": "other",
+   "sha256": "a391056c1fed5967"
+  },
+  {
+   "id": "bountycivdia",
+   "items": 53,
+   "group": "other",
+   "sha256": "27ee49bf3de12b54"
+  },
+  {
+   "id": "bountycivneth",
+   "items": 54,
+   "group": "other",
+   "sha256": "0354a001d95731b2"
+  },
+  {
+   "id": "bow",
+   "items": 29,
+   "group": "other",
+   "sha256": "acf66f4a6c0f01ea"
+  },
+  {
+   "id": "bytedownhh",
+   "items": 63,
+   "group": "other",
+   "sha256": "3cbd7fae9c4cd8e7"
+  },
+  {
+   "id": "cave_chungy",
+   "items": 33,
+   "group": "other",
+   "sha256": "e7d2ef5b1a9e9881"
+  },
+  {
+   "id": "cave_chungy_2",
+   "items": 33,
+   "group": "other",
+   "sha256": "a8cd05442d5bf18f"
+  },
+  {
+   "id": "cindercrest_soldier",
+   "items": 29,
+   "group": "other",
+   "sha256": "290359dd3151f503"
+  },
+  {
+   "id": "cindercrest_soldier_2",
+   "items": 39,
+   "group": "other",
+   "sha256": "dd6e859cf481e19a"
+  },
+  {
+   "id": "coldified",
+   "items": 22,
+   "group": "other",
+   "sha256": "0a5266b9686e4ba7"
+  },
+  {
+   "id": "coldified_2",
+   "items": 22,
+   "group": "other",
+   "sha256": "a4cd9491ef9a0784"
+  },
+  {
+   "id": "dangermariot",
+   "items": 9,
+   "group": "other",
+   "sha256": "7240a814f6f46d95"
+  },
+  {
+   "id": "dashswordpeanut",
+   "items": 41,
+   "group": "other",
+   "sha256": "efd25d418b96cb16"
+  },
+  {
+   "id": "deputy",
+   "items": 41,
+   "group": "other",
+   "sha256": "e16a89f86ebb03df"
+  },
+  {
+   "id": "deputyace",
+   "items": 40,
+   "group": "other",
+   "sha256": "95cf21d55b92ead2"
+  },
+  {
+   "id": "deputy_acet",
+   "items": 9,
+   "group": "other",
+   "sha256": "1763e855e5b68808"
+  },
+  {
+   "id": "derapchut",
+   "items": 41,
+   "group": "other",
+   "sha256": "89604c2eefb018ef"
+  },
+  {
+   "id": "diamondkit",
+   "items": 41,
+   "group": "other",
+   "sha256": "f42eea97dbeb0c66"
+  },
+  {
+   "id": "dimofyyuvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "7776aed96e90099f"
+  },
+  {
+   "id": "dol9hin",
+   "items": 41,
+   "group": "other",
+   "sha256": "ecaa4c26cfd8e7a5"
+  },
+  {
+   "id": "dol9phint",
+   "items": 41,
+   "group": "other",
+   "sha256": "7d0d7a9115159b84"
+  },
+  {
+   "id": "drdonutt",
+   "items": 41,
+   "group": "other",
+   "sha256": "d3901ebe649a72ba"
+  },
+  {
+   "id": "drdonutt_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "ab26c8b669c85751"
+  },
+  {
+   "id": "dream",
+   "items": 39,
+   "group": "other",
+   "sha256": "464c25c252397a9d"
+  },
+  {
+   "id": "dumbisdumb",
+   "items": 41,
+   "group": "other",
+   "sha256": "7b2157744cdbc8af"
+  },
+  {
+   "id": "elytra_mace_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "5b95a1fbfa728ddd"
+  },
+  {
+   "id": "enderdragonpeanut",
+   "items": 41,
+   "group": "other",
+   "sha256": "d7bc4291e52d71ba"
+  },
+  {
+   "id": "epaxialfx",
+   "items": 40,
+   "group": "other",
+   "sha256": "e32010f6e2f0c040"
+  },
+  {
+   "id": "epaxialfxt",
+   "items": 9,
+   "group": "other",
+   "sha256": "8eb64437a1f487ee"
+  },
+  {
+   "id": "equilibrium",
+   "items": 41,
+   "group": "other",
+   "sha256": "a572ed2f322ab1f0"
+  },
+  {
+   "id": "evbo",
+   "items": 41,
+   "group": "other",
+   "sha256": "77f207a93423cee1"
+  },
+  {
+   "id": "evorai",
+   "items": 41,
+   "group": "other",
+   "sha256": "c439f337e788cf86"
+  },
+  {
+   "id": "evourai",
+   "items": 41,
+   "group": "other",
+   "sha256": "372718cf5535654f"
+  },
+  {
+   "id": "evouraicrossbow",
+   "items": 41,
+   "group": "other",
+   "sha256": "f2d668a10370a03d"
+  },
+  {
+   "id": "evouraiem",
+   "items": 41,
+   "group": "other",
+   "sha256": "a9b761d22a304653"
+  },
+  {
+   "id": "evouraism",
+   "items": 41,
+   "group": "other",
+   "sha256": "4f1e9dca66fa41b1"
+  },
+  {
+   "id": "evparkuvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "8b47ff5e1ed64309"
+  },
+  {
+   "id": "extraextroverted",
+   "items": 41,
+   "group": "other",
+   "sha256": "ce669e9ab2194b2f"
+  },
+  {
+   "id": "fantstt",
+   "items": 9,
+   "group": "other",
+   "sha256": "27e2192d484c18d1"
+  },
+  {
+   "id": "farex_x",
+   "items": 41,
+   "group": "other",
+   "sha256": "1d0bf113c9d79ebe"
+  },
+  {
+   "id": "ferremc",
+   "items": 41,
+   "group": "other",
+   "sha256": "ae01757882c557d1"
+  },
+  {
+   "id": "flame1strematch",
+   "items": 41,
+   "group": "flame",
+   "sha256": "4be4e5e643b7969b"
+  },
+  {
+   "id": "flame1strematch_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "bd92e9eefbfd7613"
+  },
+  {
+   "id": "flameajtournament",
+   "items": 41,
+   "group": "flame",
+   "sha256": "b93eb455a6ab5dda"
+  },
+  {
+   "id": "flameajtournament_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "097a60f17dc88700"
+  },
+  {
+   "id": "flameblackmarketgow",
+   "items": 39,
+   "group": "flame",
+   "sha256": "412c12d01e717e45"
+  },
+  {
+   "id": "flamecart_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "8a6cabdc612540c1"
+  },
+  {
+   "id": "flamediaspear",
+   "items": 41,
+   "group": "flame",
+   "sha256": "4f45352fef51cbff"
+  },
+  {
+   "id": "flameforestfight",
+   "items": 41,
+   "group": "flame",
+   "sha256": "f3e5f410ff87fe3e"
+  },
+  {
+   "id": "flameforestfight_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "676f2ddf5ca0d147"
+  },
+  {
+   "id": "flamefrags",
+   "items": 64,
+   "group": "flame",
+   "sha256": "910f4d306ab7b78c"
+  },
+  {
+   "id": "flamefragsarachn1d",
+   "items": 41,
+   "group": "flame",
+   "sha256": "1baf79d894875ff0"
+  },
+  {
+   "id": "flamefragsuvsw",
+   "items": 41,
+   "group": "flame",
+   "sha256": "3e572cc9a97f7f72"
+  },
+  {
+   "id": "flamefragst",
+   "items": 41,
+   "group": "flame",
+   "sha256": "71fcd21613edea42"
+  },
+  {
+   "id": "flamemace_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "bd722830b2f5f9b3"
+  },
+  {
+   "id": "flamepost2v1000",
+   "items": 38,
+   "group": "flame",
+   "sha256": "0010f9ffa4cb0929"
+  },
+  {
+   "id": "flamepost2v1000_2",
+   "items": 38,
+   "group": "flame",
+   "sha256": "01560bff3ad9ed63"
+  },
+  {
+   "id": "flamesmp",
+   "items": 41,
+   "group": "flame",
+   "sha256": "9d37e0b0949e032f"
+  },
+  {
+   "id": "flamespear",
+   "items": 41,
+   "group": "flame",
+   "sha256": "7eef526a966a7d05"
+  },
+  {
+   "id": "flamespearcart",
+   "items": 41,
+   "group": "flame",
+   "sha256": "47481c39d6d287b2"
+  },
+  {
+   "id": "flamesword",
+   "items": 41,
+   "group": "flame",
+   "sha256": "68c788eb2919beca"
+  },
+  {
+   "id": "flameswordinvis",
+   "items": 41,
+   "group": "flame",
+   "sha256": "898edd06aff415fa"
+  },
+  {
+   "id": "flametoxic",
+   "items": 41,
+   "group": "flame",
+   "sha256": "26061cc8adf8efdf"
+  },
+  {
+   "id": "flame_carting",
+   "items": 41,
+   "group": "flame",
+   "sha256": "50cb018c4f06b8ca"
+  },
+  {
+   "id": "flame_carting_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "e7026c99ae821223"
+  },
+  {
+   "id": "flame_spearmace",
+   "items": 41,
+   "group": "flame",
+   "sha256": "dd81bbfeaf68d4eb"
+  },
+  {
+   "id": "flame_spearmace_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "19f54e2b4b7fe33b"
+  },
+  {
+   "id": "flamefrags_cindercrest",
+   "items": 41,
+   "group": "flame",
+   "sha256": "4460f4132d0fc3bd"
+  },
+  {
+   "id": "flamefrags_cindercrest_2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "1ec3f96c8f7edcf8"
+  },
+  {
+   "id": "flamefrags_cindercrest_3",
+   "items": 41,
+   "group": "flame",
+   "sha256": "6348d5b940806f2d"
+  },
+  {
+   "id": "flamefrags_echest",
+   "items": 28,
+   "group": "flame",
+   "sha256": "83bbc4e4c0b713b1"
+  },
+  {
+   "id": "flamefrags_after2v1000",
+   "items": 39,
+   "group": "flame",
+   "sha256": "966385c6a0701254"
+  },
+  {
+   "id": "flamevswemmbu",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "e03e3dbeb5e5772b"
+  },
+  {
+   "id": "flamevswemmbubot",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "225c21fce22de417"
+  },
+  {
+   "id": "freshlol",
+   "items": 41,
+   "group": "other",
+   "sha256": "9f96ca9988e0183a"
+  },
+  {
+   "id": "galaxyisdumuvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "de0adbae6bda6b0a"
+  },
+  {
+   "id": "gowbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "bb877571f3986353"
+  },
+  {
+   "id": "gowbot_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "9dc695383e010802"
+  },
+  {
+   "id": "horace_altmant",
+   "items": 9,
+   "group": "other",
+   "sha256": "61fcf2aeff103ec0"
+  },
+  {
+   "id": "inproper",
+   "items": 41,
+   "group": "other",
+   "sha256": "70b4d147dabc4657"
+  },
+  {
+   "id": "infamousjjt",
+   "items": 12,
+   "group": "other",
+   "sha256": "da64494efa0bb88f"
+  },
+  {
+   "id": "invis_blue_trim_echest",
+   "items": 28,
+   "group": "other",
+   "sha256": "e200c3aad24d2b36"
+  },
+  {
+   "id": "invisbluetrim",
+   "items": 41,
+   "group": "other",
+   "sha256": "8d03d70c50c2d964"
+  },
+  {
+   "id": "invisible_knight",
+   "items": 41,
+   "group": "other",
+   "sha256": "84ba8ecdcc01a93e"
+  },
+  {
+   "id": "itsn00b",
+   "items": 41,
+   "group": "other",
+   "sha256": "ff9799e1b137e206"
+  },
+  {
+   "id": "itsn00b_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "c15deff1ba9cfec9"
+  },
+  {
+   "id": "itzrealmebot",
+   "items": 41,
+   "group": "other",
+   "sha256": "783cfa15b7d7528f"
+  },
+  {
+   "id": "jadeneggcivbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "a5d173342c9964aa"
+  },
+  {
+   "id": "jadenmanfirstfight",
+   "items": 41,
+   "group": "other",
+   "sha256": "634e037cad7c57a8"
+  },
+  {
+   "id": "jadenmansea",
+   "items": 40,
+   "group": "other",
+   "sha256": "ed4098d06387ed37"
+  },
+  {
+   "id": "jaden_man",
+   "items": 41,
+   "group": "other",
+   "sha256": "6bd454a1f5b1f396"
+  },
+  {
+   "id": "jaden_manarachn1d",
+   "items": 41,
+   "group": "other",
+   "sha256": "f9d4c5eeed2ae3fd"
+  },
+  {
+   "id": "jaden_man_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "2938270a9124709e"
+  },
+  {
+   "id": "jaden_man_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "c1fde4fa6db72fe0"
+  },
+  {
+   "id": "jaden_mant",
+   "items": 41,
+   "group": "other",
+   "sha256": "8cf93fc943c1fbaf"
+  },
+  {
+   "id": "jamatopt",
+   "items": 27,
+   "group": "other",
+   "sha256": "a86f634b3f4ba018"
+  },
+  {
+   "id": "janekv",
+   "items": 41,
+   "group": "other",
+   "sha256": "6a3f649a1a1d0c42"
+  },
+  {
+   "id": "jepex",
+   "items": 41,
+   "group": "other",
+   "sha256": "516a7c92a8ad6514"
+  },
+  {
+   "id": "judelow",
+   "items": 41,
+   "group": "other",
+   "sha256": "006b536b76f0be3c"
+  },
+  {
+   "id": "judelow_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "ade83bbb14567876"
+  },
+  {
+   "id": "judelow_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "8921fee47656b56c"
+  },
+  {
+   "id": "jumperwho",
+   "items": 40,
+   "group": "other",
+   "sha256": "2c9c2bf489bf3f93"
+  },
+  {
+   "id": "jumperwho_2",
+   "items": 40,
+   "group": "other",
+   "sha256": "98b5e91e13d554fb"
+  },
+  {
+   "id": "jumperwho_3",
+   "items": 40,
+   "group": "other",
+   "sha256": "784a81b9f60cea08"
+  },
+  {
+   "id": "jumperwhot",
+   "items": 41,
+   "group": "other",
+   "sha256": "fd8ce07887a3937c"
+  },
+  {
+   "id": "just_cpy",
+   "items": 0,
+   "group": "other",
+   "sha256": "ca3d163bab055381"
+  },
+  {
+   "id": "k1rbe",
+   "items": 41,
+   "group": "other",
+   "sha256": "40e8614bd6f99d62"
+  },
+  {
+   "id": "kit_1",
+   "items": 24,
+   "group": "other",
+   "sha256": "5b2f2d92c9008aad"
+  },
+  {
+   "id": "lakerek",
+   "items": 41,
+   "group": "other",
+   "sha256": "e08a01f36c185dc7"
+  },
+  {
+   "id": "lakerek_echest",
+   "items": 24,
+   "group": "other",
+   "sha256": "f1b331bf0174407b"
+  },
+  {
+   "id": "lawcommander_2",
+   "items": 68,
+   "group": "clown",
+   "sha256": "accc01c1eb4f8e89"
+  },
+  {
+   "id": "lawdia_2",
+   "items": 44,
+   "group": "clown",
+   "sha256": "c634f0035a55541e"
+  },
+  {
+   "id": "letshugo",
+   "items": 41,
+   "group": "other",
+   "sha256": "2a204e567f4af283"
+  },
+  {
+   "id": "lettucek",
+   "items": 40,
+   "group": "other",
+   "sha256": "ad7a3fba4824a47d"
+  },
+  {
+   "id": "lettucekt",
+   "items": 9,
+   "group": "other",
+   "sha256": "8a898d3a5f318063"
+  },
+  {
+   "id": "lettucekv1000",
+   "items": 41,
+   "group": "other",
+   "sha256": "756a1a358ddec49b"
+  },
+  {
+   "id": "lobsterman",
+   "items": 40,
+   "group": "other",
+   "sha256": "d570a34b60e3b15b"
+  },
+  {
+   "id": "lomedy_2",
+   "items": 40,
+   "group": "other",
+   "sha256": "6a07cf64b41cbb9b"
+  },
+  {
+   "id": "lomedy_3",
+   "items": 40,
+   "group": "other",
+   "sha256": "1d2a585244aa2165"
+  },
+  {
+   "id": "lomedy_cindercrest",
+   "items": 41,
+   "group": "other",
+   "sha256": "b3c5f72b0712b4df"
+  },
+  {
+   "id": "lomedy_cindercrest_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "522bddcf9440c30f"
+  },
+  {
+   "id": "loppezz",
+   "items": 41,
+   "group": "other",
+   "sha256": "b378d4e9753bf7d2"
+  },
+  {
+   "id": "lucamc0",
+   "items": 41,
+   "group": "other",
+   "sha256": "7d38a909d668e482"
+  },
+  {
+   "id": "luigitoan",
+   "items": 41,
+   "group": "other",
+   "sha256": "4f6ac3aec6ea33f9"
+  },
+  {
+   "id": "mace",
+   "items": 41,
+   "group": "other",
+   "sha256": "1eb5e0d637ad51a0"
+  },
+  {
+   "id": "makingmaps",
+   "items": 16,
+   "group": "other",
+   "sha256": "efe166cb4bc4ed0e"
+  },
+  {
+   "id": "manepearbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "87437381dfaf4d20"
+  },
+  {
+   "id": "manepearbot_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "3b3db82c3286bd08"
+  },
+  {
+   "id": "manepeart",
+   "items": 41,
+   "group": "other",
+   "sha256": "45145b208557dbf2"
+  },
+  {
+   "id": "manepear",
+   "items": 41,
+   "group": "other",
+   "sha256": "98555b8a01d764b1"
+  },
+  {
+   "id": "manepear_student",
+   "items": 40,
+   "group": "other",
+   "sha256": "6f7d088e929e3425"
+  },
+  {
+   "id": "mapicc",
+   "items": 41,
+   "group": "other",
+   "sha256": "44409ebf01139051"
+  },
+  {
+   "id": "mapicct",
+   "items": 41,
+   "group": "other",
+   "sha256": "54b0487c04b3549b"
+  },
+  {
+   "id": "mapicct_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "cef3439d4b6bc824"
+  },
+  {
+   "id": "mapicct_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "ce4e305480df52e1"
+  },
+  {
+   "id": "marlowww",
+   "items": 39,
+   "group": "other",
+   "sha256": "ea0d4b7c7afac8fe"
+  },
+  {
+   "id": "matter_melon",
+   "items": 37,
+   "group": "other",
+   "sha256": "378c382d9ecb22ac"
+  },
+  {
+   "id": "merchantcityvanguard",
+   "items": 7,
+   "group": "other",
+   "sha256": "505c6aef2f164857"
+  },
+  {
+   "id": "mini-wraith",
+   "items": 39,
+   "group": "other",
+   "sha256": "8dc98c8356b565d7"
+  },
+  {
+   "id": "minutetech_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "ef1f89538e9bf5b6"
+  },
+  {
+   "id": "minutetech_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "99884f06a6cc6548"
+  },
+  {
+   "id": "minutetecht",
+   "items": 41,
+   "group": "other",
+   "sha256": "f1e5b89895f6ac08"
+  },
+  {
+   "id": "mistrult",
+   "items": 41,
+   "group": "other",
+   "sha256": "ef8337033cc4225a"
+  },
+  {
+   "id": "mrbeast",
+   "items": 41,
+   "group": "other",
+   "sha256": "09a8411eb433383c"
+  },
+  {
+   "id": "naparizel",
+   "items": 41,
+   "group": "other",
+   "sha256": "bae2effb94e8bb56"
+  },
+  {
+   "id": "naparizel_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "91446520f91d7a28"
+  },
+  {
+   "id": "neth",
+   "items": 36,
+   "group": "other",
+   "sha256": "652ae419e2c9ef29"
+  },
+  {
+   "id": "netheritekit",
+   "items": 41,
+   "group": "other",
+   "sha256": "96322990866cd254"
+  },
+  {
+   "id": "netheritet",
+   "items": 9,
+   "group": "other",
+   "sha256": "97c450f09a846127"
+  },
+  {
+   "id": "nethwithtotems",
+   "items": 39,
+   "group": "other",
+   "sha256": "6e7edfc364bbaa07"
+  },
+  {
+   "id": "notskrilleyt",
+   "items": 9,
+   "group": "other",
+   "sha256": "7add950ba693c50b"
+  },
+  {
+   "id": "nufuli",
+   "items": 41,
+   "group": "other",
+   "sha256": "74587023f22d2a22"
+  },
+  {
+   "id": "nufuliuvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "199704daec360416"
+  },
+  {
+   "id": "nullsolider_3",
+   "items": 31,
+   "group": "null",
+   "sha256": "9a1c50e9df403da1"
+  },
+  {
+   "id": "nullspoke_2",
+   "items": 30,
+   "group": "spoke",
+   "sha256": "13743ca6b15900e0"
+  },
+  {
+   "id": "onlymacepeanut",
+   "items": 41,
+   "group": "other",
+   "sha256": "75c3f61f8b415a7a"
+  },
+  {
+   "id": "onylspearpeanut",
+   "items": 41,
+   "group": "other",
+   "sha256": "261674ac48f9fcc9"
+  },
+  {
+   "id": "parrotboosferfactory",
+   "items": 41,
+   "group": "other",
+   "sha256": "2bdf2a16067b084f"
+  },
+  {
+   "id": "parrotcourtroom",
+   "items": 41,
+   "group": "other",
+   "sha256": "831a0cb124015155"
+  },
+  {
+   "id": "parrotx2",
+   "items": 41,
+   "group": "other",
+   "sha256": "6d61ccbe79af437e"
+  },
+  {
+   "id": "parrotx2uvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "d7e1b12148a42db6"
+  },
+  {
+   "id": "parrotx2_king",
+   "items": 41,
+   "group": "other",
+   "sha256": "0802bce89db58e14"
+  },
+  {
+   "id": "parrotx2_king_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "298f418268d37865"
+  },
+  {
+   "id": "parrotx2t",
+   "items": 9,
+   "group": "other",
+   "sha256": "d45987a916902fd5"
+  },
+  {
+   "id": "peanutcrossbow",
+   "items": 41,
+   "group": "other",
+   "sha256": "26a5b38d5e3a4ddd"
+  },
+  {
+   "id": "pentar",
+   "items": 39,
+   "group": "other",
+   "sha256": "cd3c407818e78e0d"
+  },
+  {
+   "id": "people_mist",
+   "items": 30,
+   "group": "other",
+   "sha256": "0d1e860232e049ff"
+  },
+  {
+   "id": "people_mist_2",
+   "items": 30,
+   "group": "other",
+   "sha256": "43abd06ee9a207d4"
+  },
+  {
+   "id": "piratesbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "21cd1f046c8b79df"
+  },
+  {
+   "id": "pjamato",
+   "items": 39,
+   "group": "other",
+   "sha256": "bcb52d62845e44e2"
+  },
+  {
+   "id": "planetlord",
+   "items": 41,
+   "group": "other",
+   "sha256": "c6cc422f60530592"
+  },
+  {
+   "id": "pot",
+   "items": 41,
+   "group": "other",
+   "sha256": "eb6d8d9e73210f3f"
+  },
+  {
+   "id": "powerfulnetheritet",
+   "items": 41,
+   "group": "other",
+   "sha256": "7eff19126dcf3aa0"
+  },
+  {
+   "id": "prince",
+   "items": 41,
+   "group": "other",
+   "sha256": "0056ddc0d8c63410"
+  },
+  {
+   "id": "princezam",
+   "items": 41,
+   "group": "other",
+   "sha256": "799c51d5605c0977"
+  },
+  {
+   "id": "prisonbreakblurpinstein",
+   "items": 6,
+   "group": "other",
+   "sha256": "12674b91d068756d"
+  },
+  {
+   "id": "prisonbreakflamefight",
+   "items": 22,
+   "group": "flame",
+   "sha256": "293c0001ee21cf3a"
+  },
+  {
+   "id": "prisonbreakflamefragsmace",
+   "items": 35,
+   "group": "flame",
+   "sha256": "a3037a0b8666eb9e"
+  },
+  {
+   "id": "prisonbreakflamefragsmacebot",
+   "items": 41,
+   "group": "flame",
+   "sha256": "c1a9ff0596d8d666"
+  },
+  {
+   "id": "prisonbreakflamefragsxbow",
+   "items": 41,
+   "group": "flame",
+   "sha256": "4f7763c1fff5637d"
+  },
+  {
+   "id": "prisonbreakflamefragsxbowbot",
+   "items": 41,
+   "group": "flame",
+   "sha256": "09b9366b9e0a5f8e"
+  },
+  {
+   "id": "prisonbreakjadenmangeared",
+   "items": 17,
+   "group": "other",
+   "sha256": "7c1bb6c0acc4583b"
+  },
+  {
+   "id": "prisonbreakjadenmangearedbot",
+   "items": 36,
+   "group": "other",
+   "sha256": "a01c8cfea683abbf"
+  },
+  {
+   "id": "prisonbreaklettucek",
+   "items": 41,
+   "group": "other",
+   "sha256": "7ccfc77b652b0e4f"
+  },
+  {
+   "id": "prisonbreaklettucekbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "606b00615c969b53"
+  },
+  {
+   "id": "prisonbreaklettucekrod",
+   "items": 41,
+   "group": "other",
+   "sha256": "7908f0a12f0b40e4"
+  },
+  {
+   "id": "prisonbreaklomedy",
+   "items": 6,
+   "group": "other",
+   "sha256": "e57ab51f98f33c49"
+  },
+  {
+   "id": "prisonbreakprincezam",
+   "items": 41,
+   "group": "other",
+   "sha256": "78c7e7eafb810a59"
+  },
+  {
+   "id": "prisonbreakprincezambot",
+   "items": 41,
+   "group": "other",
+   "sha256": "16763a8d31d06332"
+  },
+  {
+   "id": "prisonbreakwemmbumidgame",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "75ae34c82200ab24"
+  },
+  {
+   "id": "prisonbreakwemmbumidgamebot",
+   "items": 38,
+   "group": "wemmbu",
+   "sha256": "cf56d9d47ad4b7a2"
+  },
+  {
+   "id": "prisonbreakflamefrags",
+   "items": 41,
+   "group": "flame",
+   "sha256": "94917dad31e7b26b"
+  },
+  {
+   "id": "prisonbreakflamefragsbot",
+   "items": 35,
+   "group": "flame",
+   "sha256": "42ed652b3fc39440"
+  },
+  {
+   "id": "prisonbreakjumperwho",
+   "items": 41,
+   "group": "other",
+   "sha256": "c836cc5b0e738fd9"
+  },
+  {
+   "id": "prisonbreakjumperwhobot",
+   "items": 41,
+   "group": "other",
+   "sha256": "ed838562995a61e3"
+  },
+  {
+   "id": "prisonbreakwemmbu",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "bb2492c301548d8f"
+  },
+  {
+   "id": "prisonbreakwemmbubot",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "84bb38032b0a9002"
+  },
+  {
+   "id": "program_crossbow_v4",
+   "items": 41,
+   "group": "other",
+   "sha256": "512e9bc4bb6ff7f8"
+  },
+  {
+   "id": "purrfectttt_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "13152903ee2a3c1a"
+  },
+  {
+   "id": "pvp-uhc",
+   "items": 22,
+   "group": "pvp",
+   "sha256": "3c4abaa905a85ecf"
+  },
+  {
+   "id": "realtheo_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "2fc406bc0bb72a44"
+  },
+  {
+   "id": "realtheo_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "5ef6a2aa0a8089d2"
+  },
+  {
+   "id": "redteam",
+   "items": 41,
+   "group": "other",
+   "sha256": "fe3bc8ba1c4eadf6"
+  },
+  {
+   "id": "reinacivil",
+   "items": 34,
+   "group": "other",
+   "sha256": "843e98efa21eeba0"
+  },
+  {
+   "id": "reinacivil_2",
+   "items": 34,
+   "group": "other",
+   "sha256": "7c54c5c672a293e4"
+  },
+  {
+   "id": "smp",
+   "items": 41,
+   "group": "other",
+   "sha256": "298f2a0cb76afadd"
+  },
+  {
+   "id": "saparata",
+   "items": 41,
+   "group": "other",
+   "sha256": "b327c72e8112734a"
+  },
+  {
+   "id": "saparatakit",
+   "items": 40,
+   "group": "other",
+   "sha256": "bbe3416d240f7e0e"
+  },
+  {
+   "id": "saparata_cindercrest",
+   "items": 39,
+   "group": "other",
+   "sha256": "8c769baf60a42abd"
+  },
+  {
+   "id": "saparata_cindercrest_2",
+   "items": 39,
+   "group": "other",
+   "sha256": "ba772e46baf5bf97"
+  },
+  {
+   "id": "sargelaw_2",
+   "items": 68,
+   "group": "clown",
+   "sha256": "fa6e7be878638166"
+  },
+  {
+   "id": "sargeraxby",
+   "items": 38,
+   "group": "other",
+   "sha256": "9afea8ac18de5402"
+  },
+  {
+   "id": "sharpnesshh",
+   "items": 41,
+   "group": "other",
+   "sha256": "0912a1f492421488"
+  },
+  {
+   "id": "shoebilly",
+   "items": 41,
+   "group": "other",
+   "sha256": "0c4de1169e895367"
+  },
+  {
+   "id": "shoebilly_cindercrest",
+   "items": 41,
+   "group": "other",
+   "sha256": "fb3246a99f71edfd"
+  },
+  {
+   "id": "shoebilly_cindercrest_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "32598c39b57fe931"
+  },
+  {
+   "id": "shoe_billy",
+   "items": 41,
+   "group": "other",
+   "sha256": "3f80a9bcc55654ee"
+  },
+  {
+   "id": "shoe_billy_echest",
+   "items": 23,
+   "group": "other",
+   "sha256": "67280d6688b66cc6"
+  },
+  {
+   "id": "sirpig_t",
+   "items": 7,
+   "group": "other",
+   "sha256": "dc5e5cf04a426d2c"
+  },
+  {
+   "id": "slushlyuvsw",
+   "items": 41,
+   "group": "other",
+   "sha256": "ddef97c55d795529"
+  },
+  {
+   "id": "smpkit",
+   "items": 41,
+   "group": "other",
+   "sha256": "e3853a686fdd6194"
+  },
+  {
+   "id": "soulkeeper",
+   "items": 37,
+   "group": "other",
+   "sha256": "96880c5e777fa764"
+  },
+  {
+   "id": "soursplash",
+   "items": 41,
+   "group": "other",
+   "sha256": "ec27f20330d9f9e8"
+  },
+  {
+   "id": "spoke99accuracy_2",
+   "items": 44,
+   "group": "spoke",
+   "sha256": "6e4201f4b15da40d"
+  },
+  {
+   "id": "spokeafterpurgatoryv4_2",
+   "items": 44,
+   "group": "spoke",
+   "sha256": "480ff84982d20a29"
+  },
+  {
+   "id": "spokenull_2_2",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "8de8e20caac5b51b"
+  },
+  {
+   "id": "supzec",
+   "items": 41,
+   "group": "other",
+   "sha256": "b7a4c0e020f28f33"
+  },
+  {
+   "id": "supzec_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "2f9948d7ec1342a0"
+  },
+  {
+   "id": "sweatgod",
+   "items": 41,
+   "group": "other",
+   "sha256": "f68006a4a3c952a1"
+  },
+  {
+   "id": "swightbotdiamond",
+   "items": 41,
+   "group": "other",
+   "sha256": "533eec05e403302a"
+  },
+  {
+   "id": "swightdiamondkit",
+   "items": 41,
+   "group": "other",
+   "sha256": "c885096ad7b0d57a"
+  },
+  {
+   "id": "swightt",
+   "items": 41,
+   "group": "other",
+   "sha256": "1d1e55042316f31e"
+  },
+  {
+   "id": "sword",
+   "items": 6,
+   "group": "other",
+   "sha256": "24745f788bc19c7d"
+  },
+  {
+   "id": "teamblue",
+   "items": 40,
+   "group": "other",
+   "sha256": "bdd0cadead23583a"
+  },
+  {
+   "id": "teamkalal",
+   "items": 41,
+   "group": "other",
+   "sha256": "b0420e367afd2aba"
+  },
+  {
+   "id": "th3blurpinsteint",
+   "items": 9,
+   "group": "other",
+   "sha256": "f425c1aa50476ad3"
+  },
+  {
+   "id": "thatmidnight",
+   "items": 41,
+   "group": "other",
+   "sha256": "ae299468a3704dca"
+  },
+  {
+   "id": "thatmidnighthh",
+   "items": 41,
+   "group": "other",
+   "sha256": "16ee30b6dbb48bbf"
+  },
+  {
+   "id": "thebaldtehbird",
+   "items": 41,
+   "group": "other",
+   "sha256": "f47147001b4a8974"
+  },
+  {
+   "id": "theg0dofwart",
+   "items": 41,
+   "group": "other",
+   "sha256": "c31b68bb99c1429e"
+  },
+  {
+   "id": "thelobsterman",
+   "items": 41,
+   "group": "other",
+   "sha256": "b506ae092b167392"
+  },
+  {
+   "id": "the_oroborost",
+   "items": 41,
+   "group": "other",
+   "sha256": "337edb4eb16bc296"
+  },
+  {
+   "id": "the_oroborus",
+   "items": 41,
+   "group": "other",
+   "sha256": "0143bf0ebebb2bc5"
+  },
+  {
+   "id": "theobirdt",
+   "items": 41,
+   "group": "other",
+   "sha256": "5606e39229cd319a"
+  },
+  {
+   "id": "theoboosferfactory",
+   "items": 41,
+   "group": "other",
+   "sha256": "2610526903ff0f8f"
+  },
+  {
+   "id": "theobot",
+   "items": 41,
+   "group": "other",
+   "sha256": "3a708887a9d10591"
+  },
+  {
+   "id": "theobot_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "e9efbac801cafe16"
+  },
+  {
+   "id": "theocourtroom",
+   "items": 41,
+   "group": "other",
+   "sha256": "6030144a4e9b0eaf"
+  },
+  {
+   "id": "theosnow_stronghold",
+   "items": 41,
+   "group": "other",
+   "sha256": "301decbffedcd96c"
+  },
+  {
+   "id": "theobaldthebird",
+   "items": 41,
+   "group": "other",
+   "sha256": "4fab6ad7c291a65a"
+  },
+  {
+   "id": "toxic",
+   "items": 8,
+   "group": "other",
+   "sha256": "1374150e5edd81a3"
+  },
+  {
+   "id": "wemmbu1strematch",
+   "items": 36,
+   "group": "wemmbu",
+   "sha256": "fe5e4b20f1c0a7cd"
+  },
+  {
+   "id": "wemmbu1strematch_2",
+   "items": 36,
+   "group": "wemmbu",
+   "sha256": "72e1e16c00c2c33f"
+  },
+  {
+   "id": "wemmbu2",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "12a37c1487fd1583"
+  },
+  {
+   "id": "wemmbuajtournament",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "00f7558e6d877c07"
+  },
+  {
+   "id": "wemmbuajtournament_2",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "f92dcb43b28e75d2"
+  },
+  {
+   "id": "wemmbuarachn1d",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "994229752a4c6b0f"
+  },
+  {
+   "id": "wemmbuboosfercrew",
+   "items": 67,
+   "group": "wemmbu",
+   "sha256": "b691a2d701d28ea8"
+  },
+  {
+   "id": "wemmbubroken",
+   "items": 30,
+   "group": "wemmbu",
+   "sha256": "4f7641e36adcb5dc"
+  },
+  {
+   "id": "wemmbucivil",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "ede1f7c9fb0476ea"
+  },
+  {
+   "id": "wemmbucivil_2",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "2362ba25efbc3c09"
+  },
+  {
+   "id": "wemmbueggempire",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "57e08a7faaa439cc"
+  },
+  {
+   "id": "wemmbueggempire_2",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "0a9acc151ec51e5e"
+  },
+  {
+   "id": "wemmbuendofthenewestvid",
+   "items": 35,
+   "group": "wemmbu",
+   "sha256": "755188d401bdd6ad"
+  },
+  {
+   "id": "wemmbuforestfight",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "dcca709ab0388e3e"
+  },
+  {
+   "id": "wemmbuforestfight_2",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "a215a05d84c497ba"
+  },
+  {
+   "id": "wemmbuhisdh",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "294de0d148d836bd"
+  },
+  {
+   "id": "wemmbuinvisknight",
+   "items": 40,
+   "group": "wemmbu",
+   "sha256": "a543e45b4cd4d62f"
+  },
+  {
+   "id": "wemmbulawfight_4",
+   "items": 41,
+   "group": "clown",
+   "sha256": "76d47480ba14d0a5"
+  },
+  {
+   "id": "wemmbulawfight_2_2",
+   "items": 41,
+   "group": "clown",
+   "sha256": "cd73fb889ea3332a"
+  },
+  {
+   "id": "wemmbumist",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "bfeef68b6f8c0e5e"
+  },
+  {
+   "id": "wemmbunull_2_2",
+   "items": 41,
+   "group": "null",
+   "sha256": "fddef4ae6a5474d2"
+  },
+  {
+   "id": "wemmbupost2v1000",
+   "items": 36,
+   "group": "wemmbu",
+   "sha256": "5b23ebae1015db65"
+  },
+  {
+   "id": "wemmbupost2v1000_2",
+   "items": 36,
+   "group": "wemmbu",
+   "sha256": "e2c94145c19d5fdc"
+  },
+  {
+   "id": "wemmbuuvsw",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "afb3ac46844bec4f"
+  },
+  {
+   "id": "wemmbu_after2v1000",
+   "items": 37,
+   "group": "wemmbu",
+   "sha256": "012ea04cea6a31e2"
+  },
+  {
+   "id": "wemmbu_arachnid_echest",
+   "items": 19,
+   "group": "wemmbu",
+   "sha256": "73f5fa614f226448"
+  },
+  {
+   "id": "wemmbu_rich_echest",
+   "items": 24,
+   "group": "wemmbu",
+   "sha256": "136ea4adf227c208"
+  },
+  {
+   "id": "wemmbut",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "56593d777d318e73"
+  },
+  {
+   "id": "wemmbuvsflame",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "4b564a9dc675bc47"
+  },
+  {
+   "id": "wemmbuvsflamebot",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "afef665efcc7ca72"
+  },
+  {
+   "id": "wifies",
+   "items": 41,
+   "group": "other",
+   "sha256": "2367ae4815efe9b9"
+  },
+  {
+   "id": "wifiest",
+   "items": 30,
+   "group": "other",
+   "sha256": "16061cae3d733598"
+  },
+  {
+   "id": "wyll_t",
+   "items": 41,
+   "group": "other",
+   "sha256": "be81de19f986e085"
+  },
+  {
+   "id": "yeah_jaront",
+   "items": 9,
+   "group": "other",
+   "sha256": "8720fada66be01d6"
+  },
+  {
+   "id": "yungy",
+   "items": 41,
+   "group": "other",
+   "sha256": "58b3c25d3a4fdb40"
+  },
+  {
+   "id": "tai",
+   "items": 41,
+   "group": "other",
+   "sha256": "ca6e35fd3f9eef10"
+  },
+  {
+   "id": "venthatguy",
+   "items": 36,
+   "group": "other",
+   "sha256": "aedd13680a0511c1"
+  },
+  {
+   "id": "kit_dash",
+   "items": 41,
+   "group": "other",
+   "sha256": "cc8a475af9c4fd3c"
+  },
+  {
+   "id": "ali",
+   "items": 9,
+   "group": "other",
+   "sha256": "ccfb028101dcce14"
+  },
+  {
+   "id": "antagggt",
+   "items": 41,
+   "group": "other",
+   "sha256": "1177f5a2b4a07d89"
+  },
+  {
+   "id": "arachn1d",
+   "items": 68,
+   "group": "other",
+   "sha256": "6b0bceb7faf8341e"
+  },
+  {
+   "id": "arachn1d_elite",
+   "items": 36,
+   "group": "other",
+   "sha256": "47f21efe3106760e"
+  },
+  {
+   "id": "arachn1d_elite_2",
+   "items": 36,
+   "group": "other",
+   "sha256": "172922eda4a8ef6b"
+  },
+  {
+   "id": "arachnid",
+   "items": 22,
+   "group": "other",
+   "sha256": "a12fcf01755864be"
+  },
+  {
+   "id": "arachnidbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "ecfcc96a662682b4"
+  },
+  {
+   "id": "arachnidchungus",
+   "items": 28,
+   "group": "other",
+   "sha256": "54cadafc4d2e5e03"
+  },
+  {
+   "id": "arachnidplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "4f75f8232462cff0"
+  },
+  {
+   "id": "bablufarlandsw",
+   "items": 15,
+   "group": "other",
+   "sha256": "2dd7d369dac143da"
+  },
+  {
+   "id": "badcarts",
+   "items": 41,
+   "group": "other",
+   "sha256": "456462443f3c7af1"
+  },
+  {
+   "id": "bastighg",
+   "items": 41,
+   "group": "other",
+   "sha256": "cb7e6d0f338de866"
+  },
+  {
+   "id": "bestitzcart",
+   "items": 41,
+   "group": "other",
+   "sha256": "a1514f920a0fde7a"
+  },
+  {
+   "id": "cart",
+   "items": 41,
+   "group": "other",
+   "sha256": "70704b1dc81f5316"
+  },
+  {
+   "id": "cart_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "286701a328fba9dc"
+  },
+  {
+   "id": "clownsoldier_2",
+   "items": 11,
+   "group": "clown",
+   "sha256": "ed305a53752be61d"
+  },
+  {
+   "id": "codmaster",
+   "items": 4,
+   "group": "other",
+   "sha256": "80e26ce9ad59700e"
+  },
+  {
+   "id": "commanderbot",
+   "items": 35,
+   "group": "other",
+   "sha256": "6b1a311895b828d3"
+  },
+  {
+   "id": "conexiont",
+   "items": 41,
+   "group": "other",
+   "sha256": "3bddbd7d8e13275b"
+  },
+  {
+   "id": "cowrielemonplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "7423dac5013111b2"
+  },
+  {
+   "id": "danuk",
+   "items": 41,
+   "group": "other",
+   "sha256": "f61503dedc46df3a"
+  },
+  {
+   "id": "deputy_ace",
+   "items": 30,
+   "group": "other",
+   "sha256": "745f63412db80e1d"
+  },
+  {
+   "id": "diasmp",
+   "items": 41,
+   "group": "other",
+   "sha256": "f69b478aa22952df"
+  },
+  {
+   "id": "dialaw_2",
+   "items": 13,
+   "group": "clown",
+   "sha256": "04ce2f9c32c49e3c"
+  },
+  {
+   "id": "diamond",
+   "items": 9,
+   "group": "other",
+   "sha256": "deb3f1a3ad1de3b0"
+  },
+  {
+   "id": "diamondsmp",
+   "items": 51,
+   "group": "other",
+   "sha256": "ba30ace18c93a788"
+  },
+  {
+   "id": "diamondsmp_2",
+   "items": 52,
+   "group": "other",
+   "sha256": "f8e8b39a95df590c"
+  },
+  {
+   "id": "edit",
+   "items": 6,
+   "group": "other",
+   "sha256": "7293aaced446836c"
+  },
+  {
+   "id": "eggchan",
+   "items": 41,
+   "group": "other",
+   "sha256": "95fb756ff401ed84"
+  },
+  {
+   "id": "eggchann",
+   "items": 40,
+   "group": "other",
+   "sha256": "7f0e22f161a63dfb"
+  },
+  {
+   "id": "eggchant",
+   "items": 33,
+   "group": "other",
+   "sha256": "49e2b0e6c415d10d"
+  },
+  {
+   "id": "enderchest_2",
+   "items": 28,
+   "group": "other",
+   "sha256": "e05bcaa4e33dc0de"
+  },
+  {
+   "id": "evobonsman",
+   "items": 63,
+   "group": "other",
+   "sha256": "6828f9d116835907"
+  },
+  {
+   "id": "eyeoffhurricanee",
+   "items": 41,
+   "group": "other",
+   "sha256": "5c89137fef70c55a"
+  },
+  {
+   "id": "fairysirplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "900841bfa218207b"
+  },
+  {
+   "id": "fantstfarlands",
+   "items": 13,
+   "group": "other",
+   "sha256": "59dd6d2f05b89010"
+  },
+  {
+   "id": "ferre",
+   "items": 41,
+   "group": "other",
+   "sha256": "617f22728f8df04e"
+  },
+  {
+   "id": "firestar2008",
+   "items": 41,
+   "group": "other",
+   "sha256": "32d2247d8efe4a9a"
+  },
+  {
+   "id": "flame",
+   "items": 41,
+   "group": "flame",
+   "sha256": "71ddc8118834799a"
+  },
+  {
+   "id": "flame2",
+   "items": 41,
+   "group": "flame",
+   "sha256": "bbc97d2cb2e99833"
+  },
+  {
+   "id": "flamebot",
+   "items": 41,
+   "group": "flame",
+   "sha256": "ecc61c39ca765c9e"
+  },
+  {
+   "id": "flamecart",
+   "items": 68,
+   "group": "flame",
+   "sha256": "8e6488777b648acb"
+  },
+  {
+   "id": "flamecartbot",
+   "items": 41,
+   "group": "flame",
+   "sha256": "eb3e40aac6c81456"
+  },
+  {
+   "id": "flamefrags_combat_master",
+   "items": 41,
+   "group": "flame",
+   "sha256": "dec3cc077f882099"
+  },
+  {
+   "id": "flamefrags_combat_master_bot",
+   "items": 41,
+   "group": "flame",
+   "sha256": "32236e97584082d8"
+  },
+  {
+   "id": "flamefragsnormal",
+   "items": 41,
+   "group": "flame",
+   "sha256": "9a8ebacfb41d7ee1"
+  },
+  {
+   "id": "flamemace",
+   "items": 41,
+   "group": "flame",
+   "sha256": "587266cd5edccd1c"
+  },
+  {
+   "id": "flameplayer",
+   "items": 41,
+   "group": "flame",
+   "sha256": "58ef1f7a1a066848"
+  },
+  {
+   "id": "flowtives",
+   "items": 41,
+   "group": "other",
+   "sha256": "4355fad337d727de"
+  },
+  {
+   "id": "foinks",
+   "items": 41,
+   "group": "other",
+   "sha256": "6c664b34703f4066"
+  },
+  {
+   "id": "fymada",
+   "items": 39,
+   "group": "other",
+   "sha256": "11541fa4b81980a5"
+  },
+  {
+   "id": "fymada_2",
+   "items": 39,
+   "group": "other",
+   "sha256": "249356b9f4598d99"
+  },
+  {
+   "id": "geegeegamer",
+   "items": 41,
+   "group": "other",
+   "sha256": "e8315745f498610d"
+  },
+  {
+   "id": "godofwar",
+   "items": 41,
+   "group": "other",
+   "sha256": "54bdbfc208e02e1c"
+  },
+  {
+   "id": "greenwraith",
+   "items": 35,
+   "group": "other",
+   "sha256": "a5311d98aa661ae9"
+  },
+  {
+   "id": "greenwraith_2",
+   "items": 39,
+   "group": "other",
+   "sha256": "b76dc39ec364b10b"
+  },
+  {
+   "id": "hungergames_archer",
+   "items": 9,
+   "group": "other",
+   "sha256": "8655631ea1397c1e"
+  },
+  {
+   "id": "hungergames_barbarian",
+   "items": 10,
+   "group": "other",
+   "sha256": "2de3fbc2927d94ac"
+  },
+  {
+   "id": "hungergames_experienced",
+   "items": 11,
+   "group": "other",
+   "sha256": "ed9a35995124e7ff"
+  },
+  {
+   "id": "hungergames_warrior",
+   "items": 6,
+   "group": "other",
+   "sha256": "e4734e163b06ab74"
+  },
+  {
+   "id": "invisknight",
+   "items": 68,
+   "group": "other",
+   "sha256": "fede8d6623be4dc4"
+  },
+  {
+   "id": "invisknightbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "724411f28e029ac0"
+  },
+  {
+   "id": "invisknightgreatsea",
+   "items": 41,
+   "group": "other",
+   "sha256": "be9f3b234b38bf4e"
+  },
+  {
+   "id": "invisknightplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "387b5ff63dff3d80"
+  },
+  {
+   "id": "invisknighttheo",
+   "items": 41,
+   "group": "other",
+   "sha256": "0957b0adab5c1d8e"
+  },
+  {
+   "id": "ironchungiearachnid",
+   "items": 9,
+   "group": "other",
+   "sha256": "f0a0afad3dd9228d"
+  },
+  {
+   "id": "itzrealme",
+   "items": 41,
+   "group": "other",
+   "sha256": "9caeb4640a22a6c8"
+  },
+  {
+   "id": "itzrealmecart",
+   "items": 41,
+   "group": "other",
+   "sha256": "237eda5cef741648"
+  },
+  {
+   "id": "itzrealmemace",
+   "items": 41,
+   "group": "other",
+   "sha256": "e482991b56a2cd0c"
+  },
+  {
+   "id": "itzrealmesword",
+   "items": 39,
+   "group": "other",
+   "sha256": "35c391c39aa67d21"
+  },
+  {
+   "id": "jadenbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "c73d3321da33b936"
+  },
+  {
+   "id": "jadenmanfarlands",
+   "items": 21,
+   "group": "other",
+   "sha256": "c632815b6d8d80c9"
+  },
+  {
+   "id": "jadenmanfarlands_2",
+   "items": 20,
+   "group": "other",
+   "sha256": "4427d22fdf71b703"
+  },
+  {
+   "id": "jadenmannnn",
+   "items": 41,
+   "group": "other",
+   "sha256": "ae53d1702bee83cf"
+  },
+  {
+   "id": "jadenplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "a257d8d178c3cce0"
+  },
+  {
+   "id": "jadenwemmbu",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "d8e68b85661e04bf"
+  },
+  {
+   "id": "jamato",
+   "items": 41,
+   "group": "other",
+   "sha256": "3f9005910fb48b8f"
+  },
+  {
+   "id": "jamatop",
+   "items": 41,
+   "group": "other",
+   "sha256": "5ccdb879a2eec203"
+  },
+  {
+   "id": "jota",
+   "items": 38,
+   "group": "other",
+   "sha256": "b3f2aa4a2d73c9b3"
+  },
+  {
+   "id": "lawsoliderhq_7",
+   "items": 37,
+   "group": "clown",
+   "sha256": "c6a123a80a9315fe"
+  },
+  {
+   "id": "leo",
+   "items": 41,
+   "group": "other",
+   "sha256": "a49de21609ed16d9"
+  },
+  {
+   "id": "leow0k",
+   "items": 37,
+   "group": "other",
+   "sha256": "12a551419edd53c6"
+  },
+  {
+   "id": "lifecart",
+   "items": 41,
+   "group": "other",
+   "sha256": "8558f550eaf84b64"
+  },
+  {
+   "id": "lifesteal",
+   "items": 41,
+   "group": "other",
+   "sha256": "98c783bf8da7b123"
+  },
+  {
+   "id": "lomedy",
+   "items": 39,
+   "group": "other",
+   "sha256": "4c7ba5636f51bfba"
+  },
+  {
+   "id": "lopez1",
+   "items": 41,
+   "group": "other",
+   "sha256": "43e7b133131733d4"
+  },
+  {
+   "id": "macelifesteal",
+   "items": 41,
+   "group": "other",
+   "sha256": "f9eebeaf9e53ccf2"
+  },
+  {
+   "id": "mafiacop_2",
+   "items": 40,
+   "group": "clown",
+   "sha256": "fe0ea9306c469e8d"
+  },
+  {
+   "id": "mappicpoor",
+   "items": 9,
+   "group": "other",
+   "sha256": "b99a9f07d98203bc"
+  },
+  {
+   "id": "minute_bot",
+   "items": 41,
+   "group": "other",
+   "sha256": "06773ba3491000dc"
+  },
+  {
+   "id": "minutetech_1",
+   "items": 41,
+   "group": "other",
+   "sha256": "eb6de8ef2a13a976"
+  },
+  {
+   "id": "minutetech",
+   "items": 39,
+   "group": "other",
+   "sha256": "a30cb901b7237ffa"
+  },
+  {
+   "id": "mistrul",
+   "items": 41,
+   "group": "other",
+   "sha256": "1efec90c6df48914"
+  },
+  {
+   "id": "mugm",
+   "items": 41,
+   "group": "other",
+   "sha256": "084ca2d109359e88"
+  },
+  {
+   "id": "newitzcart",
+   "items": 41,
+   "group": "other",
+   "sha256": "8eeb66f0dba1121c"
+  },
+  {
+   "id": "newleo",
+   "items": 41,
+   "group": "other",
+   "sha256": "5d584822ac1f946a"
+  },
+  {
+   "id": "newnewitzcart",
+   "items": 41,
+   "group": "other",
+   "sha256": "e4bce6728ac6f4e0"
+  },
+  {
+   "id": "newwyll",
+   "items": 41,
+   "group": "other",
+   "sha256": "a2646340e4830b18"
+  },
+  {
+   "id": "nitenly",
+   "items": 41,
+   "group": "other",
+   "sha256": "1cff45fb8b7cd643"
+  },
+  {
+   "id": "normal",
+   "items": 23,
+   "group": "other",
+   "sha256": "a35af2aa4c9d57c1"
+  },
+  {
+   "id": "nuke",
+   "items": 2,
+   "group": "other",
+   "sha256": "2ff840976c712a0e"
+  },
+  {
+   "id": "null_chungie_2",
+   "items": 41,
+   "group": "null",
+   "sha256": "8126184e005aeb7d"
+  },
+  {
+   "id": "nullcommander_3",
+   "items": 41,
+   "group": "null",
+   "sha256": "87eca5307c4c83a8"
+  },
+  {
+   "id": "nullcommanderweak_2",
+   "items": 41,
+   "group": "null",
+   "sha256": "bba42e96afc5b6ab"
+  },
+  {
+   "id": "parrot",
+   "items": 37,
+   "group": "other",
+   "sha256": "cf32ee7f5c302756"
+  },
+  {
+   "id": "pirates1",
+   "items": 41,
+   "group": "other",
+   "sha256": "e78fa73fa201c702"
+  },
+  {
+   "id": "princezam_2",
+   "items": 40,
+   "group": "other",
+   "sha256": "8999f02be9e3e5ee"
+  },
+  {
+   "id": "princezam_3",
+   "items": 40,
+   "group": "other",
+   "sha256": "b874e3ab2e8f9e5d"
+  },
+  {
+   "id": "prisoner",
+   "items": 4,
+   "group": "other",
+   "sha256": "ba01a9befa66f8bd"
+  },
+  {
+   "id": "proelixkit",
+   "items": 41,
+   "group": "other",
+   "sha256": "ea4ea8c199fb761f"
+  },
+  {
+   "id": "purpled",
+   "items": 30,
+   "group": "other",
+   "sha256": "31b32d407ad666e2"
+  },
+  {
+   "id": "ralamus",
+   "items": 41,
+   "group": "other",
+   "sha256": "52a02099c00c1e4b"
+  },
+  {
+   "id": "rangers",
+   "items": 21,
+   "group": "other",
+   "sha256": "ade8757d8599be44"
+  },
+  {
+   "id": "realtheo",
+   "items": 68,
+   "group": "other",
+   "sha256": "aef5e06d6795f1f6"
+  },
+  {
+   "id": "realtheobot",
+   "items": 40,
+   "group": "other",
+   "sha256": "ad0d023647e1d01c"
+  },
+  {
+   "id": "serpentbound333",
+   "items": 41,
+   "group": "other",
+   "sha256": "a5230b2a29d47f6f"
+  },
+  {
+   "id": "sharpnesfarlnads",
+   "items": 19,
+   "group": "other",
+   "sha256": "fdcfda588d20c0ff"
+  },
+  {
+   "id": "sharpness",
+   "items": 41,
+   "group": "other",
+   "sha256": "9085e6aab865e4f8"
+  },
+  {
+   "id": "shield",
+   "items": 24,
+   "group": "other",
+   "sha256": "e9c7c16532656371"
+  },
+  {
+   "id": "shoebilly_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "14d518d46a866535"
+  },
+  {
+   "id": "spanielplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "b773158c4ae530ae"
+  },
+  {
+   "id": "spearmaceend",
+   "items": 41,
+   "group": "other",
+   "sha256": "e34fe29ffc099540"
+  },
+  {
+   "id": "spokestrong_2",
+   "items": 41,
+   "group": "spoke",
+   "sha256": "ca5081bf6095ca01"
+  },
+  {
+   "id": "spongs",
+   "items": 23,
+   "group": "other",
+   "sha256": "cc557a959940da23"
+  },
+  {
+   "id": "spongsandwillsion",
+   "items": 15,
+   "group": "other",
+   "sha256": "c73ca12978205713"
+  },
+  {
+   "id": "swedoons",
+   "items": 41,
+   "group": "other",
+   "sha256": "9019ab4a01d59a12"
+  },
+  {
+   "id": "swight",
+   "items": 41,
+   "group": "other",
+   "sha256": "c12ab2e297a6ed53"
+  },
+  {
+   "id": "sword_kit_echest",
+   "items": 28,
+   "group": "other",
+   "sha256": "9e5e5ee6f9dbd353"
+  },
+  {
+   "id": "sword_mace_cart_kit",
+   "items": 41,
+   "group": "other",
+   "sha256": "ea132c74693021a0"
+  },
+  {
+   "id": "theg0dofwar",
+   "items": 67,
+   "group": "other",
+   "sha256": "7e75603917edd9b6"
+  },
+  {
+   "id": "theo",
+   "items": 41,
+   "group": "other",
+   "sha256": "b8e1cadc64a2999c"
+  },
+  {
+   "id": "theobald",
+   "items": 41,
+   "group": "other",
+   "sha256": "de1c0ed5c3f00ec5"
+  },
+  {
+   "id": "wardenchungus",
+   "items": 27,
+   "group": "other",
+   "sha256": "a6b8025c29f53f01"
+  },
+  {
+   "id": "wemmbu",
+   "items": 68,
+   "group": "wemmbu",
+   "sha256": "b1d2cf2b717d92b8"
+  },
+  {
+   "id": "wemmbu1",
+   "items": 33,
+   "group": "wemmbu",
+   "sha256": "9b1b4d4776f8fdbc"
+  },
+  {
+   "id": "wemmbu_bot",
+   "items": 40,
+   "group": "wemmbu",
+   "sha256": "b58fc3552c1f2c96"
+  },
+  {
+   "id": "wemmbuarachnid",
+   "items": 38,
+   "group": "wemmbu",
+   "sha256": "748144336712a71b"
+  },
+  {
+   "id": "wemmbuarachnid_2",
+   "items": 38,
+   "group": "wemmbu",
+   "sha256": "fa5c908852c4c022"
+  },
+  {
+   "id": "wemmbuarachnid_3",
+   "items": 38,
+   "group": "wemmbu",
+   "sha256": "7fa09e0bf48df094"
+  },
+  {
+   "id": "wemmbubot",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "f2d9ca83da8d81bb"
+  },
+  {
+   "id": "wemmbuec",
+   "items": 52,
+   "group": "wemmbu",
+   "sha256": "83161cdf9109a2b2"
+  },
+  {
+   "id": "wemmbuend",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "f069c9b563a1e3e4"
+  },
+  {
+   "id": "wemmbufarlands",
+   "items": 34,
+   "group": "wemmbu",
+   "sha256": "cf48813b941f7b0c"
+  },
+  {
+   "id": "wemmbufarlands_2",
+   "items": 34,
+   "group": "wemmbu",
+   "sha256": "6c9e2d1ec7d30d70"
+  },
+  {
+   "id": "wemmbujaden",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "9d382105d959f568"
+  },
+  {
+   "id": "wemmbuplayer",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "8288b81fe4a4d411"
+  },
+  {
+   "id": "wemmbuzam",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "97dd51d55ce67be8"
+  },
+  {
+   "id": "wemmbuzamempire",
+   "items": 41,
+   "group": "wemmbu",
+   "sha256": "c15c8a4a3d894319"
+  },
+  {
+   "id": "wyll",
+   "items": 41,
+   "group": "other",
+   "sha256": "1e1240cc19fac055"
+  },
+  {
+   "id": "wyllchungies",
+   "items": 41,
+   "group": "other",
+   "sha256": "fb1b781a5bab98b5"
+  },
+  {
+   "id": "wyllfarlands",
+   "items": 41,
+   "group": "other",
+   "sha256": "d936b0e9fc258998"
+  },
+  {
+   "id": "yungyswight",
+   "items": 41,
+   "group": "other",
+   "sha256": "8855042416e51218"
+  },
+  {
+   "id": "yungyswightstudentbot",
+   "items": 41,
+   "group": "other",
+   "sha256": "105a84ed0806ed5c"
+  },
+  {
+   "id": "yungybot",
+   "items": 41,
+   "group": "other",
+   "sha256": "f7540c5bfd9ef1bd"
+  },
+  {
+   "id": "yungyciv",
+   "items": 35,
+   "group": "other",
+   "sha256": "8e667e285698955e"
+  },
+  {
+   "id": "yungyplayer",
+   "items": 41,
+   "group": "other",
+   "sha256": "631becd8e736174b"
+  },
+  {
+   "id": "yungyplayer_2",
+   "items": 41,
+   "group": "other",
+   "sha256": "856ee12cc3a8bd4e"
+  },
+  {
+   "id": "yungyplayer_3",
+   "items": 41,
+   "group": "other",
+   "sha256": "1791e14abab8c7bb"
+  },
+  {
+   "id": "yungyxt",
+   "items": 41,
+   "group": "other",
+   "sha256": "69730f24596bb0e7"
+  },
+  {
+   "id": "zamempire",
+   "items": 41,
+   "group": "other",
+   "sha256": "ce1fb839133998e0"
+  }
+ ]
+}

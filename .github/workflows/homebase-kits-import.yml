@@ -1,0 +1,73 @@
+name: Homebase kit import (from the published war pack built from KIts.zip)
+on:
+  push:
+    paths: ['.github/workflows/homebase-kits-import.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with: {ref: '${{ github.ref_name }}'}
+      - name: Download war pack and extract kits
+        run: |
+          set -e
+          gh release download spoke-vs-clown-war-v1.0.0-mc26.2 -p '*.zip' -D /tmp/war
+          ls -la /tmp/war
+          python3 - <<'PY'
+          import json,zipfile,glob,re,pathlib,collections,hashlib
+          z=zipfile.ZipFile(glob.glob('/tmp/war/*.zip')[0])
+          names=[n for n in z.namelist() if re.search(r'(^|/)vexbot_kits/[^/]+\.json$',n)]
+          print('kit files',len(names))
+          out=pathlib.Path('homebase/src/main/resources/kits'); out.mkdir(parents=True,exist_ok=True)
+          comp=collections.Counter(); index=[]; total=0
+          def strip(o):
+              if isinstance(o,dict): return {k:strip(v) for k,v in o.items() if k!='vexbot:nbt'}
+              if isinstance(o,list): return [strip(v) for v in o]
+              return o
+          def walk(o):
+              if isinstance(o,dict):
+                  for k,v in o.get('components',{}).items(): comp[k]+=1
+                  for v in o.values(): walk(v)
+              elif isinstance(o,list):
+                  for v in o: walk(v)
+          for n in sorted(names):
+              data=strip(json.loads(z.read(n).decode('utf-8-sig')))
+              walk(data)
+              slug=pathlib.Path(n).stem
+              slug=re.sub(r'^war_','',slug)
+              items=sum(1 for k in data if k!='ender')+len(data.get('ender',{}))
+              side='spoke' if 'spoke' in slug else 'clown' if re.search('clown|law|mafia|bandit',slug) else 'null' if 'null' in slug else 'pvp' if slug.startswith('pvp') else 'other'
+              text=json.dumps(data,separators=(',',':'),ensure_ascii=False)
+              (out/(slug+'.json')).write_text(text+'\n'); total+=len(text)
+              index.append({'id':slug,'items':items,'group':side,'sha256':hashlib.sha256(text.encode()).hexdigest()[:16]})
+          (out/'index.json').write_text(json.dumps({'source':'KIts.zip via spoke-vs-clown-war-v1.0.0-mc26.2 vexbot_kits (vexbot:nbt stripped; JSON item view kept)','kits':index},indent=1)+'\n')
+          print('total bytes',total)
+          print('groups',collections.Counter(k['group'] for k in index))
+          print('components',comp.most_common(60))
+          PY
+          du -sh homebase/src/main/resources/kits
+      - name: Commit
+        run: |
+          git config user.name "homebase-ci"; git config user.email "homebase-ci@users.noreply.github.com"
+          git add homebase/src/main/resources/kits
+          git commit -m "Homebase kits: import 161 kits from KIts.zip (via the war pack's vexbot_kits)" || exit 0
+          git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }}
+  vexstrings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: VexBot Paper strings (kit folder, command registration)
+        run: |
+          curl -sL -A 'homebase-ci/1.0' -o /tmp/v.jar 'https://cdn.modrinth.com/data/EPgNYyCG/versions/8PQYdIf0/vexbot-paper-3.3.44%2Bpaper-mc1.21.11.jar'
+          mkdir /tmp/x && cd /tmp/x && unzip -q ../v.jar
+          { grep -rhoa --include=*.class 'vexbot_kits[a-zA-Z_/.]*' . | sort | uniq -c
+            grep -rhoa --include=*.class 'plugins/VexBot[a-zA-Z_/.]*' . | sort | uniq -c | head
+            grep -rla --include=*.class 'getWorldContainer\|getDataFolder' . | head
+            grep -rhoa --include=*.class 'mass_spawn\|bodyguard\|difficulty' . | sort | uniq -c | head; } > /tmp/s.txt 2>&1 || true
+          python3 -c "import pathlib;print('::notice::'+pathlib.Path('/tmp/s.txt').read_text()[:3500].replace('%','%25').replace('\n','%0A'))"

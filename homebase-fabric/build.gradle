@@ -1,0 +1,55 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+version = project.mod_version
+group = 'dev.arena.homebase'
+
+base {
+    archivesName = 'homebase-fabric'
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// The pure-Java core (no Bukkit imports) and the schematics are shared with the Paper plugin.
+sourceSets {
+    main {
+        java {
+            srcDir '../homebase/src/main/java'
+            include 'dev/arena/homebase/fabric/**'
+            include 'dev/arena/homebase/common/**'
+            include 'dev/arena/homebase/edit/Litematic.java'
+            include 'dev/arena/homebase/edit/Nbt.java'
+            include 'dev/arena/homebase/bots/Names.java'
+            include 'dev/arena/homebase/modes/Strike.java'
+        }
+        resources {
+            srcDir '../homebase/src/main/resources'
+            include 'fabric.mod.json'
+            include 'schematics/**'
+            include 'kits/**'
+        }
+    }
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}

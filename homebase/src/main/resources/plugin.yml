@@ -1,0 +1,84 @@
+name: Homebase
+version: '${project.version}'
+main: dev.arena.homebase.HomebasePlugin
+api-version: '1.21.11'
+softdepend: [VexBot, voicechat]
+description: All-in-one SMP suite. 187 switchable features, 9 stackable SMP modes, bots and World Edit. No licence checks, local storage only.
+authors: [Homebase]
+commands:
+  homebase: {description: Homebase admin panel and tools, aliases: [hb], usage: '/homebase'}
+  kit: {description: Server rules, mode bans and kits, usage: '/kit rules'}
+  bot: {description: Practice bots and armies, permission: homebase.admin}
+  rtp: {description: Random teleport}
+  sethome: {description: Set a home}
+  home: {description: Go to a home}
+  delhome: {description: Delete a home}
+  homes: {description: List your homes}
+  spawn: {description: Go to spawn}
+  setspawn: {description: Set the server spawn, permission: homebase.admin}
+  tpa: {description: Ask to teleport to a player}
+  tpaccept: {description: Accept a teleport request}
+  tpdeny: {description: Deny a teleport request}
+  back: {description: Go back to where you died or teleported from}
+  trust: {description: Trust a player with your base}
+  untrust: {description: Stop trusting a player}
+  nick: {description: Set your nickname}
+  playtime: {description: Show playtime}
+  coords: {description: Share your coordinates}
+  withdraw: {description: Turn hearts into items (Lifesteal)}
+  hban: {description: Ban a player, permission: homebase.staff}
+  hunban: {description: Unban a player, permission: homebase.staff}
+  hmute: {description: Mute a player, permission: homebase.staff}
+  hunmute: {description: Unmute a player, permission: homebase.staff}
+  hkick: {description: Kick a player, permission: homebase.staff}
+  hwarn: {description: Warn a player, permission: homebase.staff}
+  history: {description: Punishment history, permission: homebase.staff}
+  vanish: {description: Toggle vanish, aliases: [v], permission: homebase.staff}
+  staffmode: {description: Toggle staff mode, permission: homebase.staff}
+  freeze: {description: Freeze a player, permission: homebase.staff}
+  invsee: {description: Look at a player's inventory, permission: homebase.staff}
+  endersee: {description: Look at a player's ender chest, permission: homebase.staff}
+  sc: {description: Staff chat, permission: homebase.staff}
+  clearchat: {description: Clear chat, permission: homebase.staff}
+  bc: {description: Broadcast a message, permission: homebase.staff}
+  staff: {description: List online staff}
+  schem: {description: Schematics (.litematic), aliases: [/schem], permission: homebase.admin}
+  /wand: {description: World Edit wand, permission: homebase.admin}
+  /pos1: {description: World Edit position 1, permission: homebase.admin}
+  /pos2: {description: World Edit position 2, permission: homebase.admin}
+  /set: {description: Fill the selection, permission: homebase.admin}
+  /replace: {description: Replace blocks in the selection, permission: homebase.admin}
+  /copy: {description: Copy the selection, permission: homebase.admin}
+  /paste: {description: Paste the clipboard, permission: homebase.admin}
+  /undo: {description: Undo your last edit, permission: homebase.admin}
+  /sphere: {description: Solid sphere, permission: homebase.admin}
+  /hsphere: {description: Hollow sphere, permission: homebase.admin}
+  /cyl: {description: Solid cylinder, permission: homebase.admin}
+  /hcyl: {description: Hollow cylinder, permission: homebase.admin}
+  /pyramid: {description: Solid pyramid, permission: homebase.admin}
+  /hpyramid: {description: Hollow pyramid, permission: homebase.admin}
+  /brush: {description: Bind a brush to the held item, permission: homebase.admin}
+  kits: {description: Claim a kit, usage: '/kits [kit]'}
+  duel: {description: Duel a player with a kit, usage: '/duel <player> [kit] | accept | deny'}
+  afk: {description: Mark yourself AFK}
+  sit: {description: Sit down}
+  skin: {description: Copy a player's skin, usage: '/skin <player> | reset'}
+  teams: {description: Teams with team chat and a team home, aliases: [team], usage: '/teams'}
+  shop: {description: Make or remove a chest shop, usage: '/shop sell <price item> <price amount> <amount>'}
+  pv: {description: Open a private vault, aliases: [vault], usage: '/pv [number]'}
+  trash: {description: Open a trash bin, aliases: [disposal]}
+  craft: {description: Portable crafting table, aliases: [workbench, wb]}
+  anvil: {description: Portable anvil}
+  stonecutter: {description: Portable stonecutter}
+  smithing: {description: Portable smithing table}
+  enderchest: {description: Open your ender chest, aliases: [ec]}
+  bounty: {description: Put a bounty on a player, usage: '/bounty <player> <amount> | list'}
+  pwarp: {description: Create or visit public player warps, usage: '/pwarp [set|del|list|<name>]'}
+  event: {description: Join or leave the current server event, usage: '/event join | leave'}
+  report: {description: Report a player to staff, usage: '/report <player> <reason>'}
+  hipban: {description: Ban a connection, permission: homebase.staff}
+  hunipban: {description: Unban a connection, permission: homebase.staff}
+permissions:
+  homebase.admin: {description: Full Homebase admin panel and tools, default: op, children: {homebase.staff: true, homebase.exempt: true}}
+  homebase.staff: {description: Staff tools (punishments, vanish, staff chat), default: op}
+  homebase.exempt: {description: Bypass item bans, limits and combat restrictions, default: op}

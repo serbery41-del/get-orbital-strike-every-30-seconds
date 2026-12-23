@@ -1,0 +1,20 @@
+name: StasisGame
+version: '${project.version}'
+main: dev.arena.stasis.StasisPlugin
+api-version: '1.21.11'
+description: 700x700 stasis PvP game with chambers, kit and full rollback on /stasis end
+author: Arena
+commands:
+  stasis:
+    description: Start or end the stasis game
+    usage: /stasis <start|end|status|chamber|pull|reload|reward>
+permissions:
+  stasis.admin:
+    description: Use /stasis
+    default: op
+  stasis.reward:
+    description: Winners can open the reward menu (/stasis reward)
+    default: true
+  stasis.exempt:
+    description: Players with this are not put into the game (e.g. staff spectating)
+    default: false
