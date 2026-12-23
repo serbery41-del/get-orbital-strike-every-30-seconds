@@ -103,8 +103,12 @@ final class Crowd {
     private int lastLooked;
     private int spawnSeq;
 
-    Crowd() {
-        for (int i = 0; i < WANDER_INTERVAL; i++) wheel[i] = new ArrayList<>(0);
+    Crowd() {}
+
+    private List<Slot> wheelBucket(int phase) {
+        List<Slot> b = wheel[phase];
+        if (b == null) { b = new ArrayList<>(2); wheel[phase] = b; }
+        return b;
     }
 
     int count() { return all.size(); }
@@ -148,7 +152,7 @@ final class Crowd {
         uuids.clear();
         grid.clear();
         moving.clear();
-        for (List<Slot> b : wheel) if (!b.isEmpty()) b.clear();
+        Arrays.fill(wheel, null);
         lastLooked = 0;
         return n;
     }
@@ -174,7 +178,7 @@ final class Crowd {
         if (!all.isEmpty()) {
             if (wanderEnabled) {
                 List<Slot> due = wheel[tick % WANDER_INTERVAL];
-                if (!due.isEmpty()) {
+                if (due != null && !due.isEmpty()) {
                     for (int i = due.size() - 1; i >= 0; i--) {
                         Slot sl = due.get(i);
                         if (sl.body.isRemoved()) { removeSlot(sl, due, i); continue; }
@@ -255,7 +259,7 @@ final class Crowd {
         Slot sl = new Slot(body, level.dimension(), x, y, z, phase);
         all.add(sl);
         uuids.add(body.getUUID());
-        wheel[phase].add(sl);
+        wheelBucket(phase).add(sl);
         addToGrid(sl);
     }
 
@@ -395,7 +399,8 @@ final class Crowd {
                         cell.remove(i);
                         all.remove(sl);
                         uuids.remove(sl.body.getUUID());
-                        wheel[sl.phase].remove(sl);
+                        List<Slot> wb = wheel[sl.phase];
+                        if (wb != null) wb.remove(sl);
                         moving.remove(sl);
                         continue;
                     }

@@ -127,7 +127,6 @@ public final class BotMods {
             mirrors = new Mirrors(hb);
             mirrors.start();
             crowd = new CrowdService(hb);
-            crowd.start();
             sub("null", mirrors::nullCommand);
             sub("crowd", crowd::command);
         }

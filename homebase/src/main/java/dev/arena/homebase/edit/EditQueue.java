@@ -100,8 +100,8 @@ public final class EditQueue {
 
     private void tick() {
         long start = System.nanoTime();
-        // Stop handing out work 2 ms early so the last block, bookkeeping and callbacks fit inside the budget.
-        long deadline = start + Math.max(500_000L, budgetMs * 1_000_000L - 2_000_000L);
+        // Stop handing out work 4 ms early so the last block, bookkeeping, GC jitter and callbacks stay inside the cap.
+        long deadline = start + Math.max(500_000L, budgetMs * 1_000_000L - 4_000_000L);
         Iterator<Job> it = jobs.iterator();
         List<Job> finished = new ArrayList<>();
         // Share the budget: each job gets an equal slice, unused time rolls over to the next.

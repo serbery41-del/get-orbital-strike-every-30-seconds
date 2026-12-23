@@ -119,7 +119,12 @@ public final class CrowdService {
     public CrowdService(HomebasePlugin hb) {
         this.hb = hb;
         this.key = new NamespacedKey(hb, "crowd");
-        for (int i = 0; i < WANDER_INTERVAL; i++) wheel[i] = new ArrayList<>(0);
+    }
+
+    private List<Slot> wheelBucket(int phase) {
+        List<Slot> b = wheel[phase];
+        if (b == null) { b = new ArrayList<>(2); wheel[phase] = b; }
+        return b;
     }
 
     public int count() { return all.size(); }
@@ -158,8 +163,9 @@ public final class CrowdService {
         all.clear();
         grid.clear();
         moving.clear();
-        for (List<Slot> bucket : wheel) if (!bucket.isEmpty()) bucket.clear();
+        Arrays.fill(wheel, null);
         lastLooked = 0;
+        if (task != null) { task.cancel(); task = null; }
         return n;
     }
 
@@ -255,7 +261,7 @@ public final class CrowdService {
             // 1) Process O(N/4800) timing-wheel slot (~2 bots/tick at 10,000!)
             if (wanderEnabled) {
                 List<Slot> due = wheel[tick % WANDER_INTERVAL];
-                if (!due.isEmpty()) {
+                if (due != null && !due.isEmpty()) {
                     for (int i = due.size() - 1; i >= 0; i--) {
                         Slot sl = due.get(i);
                         if (!sl.body.isValid()) { removeSlotFromGridAndAll(sl, due, i); continue; }
@@ -373,7 +379,7 @@ public final class CrowdService {
         int phase = ThreadLocalRandom.current().nextInt(WANDER_INTERVAL);
         Slot sl = new Slot(m, w.getUID(), at.getX(), at.getY(), at.getZ(), phase);
         all.add(sl);
-        wheel[phase].add(sl);
+        wheelBucket(phase).add(sl);
         addToGrid(sl);
     }
 
@@ -522,7 +528,8 @@ public final class CrowdService {
                     if (!sl.body.isValid()) {
                         cell.remove(i);
                         all.remove(sl);
-                        wheel[sl.phase].remove(sl);
+                        List<Slot> wb = wheel[sl.phase];
+                        if (wb != null) wb.remove(sl);
                         moving.remove(sl);
                         continue;
                     }
