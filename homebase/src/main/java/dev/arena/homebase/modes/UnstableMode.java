@@ -355,9 +355,9 @@ public final class UnstableMode extends Mode {
         }
     }
 
-    /** Spots in two rings beside the player. */
+    /** Spots in open rings around the player with generous personal breathing space. */
     private Location around(Player p, int n) {
-        double angle = n * Math.PI * 2 / 8 + (n / 8) * 0.4, radius = 2 + 1.5 * (n / 8);
+        double angle = n * Math.PI * 2 / 8 + (n / 8) * 0.4, radius = 6.0 + 2.2 * (n / 8);
         Location l = p.getLocation().add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
         l.setY(BotMods.standY(l, p.getLocation().getY()));
         return l;

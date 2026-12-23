@@ -101,7 +101,7 @@ final class Menu {
             scripted(p);
         });
         page.put(28, "netherite_sword", "Spawn Null squad (5)", "5 black-skinned Null ahead of you", () -> {
-            int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot(), 4), p.getYRot(), ArmyType.get("null"), 5, true, "null", p.getUUID());
+            int n = b.raise(p.level(), Bots.front(p.position(), p.getYRot(), 8), p.getYRot(), ArmyType.get("null"), 5, true, "null", p.getUUID());
             p.closeContainer();
             note(p, "Spawned " + n + " Null");
         });

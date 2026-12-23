@@ -114,6 +114,7 @@ public final class BotMods {
 
     public static class Bots extends Mod {
         private Mirrors mirrors;
+        public Mirrors mirrors() { return mirrors; }
 
         @Override protected void onStart() {
             hb.bots.maxBots = i("max_bots");

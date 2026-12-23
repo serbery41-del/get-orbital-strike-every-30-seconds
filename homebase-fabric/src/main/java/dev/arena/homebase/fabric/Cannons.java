@@ -422,7 +422,7 @@ final class Cannons {
         ServerLevel level = p.level();
         List<Bots.Bot> guard = new ArrayList<>();
         for (int k = 0; k < GUARD; k++) {
-            double a = k * Math.PI * 2 / 8 + (k / 8) * 0.4, r = 2 + 1.5 * (k / 8);
+            double a = k * Math.PI * 2 / 8 + (k / 8) * 0.4, r = 6.0 + 2.2 * (k / 8);
             double x = p.getX() + Math.cos(a) * r, z = p.getZ() + Math.sin(a) * r;
             Bots.Bot b = HomebaseFabric.BOTS.spawn(level, new Vec3(x, Bots.standY(level, x, p.getY(), z), z), p.getYRot(), "NULL", true,
                 "null-" + p.getUUID(), p.getUUID(), Names.nullName());

@@ -120,6 +120,12 @@ class CoreTest {
             seen.add(n);
         }
         assertTrue(seen.size() > 490, "names should be random: " + seen.size());
+        assertEquals(Names.NullRank.SOLDIER, Names.nullRank("a7K2m9Xp"));
+        assertEquals(Names.NullRank.GENERAL, Names.nullRank("_x_6_00"));
+        assertEquals(Names.NullRank.GENERAL, Names.nullRank("null_lead"));
+        assertEquals(Names.NullRank.COMMANDER, Names.nullRank("________"));
+        assertEquals(Names.NullRank.COMMANDER, Names.nullRank("____X____"));
+        assertEquals(Names.NullRank.COMMANDER, Names.nullRank("null_________"));
     }
 
     @Test void orbitalNukeRings() {

@@ -193,7 +193,7 @@ public final class Panel {
                 scripted(pl, txt(hb.bots.frozen ? "All bots frozen in place." : "All bots unfrozen.", Ui.ON));
             }));
         right.add(row(viewer, icon("NETHERITE_SWORD", "⚔", a), "Spawn Null squad (5)", Ui.WHITE, "5 black-skinned Null ahead of you", (pl, v) -> scriptedAction(pl, () -> {
-            int n = BotMods.raise(hb, ArmyType.get("null"), 5, Bot.Tier.HARD, "null-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 4), pl.getLocation().getDirection());
+            int n = BotMods.raise(hb, ArmyType.get("null"), 5, Bot.Tier.HARD, "null-" + pl.getName(), pl.getUniqueId(), BotMods.front(pl, 8), pl.getLocation().getDirection());
             return "Spawned " + n + " Null.";
         })));
         right.add(row(viewer, icon("REDSTONE", "⚔", a), "Spawn Clown squad (5)", Ui.WHITE, "5 clowns with normal player names", (pl, v) -> scriptedAction(pl, () -> {
@@ -233,6 +233,12 @@ public final class Panel {
             for (Player o : Bukkit.getOnlinePlayers()) o.showTitle(net.kyori.adventure.title.Title.title(Component.text(t), Component.empty()));
             scripted(pl, txt("Title cue shown.", Ui.ON));
         }));
+        right.add(row(viewer, icon("AMETHYST_SHARD", "◎", a), "Spawn Live Mirror (exact move)", Ui.WHITE, "mirrors your exact movement live every tick", (pl, v) -> scriptedAction(pl, () -> {
+            var mods = hb.modules.get("bot_armies", BotMods.Bots.class);
+            if (mods == null || mods.mirrors() == null) return "Enable Bot Armies first.";
+            mods.mirrors().startLiveMirror(pl, Bot.Arch.NULL);
+            return "Live Mirror spawned — it copies your exact movement every tick.";
+        })));
         right.add(row(viewer, icon("CLOCK", "⟳", Ui.ON), "Refresh all nametags", Ui.WHITE, "re-applies current Vanilla Look setting to players & bots", (pl, v) -> {
             hb.refreshAllNames();
             scripted(pl, txt("Refreshed all player and bot nametags.", Ui.ON));

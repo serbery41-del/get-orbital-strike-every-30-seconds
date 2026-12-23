@@ -1,11 +1,14 @@
 package dev.arena.homebase.bots;
 
 import dev.arena.homebase.common.PlayStyle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-/** What makes a bot fight like a particular player: their gear, their supplies and their habits. */
+/** What makes a bot fight like a particular player: their gear, supplies, habits, and exact tick-by-tick movement frames. */
 public final class Mimic {
     /** A copy of a player's inventory (41 slots as Bukkit numbers them: 36 boots .. 39 helmet, 40 off hand). */
     public record Kit(ItemStack[] slots, int held, double maxHealth) {
@@ -22,11 +25,25 @@ public final class Mimic {
         }
     }
 
+    /** One exact recorded tick of player movement relative to the recording origin. */
+    public record Frame(
+        double rx, double ry, double rz,
+        float yaw, float pitch,
+        boolean sneaking, boolean sprinting, boolean jumping,
+        boolean swinging, boolean blocking, int slot
+    ) {}
+
     public final Kit kit;
     public final UUID creator;
     public PlayStyle.Profile profile;
     /** Still being shown: follows along and spars, but never hits back. */
     public boolean learning;
+    /** True when shadowing the creator's exact movement live every tick. */
+    public boolean liveMirror;
+    /** Recorded exact tick-by-tick movement frames played back after /bot confirm or /homebase null stop. */
+    public List<Frame> frames = new ArrayList<>();
+    public int playIndex;
+    public Location replayAnchor;
     public int gapples, pearls, winds, pearlCd, critJump;
 
     public Mimic(Kit kit, PlayStyle.Profile profile, UUID creator, boolean learning) {

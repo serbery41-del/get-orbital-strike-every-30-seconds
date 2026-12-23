@@ -33,15 +33,31 @@ import org.bukkit.util.Vector;
 public final class Mirrors implements Listener {
     public static final int NULL_SQUAD = 5;
     private static final Set<String> COMMANDS = Set.of("watch", "confirm", "cancel", "style", "save", "load", "styles", "forget",
-        "rematch", "record", "dummy", "formation", "attack");
+        "rematch", "record", "dummy", "formation", "attack", "mimic");
+    private static final int MAX_FRAMES = 6000;
 
-    /** One thing being shown: the recorder and the bots that will use what it learns. */
+    /** One thing being shown: statistical habits + exact tick-by-tick movement frames. */
     private static final class Lesson {
         final PlayStyle.Recorder seen = new PlayStyle.Recorder();
         final List<Bot> bots = new ArrayList<>();
+        final List<Mimic.Frame> frames = new ArrayList<>();
+        final Set<UUID> swungThisTick = new HashSet<>();
+        Location origin;
         Location last;
         boolean wasGround = true;
         LivingEntity opponent;
+    }
+
+    /** Live shadow mirror: mirrors a player's exact movement every single tick at a clean spacing offset. */
+    private static final class LiveLink {
+        final Bot bot;
+        Location playerOrigin;
+        Location botOrigin;
+        final double offsetSide, offsetFwd;
+        LiveLink(Bot bot, Location playerOrigin, Location botOrigin, double offsetSide, double offsetFwd) {
+            this.bot = bot; this.playerOrigin = playerOrigin; this.botOrigin = botOrigin;
+            this.offsetSide = offsetSide; this.offsetFwd = offsetFwd;
+        }
     }
 
     private final HomebasePlugin hb;
@@ -49,6 +65,9 @@ public final class Mirrors implements Listener {
     private final Map<UUID, Lesson> duel = new HashMap<>(), squad = new HashMap<>();
     /** Confirmed mirrors: they attack their player, or protect them while they carry a Totem of Null. */
     private final Map<UUID, Bot> rivals = new HashMap<>();
+    /** Live exact-movement mirrors shadowing their creator every tick. */
+    private final Map<UUID, LiveLink> live = new HashMap<>();
+    private final Set<UUID> liveSwing = new HashSet<>();
     /** Training dummies: damage, hits and the first hit of the current combo. */
     private final Map<UUID, double[]> dummies = new HashMap<>();
     private BukkitTask task;
@@ -64,7 +83,7 @@ public final class Mirrors implements Listener {
     public void stop() {
         HandlerList.unregisterAll(this);
         if (task != null) task.cancel();
-        duel.clear(); squad.clear(); rivals.clear(); dummies.clear();
+        duel.clear(); squad.clear(); rivals.clear(); live.clear(); liveSwing.clear(); dummies.clear();
     }
 
     public static boolean handles(String sub) { return COMMANDS.contains(sub); }
@@ -136,10 +155,11 @@ public final class Mirrors implements Listener {
                 Bot old = rivals.remove(id);
                 if (old != null) hb.bots.remove(old);
                 Lesson lesson = new Lesson();
-                Bot b = spawn(front(p, 3), Bot.Arch.STACKED, kitOf(p), PlayStyle.Profile.normal(), id, null, null, p.getName() + "'s Mirror", true);
+                lesson.origin = p.getLocation().clone();
+                Bot b = spawn(front(p, 5), Bot.Arch.STACKED, kitOf(p), PlayStyle.Profile.normal(), id, null, null, p.getName(), true);
                 lesson.bots.add(b);
                 duel.put(id, lesson);
-                Ui.ok(s, "I'm watching. Fight it the way you really fight (it can't die or hit back), then /bot confirm.");
+                Ui.ok(s, "Recording your EXACT movement every tick! Move/jump/sneak/swing/block however you want, then /bot confirm.");
             }
             case "confirm" -> {
                 Lesson lesson = duel.remove(id);
@@ -147,17 +167,27 @@ public final class Mirrors implements Listener {
                 Bot b = lesson.bots.get(0);
                 PlayStyle.Profile profile = lesson.seen.profile();
                 graduate(b, profile);
+                b.mimic.frames = new ArrayList<>(lesson.frames);
+                b.mimic.playIndex = 0;
+                b.mimic.replayAnchor = b.body.getLocation().clone();
                 remember(id, b.mimic.kit, profile);
                 challenge(p, b);
-                if (profile.hits() < 5) Ui.info(s, "I only saw " + profile.hits() + " hits, so it fills the gaps with an average fighter.");
+                Ui.ok(s, "Replaying " + lesson.frames.size() + " exact movement frames!");
+                if (profile.hits() < 5) Ui.info(s, "I only saw " + profile.hits() + " hits, so combat fills the gaps with an average fighter.");
                 profile.describe().forEach(line -> Ui.info(s, line));
+            }
+            case "mimic" -> {
+                startLiveMirror(p, a.length > 1 && a[1].equalsIgnoreCase("null") ? Bot.Arch.NULL : Bot.Arch.STACKED);
+                Ui.ok(s, "Live Mirror active — it copies your exact movement every single tick! /bot cancel to stop.");
             }
             case "cancel" -> {
                 Lesson lesson = duel.remove(id);
                 Bot rival = rivals.remove(id);
-                if (lesson == null && rival == null) throw new IllegalStateException("No mirror to cancel.");
+                LiveLink link = live.remove(id);
+                if (lesson == null && rival == null && link == null) throw new IllegalStateException("No mirror to cancel.");
                 drop(lesson);
                 if (rival != null) hb.bots.remove(rival);
+                if (link != null) hb.bots.remove(link.bot);
                 Ui.ok(s, "Mirror removed.");
             }
             case "style" -> saved("mirror_last." + id, "You haven't recorded a playstyle yet. /bot watch.").profile.describe().forEach(line -> Ui.info(s, line));
@@ -238,17 +268,18 @@ public final class Mirrors implements Listener {
                 // A new squad replaces the previous one.
                 for (Bot b : new ArrayList<>(hb.bots.all())) if (b.arch == Bot.Arch.NULL && b.mimic != null && id.equals(b.mimic.creator)) hb.bots.remove(b);
                 Lesson lesson = new Lesson();
+                lesson.origin = p.getLocation().clone();
                 Mimic.Kit kit = kitOf(p);
                 try {
                     for (int n = 0; n < NULL_SQUAD; n++) {
-                        double[] slot = PlayStyle.formation("circle", n, NULL_SQUAD);
-                        Location at = p.getLocation().add(slot[0], 0, slot[1]);
+                        double a = n * Math.PI * 2.0 / NULL_SQUAD;
+                        Location at = p.getLocation().add(Math.cos(a) * 6.5, 0, Math.sin(a) * 6.5);
                         at.setY(BotMods.standY(at, p.getLocation().getY()));
                         lesson.bots.add(spawn(at, Bot.Arch.NULL, kit, PlayStyle.Profile.normal(), id, id, "null-" + p.getName(), Names.nullName(), true));
                     }
                 } catch (IllegalStateException full) { drop(lesson); throw full; }
                 squad.put(id, lesson);
-                Ui.ok(s, NULL_SQUAD + " Null are watching you. Fight anything (or them, they can't die), then /homebase null stop.");
+                Ui.ok(s, NULL_SQUAD + " Null are recording your EXACT movement every tick! Move around, then /homebase null stop.");
             }
             case "stop" -> {
                 Lesson lesson = squad.remove(id);
@@ -258,14 +289,21 @@ public final class Mirrors implements Listener {
                 for (int n = 0; n < lesson.bots.size(); n++) {
                     Bot b = lesson.bots.get(n);
                     graduate(b, profile);
+                    b.mimic.frames = new ArrayList<>(lesson.frames);
+                    b.mimic.playIndex = 0;
+                    b.mimic.replayAnchor = b.body.getLocation().clone();
                     b.follow = true; b.guard = true;
                     b.slot = PlayStyle.formation("circle", n, lesson.bots.size());
                 }
                 if (!lesson.bots.isEmpty()) remember(id, lesson.bots.get(0).mimic.kit, profile);
-                Ui.ok(s, lesson.bots.size() + " Null now fight like you and protect you. They go with your Orbital Pearl Cannon; /bot follow calls them back.");
+                Ui.ok(s, lesson.bots.size() + " Null now replay your " + lesson.frames.size() + " EXACT movement frames and protect you!");
                 profile.describe().forEach(line -> Ui.info(s, line));
             }
-            default -> Ui.info(s, "/homebase null watch · /homebase null stop");
+            case "mimic" -> {
+                startLiveMirror(p, Bot.Arch.NULL);
+                Ui.ok(s, "Live Null Mirror active — copies your exact movement every single tick! /bot cancel to stop.");
+            }
+            default -> Ui.info(s, "/homebase null watch · /homebase null stop · /homebase null mimic");
         }
     }
 
@@ -366,10 +404,28 @@ public final class Mirrors implements Listener {
 
     // ---------------- watching ----------------
 
+    /** Spawns a bot that shadows your EXACT movement live every single tick (position delta, yaw, pitch, sneak, sprint, swing, block). */
+    public Bot startLiveMirror(Player p, Bot.Arch arch) {
+        UUID id = p.getUniqueId();
+        LiveLink old = live.remove(id);
+        if (old != null) hb.bots.remove(old.bot);
+        Location at = front(p, 5.5);
+        Bot b = spawn(at, arch, kitOf(p), PlayStyle.Profile.normal(), id, id,
+            arch == Bot.Arch.NULL ? "null-" + p.getName() : null,
+            arch == Bot.Arch.NULL ? Names.nullName() : p.getName(), true);
+        b.mimic.liveMirror = true;
+        b.follow = false;
+        b.guard = false;
+        live.put(id, new LiveLink(b, p.getLocation().clone(), at.clone(), 0, 5.5));
+        return b;
+    }
+
     private void tick() {
         tick++;
         watch(duel);
         watch(squad);
+        replayFrames();
+        stepLiveMirrors();
         if (tick % 20 != 0) return;
         for (Iterator<Map.Entry<UUID, Bot>> it = rivals.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<UUID, Bot> e = it.next();
@@ -409,9 +465,98 @@ public final class Mirrors implements Listener {
                 }
             }
             l.seen.tick(tick, distance, lateral, jumped, p.isBlocking());
+            // Record exact tick-by-tick movement frame (relative to origin so replays work anywhere).
+            if (l.origin == null || !l.origin.getWorld().equals(now.getWorld())) l.origin = now.clone();
+            if (l.frames.size() < MAX_FRAMES) {
+                double rx = now.getX() - l.origin.getX();
+                double ry = now.getY() - l.origin.getY();
+                double rz = now.getZ() - l.origin.getZ();
+                boolean swung = l.swungThisTick.remove(p.getUniqueId());
+                Mimic.Frame f = new Mimic.Frame(rx, ry, rz, now.getYaw(), now.getPitch(),
+                    p.isSneaking(), p.isSprinting(), jumped, swung, p.isBlocking(), p.getInventory().getHeldItemSlot());
+                l.frames.add(f);
+                // Live preview while recording: every watching bot mirrors the player's EXACT movement immediately!
+                for (Bot b : l.bots) {
+                    if (!b.body.isValid()) continue;
+                    if (b.mimic != null && b.mimic.replayAnchor == null) b.mimic.replayAnchor = b.body.getLocation().clone();
+                    Location anchor = b.mimic != null && b.mimic.replayAnchor != null ? b.mimic.replayAnchor : b.body.getLocation();
+                    if (anchor.getWorld().equals(now.getWorld())) {
+                        applyFrame(b, anchor, f);
+                    }
+                }
+            }
             l.last = now;
             l.wasGround = p.isOnGround();
         }
+    }
+
+    private void applyFrame(Bot b, Location anchor, Mimic.Frame f) {
+        Mannequin m = b.body;
+        Location target = new Location(anchor.getWorld(), anchor.getX() + f.rx(), anchor.getY() + f.ry(), anchor.getZ() + f.rz(), f.yaw(), f.pitch());
+        m.teleport(target);
+        m.setRotation(f.yaw(), f.pitch());
+        m.setSneaking(f.sneaking());
+        if (f.swinging()) m.swingMainHand();
+        if (f.blocking()) {
+            if (!b.blocking() && m.getEquipment().getItemInOffHand().getType() == Material.SHIELD) {
+                m.startUsingItem(org.bukkit.inventory.EquipmentSlot.OFF_HAND);
+                b.blockTicks = 4;
+            }
+        } else if (b.blockTicks > 0 && b.blockTicks <= 4) {
+            m.clearActiveItem();
+            b.blockTicks = 0;
+        }
+        if (b.mimic != null && f.slot() >= 0 && f.slot() < 9) {
+            ItemStack item = b.mimic.kit.slots()[f.slot()];
+            ItemStack cur = m.getEquipment().getItemInMainHand();
+            Material want = item == null ? Material.AIR : item.getType();
+            if (cur.getType() != want) m.getEquipment().setItemInMainHand(item == null ? null : item.clone());
+        }
+    }
+
+    private void replayFrames() {
+        for (Bot b : hb.bots.all()) {
+            if (b.mimic == null || b.mimic.liveMirror || b.mimic.learning || b.mimic.frames.isEmpty()) continue;
+            if (b.target != null || !b.body.isValid() || b.mimic.replayAnchor == null) continue;
+            if (!b.mimic.replayAnchor.getWorld().equals(b.body.getWorld())) continue;
+            Mimic.Frame f = b.mimic.frames.get(b.mimic.playIndex);
+            applyFrame(b, b.mimic.replayAnchor, f);
+            b.mimic.playIndex = (b.mimic.playIndex + 1) % b.mimic.frames.size();
+        }
+    }
+
+    private void stepLiveMirrors() {
+        for (Iterator<Map.Entry<UUID, LiveLink>> it = live.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<UUID, LiveLink> e = it.next();
+            Player p = Bukkit.getPlayer(e.getKey());
+            LiveLink link = e.getValue();
+            if (p == null || !p.isOnline() || !link.bot.body.isValid()) {
+                if (link.bot.body.isValid()) hb.bots.remove(link.bot);
+                it.remove();
+                continue;
+            }
+            Location now = p.getLocation();
+            if (!now.getWorld().equals(link.playerOrigin.getWorld())) {
+                link.playerOrigin = now.clone();
+                link.botOrigin = front(p, 5.5);
+            }
+            double rx = now.getX() - link.playerOrigin.getX();
+            double ry = now.getY() - link.playerOrigin.getY();
+            double rz = now.getZ() - link.playerOrigin.getZ();
+            boolean swung = liveSwing.remove(e.getKey());
+            Mimic.Frame f = new Mimic.Frame(rx, ry, rz, now.getYaw(), now.getPitch(),
+                p.isSneaking(), p.isSprinting(), false, swung, p.isBlocking(), p.getInventory().getHeldItemSlot());
+            applyFrame(link.bot, link.botOrigin, f);
+        }
+    }
+
+    @EventHandler
+    public void animate(PlayerAnimationEvent e) {
+        if (e.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+        UUID id = e.getPlayer().getUniqueId();
+        Lesson a = duel.get(id); if (a != null) a.swungThisTick.add(id);
+        Lesson b = squad.get(id); if (b != null) b.swungThisTick.add(id);
+        if (live.containsKey(id)) liveSwing.add(id);
     }
 
     private List<Lesson> lessons(Entity p) {
@@ -519,7 +664,7 @@ public final class Mirrors implements Listener {
     @EventHandler
     public void quit(PlayerQuitEvent e) {
         UUID id = e.getPlayer().getUniqueId();
-        duel.remove(id); squad.remove(id); rivals.remove(id);
+        duel.remove(id); squad.remove(id); rivals.remove(id); live.remove(id); liveSwing.remove(id);
         for (Bot b : new ArrayList<>(hb.bots.all())) if (b.mimic != null && id.equals(b.mimic.creator) || id.equals(b.mimicOwner)) hb.bots.remove(b);
     }
 

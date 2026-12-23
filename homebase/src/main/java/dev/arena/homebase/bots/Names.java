@@ -76,6 +76,23 @@ public final class Names {
         return index == 0 ? clownCommander() : normalName(index - 1);
     }
 
+    public enum NullRank { SOLDIER, GENERAL, COMMANDER }
+
+    /**
+     * Classifies a Null name into its lore/kit rank:
+     * - COMMANDER: all/mostly underscores (like "________", "____X____", "null_________")
+     * - GENERAL: contains at least one underscore (like "_x_6_00")
+     * - SOLDIER: scrambled letters/numbers with no underscores (like "a7K2m9Xp")
+     */
+    public static NullRank nullRank(String name) {
+        if (name == null || name.isEmpty()) return NullRank.SOLDIER;
+        int underscores = 0;
+        for (int i = 0; i < name.length(); i++) if (name.charAt(i) == '_') underscores++;
+        if (underscores == 0) return NullRank.SOLDIER;
+        if (underscores >= 4 && underscores * 10 >= name.length() * 6) return NullRank.COMMANDER;
+        return NullRank.GENERAL;
+    }
+
     public static String nullName() { return nullName(ThreadLocalRandom.current()); }
     public static String nullName(Random r) {
         int rank = r.nextInt(10);

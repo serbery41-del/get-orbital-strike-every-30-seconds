@@ -166,7 +166,11 @@ final class Bots {
             : Component.literal(name).withStyle(arch.equals("NULL") ? ChatFormatting.DARK_PURPLE : hard ? ChatFormatting.RED : ChatFormatting.YELLOW));
         body.setCustomNameVisible(true);
         equip(level, body, arch, hard);
-        double hp = switch (arch) { case "SLAYER", "NULL" -> 60; case "STACKED", "CLOWN" -> 24; default -> 20; };
+        Names.NullRank nullRank = arch.equals("NULL") ? Names.nullRank(name) : Names.NullRank.SOLDIER;
+        if (arch.equals("NULL")) nullKit(level, body, nullRank);
+        double hp = arch.equals("NULL")
+            ? switch (nullRank) { case COMMANDER -> 80; case GENERAL -> 70; case SOLDIER -> 60; }
+            : switch (arch) { case "SLAYER" -> 60; case "STACKED", "CLOWN" -> 24; default -> 20; };
         AttributeInstance max = body.getAttribute(Attributes.MAX_HEALTH);
         if (max != null) max.setBaseValue(hp);
         body.setHealth((float) hp);
@@ -263,8 +267,19 @@ final class Bots {
 
     /** The Null always wear the bundled Null kit ("nullsolider"): armour, sword and shield. */
     private static void nullKit(ServerLevel level, LivingEntity body) {
-        Kits.Kit k = Kits.load(level, "nullsolider");
-        if (k != null) wear(body, k);
+        nullKit(level, body, Names.NullRank.SOLDIER);
+    }
+
+    private static void nullKit(ServerLevel level, LivingEntity body, Names.NullRank rank) {
+        String[] order = switch (rank) {
+            case COMMANDER -> new String[]{"nullcommander", "null_________", "null____y____", "nullsolider"};
+            case GENERAL -> new String[]{"null_lead", "null_chungie", "null_sup", "nullsolider"};
+            case SOLDIER -> new String[]{"nullsolider"};
+        };
+        for (String id : order) {
+            Kits.Kit k = Kits.load(level, id);
+            if (k != null) { wear(body, k); return; }
+        }
     }
 
     private static void wear(LivingEntity body, Kits.Kit k) {
@@ -410,7 +425,9 @@ final class Bots {
         if (e == null || e.isRemoved() || !e.isAlive() || e == b.body || e.level() != b.body.level()) return false;
         if (b.arch.equals("NULL") && nullPassive) return false;
         if (e instanceof ServerPlayer p) {
-            if (p.isCreative() || p.isSpectator() || p.getUUID().equals(b.owner)) return false;
+            if (p.isCreative() || p.isSpectator()) return false;
+            // Clowns attack everyone, even the player who summoned them!
+            if (!b.arch.equals("CLOWN") && p.getUUID().equals(b.owner)) return false;
             if (b.arch.equals("NULL") && hasNullTotem(p)) return false;
             return true;
         }
@@ -624,13 +641,18 @@ final class Bots {
             if (b.follow && leader != null && leader.level() == level) {
                 Vec3 to = leader.position().subtract(me.position());
                 double h = to.horizontalDistance();
-                if (h > 40) me.teleportTo(leader.getX(), leader.getY(), leader.getZ());
+                if (h > 45) {
+                    Vec3 flat = new Vec3(to.x, 0, to.z).normalize();
+                    double tx = leader.getX() - flat.x * 7.0, tz = leader.getZ() - flat.z * 7.0;
+                    me.teleportTo(tx, standY(level, tx, leader.getY(), tz), tz);
+                }
                 else if (b.slot != null) {
                     Vec3 spot = formationSpot(leader, b.slot).subtract(me.position());
                     double sh = spot.horizontalDistance();
                     if (sh > 0.8) { face(me, leader.getEyePosition()); move(b, level, spot, Math.min(b.hard ? 0.31 : 0.27, 0.1 + sh * 0.1)); }
                 }
-                else if (h > 3.5) { face(me, leader.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
+                else if (h > 7.5) { face(me, leader.getEyePosition()); move(b, level, to, b.hard ? 0.31 : 0.27); }
+                else if (h < 4.8 && h > 0.05) { face(me, leader.getEyePosition()); move(b, level, to.scale(-1), (b.hard ? 0.31 : 0.27) * 0.65); }
             }
             return;
         }
@@ -701,7 +723,9 @@ final class Bots {
         Vec3 look = t.getLookAngle();
         Vec3 back = new Vec3(look.x, 0, look.z);
         if (back.lengthSqr() < 1e-4) return;
-        Vec3 behind = t.position().subtract(back.normalize().scale(2));
+        Vec3 rawBehind = t.position().subtract(back.normalize().scale(3.5));
+        Vec3 behind = new Vec3(rawBehind.x, standY(level, rawBehind.x, t.getY(), rawBehind.z), rawBehind.z);
+        if (behind.y < t.getY() - 4) return;
         BlockPos p = BlockPos.containing(behind);
         if (solid(level, p) || solid(level, p.above())) return;
         level.sendParticles(ParticleTypes.PORTAL, b.body.getX(), b.body.getY() + 1, b.body.getZ(), 20, 0.3, 0.6, 0.3, 0.5);

@@ -195,8 +195,21 @@ public final class KitLibrary {
         return new int[]{given, banned};
     }
 
-    /** The bundled Null kit, even if bundled kits are switched off; a saved kit with the same name wins. */
+    /** The bundled Null kit for a given Null rank (saved kits with the same name win). */
     public Kit nullKit() {
+        return nullKit(dev.arena.homebase.bots.Names.NullRank.SOLDIER);
+    }
+
+    public Kit nullKit(dev.arena.homebase.bots.Names.NullRank rank) {
+        String[] order = switch (rank) {
+            case COMMANDER -> new String[]{"nullcommander", "null_________", "null____y____", "nullsolider"};
+            case GENERAL -> new String[]{"null_lead", "null_chungie", "null_sup", "nullsolider"};
+            case SOLDIER -> new String[]{"nullsolider"};
+        };
+        for (String id : order) {
+            Kit k = bundled(id);
+            if (k != null) return k;
+        }
         return bundled("nullsolider");
     }
 
