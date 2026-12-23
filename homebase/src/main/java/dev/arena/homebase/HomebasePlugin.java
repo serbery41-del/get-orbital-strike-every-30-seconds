@@ -23,7 +23,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Homebase: all-in-one Paper 1.21.11 server suite. Local storage only; no licence checks, no network calls.
  */
 public final class HomebasePlugin extends JavaPlugin {
-    public static final String VERSION = "1.8.0";
+    public static final String VERSION = "1.9.0";
 
     public FeatureRegistry registry;
     public Settings settings;

@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>dev.arena</groupId>
   <artifactId>homebase</artifactId>
-  <version>1.8.0</version>
+  <version>1.9.0</version>
   <name>Homebase</name>
   <description>All-in-one Paper SMP suite: 161 switchable features, 9 stackable SMP modes, bots and World Edit. Local storage only; no licence checks.</description>
   <properties>
