@@ -272,8 +272,8 @@ public final class Mirrors implements Listener {
                 Mimic.Kit kit = kitOf(p);
                 try {
                     for (int n = 0; n < NULL_SQUAD; n++) {
-                        double a = n * Math.PI * 2.0 / NULL_SQUAD;
-                        Location at = p.getLocation().add(Math.cos(a) * 6.5, 0, Math.sin(a) * 6.5);
+                        double ang = n * Math.PI * 2.0 / NULL_SQUAD;
+                        Location at = p.getLocation().add(Math.cos(ang) * 6.5, 0, Math.sin(ang) * 6.5);
                         at.setY(BotMods.standY(at, p.getLocation().getY()));
                         lesson.bots.add(spawn(at, Bot.Arch.NULL, kit, PlayStyle.Profile.normal(), id, id, "null-" + p.getName(), Names.nullName(), true));
                     }
