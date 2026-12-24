@@ -49,6 +49,7 @@ public final class ConfigManager {
 
 	public static JsonObject serialize(ModuleManager manager) {
 		JsonObject root = new JsonObject();
+		root.addProperty("version", 2);
 		JsonArray modules = new JsonArray();
 		for (Module m : manager.modules()) {
 			JsonObject obj = new JsonObject();
@@ -87,61 +88,111 @@ public final class ConfigManager {
 	}
 
 	public static void deserialize(ModuleManager manager, JsonObject root) {
-		if (root == null) {
+		if (root == null || manager == null) {
 			return;
 		}
 		if (root.has("modules") && root.get("modules").isJsonArray()) {
 			for (JsonElement el : root.getAsJsonArray("modules")) {
-				if (!el.isJsonObject()) {
-					continue;
-				}
-				JsonObject obj = el.getAsJsonObject();
-				String name = obj.has("name") ? obj.get("name").getAsString() : "";
-				Module m = manager.get(name);
-				if (m == null) {
-					continue;
-				}
-				if (obj.has("keybind")) {
-					m.keybind = obj.get("keybind").getAsInt();
-				}
-				if (obj.has("settings") && obj.get("settings").isJsonObject()) {
-					JsonObject settings = obj.getAsJsonObject("settings");
-					for (Setting<?> s : m.settings) {
-						if (settings.has(s.name)) {
-							s.deserialize(settings.get(s.name));
+				// One malformed entry must never abort the rest of the load.
+				try {
+					if (!el.isJsonObject()) {
+						continue;
+					}
+					JsonObject obj = el.getAsJsonObject();
+					Module m = manager.get(stringOr(obj, "name", ""));
+					if (m == null) {
+						continue;
+					}
+					if (obj.has("keybind") && obj.get("keybind").isJsonPrimitive()) {
+						try {
+							m.keybind = obj.get("keybind").getAsInt();
+						} catch (Exception ignored) {
 						}
 					}
+					if (obj.has("settings") && obj.get("settings").isJsonObject()) {
+						JsonObject settings = obj.getAsJsonObject("settings");
+						for (Setting<?> setting : m.settings) {
+							try {
+								if (settings.has(setting.name)) {
+									setting.deserialize(settings.get(setting.name));
+								}
+							} catch (Throwable ignored) {
+							}
+						}
+					}
+					boolean enabled = obj.has("enabled") && obj.get("enabled").isJsonPrimitive()
+							&& obj.get("enabled").getAsBoolean();
+					m.setEnabled(enabled, false);
+				} catch (Throwable ignored) {
 				}
-				boolean enabled = obj.has("enabled") && obj.get("enabled").getAsBoolean();
-				m.setEnabled(enabled, false);
 			}
 		}
-		PlayerData.friends.clear();
-		PlayerData.enemies.clear();
-		PlayerData.waypoints.clear();
-		if (root.has("friends")) {
+		// Only replace a player-data list when the file actually carries it, so
+		// loading a partial or legacy config never wipes friends/waypoints.
+		if (root.has("friends") && root.get("friends").isJsonArray()) {
+			PlayerData.friends.clear();
 			for (JsonElement el : root.getAsJsonArray("friends")) {
-				PlayerData.friends.add(el.getAsString());
+				try {
+					if (el.isJsonPrimitive()) {
+						PlayerData.friends.add(el.getAsString());
+					}
+				} catch (Throwable ignored) {
+				}
 			}
 		}
-		if (root.has("enemies")) {
+		if (root.has("enemies") && root.get("enemies").isJsonArray()) {
+			PlayerData.enemies.clear();
 			for (JsonElement el : root.getAsJsonArray("enemies")) {
-				PlayerData.enemies.add(el.getAsString());
+				try {
+					if (el.isJsonPrimitive()) {
+						PlayerData.enemies.add(el.getAsString());
+					}
+				} catch (Throwable ignored) {
+				}
 			}
 		}
-		if (root.has("waypoints")) {
+		if (root.has("waypoints") && root.get("waypoints").isJsonArray()) {
+			PlayerData.waypoints.clear();
 			for (JsonElement el : root.getAsJsonArray("waypoints")) {
-				if (el.isJsonObject()) {
+				try {
+					if (!el.isJsonObject()) {
+						continue;
+					}
 					JsonObject o = el.getAsJsonObject();
 					PlayerData.waypoints.add(new PlayerData.Waypoint(
-							o.has("name") ? o.get("name").getAsString() : "waypoint",
-							o.has("x") ? o.get("x").getAsDouble() : 0,
-							o.has("y") ? o.get("y").getAsDouble() : 0,
-							o.has("z") ? o.get("z").getAsDouble() : 0,
-							o.has("dimension") ? o.get("dimension").getAsString() : "",
-							o.has("color") ? o.get("color").getAsInt() : 0xFFAA55FF));
+							stringOr(o, "name", "waypoint"),
+							doubleOr(o, "x", 0),
+							doubleOr(o, "y", 0),
+							doubleOr(o, "z", 0),
+							stringOr(o, "dimension", ""),
+							intOr(o, "color", 0xFFAA55FF)));
+				} catch (Throwable ignored) {
 				}
 			}
+		}
+	}
+
+	private static String stringOr(JsonObject obj, String key, String fallback) {
+		try {
+			return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsString() : fallback;
+		} catch (Exception e) {
+			return fallback;
+		}
+	}
+
+	private static double doubleOr(JsonObject obj, String key, double fallback) {
+		try {
+			return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsDouble() : fallback;
+		} catch (Exception e) {
+			return fallback;
+		}
+	}
+
+	private static int intOr(JsonObject obj, String key, int fallback) {
+		try {
+			return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsInt() : fallback;
+		} catch (Exception e) {
+			return fallback;
 		}
 	}
 
@@ -179,7 +230,12 @@ public final class ConfigManager {
 			Files.createDirectories(file.getParent());
 			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
 			Files.writeString(tmp, GSON.toJson(root), StandardCharsets.UTF_8);
-			Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			try {
+				Files.move(tmp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+						java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException atomicFail) {
+				Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
 			return true;
 		} catch (IOException e) {
 			PlayerData.logEvent("Config save failed: " + e.getMessage());
@@ -201,6 +257,14 @@ public final class ConfigManager {
 			return false;
 		} catch (Exception e) {
 			PlayerData.logEvent("Config load failed: " + e.getMessage());
+			// Preserve the unreadable file for inspection instead of silently discarding it.
+			try {
+				if (Files.exists(file)) {
+					Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"),
+							java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+				}
+			} catch (Exception ignored) {
+			}
 			return false;
 		}
 	}

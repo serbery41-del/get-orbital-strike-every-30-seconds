@@ -116,11 +116,6 @@ public abstract class Module {
 	}
 
 	/** Called once when the module is switched on. */
-	/** Live numeric metrics published for the BOB testing framework. Empty by default. */
-	public Map<String, Double> metrics() {
-		return Collections.emptyMap();
-	}
-
 	public void onEnable() {
 	}
 

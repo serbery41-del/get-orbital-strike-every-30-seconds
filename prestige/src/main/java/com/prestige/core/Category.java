@@ -8,12 +8,7 @@ public enum Category {
 	INVENTORY("Inventory"),
 	UTILITY("Utility"),
 	WORLD("World"),
-	ADVANCED("Advanced"),
-	COMBAT_TESTING("Combat Testing"),
-	MOVEMENT_TESTING("Movement Testing"),
-	PACKET_DIAGNOSTICS("Packet Diagnostics"),
-	INVENTORY_TESTING("Inventory Testing"),
-	GRIM_ANALYSIS("Grim Analysis");
+	ADVANCED("Advanced");
 
 	public final String label;
 

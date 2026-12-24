@@ -22,9 +22,7 @@ import com.prestige.core.ConfigManager;
 import com.prestige.core.Ctx;
 import com.prestige.core.Input;
 import com.prestige.core.ModuleManager;
-import com.prestige.core.PacketHub;
 import com.prestige.core.PlayerData;
-import com.prestige.core.TestFramework;
 import com.prestige.core.PrestigeCore;
 import com.prestige.core.ScreenAccess;
 import com.prestige.gui.ClickGui;
@@ -137,9 +135,8 @@ public final class Prestige implements ClientModInitializer {
 			}
 
 			trackSession(mc);
+			Ctx.beginTick(mc);
 			manager.tick(mc);
-			PacketHub.tick(mc);
-			TestFramework.tick(mc);
 		} catch (Throwable t) {
 			PlayerData.recordCrash("core-tick", t);
 		} finally {

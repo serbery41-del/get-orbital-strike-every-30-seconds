@@ -31,7 +31,6 @@ import com.prestige.core.Notifications;
 import com.prestige.core.PlayerData;
 import com.prestige.core.Setting;
 import com.prestige.core.Theme;
-import com.prestige.core.TestData;
 
 /**
  * Combat modules 1–30. Anti-cheat evasion/bypass functionality is deliberately
@@ -810,7 +809,7 @@ public final class CombatModules {
 			}
 			int w = 190;
 			int h = 92;
-			int y = TestData.hudY(h);
+			int y = 8;
 			Ctx.fill(g, 4, y, 4 + w, y + h, 0xB0081424);
 			Ctx.outline(g, 4, y, w, h, Theme.accent());
 			Ctx.drawText(g, "Auto Mace [debug]", 8, y + 3, Theme.accent());

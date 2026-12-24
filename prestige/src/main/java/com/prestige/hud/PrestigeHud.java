@@ -9,7 +9,6 @@ import com.prestige.core.Module;
 import com.prestige.core.ModuleManager;
 import com.prestige.core.Notifications;
 import com.prestige.core.PrestigeCore;
-import com.prestige.core.TestData;
 import com.prestige.core.Theme;
 import com.prestige.gui.ClickGui;
 
@@ -31,7 +30,6 @@ public final class PrestigeHud {
 		}
 		ModuleManager manager = PrestigeCore.manager();
 		if (manager != null) {
-			TestData.beginHudFrame();
 			manager.renderHud(graphics, deltaTracker);
 		}
 		renderNotifications(graphics);

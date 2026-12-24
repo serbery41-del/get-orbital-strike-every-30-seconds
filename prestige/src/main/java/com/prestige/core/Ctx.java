@@ -301,6 +301,47 @@ public final class Ctx {
 		return deg <= maxDegrees;
 	}
 
+	// --- Per-tick entity snapshot ----------------------------------------------
+	// Target scans are the hottest shared helpers in combat modules. Snapshot the
+	// entity list once per client tick instead of re-iterating
+	// level.entitiesForRendering() for every module every tick.
+	private static List<Entity> entityCache = List.of();
+	private static int entityCacheTick = Integer.MIN_VALUE;
+
+	/** Refreshes the per-tick entity snapshot. Called once per client tick from the entrypoint. */
+	public static void beginTick(Minecraft mc) {
+		try {
+			LocalPlayer p = player();
+			ClientLevel level = level();
+			if (p == null || level == null) {
+				return;
+			}
+			int t = p.tickCount;
+			if (t == entityCacheTick) {
+				return;
+			}
+			entityCacheTick = t;
+			List<Entity> snap = new ArrayList<>();
+			for (Entity e : level.entitiesForRendering()) {
+				if (e != null) {
+					snap.add(e);
+				}
+			}
+			entityCache = snap;
+		} catch (Throwable ignored) {
+		}
+	}
+
+	/** Entities for this tick from the snapshot; falls back to a live scan when stale. */
+	public static Iterable<Entity> entities() {
+		LocalPlayer p = player();
+		if (p != null && p.tickCount == entityCacheTick) {
+			return entityCache;
+		}
+		ClientLevel level = level();
+		return level == null ? List.of() : level.entitiesForRendering();
+	}
+
 	// --- Target selection -----------------------------------------------------
 
 	/**
@@ -315,7 +356,7 @@ public final class Ctx {
 		}
 		Entity best = null;
 		double bestDist = range;
-		for (Entity e : level.entitiesForRendering()) {
+		for (Entity e : entities()) {
 			if (e == null || e == p || !e.isAlive()) {
 				continue;
 			}
@@ -348,7 +389,7 @@ public final class Ctx {
 		if (p == null || level == null) {
 			return out;
 		}
-		for (Entity e : level.entitiesForRendering()) {
+		for (Entity e : entities()) {
 			if (e != null && e != p && e.isAlive() && p.distanceTo(e) <= range) {
 				out.add(e);
 			}
