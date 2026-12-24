@@ -1876,7 +1876,7 @@ public final class MovementModules {
 			prevHorizontal = horizNow;
 			if (residualEnabled() && dampenTicks > 0) {
 				dampenTicks--;
-				boolean shouldApply = residualContinuous.get() || !dampenedThisHit;
+				boolean shouldApply = residualContinuous() || !dampenedThisHit;
 				if (shouldApply) {
 					if (onlyWhileBlocking.get() && !blockingNow(mc)) {
 						dampensSkippedBlocking++;
