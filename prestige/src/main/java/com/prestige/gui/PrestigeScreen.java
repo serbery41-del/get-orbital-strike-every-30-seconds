@@ -18,6 +18,7 @@ import com.prestige.core.Ctx;
 import com.prestige.core.Input;
 import com.prestige.core.Module;
 import com.prestige.core.ModuleManager;
+import com.prestige.core.PlayerData;
 import com.prestige.core.PrestigeCore;
 import com.prestige.core.Setting;
 import com.prestige.core.Theme;
@@ -61,9 +62,10 @@ public class PrestigeScreen extends Screen {
 
 	public PrestigeScreen() {
 		super(Component.literal("Prestige"));
+		openFlag = true;
 	}
 
-	@Override
+		@Override
 	public void init(Minecraft minecraft, int width, int height) {
 		super.init(minecraft, width, height);
 		openFlag = true;

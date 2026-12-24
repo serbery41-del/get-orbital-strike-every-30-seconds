@@ -133,13 +133,10 @@ public final class Input {
 			return " ";
 		}
 		if (keyPressedEdge(GLFW.GLFW_KEY_MINUS)) {
-			return "-";
+			return shift ? "_" : "-";
 		}
 		if (keyPressedEdge(GLFW.GLFW_KEY_PERIOD)) {
 			return ".";
-		}
-		if (keyPressedEdge(GLFW.GLFW_KEY_UNDERSCORE)) {
-			return "_";
 		}
 		return null;
 	}

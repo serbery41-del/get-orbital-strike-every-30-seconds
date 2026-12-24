@@ -594,7 +594,7 @@ public final class WorldModules {
 							continue;
 						}
 						BlockPos world = origin.offset(x, y, z);
-						if (world.distanceSq(mc.player.blockPosition()) > range.get() * range.get()) {
+						if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
 							continue;
 						}
 						String actual = blockPathAt(world);
@@ -633,7 +633,7 @@ public final class WorldModules {
 							continue;
 						}
 						BlockPos world = origin.offset(x, y, z);
-						if (world.distanceSq(mc.player.blockPosition()) > range.get() * range.get()) {
+						if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
 							continue;
 						}
 						String actual = blockPathAt(world);
