@@ -24,33 +24,45 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
       - name: Build Prestige for Minecraft 26.2 and run module smoke test
+        id: build
+        continue-on-error: true
         working-directory: prestige
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew build moduleSmokeTest --console=plain 2>&1 | tee /tmp/prestige-build.log || {
-            python3 - <<'PY'
-            import pathlib, re
-            log = pathlib.Path("/tmp/prestige-build.log").read_text(errors="replace").splitlines()
-            emitted = 0
-            for i, line in enumerate(log):
-                m = re.match(r"\s*(.+?\.java):(\d+): error: (.+)", line)
-                if m and emitted < 60:
-                    f, ln, msg = m.group(1), m.group(2), m.group(3)
-                    detail = line.strip()
-                    for nxt in log[i + 1:i + 4]:
-                        if "symbol:" in nxt or "location:" in nxt or "reason:" in nxt:
-                            detail += " | " + nxt.strip()
-                    print(f"::error file={f},line={ln}::{detail.replace('%', '%25').replace(chr(10), '%0A').replace(chr(13), '%0D')}")
-                    emitted += 1
-            if emitted == 0:
-                tail = "\n".join(log[-40:])
-                print("::error::" + tail.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))
-            PY
-            exit 1
-          }
+          ./gradlew build moduleSmokeTest --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/prestige-build.log"
+      - name: Report compiler errors as annotations
+        if: always() && steps.build.outcome == 'failure'
+        shell: bash
+        run: |
+          python3 <<'PY'
+          import pathlib, re
+          path = pathlib.Path("prestige-build.log")
+          log = path.read_text(errors="replace").splitlines() if path.exists() else []
+          emitted = 0
+          for i, line in enumerate(log):
+              m = re.match(r"\s*(.+?\.java):(\d+): error: (.+)", line)
+              if m and emitted < 80:
+                  f, ln = m.group(1), m.group(2)
+                  if "/prestige/" in f:
+                      f = f[f.index("/prestige/") + 1:]
+                  detail = line.strip()
+                  for nxt in log[i + 1:i + 4]:
+                      if "symbol:" in nxt or "location:" in nxt:
+                          detail += " | " + nxt.strip()
+                  print(f"::error file={f},line={ln}::{detail.replace('%', '%25')}")
+                  emitted += 1
+          if emitted == 0:
+              tail = "\n".join(log[-30:])
+              print("::error::" + tail.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))
+          PY
+      - name: Fail if build failed
+        if: always() && steps.build.outcome == 'failure'
+        run: exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: prestige-26.2
-          path: prestige/build/libs/*.jar
+          path: |
+            prestige/build/libs/*.jar
+            prestige-build.log
