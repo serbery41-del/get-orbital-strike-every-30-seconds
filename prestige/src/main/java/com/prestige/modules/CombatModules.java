@@ -924,15 +924,102 @@ public final class CombatModules {
 		private final Setting.IntSetting retryTicks = int_("Retry Interval", 4, 1, 40);
 		private final Setting.BoolSetting notifyMissing = bool("Notify When Missing", true);
 		private final Setting.BoolSetting combatRange = bool("Also Equip Near Enemies", true);
+		private final Setting.DoubleSetting enemyRange = dbl("Enemy Range", 12.0, 4.0, 32.0, 0.5);
+		private final Setting.ChoiceSetting swapMode = choice("Swap Mode", "Offhand", "Offhand", "Mainhand", "Offhand Then Mainhand");
+		private final Setting.BoolSetting restoreWhenHealed = bool("Restore Slot When Healed", true);
+		private final Setting.IntSetting warnPercent = int_("Warn Percent", 35, 0, 100);
+		private final Setting.BoolSetting popReflex = bool("Pop Reflex", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
+
 		private boolean notified;
+		private boolean wasTotemOffhand;
+		private boolean swappedMainByUs;
+		private int prevSlot = -1;
+		private long equips;
+		private long notices;
+		private long lastWarnAt;
+		private Entity threat;
 
 		public AutoTotem() {
-			super("Auto Totem", "Keeps a totem of undying in the offhand once health drops below the threshold.", Category.COMBAT);
+			super("Auto Totem", "Keeps a totem of undying ready (offhand or mainhand) once health drops below the threshold or an enemy closes in; reflex re-equips after a pop and warns when none is left.", Category.COMBAT);
 		}
 
 		@Override
 		public void onEnable() {
 			notified = false;
+			wasTotemOffhand = false;
+		}
+
+		@Override
+		public void onDisable() {
+			restoreMainSlot();
+			threat = null;
+		}
+
+		private void restoreMainSlot() {
+			if (swappedMainByUs && prevSlot >= 0) {
+				try {
+					selectHotbar(prevSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedMainByUs = false;
+			prevSlot = -1;
+		}
+
+		private String totemLocation() {
+			try {
+				if (isTotem(offHand())) {
+					return "offhand";
+				}
+				if (isTotem(mainHand())) {
+					return "mainhand";
+				}
+				if (countItem(CombatModules::isTotem) > 0) {
+					return "inventory";
+				}
+			} catch (Throwable ignored) {
+			}
+			return "none";
+		}
+
+		private boolean equipTotem(Minecraft mc) {
+			String mode = swapMode.get();
+			boolean ok = false;
+			try {
+				switch (mode) {
+					case "Mainhand" -> ok = equipMainhandTotem();
+					case "Offhand Then Mainhand" -> {
+						ok = ensureInOffHand(CombatModules::isTotem);
+						if (!ok || !isTotem(offHand())) {
+							ok = equipMainhandTotem();
+						}
+					}
+					default -> ok = ensureInOffHand(CombatModules::isTotem);
+				}
+			} catch (Throwable t) {
+				ok = false;
+			}
+			if (ok) {
+				equips++;
+				notified = false;
+			}
+			return ok;
+		}
+
+		private boolean equipMainhandTotem() {
+			try {
+				if (isTotem(mainHand())) {
+					return true;
+				}
+				if (!swappedMainByUs) {
+					prevSlot = selectedHotbarIndex();
+					swappedMainByUs = true;
+				}
+				return equipBest(CombatModules::isTotem);
+			} catch (Throwable t) {
+				return false;
+			}
 		}
 
 		@Override
@@ -940,27 +1027,111 @@ public final class CombatModules {
 			if (!ready(mc)) {
 				return;
 			}
-			if (isTotem(offHand())) {
+			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
+			threat = combatRange.get() ? nearestTarget(enemyRange.get(), true, false, true) : null;
+
+			// Pop detection: the offhand totem vanished while we are hurt. The
+			// reflex path bypasses the retry interval so the next totem lands
+			// immediately instead of one interval later.
+			boolean hasOffhand = isTotem(offHand());
+			boolean popped = popReflex.get() && wasTotemOffhand && !hasOffhand && pct <= healthPercent.get() + 15.0f;
+			wasTotemOffhand = hasOffhand;
+			if (hasOffhand) {
 				notified = false;
+			}
+
+			// Restore the pre-totem mainhand once comfortably healed.
+			if (restoreWhenHealed.get() && swappedMainByUs && pct > healthPercent.get() + 15.0f) {
+				restoreMainSlot();
+			}
+
+			boolean want = pct <= healthPercent.get() || threat != null;
+			if (!want && !popped) {
+				maybeWarn(mc, pct);
+				return;
+			}
+			if (isTotem(offHand()) || isTotem(mainHand())) {
+				notified = false;
+				maybeWarn(mc, pct);
+				return;
+			}
+			if (!popped && !every(Math.max(1, retryTicks.get()), 0)) {
+				return;
+			}
+			if (countItem(CombatModules::isTotem) <= 0 && !popped) {
+				if (notifyMissing.get() && !notified) {
+					notified = true;
+					notices++;
+					Notifications.push("Auto Totem: no totem in inventory");
+				}
+				maybeWarn(mc, pct);
+				return;
+			}
+			equipTotem(mc);
+			maybeWarn(mc, pct);
+		}
+
+		private void maybeWarn(Minecraft mc, float pct) {
+			int warn = warnPercent.get();
+			if (warn <= 0 || pct > warn) {
+				return;
+			}
+			try {
+				if (isTotem(offHand()) || isTotem(mainHand())) {
+					return;
+				}
+				if (countItem(CombatModules::isTotem) > 0) {
+					return;
+				}
+			} catch (Throwable ignored) {
+				return;
+			}
+			long now = System.currentTimeMillis();
+			if (now - lastWarnAt < 10000L) {
+				return;
+			}
+			lastWarnAt = now;
+			notices++;
+			Notifications.push("Auto Totem: LOW HEALTH and no totems left!");
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			Minecraft mc = mc();
+			if (mc == null || mc.player == null) {
 				return;
 			}
 			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
-			if (pct > healthPercent.get()) {
-				if (!combatRange.get() || nearestTarget(12, true, false, true) == null) {
-					return;
-				}
+			String state;
+			if (isTotem(offHand()) || isTotem(mainHand())) {
+				state = "READY";
+			} else if (pct <= healthPercent.get()) {
+				state = "LOW HP";
+			} else if (threat != null) {
+				state = "ENEMY NEAR";
+			} else {
+				state = "OK";
 			}
-			if (!every(Math.max(1, retryTicks.get()), 0)) {
-				return;
+			int w = 190;
+			int h = 78;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Totem [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"State: " + state + "  Loc: " + totemLocation(),
+					"Health: " + Math.round(pct) + "% (gate " + healthPercent.get() + "%)",
+					"Threat: " + (threat != null ? displayName(threat) : "-"),
+					"Equips: " + equips + "  Notices: " + notices,
+					"Mode: " + swapMode.get() + "  Reflex: " + popReflex.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
-			if (findMenuSlot(CombatModules::isTotem) < 0) {
-				if (notifyMissing.get() && !notified) {
-					notified = true;
-					Notifications.push("Auto Totem: no totem in inventory");
-				}
-				return;
-			}
-			ensureInOffHand(CombatModules::isTotem);
 		}
 	}
 
@@ -1530,24 +1701,107 @@ public final class CombatModules {
 		private final Setting.DoubleSetting range = dbl("Enemy Range", 8.0, 1.0, 32.0, 1.0);
 		private final Setting.IntSetting checkInterval = int_("Check Interval", 10, 2, 100);
 		private final Setting.BoolSetting keepOutOfCombat = bool("Unequip Out Of Combat", false);
+		private final Setting.ChoiceSetting weaponPriority = choice("Weapon Priority", "Sword Only", "Sword Only", "Sword Or Axe", "Best Melee");
+		private final Setting.IntSetting minTierScore = int_("Minimum Tier Score", 0, 0, 60);
+		private final Setting.IntSetting lingerTicks = int_("Linger Ticks", 40, 0, 200);
+		private final Setting.BoolSetting onlyWhenLooking = bool("Only When Enemy Looking", false);
+		private final Setting.BoolSetting dontInterruptEating = bool("Don't Interrupt Eating", true);
+		private final Setting.BoolSetting dontInterruptMining = bool("Don't Interrupt Mining", false);
+		private final Setting.IntSetting equipDelayTicks = int_("Equip Delay Ticks", 0, 0, 60);
+		private final Setting.DoubleSetting minEnemyDistance = dbl("Minimum Enemy Distance", 0.0, 0.0, 8.0, 0.5);
+		private final Setting.BoolSetting notifyOnEnemy = bool("Notify On Enemy", false);
+		private final Setting.BoolSetting approachOnly = bool("Only When Approaching", false);
+		private final Setting.IntSetting swapCooldownTicks = int_("Swap Cooldown Ticks", 8, 0, 100);
+		private final Setting.IntSetting hungerMinimum = int_("Hunger Minimum", 0, 0, 20);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
+
 		private int previousSlot = -1;
 		private boolean equippedByUs;
+		private int lingerLeft;
+		private long equips;
+		private long restores;
+		private Entity lastEnemy;
+		private boolean wantNow;
+		private int enemySeenTicks;
+		private long lastNotifyAt;
+		private int lastEquipTick = -1000;
 
 		public AutoSword() {
-			super("Auto Sword", "Equips the best sword in the inventory while an enemy player is nearby.", Category.COMBAT);
+			super("Auto Sword", "Equips the best sword (or axe/mace fallback) while an enemy player is nearby, with linger hysteresis, tier floor, and no interrupting eating or mining.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
 			restoreSlot();
+			lastEnemy = null;
+			lingerLeft = 0;
+			wantNow = false;
 		}
 
 		private void restoreSlot() {
 			if (keepOutOfCombat.get() && equippedByUs && previousSlot >= 0) {
-				selectHotbar(previousSlot);
+				try {
+					selectHotbar(previousSlot);
+					restores++;
+				} catch (Throwable ignored) {
+				}
 			}
 			previousSlot = -1;
 			equippedByUs = false;
+		}
+
+		private Predicate<ItemStack> weaponPredicate() {
+			return switch (weaponPriority.get()) {
+				case "Sword Or Axe" -> s -> (isSword(s) || isAxe(s)) && tierScore(itemPath(s)) >= minTierScore.get();
+				case "Best Melee" -> s -> (isSword(s) || isAxe(s) || isMace(s)) && tierScore(itemPath(s)) >= minTierScore.get();
+				default -> s -> isSword(s) && tierScore(itemPath(s)) >= minTierScore.get();
+			};
+	}
+
+		private boolean holdingWeapon() {
+			try {
+				return weaponPredicate().test(mainHand());
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private boolean isEatingOrDrinking() {
+			try {
+				ItemStack held = mainHand();
+				if (isFood(held)) {
+					return true;
+				}
+				String path = itemPath(held);
+				return path.contains("potion") && !path.contains("splash") && !path.contains("lingering");
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private boolean isMining() {
+			try {
+				return crosshairBlock(4.5) != null;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		/** True when the enemy's velocity carries them toward us (closing distance). */
+		private boolean enemyApproaching(Minecraft mc, Entity e) {
+			try {
+				var vel = e.getDeltaMovement();
+				if (vel.lengthSqr() < 1.0E-4) {
+					return false;
+				}
+				Vec3 toUs = mc.player.position().subtract(e.position());
+				if (toUs.lengthSqr() < 1.0E-4) {
+					return false;
+				}
+				return toUs.normalize().dot(vel) > 0.02;
+			} catch (Throwable t) {
+				return false;
+			}
 		}
 
 		@Override
@@ -1556,16 +1810,90 @@ public final class CombatModules {
 				return;
 			}
 			Entity enemy = nearestTarget(range.get(), true, false, true);
+			if (enemy != null && onlyWhenLooking.get() && !entityLookingAtPlayer(enemy, 60)) {
+				enemy = null;
+			}
+			if (enemy != null && minEnemyDistance.get() > 0 && distance(mc.player, enemy) < minEnemyDistance.get()) {
+				enemy = null;
+			}
+			if (enemy != null && approachOnly.get() && !entityLookingAtPlayer(enemy, 75) && !enemyApproaching(mc, enemy)) {
+				enemy = null;
+			}
+			lastEnemy = enemy;
 			if (enemy != null) {
-				if (!isSword(mainHand())) {
+				enemySeenTicks += Math.max(2, checkInterval.get());
+				if (notifyOnEnemy.get()) {
+					long now = System.currentTimeMillis();
+					if (now - lastNotifyAt > 30000L) {
+						lastNotifyAt = now;
+						Notifications.push("Auto Sword: " + displayName(enemy) + " nearby");
+					}
+				}
+			} else {
+				enemySeenTicks = 0;
+			}
+			wantNow = enemy != null && enemySeenTicks >= equipDelayTicks.get();
+			if (wantNow) {
+				lingerLeft = lingerTicks.get();
+				if (!holdingWeapon()) {
+					// At critically low hunger a weapon swap is pointless unless the enemy is on top of us.
+					if (hungerMinimum.get() > 0 && hunger() <= hungerMinimum.get()
+							&& distance(mc.player, enemy) > 2.0) {
+						return;
+					}
+					if (dontInterruptEating.get() && isEatingOrDrinking()) {
+						return;
+					}
+					if (dontInterruptMining.get() && isMining()) {
+						return;
+					}
+					if (mc.player.tickCount - lastEquipTick < swapCooldownTicks.get()) {
+						return;
+					}
+					lastEquipTick = mc.player.tickCount;
 					if (!equippedByUs) {
 						previousSlot = selectedHotbarIndex();
 						equippedByUs = true;
 					}
-					equipBest(CombatModules::isSword);
+					if (equipBest(weaponPredicate())) {
+						equips++;
+					}
 				}
-			} else if (keepOutOfCombat.get() && equippedByUs) {
+				return;
+			}
+			// No enemy: count down the linger before handing the slot back.
+			if (lingerLeft > 0) {
+				lingerLeft -= Math.max(2, checkInterval.get());
+				return;
+			}
+			if (keepOutOfCombat.get() && equippedByUs) {
 				restoreSlot();
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 190;
+			int h = 88;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Sword [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Want: " + wantNow + "  Linger: " + Math.max(0, lingerLeft),
+					"Enemy: " + (lastEnemy != null ? displayName(lastEnemy) : "-"),
+					"Held weapon: " + holdingWeapon() + "  Tier: " + tierScore(itemPath(mainHand())),
+					"Equips: " + equips + "  Restores: " + restores,
+					"Priority: " + weaponPriority.get() + "  Floor: " + minTierScore.get(),
+					"Seen: " + enemySeenTicks + "t  Delay: " + equipDelayTicks.get(),
+					"Swap CD: " + swapCooldownTicks.get() + "  Last: " + lastEquipTick
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1574,12 +1902,119 @@ public final class CombatModules {
 	// 5. Auto Axe
 	// =============================================================================
 	public static final class AutoAxe extends Module {
-		private final Setting.DoubleSetting range = dbl("Enemy Range", 6.0, 1.0, 16.0, 0.5);
-		private final Setting.ChoiceSetting mode = choice("Mode", "When Shielded", "When Shielded", "Always In Range");
+		private final Setting.DoubleSetting range = dbl("Range", 6.0, 1.0, 16.0, 0.5);
+		private final Setting.ChoiceSetting mode = choice("Mode", "When Shielded", "When Shielded", "Always In Range", "Shield Or Totem");
 		private final Setting.IntSetting checkInterval = int_("Check Interval", 5, 1, 40);
+		private final Setting.IntSetting minTierScore = int_("Minimum Tier Score", 0, 0, 60);
+		private final Setting.IntSetting lingerTicks = int_("Linger Ticks", 30, 0, 200);
+		private final Setting.BoolSetting restoreAfter = bool("Restore After Shield Down", true);
+		private final Setting.BoolSetting onlyWhenLooking = bool("Only When Enemy Looking", false);
+		private final Setting.BoolSetting dontInterruptEating = bool("Don't Interrupt Eating", true);
+		private final Setting.DoubleSetting minRange = dbl("Minimum Range", 0.0, 0.0, 10.0, 0.5);
+		private final Setting.IntSetting swapCooldownTicks = int_("Swap Cooldown Ticks", 8, 0, 100);
+		private final Setting.BoolSetting strikeShielded = bool("Strike Shielded Target", false);
+		private final Setting.IntSetting strikeCooldownTicks = int_("Strike Cooldown Ticks", 14, 1, 100);
+		private final Setting.BoolSetting notifyOnShield = bool("Notify On Shield", false);
+		private final Setting.IntSetting hungerMinimum = int_("Hunger Minimum", 0, 0, 20);
+		private final Setting.BoolSetting requireLos = bool("Require Line Of Sight", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
+
+		private int previousSlot = -1;
+		private boolean equippedByUs;
+		private int lingerLeft;
+		private int lastEquipTick = -1000;
+		private int lastStrikeTick = -1000;
+		private long equips;
+		private long restores;
+		private Entity trackedEnemy;
+		private boolean enemyShielded;
+		private boolean enemyTotem;
+		private double enemyDist = -1.0;
+		private long lastShieldNotifyAt;
+		private long strikes;
+		private boolean wantNow;
 
 		public AutoAxe() {
-			super("Auto Axe", "Equips the best axe — always in range, or only when the target is shield-blocking.", Category.COMBAT);
+			super("Auto Axe", "Equips the best axe when the target is shield-blocking (or totem-holding, or always in range), with linger hysteresis and slot restore once the shield drops.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			restoreSlot();
+			trackedEnemy = null;
+			lingerLeft = 0;
+			wantNow = false;
+		}
+
+		private Predicate<ItemStack> axePredicate() {
+			return s -> isAxe(s) && tierScore(itemPath(s)) >= minTierScore.get();
+		}
+
+		private boolean holdingAxe() {
+			try {
+				return axePredicate().test(mainHand());
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private void restoreSlot() {
+			if (restoreAfter.get() && equippedByUs && previousSlot >= 0) {
+				try {
+					selectHotbar(previousSlot);
+					restores++;
+				} catch (Throwable ignored) {
+				}
+			}
+			previousSlot = -1;
+			equippedByUs = false;
+		}
+
+		private boolean isEatingOrDrinking() {
+			try {
+				ItemStack held = mainHand();
+				if (isFood(held)) {
+					return true;
+				}
+				String path = itemPath(held);
+				return path.contains("potion") && !path.contains("splash") && !path.contains("lingering");
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private boolean enemyHasTotem(Entity e) {
+			try {
+				return e instanceof Player player && isTotem(player.getOffhandItem());
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private boolean computeWant(Minecraft mc, Entity enemy) {
+			if (enemy == null) {
+				return false;
+			}
+			double dist = distance(mc.player, enemy);
+			if (dist < minRange.get() || dist > range.get()) {
+				return false;
+			}
+			if (onlyWhenLooking.get() && !entityLookingAtPlayer(enemy, 60)) {
+				return false;
+			}
+			if (requireLos.get()) {
+				try {
+					if (!hasLineOfSight(enemy)) {
+						return false;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
+			return switch (mode.get()) {
+				case "Always In Range" -> true;
+				case "Shield Or Totem" -> enemyShielded || enemyTotem;
+				default -> enemyShielded;
+			};
 		}
 
 		@Override
@@ -1588,12 +2023,83 @@ public final class CombatModules {
 				return;
 			}
 			Entity enemy = nearestTarget(range.get(), true, false, true);
-			if (enemy == null) {
+			trackedEnemy = enemy;
+			enemyDist = enemy != null ? distance(mc.player, enemy) : -1.0;
+			enemyShielded = enemy != null && isBlockingWithShield(enemy);
+			if (enemyShielded && notifyOnShield.get()) {
+				long now = System.currentTimeMillis();
+				if (now - lastShieldNotifyAt > 20000L) {
+					lastShieldNotifyAt = now;
+					Notifications.push("Auto Axe: " + displayName(enemy) + " is shield-blocking");
+				}
+			}
+			enemyTotem = enemy != null && enemyHasTotem(enemy);
+			wantNow = computeWant(mc, enemy);
+			if (wantNow) {
+				lingerLeft = lingerTicks.get();
+				if (!holdingAxe()) {
+					if (hungerMinimum.get() > 0 && hunger() <= hungerMinimum.get() && enemyDist > 2.0) {
+						return;
+					}
+					if (dontInterruptEating.get() && isEatingOrDrinking()) {
+						return;
+					}
+					if (mc.player.tickCount - lastEquipTick < swapCooldownTicks.get()) {
+						return;
+					}
+					lastEquipTick = mc.player.tickCount;
+					if (!equippedByUs) {
+						previousSlot = selectedHotbarIndex();
+						equippedByUs = true;
+					}
+					if (equipBest(axePredicate())) {
+						equips++;
+					}
+				}
+				// Optional: while holding the axe against a shielded enemy, land the disable hit directly.
+				if (strikeShielded.get() && enemyShielded && holdingAxe() && enemy != null
+						&& mc.player.tickCount - lastStrikeTick >= strikeCooldownTicks.get()
+						&& attackStrength(0.5f) >= 0.8f) {
+					lastStrikeTick = mc.player.tickCount;
+					strikes++;
+					attack(enemy);
+				}
 				return;
 			}
-			boolean want = mode.get().equals("Always In Range") || isBlockingWithShield(enemy);
-			if (want && !isAxe(mainHand())) {
-				equipBest(CombatModules::isAxe);
+			if (lingerLeft > 0) {
+				lingerLeft -= Math.max(1, checkInterval.get());
+				if (lingerLeft > 0) {
+					return;
+				}
+			}
+			if (restoreAfter.get() && equippedByUs) {
+				restoreSlot();
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 190;
+			int h = 88;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Axe [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Want: " + wantNow + "  Linger: " + Math.max(0, lingerLeft),
+					"Enemy: " + (trackedEnemy != null ? displayName(trackedEnemy) : "-"),
+					"Shielded: " + enemyShielded + "  Totem: " + enemyTotem + "  @ " + enemyDist,
+					"Holding axe: " + holdingAxe() + "  Ours: " + equippedByUs,
+					"Equips: " + equips + "  Restores: " + restores,
+					"Mode: " + mode.get() + "  Strike: " + strikeShielded.get(),
+					"Strikes: " + strikes + "  LOS req: " + requireLos.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1607,82 +2113,244 @@ public final class CombatModules {
 		private final Setting.BoolSetting overrideTotem = bool("Override Totem Offhand", false);
 		private final Setting.BoolSetting onlyVsAttackers = bool("Only Vs Sword/Axe Users", true);
 		private final Setting.BoolSetting vsArrows = bool("Also Block Incoming Arrows", false);
+		private final Setting.DoubleSetting arrowRange = dbl("Arrow Range", 10.0, 4.0, 24.0, 0.5);
+		private final Setting.DoubleSetting arrowMissRadius = dbl("Arrow Miss Radius", 1.5, 0.5, 4.0, 0.1);
+		private final Setting.IntSetting maxHoldTicks = int_("Max Hold Ticks", 0, 0, 400);
+		private final Setting.IntSetting releaseLingerTicks = int_("Release Linger Ticks", 6, 0, 40);
+		private final Setting.BoolSetting restoreOffhand = bool("Restore Previous Offhand", true);
+		private final Setting.BoolSetting enemyAttackReady = bool("Enemy Attack Ready Only", false);
+		private final Setting.IntSetting readyPercent = int_("Ready Percent", 80, 10, 100);
+		private final Setting.IntSetting equipCooldownTicks = int_("Equip Cooldown Ticks", 4, 0, 40);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private boolean holding;
+		private int holdTicks;
+		private int lingerLeft;
+		private int raiseBlockedUntil;
+		private int lastEquipTick = -1000;
+		private String threatKind = "NONE";
+		private String threatName = "-";
+		private String prevOffhandPath = "";
+		private boolean swappedShieldByUs;
+		private long raises;
 
 		public AutoShield() {
-			super("Auto Shield", "Raises a shield in the offhand when an enemy player is looking at you and ready to strike.", Category.COMBAT);
+			super("Auto Shield", "Raises a shield in the offhand when an enemy is looking at you and ready to strike, optionally predicting incoming arrow trajectories; releases cleanly and restores your previous offhand item.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
-			release(mc());
-			holding = false;
+			releaseShield(mc(), true);
 		}
 
-		private void release(Minecraft mc) {
+		private void releaseKey(Minecraft mc) {
 			if (mc != null && mc.options != null) {
 				setKeyDown(mc.options.keyUse, false);
+			}
+		}
+
+		/** Drops the block and, optionally, puts back whatever was in the offhand before we borrowed it. */
+		private void releaseShield(Minecraft mc, boolean restore) {
+			releaseKey(mc);
+			holding = false;
+			holdTicks = 0;
+			lingerLeft = 0;
+			threatKind = "NONE";
+			threatName = "-";
+			if (!restore || !restoreOffhand.get() || !swappedShieldByUs || mc == null || mc.player == null) {
+				swappedShieldByUs = false;
+				prevOffhandPath = "";
+				return;
+			}
+			try {
+				if (isShield(offHand())) {
+					if (prevOffhandPath != null && !prevOffhandPath.isEmpty()) {
+						for (int i = 9; i <= 44; i++) {
+							ItemStack stack = menuStack(i);
+							if (!stack.isEmpty() && itemPath(stack).equals(prevOffhandPath)) {
+								swapMenuSlots(45, i);
+								break;
+							}
+						}
+					} else {
+						// Offhand was empty before: park the shield in the first empty slot.
+						for (int i = 9; i <= 44; i++) {
+							if (menuStack(i).isEmpty()) {
+								swapMenuSlots(45, i);
+								break;
+							}
+						}
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+			swappedShieldByUs = false;
+			prevOffhandPath = "";
+		}
+
+		private boolean enemySwingReady(Player enemy) {
+			if (!enemyAttackReady.get()) {
+				return true;
+			}
+			try {
+				return enemy.getAttackStrengthScale(0.5f) * 100.0f >= readyPercent.get();
+			} catch (Throwable t) {
+				return true;
+			}
+		}
+
+		private boolean meleeThreatens(Minecraft mc, Player enemy) {
+			try {
+				if (!entityLookingAtPlayer(enemy, lookAngle.get())) {
+					return false;
+				}
+				if (!hasLineOfSight(enemy)) {
+					return false;
+				}
+				if (onlyVsAttackers.get()) {
+					ItemStack held = enemy.getMainHandItem();
+					if (!(isSword(held) || isAxe(held) || isMace(held))) {
+						return false;
+					}
+				}
+				return enemySwingReady(enemy);
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		/** True when a projectile's straight-line path passes within the miss radius of us. */
+		private boolean arrowThreatens(Minecraft mc, Entity arrow) {
+			try {
+				Vec3 vel = arrow.getDeltaMovement();
+				double vv = vel.lengthSqr();
+				if (vv < 1.0E-6) {
+					return false;
+				}
+				Vec3 from = arrow.position();
+				if (from.distanceTo(mc.player.position()) > arrowRange.get()) {
+					return false;
+				}
+				Vec3 target = mc.player.position().add(0, 0.9, 0);
+				double t = target.subtract(from).dot(vel) / vv;
+				if (t < 0) {
+					return false; // already past us
+				}
+				Vec3 closest = from.add(vel.scale(t));
+				return closest.distanceTo(target) <= arrowMissRadius.get();
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private void scanThreats(Minecraft mc) {
+			threatKind = "NONE";
+			threatName = "-";
+			for (Player enemy : playersInRange(range.get())) {
+				if (PlayerData.isFriend(displayName(enemy))) {
+					continue;
+				}
+				if (meleeThreatens(mc, enemy)) {
+					threatKind = "MELEE";
+					threatName = displayName(enemy);
+					return;
+				}
+			}
+			if (vsArrows.get()) {
+				for (Entity e : entities()) {
+					String cn = e.getClass().getSimpleName();
+					if (!cn.contains("Arrow") && !cn.contains("Trident")) {
+						continue;
+					}
+					if (arrowThreatens(mc, e)) {
+						threatKind = "ARROW";
+						threatName = cn;
+						return;
+					}
+				}
 			}
 		}
 
 		@Override
 		public void onTick(Minecraft mc) {
 			if (!ready(mc)) {
-				release(mc);
-				holding = false;
+				releaseShield(mc, false);
 				return;
 			}
-			boolean threat = false;
-			for (Player enemy : playersInRange(range.get())) {
-				if (PlayerData.isFriend(displayName(enemy))) {
-					continue;
-				}
-				if (!entityLookingAtPlayer(enemy, lookAngle.get())) {
-					continue;
-				}
-				if (onlyVsAttackers.get()) {
-					ItemStack held = enemy.getMainHandItem();
-					if (!(isSword(held) || isAxe(held) || isMace(held))) {
-						continue;
-					}
-				}
-				threat = true;
-				break;
-			}
-			if (!threat && vsArrows.get()) {
-				for (Entity e : entities()) {
-					String cn = e.getClass().getSimpleName();
-					if (!cn.contains("Arrow") && !cn.contains("Trident")) {
-						continue;
-					}
-					if (distance(mc.player, e) > 10) {
-						continue;
-					}
-					Vec3 toPlayer = mc.player.position().subtract(e.position());
-					if (toPlayer.lengthSqr() > 1.0E-4
-							&& toPlayer.normalize().dot(e.getDeltaMovement()) > 0) {
-						threat = true;
-						break;
-					}
-				}
-			}
+			int tick = mc.player.tickCount;
+			scanThreats(mc);
+			boolean threat = !"NONE".equals(threatKind);
+
 			if (threat) {
+				lingerLeft = releaseLingerTicks.get();
 				if (isTotem(offHand()) && !overrideTotem.get()) {
-					release(mc);
-					holding = false;
+					// Totem stays; never wrestle the offhand away from it.
+					releaseShield(mc, false);
 					return;
 				}
+				if (tick < raiseBlockedUntil) {
+					return; // resting after a forced max-hold release
+				}
 				if (!isShield(offHand())) {
-					ensureInOffHand(CombatModules::isShield);
+					if (tick - lastEquipTick >= equipCooldownTicks.get()) {
+						lastEquipTick = tick;
+						if (!swappedShieldByUs) {
+							prevOffhandPath = offHand().isEmpty() ? "" : itemPath(offHand());
+						}
+						if (ensureInOffHand(CombatModules::isShield)) {
+							swappedShieldByUs = true;
+						}
+					}
 				}
 				if (isShield(offHand())) {
+					if (!holding) {
+						raises++;
+					}
 					setKeyDown(mc.options.keyUse, true);
 					holding = true;
+					holdTicks++;
+					if (maxHoldTicks.get() > 0 && holdTicks >= maxHoldTicks.get()) {
+						// Long blocks telegraph you and drain nothing but nerve: rest briefly.
+						releaseShield(mc, false);
+						raiseBlockedUntil = tick + 12;
+					}
 				}
-			} else if (holding) {
-				release(mc);
-				holding = false;
+				return;
+			}
+
+			// No threat: linger a few ticks so brief look-aways do not flap the shield.
+			holdTicks = 0;
+			if (holding) {
+				if (lingerLeft > 0) {
+					lingerLeft--;
+					return;
+				}
+				releaseShield(mc, true);
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 200;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Shield [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Threat: " + threatKind + " (" + threatName + ")",
+					"Holding: " + holding + "  Hold ticks: " + holdTicks,
+					"Raises: " + raises,
+					"Prev offhand: " + (prevOffhandPath.isEmpty() ? "<empty/none>" : prevOffhandPath),
+					"Arrows: " + vsArrows.get() + "  Ready gate: " + enemyAttackReady.get(),
+					"Max hold: " + maxHoldTicks.get() + "  Linger: " + releaseLingerTicks.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1694,11 +2362,88 @@ public final class CombatModules {
 		private final Setting.IntSetting healthPercent = int_("Health Percent", 60, 1, 100);
 		private final Setting.BoolSetting always = bool("Equip Regardless Of Health", false);
 		private final Setting.IntSetting interval = int_("Check Interval", 6, 2, 60);
+		private final Setting.ChoiceSetting priority = choice("Slot Priority", "Weakest First", "Weakest First", "Missing First", "Rotate Slots");
+		private final Setting.BoolSetting equipNearEnemies = bool("Equip Near Enemies", true);
+		private final Setting.DoubleSetting enemyRange = dbl("Enemy Range", 12.0, 4.0, 32.0, 0.5);
+		private final Setting.IntSetting skipBelowDurability = int_("Skip Below Durability %", 5, 0, 90);
+		private final Setting.BoolSetting swapElytra = bool("Swap Elytra For Chestplate", false);
+		private final Setting.IntSetting swapCooldownTicks = int_("Swap Cooldown Ticks", 2, 0, 40);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
+
+		private static final int[] ARMOUR_MENU_SLOTS = {5, 6, 7, 8}; // head, chest, legs, boots
+		private static final String[] SUFFIXES = {"_helmet", "_chestplate", "_leggings", "_boots"};
 
 		private int nextSlot;
+		private int lastSwapTick = -1000;
+		private long swaps;
+		private String lastAction = "-";
+		private final int[] slotTier = new int[4];
+		private final int[] slotBestTier = new int[4];
 
 		public AutoArmor() {
-			super("Auto Armor", "Combat-speed armour fitting: equips better armour pieces from the inventory, prioritised at low health.", Category.COMBAT);
+			super("Auto Armor", "Combat-speed armour fitting: plans the single most valuable upgrade (weakest/missing slot) and equips better armour pieces from the inventory, prioritised at low health or near enemies.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			lastAction = "-";
+		}
+
+		private float durabilityFrac(ItemStack stack) {
+			if (stack.isEmpty() || stack.getMaxDamage() <= 0) {
+				return 1.0f;
+			}
+			return 1.0f - (float) stack.getDamageValue() / stack.getMaxDamage();
+		}
+
+		private boolean candidateOk(ItemStack stack, int armourIndex, ItemStack current) {
+			if (durabilityFrac(stack) * 100.0f < skipBelowDurability.get()) {
+				return false;
+			}
+			// Never quietly replace an elytra chestplate unless asked to.
+			if (armourIndex == 1 && !swapElytra.get() && !current.isEmpty() && itemPath(current).equals("elytra")) {
+				return false;
+			}
+			return true;
+		}
+
+		/**
+		 * Finds the best inventory slot for one armour piece.
+		 * Returns {inventorySlot, tier} or {-1, -1}. Equal-tier fresher pieces
+		 * (durability better by >5%) count as upgrades over a worn current piece.
+		 */
+		private int[] bestCandidate(int armourIndex, ItemStack current) {
+			String suffix = SUFFIXES[armourIndex];
+			int currentScore = current.isEmpty() ? -1 : tierScore(itemPath(current));
+			float currentDur = durabilityFrac(current);
+			int best = -1;
+			int bestTier = currentScore;
+			for (int i = 9; i <= 44; i++) {
+				ItemStack stack = menuStack(i);
+				if (stack.isEmpty() || !itemPath(stack).endsWith(suffix)) {
+					continue;
+				}
+				if (!candidateOk(stack, armourIndex, current)) {
+					continue;
+				}
+				int score = tierScore(itemPath(stack));
+				float dur = durabilityFrac(stack);
+				boolean betterTier = score > bestTier;
+				boolean sameTierFresher = score == currentScore && !current.isEmpty() && dur > currentDur + 0.05f;
+				if (betterTier || sameTierFresher) {
+					bestTier = Math.max(bestTier, score);
+					best = i;
+				}
+			}
+			return new int[]{best, bestTier};
+		}
+
+		private void refreshHudCache() {
+			for (int idx = 0; idx < 4; idx++) {
+				ItemStack current = menuStack(ARMOUR_MENU_SLOTS[idx]);
+				slotTier[idx] = current.isEmpty() ? -1 : tierScore(itemPath(current));
+				slotBestTier[idx] = bestCandidate(idx, current)[1];
+			}
 		}
 
 		@Override
@@ -1706,40 +2451,104 @@ public final class CombatModules {
 			if (!ready(mc) || !every(Math.max(2, interval.get()), 0)) {
 				return;
 			}
+			try {
+				if (menu() != playerMenu()) {
+					return; // container open: clicks would desync (Ctx also guards)
+				}
+			} catch (Throwable ignored) {
+			}
 			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
-			if (!always.get() && pct > healthPercent.get()) {
+			boolean enemyNear = equipNearEnemies.get() && nearestTarget(enemyRange.get(), true, false, true) != null;
+			if (!always.get() && pct > healthPercent.get() && !enemyNear) {
 				return;
 			}
-			// One armour slot per check keeps click sequences server-paced.
-			int[] armourMenuSlots = {5, 6, 7, 8}; // head, chest, legs, boots
-			String[] suffixes = {"_helmet", "_chestplate", "_leggings", "_boots"};
-			int menuSlot = armourMenuSlots[nextSlot % 4];
-			String suffix = suffixes[nextSlot % 4];
-			nextSlot++;
-			ItemStack current = menuStack(menuSlot);
-			int currentScore = current.isEmpty() ? -1 : tierScore(itemPath(current));
-			float currentDur = current.isEmpty() || current.getMaxDamage() <= 0 ? 1.0f
-					: 1.0f - (float) current.getDamageValue() / current.getMaxDamage();
-			int best = -1;
-			int bestScore = currentScore;
-			for (int i = 9; i <= 44; i++) {
-				ItemStack s = menuStack(i);
-				if (s.isEmpty() || !itemPath(s).endsWith(suffix)) {
-					continue;
+			refreshHudCache();
+
+			int chosen = -1;
+			int chosenInv = -1;
+			int chosenTier = -1;
+			switch (priority.get()) {
+				case "Rotate Slots" -> {
+					int idx = nextSlot % 4;
+					nextSlot++;
+					ItemStack current = menuStack(ARMOUR_MENU_SLOTS[idx]);
+					int[] cand = bestCandidate(idx, current);
+					if (cand[0] >= 0) {
+						chosen = idx;
+						chosenInv = cand[0];
+						chosenTier = cand[1];
+					}
 				}
-				int score = tierScore(itemPath(s));
-				float dur = s.getMaxDamage() <= 0 ? 1.0f
-						: 1.0f - (float) s.getDamageValue() / s.getMaxDamage();
-				boolean betterTier = score > bestScore;
-				boolean sameTierFresher = score == currentScore && !current.isEmpty()
-						&& dur > currentDur + 0.05f;
-				if (betterTier || sameTierFresher) {
-					bestScore = Math.max(bestScore, score);
-					best = i;
+				case "Missing First" -> {
+					int bestGain = Integer.MIN_VALUE;
+					for (int idx = 0; idx < 4; idx++) {
+						ItemStack current = menuStack(ARMOUR_MENU_SLOTS[idx]);
+						int[] cand = bestCandidate(idx, current);
+						if (cand[0] < 0) {
+							continue;
+						}
+						int gain = cand[1] - (current.isEmpty() ? -100 : slotTier[idx]);
+						if (gain > bestGain) {
+							bestGain = gain;
+							chosen = idx;
+							chosenInv = cand[0];
+							chosenTier = cand[1];
+						}
+					}
+				}
+				default -> { // Weakest First: lowest current tier that has an upgrade
+					int weakest = Integer.MAX_VALUE;
+					for (int idx = 0; idx < 4; idx++) {
+						ItemStack current = menuStack(ARMOUR_MENU_SLOTS[idx]);
+						int[] cand = bestCandidate(idx, current);
+						if (cand[0] < 0) {
+							continue;
+						}
+						int curTier = current.isEmpty() ? -1 : slotTier[idx];
+						if (curTier < weakest) {
+							weakest = curTier;
+							chosen = idx;
+							chosenInv = cand[0];
+							chosenTier = cand[1];
+						}
+					}
 				}
 			}
-			if (best >= 0) {
-				swapMenuSlots(menuSlot, best);
+			if (chosen < 0) {
+				lastAction = "kit complete";
+				return;
+			}
+			if (mc.player.tickCount - lastSwapTick < swapCooldownTicks.get()) {
+				return; // pace the clicks: one swap per cooldown keeps the server happy
+			}
+			lastSwapTick = mc.player.tickCount;
+			String piece = SUFFIXES[chosen].substring(1);
+			swapMenuSlots(ARMOUR_MENU_SLOTS[chosen], chosenInv);
+			swaps++;
+			lastAction = piece + " -> tier " + chosenTier;
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 200;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Armor [debug]", 8, 11, Theme.accent());
+			String[] names = {"Head", "Chest", "Legs", "Boots"};
+			String[] lines = new String[6];
+			for (int i = 0; i < 4; i++) {
+				lines[i] = names[i] + ": tier " + slotTier[i] + " (best " + slotBestTier[i] + ")";
+			}
+			lines[4] = "Last: " + lastAction + "  Swaps: " + swaps;
+			lines[5] = "Priority: " + priority.get() + "  CD: " + swapCooldownTicks.get();
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1749,20 +2558,35 @@ public final class CombatModules {
 	// =============================================================================
 	public static final class AutoPotion extends Module {
 		private final Setting.IntSetting healthPercent = int_("Health Percent", 45, 1, 100);
-		private final Setting.ChoiceSetting buff = choice("Buff", "None", "None", "Strength", "Speed", "Resistance");
+		private final Setting.ChoiceSetting buff = choice("Buff", "None", "None", "Strength", "Speed", "Resistance", "Regeneration", "Fire Resistance");
 		private final Setting.BoolSetting splash = bool("Throw Splash Potions", true);
 		private final Setting.IntSetting drinkTicks = int_("Drink Duration", 32, 8, 80);
+		private final Setting.IntSetting buffMinDuration = int_("Buff Min Duration", 200, 0, 1200);
+		private final Setting.IntSetting splashReserve = int_("Splash Reserve", 0, 0, 16);
+		private final Setting.BoolSetting emergencySlowFall = bool("Emergency Slow Falling", false);
+		private final Setting.DoubleSetting slowFallThreshold = dbl("Slow Fall Threshold", 8.0, 2.0, 30.0, 0.5);
+		private final Setting.BoolSetting restoreSlot = bool("Restore Slot After Use", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int drinking;
+		private Float savedPitch;
+		private int prevSlot = -1;
+		private boolean swappedByUs;
+		private double ownFall;
+		private double prevY = Double.NaN;
+		private long drinks;
+		private long throwsCount;
+		private String lastAction = "-";
 
 		public AutoPotion() {
-			super("Auto Potion", "Drinks healing potions at low health and tops up Strength/Speed/Resistance buffs before they expire.", Category.COMBAT);
+			super("Auto Potion", "Drinks healing potions at low health, tops up Strength/Speed/Resistance/Regeneration/Fire-Resistance buffs before they expire, throws splash heals overhead, and can chug slow-falling mid-drop.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
 			drinking = 0;
 			release(mc());
+			restorePrevSlot();
 		}
 
 		private void release(Minecraft mc) {
@@ -1771,23 +2595,118 @@ public final class CombatModules {
 			}
 		}
 
+		private void restorePrevSlot() {
+			if (restoreSlot.get() && swappedByUs && prevSlot >= 0) {
+				try {
+					selectHotbar(prevSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedByUs = false;
+			prevSlot = -1;
+		}
+
 		private boolean hasEffect(String namePart) {
 			for (var effect : activeEffects()) {
 				if (effectName(effect).contains(namePart)) {
-					return effect.getDuration() > 200;
+					return effect.getDuration() > buffMinDuration.get();
 				}
 			}
 			return false;
 		}
 
-		private boolean tryUseNamed(String namePart, boolean throwIt) {
-			if (equipBest(s -> itemPath(s).contains("potion")
-					&& s.getHoverName().getString().toLowerCase().contains(namePart.toLowerCase()))) {
-				setKeyDown(mc().options.keyUse, true);
-				drinking = throwIt ? 2 : drinkTicks.get();
+		private int effectRemaining(String namePart) {
+			for (var effect : activeEffects()) {
+				if (effectName(effect).contains(namePart)) {
+					return effect.getDuration();
+				}
+			}
+			return 0;
+		}
+
+		private int countMatching(String namePart, boolean splashWanted) {
+			int count = 0;
+			for (int i = 5; i <= 45; i++) {
+				ItemStack stack = menuStack(i);
+				if (stack.isEmpty()) {
+					continue;
+				}
+				String path = itemPath(stack);
+				if (!path.contains("potion")) {
+					continue;
+				}
+				boolean isSplash = path.contains("splash");
+				if (isSplash != splashWanted) {
+					continue;
+				}
+				if (stack.getHoverName().getString().toLowerCase().contains(namePart.toLowerCase())) {
+					count += Math.max(1, stack.getCount());
+				}
+			}
+			return count;
+		}
+
+		private boolean equipNamedPotion(String namePart, boolean splashWanted) {
+			try {
+				Predicate<ItemStack> predicate = stack -> {
+					String path = itemPath(stack);
+					return path.contains("potion")
+							&& path.contains("splash") == splashWanted
+							&& stack.getHoverName().getString().toLowerCase().contains(namePart.toLowerCase());
+				};
+				if (predicate.test(mainHand())) {
+					return true;
+				}
+				if (!swappedByUs) {
+					prevSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipBest(predicate);
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private boolean tryUseNamed(Minecraft mc, String namePart, boolean throwIt) {
+			if (equipNamedPotion(namePart, throwIt)) {
+				if (throwIt) {
+					// Pitch up BEFORE the throw registers and keep it there until
+					// the throw has gone off (restored when the countdown ends).
+					savedPitch = mc.player.getXRot();
+					mc.player.setXRot(-75.0f);
+					drinking = 2;
+					throwsCount++;
+					lastAction = "splash " + namePart;
+				} else {
+					setKeyDown(mc.options.keyUse, true);
+					drinking = drinkTicks.get();
+					drinks++;
+					lastAction = "drink " + namePart;
+				}
 				return true;
 			}
 			return false;
+		}
+
+		private void updateFallSensor(Minecraft mc) {
+			double dy = Double.isNaN(prevY) ? 0.0 : Math.max(0.0, prevY - mc.player.getY());
+			if (onGroundField(mc.player)) {
+				ownFall = 0;
+			} else {
+				ownFall += dy;
+			}
+			prevY = mc.player.getY();
+		}
+
+		private boolean isEatingGapple() {
+			try {
+				return isFood(mainHand()) && itemPath(mainHand()).contains("apple");
+			} catch (Throwable t) {
+				return false;
+			}
 		}
 
 		@Override
@@ -1795,32 +2714,74 @@ public final class CombatModules {
 			if (!ready(mc)) {
 				return;
 			}
+			updateFallSensor(mc);
 			if (drinking > 0) {
 				drinking--;
 				if (drinking == 0) {
 					release(mc);
+					if (savedPitch != null) {
+						try {
+							mc.player.setXRot(savedPitch);
+						} catch (Throwable ignored) {
+						}
+						savedPitch = null;
+					}
+					restorePrevSlot();
 				}
 				return;
 			}
 			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
 			if (pct <= healthPercent.get()) {
-				// Prefer splash healing thrown up when enabled, otherwise drink.
-				if (splash.get()) {
-					// Pitch up BEFORE the throw so the arc goes overhead.
-					float prevPitch = mc.player.getXRot();
-					mc.player.setXRot(-75.0f);
-					if (tryUseNamed("healing", true)) {
-						return;
-					}
-					mc.player.setXRot(prevPitch);
+				boolean canSplash = splash.get() && countMatching("healing", true) > splashReserve.get();
+				if (canSplash && tryUseNamed(mc, "healing", true)) {
+					return;
 				}
-				if (tryUseNamed("healing", false)) {
+				// Do not wrestle the use key away from an apple already being eaten.
+				if (!isEatingGapple() && tryUseNamed(mc, "healing", false)) {
+					return;
+				}
+			}
+			if (emergencySlowFall.get() && ownFall >= slowFallThreshold.get()
+					&& !hasEffect("slow falling") && !onGroundField(mc.player)) {
+				if (tryUseNamed(mc, "slow falling", false) || tryUseNamed(mc, "slow falling", true)) {
+					lastAction = "slow fall (fall " + Math.round(ownFall) + "m)";
 					return;
 				}
 			}
 			String wanted = buff.get();
 			if (!wanted.equals("None") && !hasEffect(wanted.toLowerCase())) {
-				tryUseNamed(wanted.toLowerCase(), false);
+				if (tryUseNamed(mc, wanted.toLowerCase(), false)) {
+					return;
+				}
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			Minecraft mc = mc();
+			float pct = mc != null && mc.player != null
+					? mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f : 0.0f;
+			String wanted = buff.get();
+			int w = 200;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Potion [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Health: " + Math.round(pct) + "%  Busy: " + drinking,
+					"Last: " + lastAction,
+					"Heal drink: " + countMatching("healing", false) + "  splash: " + countMatching("healing", true),
+					"Buff: " + wanted + (wanted.equals("None") ? "" : " (" + effectRemaining(wanted.toLowerCase()) + "t)"),
+					"Drinks: " + drinks + "  Throws: " + throwsCount,
+					"Fall: " + Math.round(ownFall * 10) / 10.0 + "m"
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1834,17 +2795,184 @@ public final class CombatModules {
 		private final Setting.DoubleSetting enemyRange = dbl("Enemy Range", 5.0, 1.0, 16.0, 0.5);
 		private final Setting.BoolSetting throwAtEnemy = bool("Throw At Enemy", false);
 		private final Setting.IntSetting cooldown = int_("Cooldown Ticks", 40, 5, 200);
+		private final Setting.ChoiceSetting escapeDirection = choice("Escape Direction", "Away From Enemy", "Away From Enemy", "Upward", "Forward");
+		private final Setting.BoolSetting verifyLanding = bool("Verify Landing", true);
+		private final Setting.DoubleSetting leadFactor = dbl("Lead Factor", 1.0, 0.0, 3.0, 0.1);
+		private final Setting.BoolSetting restoreSlot = bool("Restore Slot After Throw", true);
+		private final Setting.BoolSetting notifyMissing = bool("Notify When Missing", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int timer;
+		private int prevSlot = -1;
+		private boolean swappedByUs;
+		private long throwsCount;
+		private long blockedRetries;
+		private long lastNotifyAt;
+		private String lastReason = "-";
+		private String landingInfo = "-";
+		private boolean restorePending;
 
 		public AutoPearl() {
-			super("Auto Pearl", "Throws an ender pearl to escape at low health or reposition onto a nearby enemy.", Category.COMBAT);
+			super("Auto Pearl", "Throws an ender pearl to escape at low health or reposition onto a nearby enemy; simulates the arc first so you don't pearl straight into a wall.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			restorePrevSlot();
+			timer = 0;
+			restorePending = false;
+		}
+
+		private void restorePrevSlot() {
+			if (restoreSlot.get() && swappedByUs && prevSlot >= 0) {
+				try {
+					selectHotbar(prevSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedByUs = false;
+			prevSlot = -1;
+		}
+
+		private boolean equipPearl() {
+			try {
+				if (itemPath(mainHand()).equals("ender_pearl")) {
+					return true;
+				}
+				if (!swappedByUs) {
+					prevSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipPreferred("ender_pearl");
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private int pearlCount() {
+			try {
+				int count = 0;
+				for (int i = 5; i <= 45; i++) {
+					ItemStack stack = menuStack(i);
+					if (!stack.isEmpty() && itemPath(stack).equals("ender_pearl")) {
+						count += stack.getCount();
+					}
+				}
+				return count;
+			} catch (Throwable t) {
+				return 0;
+			}
+		}
+
+		/** Simulates a pearl arc (gravity 0.03, drag 0.99, speed 1.5); returns the landing point, or null if it flies past the horizon. */
+		private Vec3 simulateLanding(Vec3 origin, Vec3 velocity) {
+			Vec3 pos = origin;
+			Vec3 vel = velocity;
+			for (int t = 0; t < 80; t++) {
+				vel = new Vec3(vel.x * 0.99, (vel.y - 0.03) * 0.99, vel.z * 0.99);
+				pos = pos.add(vel);
+				if (isSolidBlock(BlockPos.containing(pos.x, pos.y, pos.z))) {
+					return pos;
+				}
+			}
+			return null;
+		}
+
+		private Vec3 fleeAim(Minecraft mc, Entity enemy) {
+			Vec3 away = mc.player.position().subtract(enemy.position());
+			if (away.lengthSqr() < 1.0E-4) {
+				Vec3 look = lookVector(mc.player);
+				away = new Vec3(-look.x, 0, -look.z);
+				if (away.lengthSqr() < 1.0E-4) {
+					away = new Vec3(0, 0, -1);
+				}
+			}
+			return mc.player.getEyePosition().add(away.normalize().scale(10)).add(new Vec3(0, 4, 0));
+		}
+
+		private void aimForThrow(Minecraft mc, Entity enemy) {
+			if (throwAtEnemy.get() && enemy != null) {
+				Vec3 aim = enemy.position().add(enemy.getDeltaMovement().scale(12.0 * leadFactor.get()));
+				rotateToward(aim, 1.0, true);
+				mc.player.setXRot(mc.player.getXRot() - 18.0f);
+				lastReason = "at enemy";
+				return;
+			}
+			switch (escapeDirection.get()) {
+				case "Upward" -> {
+					mc.player.setXRot(-80.0f);
+					lastReason = "upward";
+				}
+				case "Forward" -> {
+					mc.player.setXRot(-35.0f);
+					lastReason = "forward";
+				}
+				default -> {
+					if (enemy != null) {
+						rotateToward(fleeAim(mc, enemy), 1.0, true);
+						mc.player.setXRot(mc.player.getXRot() - 12.0f);
+						lastReason = "flee";
+					} else {
+						mc.player.setXRot(-35.0f);
+						lastReason = "forward (no enemy)";
+					}
+				}
+			}
+		}
+
+		/** After aiming, check the pearl would not immediately bury into a wall; nudge pitch up once if so. */
+		private boolean adjustForWall(Minecraft mc) {
+			if (!verifyLanding.get()) {
+				landingInfo = "skipped";
+				return true;
+			}
+			try {
+				Vec3 origin = mc.player.getEyePosition();
+				Vec3 vel = lookVector(mc.player).scale(1.5);
+				Vec3 landing = simulateLanding(origin, vel);
+				if (landing == null) {
+					landingInfo = "long arc";
+					return true;
+				}
+				double travelled = origin.distanceTo(landing);
+				landingInfo = "lands " + Math.round(travelled * 10) / 10.0 + "m";
+				if (travelled < 3.0) {
+					blockedRetries++;
+					mc.player.setXRot(Math.max(-88.0f, mc.player.getXRot() - 25.0f));
+					landingInfo += " -> pitched up";
+				}
+				return true;
+			} catch (Throwable t) {
+				landingInfo = "sim failed";
+				return true;
+			}
+		}
+
+		private void notifyMissing() {
+			if (!notifyMissing.get()) {
+				return;
+			}
+			long now = System.currentTimeMillis();
+			if (now - lastNotifyAt < 15000L) {
+				return;
+			}
+			lastNotifyAt = now;
+			Notifications.push("Auto Pearl: no ender pearls in inventory");
 		}
 
 		@Override
 		public void onTick(Minecraft mc) {
 			if (!ready(mc)) {
 				return;
+			}
+			if (restorePending) {
+				// Slot restore lands the tick after the throw so the pearl was
+				// genuinely in hand when the use item fired.
+				restorePrevSlot();
+				restorePending = false;
 			}
 			if (timer > 0) {
 				timer--;
@@ -1862,31 +2990,44 @@ public final class CombatModules {
 			if (!want) {
 				return;
 			}
-			if (!equipPreferred("ender_pearl")) {
+			if (pearlCount() <= 0) {
+				notifyMissing();
 				return;
 			}
-			if (throwAtEnemy.get() && enemy != null) {
-				Vec3 aim = enemy.position().add(enemy.getDeltaMovement().scale(12));
-				rotateToward(aim, 1.0, true);
-				mc.player.setXRot(mc.player.getXRot() - 18.0f);
-			} else if (enemy != null) {
-				// Aim away from the threat, slightly upward.
-				Vec3 away = mc.player.position().subtract(enemy.position());
-				if (away.lengthSqr() < 1.0E-4) {
-					Vec3 look = lookVector(mc.player);
-					away = new Vec3(-look.x, 0, -look.z);
-					if (away.lengthSqr() < 1.0E-4) {
-						away = new Vec3(0, 0, -1);
-					}
-				}
-				Vec3 aim = mc.player.getEyePosition().add(away.normalize().scale(10)).add(new Vec3(0, 4, 0));
-				rotateToward(aim, 1.0, true);
-				mc.player.setXRot(mc.player.getXRot() - 12.0f);
-			} else {
-				mc.player.setXRot(-35.0f);
+			if (!equipPearl()) {
+				return;
 			}
+			aimForThrow(mc, enemy);
+			adjustForWall(mc);
 			if (useMainHand()) {
+				throwsCount++;
 				timer = cooldown.get();
+				restorePending = restoreSlot.get();
+				PlayerData.logEvent("[AutoPearl] threw (" + lastReason + ", " + landingInfo + ")");
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 200;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Pearl [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Cooldown: " + timer + "  Pearls: " + pearlCount(),
+					"Last throw: " + lastReason,
+					"Landing: " + landingInfo,
+					"Throws: " + throwsCount + "  Wall retries: " + blockedRetries,
+					"Trigger: " + trigger.get() + "  Escape: " + escapeDirection.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1898,12 +3039,132 @@ public final class CombatModules {
 		private final Setting.DoubleSetting range = dbl("Range", 5.0, 1.0, 10.0, 0.5);
 		private final Setting.IntSetting delay = int_("Delay Ticks", 4, 0, 40);
 		private final Setting.BoolSetting restoreSlot = bool("Restore Previous Slot", true);
+		private final Setting.BoolSetting predictMovement = bool("Predict Movement", true);
+		private final Setting.DoubleSetting predictionFactor = dbl("Prediction Factor", 1.0, 0.0, 3.0, 0.1);
+		private final Setting.BoolSetting includeSides = bool("Also Web Sides", false);
+		private final Setting.BoolSetting requireLos = bool("Require Line Of Sight", true);
+		private final Setting.BoolSetting rotate = bool("Rotate To Cell", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int timer;
 		private int previousSlot = -1;
+		private boolean swappedByUs;
+		private long websPlaced;
+		private String lastCell = "-";
+		private Entity lastTarget;
 
 		public AutoWeb() {
-			super("Auto Web", "Places a cobweb at a nearby target's feet to slow them down (restores your previous hotbar slot afterwards).", Category.COMBAT);
+			super("Auto Web", "Places a cobweb at a nearby target's (predicted) feet to slow them down, with reach/line-of-sight checks and optional side webs; restores your previous hotbar slot afterwards.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			restorePrevSlot();
+			timer = 0;
+		}
+
+		private void restorePrevSlot() {
+			if (restoreSlot.get() && swappedByUs && previousSlot >= 0) {
+				try {
+					selectHotbar(previousSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedByUs = false;
+			previousSlot = -1;
+		}
+
+		private boolean equipWebs() {
+			try {
+				if (itemPath(mainHand()).equals("cobweb")) {
+					return true;
+				}
+				if (!swappedByUs) {
+					previousSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipPreferred("cobweb");
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private Vec3 predictedFeet(Entity target) {
+			Vec3 pos = target.position();
+			if (predictMovement.get()) {
+				try {
+					double ticks = Math.min(10.0, Math.max(1.0, distance(player(), target))) * 0.4 * predictionFactor.get();
+					pos = pos.add(target.getDeltaMovement().scale(ticks));
+				} catch (Throwable ignored) {
+				}
+			}
+			return pos;
+		}
+
+		private boolean cellUsable(Minecraft mc, BlockPos cell, boolean allowOccupiedByWeb) {
+			try {
+				if (cell == null) {
+					return false;
+				}
+				String path = blockPathAt(cell);
+				boolean isWeb = path.contains("cobweb");
+				if (!isAir(cell) && !(allowOccupiedByWeb && isWeb)) {
+					return false;
+				}
+				if (isWeb) {
+					return false; // already webbed: don't waste another
+				}
+				Vec3 centre = Vec3.atCenterOf(cell);
+				if (centre.distanceTo(mc.player.getEyePosition()) > 5.2) {
+					return false;
+				}
+				if (requireLos.get() && !hasClearPath(mc.player.getEyePosition(), centre)) {
+					return false;
+				}
+				return true;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private List<BlockPos> candidateCells(Entity target) {
+			List<BlockPos> cells = new ArrayList<>();
+			Vec3 pred = predictedFeet(target);
+			BlockPos predFeet = BlockPos.containing(pred.x, target.getY() + 0.1, pred.z);
+			BlockPos feet = BlockPos.containing(target.getX(), target.getY() + 0.1, target.getZ());
+			cells.add(predFeet);
+			if (!predFeet.equals(feet)) {
+				cells.add(feet);
+			}
+			if (includeSides.get()) {
+				int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+				for (int[] side : sides) {
+					cells.add(feet.offset(side[0], 0, side[1]));
+				}
+			}
+			cells.add(feet.above());
+			return cells;
+		}
+
+		private boolean tryPlaceAt(Minecraft mc, BlockPos cell) {
+			BlockHitResult face = findPlacementFace(cell);
+			boolean placed = false;
+			if (face != null) {
+				if (rotate.get()) {
+					rotateToward(Vec3.atCenterOf(cell), 0.9, true);
+				}
+				placed = useOnBlock(face.getBlockPos(), face.getDirection());
+			} else if (isSolidBlock(cell.below())) {
+				placed = useOnBlock(cell.below(), net.minecraft.core.Direction.UP);
+			}
+			if (placed) {
+				websPlaced++;
+				lastCell = cell.toShortString();
+			}
+			return placed;
 		}
 
 		@Override
@@ -1913,38 +3174,70 @@ public final class CombatModules {
 			}
 			if (timer > 0) {
 				timer--;
-				if (timer == 0 && restoreSlot.get() && previousSlot >= 0) {
-					selectHotbar(previousSlot);
-					previousSlot = -1;
+				if (timer == 0 && restoreSlot.get()) {
+					restorePrevSlot();
 				}
 				return;
 			}
 			Entity target = nearestTarget(range.get(), true, true, true);
+			lastTarget = target;
 			if (target == null) {
 				return;
 			}
-			previousSlot = selectedHotbarIndex();
-			if (!equipPreferred("cobweb")) {
+			// Already standing in a web? Hold fire.
+			try {
+				BlockPos feetNow = BlockPos.containing(target.getX(), target.getY() + 0.1, target.getZ());
+				if (blockPathAt(feetNow).contains("cobweb")) {
+					lastCell = "target already webbed";
+					return;
+				}
+			} catch (Throwable ignored) {
+			}
+			if (!equipWebs()) {
 				previousSlot = -1;
+				swappedByUs = false;
 				return;
 			}
-			BlockPos feet = BlockPos.containing(target.getX(), target.getY() + 0.1, target.getZ());
-			BlockHitResult face = findPlacementFace(feet);
 			boolean placed = false;
-			if (face != null && isAir(feet)) {
-				rotateToward(Vec3.atCenterOf(feet), 0.9, true);
-				placed = useOnBlock(face.getBlockPos(), face.getDirection());
-			} else if (isSolidBlock(feet.below())) {
-				placed = useOnBlock(feet.below(), net.minecraft.core.Direction.UP);
+			for (BlockPos cell : candidateCells(target)) {
+				if (!cellUsable(mc, cell, false)) {
+					continue;
+				}
+				if (tryPlaceAt(mc, cell)) {
+					placed = true;
+					break;
+				}
 			}
 			if (placed) {
-				if (delay.get() <= 0 && restoreSlot.get() && previousSlot >= 0) {
-					selectHotbar(previousSlot);
-					previousSlot = -1;
+				if (delay.get() <= 0) {
+					restorePrevSlot();
 				}
 				timer = delay.get();
 			} else {
-				previousSlot = -1;
+				restorePrevSlot();
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 200;
+			int h = 88;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Web [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Target: " + (lastTarget != null ? displayName(lastTarget) : "-"),
+					"Last cell: " + lastCell,
+					"Webs: " + websPlaced + "  Cooldown: " + timer,
+					"Sides: " + includeSides.get() + "  Predict: " + predictMovement.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -1956,23 +3249,135 @@ public final class CombatModules {
 		private final Setting.DoubleSetting range = dbl("Range", 5.0, 1.0, 10.0, 0.5);
 		private final Setting.ChoiceSetting block = choice("Block", "Obsidian", "Obsidian", "Crying Obsidian", "Cobblestone", "Netherrack");
 		private final Setting.IntSetting delay = int_("Delay Ticks", 3, 0, 20);
-		private final Setting.BoolSetting trapAbove = bool("Also Trap Above", false);
+		private final Setting.ChoiceSetting shellMode = choice("Shell", "Sides Only", "Sides Only", "Sides + Top", "Full Box");
+		private final Setting.BoolSetting predictMovement = bool("Predict Movement", true);
+		private final Setting.DoubleSetting predictionFactor = dbl("Prediction Factor", 1.0, 0.0, 3.0, 0.1);
+		private final Setting.IntSetting cageCooldown = int_("Cage Cooldown Ticks", 40, 0, 400);
+		private final Setting.BoolSetting restoreSlot = bool("Restore Slot When Done", true);
+		private final Setting.BoolSetting rotate = bool("Rotate To Cell", true);
+		private final Setting.BoolSetting notifyMissing = bool("Notify When Missing", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int timer;
 		private int index;
+		private int prevSlot = -1;
+		private boolean swappedByUs;
+		private long blocksPlaced;
+		private long cagesCompleted;
+		private long lastNotifyAt;
+		private java.util.UUID cagedUuid;
+		private int cagedAtTick = -10000;
+		private int shellFilled;
+		private int shellTotal;
+		private Entity lastTarget;
 
 		public AutoTrap() {
-			super("Auto Trap", "Encloses a nearby target's feet (and optionally head) in blocks.", Category.COMBAT);
+			super("Auto Trap", "Encloses a nearby target (optionally predicted position, sides/top/full box shells) in blocks, nearest cell first, with cage-completion cooldown so it doesn't rebuild forever.", Category.COMBAT);
+		}
 
+		@Override
+		public void onDisable() {
+			restorePrevSlot();
+			timer = 0;
+			index = 0;
 		}
 
 		private Predicate<ItemStack> blockPredicate() {
 			return switch (block.get()) {
-				case "Crying Obsidian" -> s -> itemPath(s).equals("crying_obsidian");
-				case "Cobblestone" -> s -> itemPath(s).equals("cobblestone");
-				case "Netherrack" -> s -> itemPath(s).equals("netherrack");
-				default -> s -> itemPath(s).equals("obsidian");
+				case "Crying Obsidian" -> stack -> itemPath(stack).equals("crying_obsidian");
+				case "Cobblestone" -> stack -> itemPath(stack).equals("cobblestone");
+				case "Netherrack" -> stack -> itemPath(stack).equals("netherrack");
+				default -> stack -> itemPath(stack).equals("obsidian");
 			};
+		}
+
+		private void restorePrevSlot() {
+			if (restoreSlot.get() && swappedByUs && prevSlot >= 0) {
+				try {
+					selectHotbar(prevSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedByUs = false;
+			prevSlot = -1;
+		}
+
+		private boolean equipBlocks() {
+			try {
+				if (blockPredicate().test(mainHand())) {
+					return true;
+				}
+				if (!swappedByUs) {
+					prevSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipBest(blockPredicate());
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private Vec3 predictedPos(Entity target) {
+			Vec3 pos = target.position();
+			if (predictMovement.get()) {
+				try {
+					double ticks = Math.min(10.0, Math.max(1.0, distance(player(), target))) * 0.4 * predictionFactor.get();
+					pos = pos.add(target.getDeltaMovement().scale(ticks));
+				} catch (Throwable ignored) {
+				}
+			}
+			return pos;
+		}
+
+		private List<BlockPos> shellCells(Entity target) {
+			Vec3 pred = predictedPos(target);
+			BlockPos feet = BlockPos.containing(pred.x, target.getY() + 0.1, pred.z);
+			List<BlockPos> cells = new ArrayList<>();
+			int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+			for (int[] side : sides) {
+				cells.add(feet.offset(side[0], 0, side[1]));
+			}
+			String mode = shellMode.get();
+			if (!mode.equals("Sides Only")) {
+				for (int[] side : sides) {
+					cells.add(feet.offset(side[0], 1, side[1]));
+				}
+				cells.add(feet.above());
+			}
+			if (mode.equals("Full Box")) {
+				int[][] corners = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+				for (int[] corner : corners) {
+					cells.add(feet.offset(corner[0], 0, corner[1]));
+				}
+			}
+			return cells;
+		}
+
+		private boolean cellReachable(Minecraft mc, BlockPos cell) {
+			try {
+				Vec3 centre = Vec3.atCenterOf(cell);
+				if (centre.distanceTo(mc.player.getEyePosition()) > 5.2) {
+					return false;
+				}
+				return hasClearPath(mc.player.getEyePosition(), centre);
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private void notifyMissingBlocks() {
+			if (!notifyMissing.get()) {
+				return;
+			}
+			long now = System.currentTimeMillis();
+			if (now - lastNotifyAt < 15000L) {
+				return;
+			}
+			lastNotifyAt = now;
+			Notifications.push("Auto Trap: no " + block.get().toLowerCase() + " in inventory");
 		}
 
 		@Override
@@ -1985,40 +3390,85 @@ public final class CombatModules {
 				return;
 			}
 			Entity target = nearestTarget(range.get(), true, true, true);
+			lastTarget = target;
 			if (target == null) {
+				restorePrevSlot();
 				return;
 			}
-			BlockPos feet = BlockPos.containing(target.getX(), target.getY() + 0.1, target.getZ());
-			List<BlockPos> cells = new ArrayList<>();
-			int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-			for (int[] side : sides) {
-				cells.add(feet.offset(side[0], 0, side[1]));
-			}
-			if (trapAbove.get()) {
-				for (int[] side : sides) {
-					cells.add(feet.offset(side[0], 1, side[1]));
+			// Cage cooldown: don't instantly re-cage the same victim.
+			try {
+				if (target.getUUID().equals(cagedUuid)
+						&& mc.player.tickCount - cagedAtTick < cageCooldown.get()) {
+					return;
 				}
-				cells.add(feet.above());
+			} catch (Throwable ignored) {
 			}
+			List<BlockPos> cells = shellCells(target);
 			cells.sort(java.util.Comparator.comparingDouble(
 					c -> Vec3.atCenterOf(c).distanceToSqr(mc.player.position())));
-			if (cells.isEmpty()) {
+			shellTotal = cells.size();
+			shellFilled = 0;
+			for (BlockPos c : cells) {
+				if (!isAir(c)) {
+					shellFilled++;
+				}
+			}
+			if (shellFilled >= shellTotal) {
+				cagesCompleted++;
+				try {
+					cagedUuid = target.getUUID();
+					cagedAtTick = mc.player.tickCount;
+				} catch (Throwable ignored) {
+				}
+				restorePrevSlot();
+				return;
+			}
+			if (countItem(blockPredicate()) <= 0) {
+				notifyMissingBlocks();
+				restorePrevSlot();
 				return;
 			}
 			BlockPos cell = cells.get(index % cells.size());
 			index++;
-			if (!isAir(cell)) {
+			if (!isAir(cell) || !cellReachable(mc, cell)) {
 				return;
 			}
-			if (!equipBest(blockPredicate())) {
+			if (!equipBlocks()) {
 				return;
 			}
 			BlockHitResult face = findPlacementFace(cell);
-			if (face != null && distance(mc.player, target) <= range.get() + 2) {
-				rotateToward(Vec3.atCenterOf(cell), 0.9, true);
+			if (face != null) {
+				if (rotate.get()) {
+					rotateToward(Vec3.atCenterOf(cell), 0.9, true);
+				}
 				if (useOnBlock(face.getBlockPos(), face.getDirection())) {
+					blocksPlaced++;
 					timer = delay.get();
 				}
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 200;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Trap [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Target: " + (lastTarget != null ? displayName(lastTarget) : "-"),
+					"Shell: " + shellFilled + "/" + shellTotal + " (" + shellMode.get() + ")",
+					"Blocks placed: " + blocksPlaced,
+					"Cages done: " + cagesCompleted,
+					"Block: " + block.get() + "  held: " + countItem(blockPredicate())
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
@@ -2031,20 +3481,39 @@ public final class CombatModules {
 		private final Setting.IntSetting charges = int_("Glowstone Charges", 4, 1, 4);
 		private final Setting.IntSetting delay = int_("Step Delay", 5, 1, 40);
 		private final Setting.BoolSetting skipFriends = bool("Skip Friends", true);
+		private final Setting.IntSetting maxSelf = int_("Maximum Self Damage", 12, 0, 40);
+		private final Setting.DoubleSetting detonateRange = dbl("Detonate Range", 7.0, 2.0, 16.0, 0.5);
+		private final Setting.BoolSetting requireTargetNear = bool("Require Target Near To Detonate", true);
+		private final Setting.BoolSetting predictMovement = bool("Predict Movement", true);
+		private final Setting.DoubleSetting predictionFactor = dbl("Prediction Factor", 1.0, 0.0, 3.0, 0.1);
+		private final Setting.BoolSetting skipInNether = bool("Skip In Nether", true);
+		private final Setting.BoolSetting restoreSlot = bool("Restore Slot After Cycle", true);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
-		private int state;
+		private enum Phase { PLACE, CHARGE, DETONATE, COOLDOWN }
+
+		private Phase phase = Phase.PLACE;
 		private int timer;
 		private int charged;
 		private BlockPos anchorPos;
 		private Entity target;
+		private int prevSlot = -1;
+		private boolean swappedByUs;
+		private long cycles;
+		private long detonations;
+		private long aborts;
+		private double lastSelfDmg;
+		private double lastTargetDmg;
+		private Minecraft mcRef;
 
 		public AutoAnchor() {
-			super("Auto Anchor", "Respawn-anchor trap cycle: places an anchor by the target, charges it with glowstone, then detonates it outside the Nether.", Category.COMBAT);
+			super("Auto Anchor", "Respawn-anchor trap cycle: picks the best-scoring side cell by predicted damage, places and charges the anchor with glowstone, then detonates only while you stay safe and the target is still in range. Never starts in the Nether.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
-			state = 0;
+			restorePrevSlot();
+			phase = Phase.PLACE;
 			timer = 0;
 			charged = 0;
 			anchorPos = null;
@@ -2059,83 +3528,248 @@ public final class CombatModules {
 			}
 		}
 
+		private void restorePrevSlot() {
+			if (restoreSlot.get() && swappedByUs && prevSlot >= 0) {
+				try {
+					selectHotbar(prevSlot);
+				} catch (Throwable ignored) {
+				}
+			}
+			swappedByUs = false;
+			prevSlot = -1;
+		}
+
+		private boolean equipItem(String path) {
+			try {
+				if (itemPath(mainHand()).equals(path)) {
+					return true;
+				}
+				if (!swappedByUs) {
+					prevSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipPreferred(path);
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		/** Hold an empty slot for the detonation click so glowstone can't swallow it. */
+		private void equipEmptySlot() {
+			try {
+				if (!swappedByUs) {
+					prevSlot = selectedHotbarIndex();
+					swappedByUs = true;
+				}
+				for (int i = 0; i < 9; i++) {
+					if (menuStack(36 + i).isEmpty()) {
+						selectHotbar(i);
+						return;
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+
+		private Vec3 predictedPos(Entity e) {
+			Vec3 pos = e.position();
+			if (predictMovement.get()) {
+				try {
+					Minecraft mc = mcRef;
+					double ticks = Math.min(10.0, Math.max(1.0, mc != null && mc.player != null ? distance(mc.player, e) : 4.0))
+							* 0.4 * predictionFactor.get();
+					pos = pos.add(e.getDeltaMovement().scale(ticks));
+				} catch (Throwable ignored) {
+				}
+			}
+			return pos;
+		}
+
+		private Vec3 explosionCentre(BlockPos anchor) {
+			return Vec3.atCenterOf(anchor).add(0, 0.5, 0);
+		}
+
+		private void resetCycle() {
+			anchorPos = null;
+			charged = 0;
+			timer = delay.get();
+			phase = Phase.COOLDOWN;
+		}
+
+		private void abort(String why) {
+			aborts++;
+			PlayerData.logEvent("[AutoAnchor] aborted: " + why);
+			restorePrevSlot();
+			resetCycle();
+		}
+
 		@Override
 		public void onTick(Minecraft mc) {
 			if (!ready(mc)) {
 				return;
 			}
+			mcRef = mc;
+			if (skipInNether.get() && inNether(mc)) {
+				return; // anchors are safe (and pointless) in the Nether
+			}
+			try {
+				tickInternal(mc);
+			} catch (Throwable t) {
+				PlayerData.logEvent("[AutoAnchor] recovered from error: " + t);
+				restorePrevSlot();
+				resetCycle();
+			}
+		}
+
+		private void tickInternal(Minecraft mc) {
 			if (timer > 0) {
 				timer--;
+				if (timer == 0 && phase == Phase.COOLDOWN) {
+					phase = Phase.PLACE;
+				}
 				return;
 			}
-			switch (state) {
-				case 0 -> {
-					if (inNether(mc)) {
-						return; // anchors are safe (useless) in the Nether
-					}
-					target = nearestTarget(range.get(), true, false, skipFriends.get());
-					if (target == null) {
-						return;
-					}
-					BlockPos feet = BlockPos.containing(target.getX(), target.getY() + 0.1, target.getZ());
-					int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-					boolean placed = false;
-					for (int[] side : sides) {
-						BlockPos cell = feet.offset(side[0], 0, side[1]);
-						if (!isAir(cell)) {
-							continue;
-						}
-						if (!equipPreferred("respawn_anchor")) {
-							return;
-						}
-						BlockHitResult face = findPlacementFace(cell);
-						if (face != null) {
-							rotateToward(Vec3.atCenterOf(cell), 1.0, true);
-							if (useOnBlock(face.getBlockPos(), face.getDirection())) {
-								anchorPos = cell;
-								placed = true;
-								break;
-							}
-						}
-					}
-					if (placed) {
-						state = 1;
-						charged = 0;
-						timer = delay.get();
-					}
+			switch (phase) {
+				case PLACE -> placePhase(mc);
+				case CHARGE -> chargePhase(mc);
+				case DETONATE -> detonatePhase(mc);
+				case COOLDOWN -> phase = Phase.PLACE;
+			}
+		}
+
+		private void placePhase(Minecraft mc) {
+			target = nearestTarget(range.get(), true, false, skipFriends.get());
+			if (target == null) {
+				return;
+			}
+			Vec3 pred = predictedPos(target);
+			BlockPos feet = BlockPos.containing(pred.x, target.getY() + 0.1, pred.z);
+			int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+			BlockPos best = null;
+			double bestScore = -Double.MAX_VALUE;
+			for (int[] side : sides) {
+				BlockPos cell = feet.offset(side[0], 0, side[1]);
+				if (!isAir(cell)) {
+					continue;
 				}
-				case 1 -> {
-					if (anchorPos == null || !blockPathAt(anchorPos).contains("respawn_anchor")) {
-						state = 0;
-						return;
-					}
-					if (charged < charges.get()) {
-						if (!equipPreferred("glowstone")) {
-							state = 0;
-							return;
-						}
-						rotateToward(Vec3.atCenterOf(anchorPos), 1.0, true);
-						if (useOnBlock(anchorPos, net.minecraft.core.Direction.UP)) {
-							charged++;
-						}
-						timer = delay.get();
-					} else {
-						state = 2;
-						timer = delay.get();
-					}
+				if (Vec3.atCenterOf(cell).distanceTo(mc.player.getEyePosition()) > 5.2) {
+					continue;
 				}
-				case 2 -> {
-					// Detonate anywhere except the Nether (where anchors are safe).
-					if (anchorPos != null && !inNether(mc)) {
-						rotateToward(Vec3.atCenterOf(anchorPos), 1.0, true);
-						useOnBlock(anchorPos, net.minecraft.core.Direction.UP);
-					}
-					state = 0;
-					anchorPos = null;
-					charged = 0;
-					timer = delay.get();
+				if (findPlacementFace(cell) == null) {
+					continue;
 				}
-				default -> state = 0;
+				Vec3 centre = explosionCentre(cell);
+				double selfDmg = crystalDamage(centre, mc.player, 5.0);
+				double tgtDmg = crystalDamage(centre, target, 5.0);
+				if (selfDmg > maxSelf.get() || tgtDmg <= 0) {
+					continue;
+				}
+				double score = tgtDmg - selfDmg;
+				if (score > bestScore) {
+					bestScore = score;
+					best = cell;
+					lastSelfDmg = selfDmg;
+					lastTargetDmg = tgtDmg;
+				}
+			}
+			if (best == null) {
+				return;
+			}
+			if (!equipItem("respawn_anchor")) {
+				return;
+			}
+			BlockHitResult face = findPlacementFace(best);
+			if (face == null) {
+				return;
+			}
+			rotateToward(Vec3.atCenterOf(best), 1.0, true);
+			if (useOnBlock(face.getBlockPos(), face.getDirection())) {
+				anchorPos = best;
+				charged = 0;
+				cycles++;
+				phase = Phase.CHARGE;
+				timer = delay.get();
+			}
+		}
+
+		private boolean anchorIntact() {
+			return anchorPos != null && blockPathAt(anchorPos).contains("respawn_anchor");
+		}
+
+		private void chargePhase(Minecraft mc) {
+			if (!anchorIntact()) {
+				abort("anchor gone during charging");
+				return;
+			}
+			if (charged >= charges.get()) {
+				phase = Phase.DETONATE;
+				timer = delay.get();
+				return;
+			}
+			if (!equipItem("glowstone")) {
+				abort("out of glowstone at charge " + charged);
+				return;
+			}
+			rotateToward(Vec3.atCenterOf(anchorPos), 1.0, true);
+			if (useOnBlock(anchorPos, net.minecraft.core.Direction.UP)) {
+				charged++;
+			}
+			timer = delay.get();
+		}
+
+		private void detonatePhase(Minecraft mc) {
+			if (!anchorIntact()) {
+				abort("anchor gone before detonation");
+				return;
+			}
+			Vec3 centre = explosionCentre(anchorPos);
+			lastSelfDmg = crystalDamage(centre, mc.player, 5.0);
+			if (target != null) {
+				lastTargetDmg = crystalDamage(centre, target, 5.0);
+			}
+			if (lastSelfDmg > maxSelf.get()) {
+				abort("self damage ~" + Math.round(lastSelfDmg) + " > cap " + maxSelf.get());
+				return;
+			}
+			if (requireTargetNear.get() && target != null && target.isAlive()
+					&& distance(mc.player, target) > detonateRange.get()) {
+				abort("target escaped (" + Math.round(distance(mc.player, target)) + "m)");
+				return;
+			}
+			equipEmptySlot();
+			rotateToward(Vec3.atCenterOf(anchorPos), 1.0, true);
+			useOnBlock(anchorPos, net.minecraft.core.Direction.UP);
+			detonations++;
+			PlayerData.logEvent("[AutoAnchor] detonated (tgt ~" + Math.round(lastTargetDmg)
+					+ ", self ~" + Math.round(lastSelfDmg) + ")");
+			restorePrevSlot();
+			resetCycle();
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 210;
+			int h = 98;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Anchor [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Phase: " + phase + "  Charge: " + charged + "/" + charges.get(),
+					"Target: " + (target != null ? displayName(target) : "-"),
+					"Anchor: " + (anchorPos != null ? anchorPos.toShortString() : "-"),
+					"Pred tgt: " + Math.round(lastTargetDmg) + "  self: " + Math.round(lastSelfDmg),
+					"Cycles: " + cycles + "  Booms: " + detonations + "  Aborts: " + aborts
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
