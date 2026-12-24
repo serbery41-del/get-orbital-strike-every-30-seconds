@@ -250,6 +250,7 @@ public final class CombatModules {
 		private final Setting.BoolSetting swapBack = bool("Swap Back After Fight", false);
 		private final Setting.ChoiceSetting aimBehavior = choice("Aim Behavior", "Strike Only",
 				"Strike Only", "While Attacking", "Always");
+		private final Setting.BoolSetting silentAim = bool("Silent Aim (No Camera Move)", true);
 		private final Setting.ChoiceSetting swapTiming = choice("Swap Timing", "On Strike",
 				"On Strike", "Pre-Equip");
 		private final Setting.BoolSetting swapBackAfterHit = bool("Swap Back After Hit", true);
@@ -288,7 +289,7 @@ public final class CombatModules {
 		private Minecraft mcRef;
 
 		public AutoMace() {
-			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting with strike-time mace swap and aim (no constant lock-on), fall/cooldown gated smash attacks, verified equip, hit confirmation and recovery.", Category.COMBAT);
+			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting with strike-time mace swap and aim (no constant lock-on), fall/cooldown gated smash attacks (silent aim by default: camera never moves), verified equip, hit confirmation and recovery.", Category.COMBAT);
 		}
 
 		@Override
@@ -390,7 +391,7 @@ public final class CombatModules {
 					}
 					aimingActive = shouldAim(mc, window);
 					if (aimingActive) {
-						angleDiff = aimAt(mc, target);
+						angleDiff = silentAim.get() ? silentAngleDiff(mc, target) : aimAt(mc, target);
 						if (airControl.get() && wasAirborne) {
 							steer(mc, target);
 						}
@@ -406,7 +407,7 @@ public final class CombatModules {
 				}
 				case STRIKE -> {
 					if (target != null && (aimingActive || "Always".equals(aimBehavior.get()))) {
-						angleDiff = aimAt(mc, target);
+						angleDiff = silentAim.get() ? silentAngleDiff(mc, target) : aimAt(mc, target);
 						if (airControl.get() && wasAirborne) {
 							steer(mc, target);
 						}
@@ -651,7 +652,7 @@ public final class CombatModules {
 			return best;
 		}
 
-		// --- Aim (visible camera rotation; never spoofed packets) ----------------------
+		// --- Aim (visible camera rotation, or silent strike-time rotation when Silent Aim is on) ---
 
 		private Vec3 aimPoint(Minecraft mc, Entity e) {
 			Vec3 pos = e.position();
@@ -664,12 +665,29 @@ public final class CombatModules {
 			return new Vec3(pos.x, aimY, pos.z);
 		}
 
-		private double aimAt(Minecraft mc, Entity e) {
+		private float[] desiredRotation(Minecraft mc, Entity e) {
 			var player = mc.player;
 			Vec3 eye = player.getEyePosition();
 			Vec3 aim = aimPoint(mc, e);
 			float wantYaw = yawTo(eye, aim);
 			float wantPitch = Math.max(-90.0f, Math.min(90.0f, pitchTo(eye, aim)));
+			return new float[]{wantYaw, wantPitch};
+		}
+
+		/** Silent-aim angle: how far the real camera is from the target WITHOUT rotating it. */
+		private double silentAngleDiff(Minecraft mc, Entity e) {
+			var player = mc.player;
+			float[] want = desiredRotation(mc, e);
+			float dy = Math.abs(wrapDegrees(want[0] - player.getYRot()));
+			float dp = Math.abs(want[1] - player.getXRot());
+			return Math.max(dy, dp);
+		}
+
+		private double aimAt(Minecraft mc, Entity e) {
+			var player = mc.player;
+			float[] want = desiredRotation(mc, e);
+			float wantYaw = want[0];
+			float wantPitch = want[1];
 			float curYaw = player.getYRot();
 			float curPitch = player.getXRot();
 			if ("Snap".equals(aimMode.get())) {
@@ -786,7 +804,7 @@ public final class CombatModules {
 			if (targetDist > maxRange.get()) {
 				return false;
 			}
-			if (angleDiff > aimTolerance.get()) {
+			if (!silentAim.get() && angleDiff > aimTolerance.get()) {
 				return false;
 			}
 			if (!fallingGate(mc)) {
@@ -811,7 +829,24 @@ public final class CombatModules {
 			} catch (Throwable ignored) {
 				healthBefore = -1.0f;
 			}
-			attack(target);
+			if (silentAim.get()) {
+				// Silent strike: borrow the target rotation for the hit only, then put
+				// the real camera rotation straight back so the view never moves.
+				var player = mc.player;
+				float saveYaw = player.getYRot();
+				float savePitch = player.getXRot();
+				float[] want = desiredRotation(mc, target);
+				player.setYRot(want[0]);
+				player.setXRot(want[1]);
+				try {
+					attack(target);
+				} finally {
+					player.setYRot(saveYaw);
+					player.setXRot(savePitch);
+				}
+			} else {
+				attack(target);
+			}
 			lastAttackAt = System.currentTimeMillis();
 			strikeAt = lastAttackAt;
 			swings++;
