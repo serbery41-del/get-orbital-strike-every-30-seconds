@@ -7,3 +7,6 @@ run/
 scripts/node_modules/
 __pycache__/
 *.pyc
+
+# Built jars are delivered via Google Drive only
+prestige/dist/

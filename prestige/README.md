@@ -31,8 +31,8 @@ build plus this test on JDK 25.
 
 **Build status: green.** `./gradlew build moduleSmokeTest` passes on CI
 (JDK 25 Temurin, Minecraft 26.2, Loom 1.20-SNAPSHOT, Loader 0.20.1,
-Fabric API 0.161.2+26.2); the compiled mod jar is attached to each run as
-the `prestige-26.2` artifact.
+Fabric API 0.161.2+26.2). The ClickGUI is branded **BOB MADRID**; built jars
+are delivered through the project's Google Drive folder only.
 
 ## Use
 
