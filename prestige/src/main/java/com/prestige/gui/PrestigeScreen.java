@@ -65,11 +65,6 @@ public class PrestigeScreen extends Screen {
 		openFlag = true;
 	}
 
-		@Override
-	public void init(Minecraft minecraft, int width, int height) {
-		super.init(minecraft, width, height);
-		openFlag = true;
-	}
 
 	@Override
 	public void removed() {
