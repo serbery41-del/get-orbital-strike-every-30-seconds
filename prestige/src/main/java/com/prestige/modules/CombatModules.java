@@ -31,6 +31,7 @@ import com.prestige.core.Ctx;
 import com.prestige.core.Module;
 import com.prestige.core.Notifications;
 import com.prestige.core.PlayerData;
+import com.prestige.core.PrestigeCore;
 import com.prestige.core.Setting;
 import com.prestige.core.Theme;
 
@@ -5310,6 +5311,7 @@ public final class CombatModules {
 		private final Setting.BoolSetting keepAxeAfterBreak = bool("Keep Axe After Break", false);
 		private final Setting.IntSetting reengageCooldownTicks = int_("Reengage Cooldown Ticks", 20, 0, 200);
 		private final Setting.BoolSetting notifyOnBreak = bool("Notify On Break", false);
+		private final Setting.BoolSetting requireTargetMoving = bool("Require Target Moving", false);
 		private final Setting.BoolSetting rotateToTarget = bool("Rotate To Target", true);
 		private final Setting.BoolSetting dontInterruptEating = bool("Don't Interrupt Eating", true);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
@@ -5379,6 +5381,16 @@ public final class CombatModules {
 
 		private Entity findShieldedTarget(Minecraft mc) {
 			Entity target = nearestTarget(range.get(), true, includeShieldMobs.get(), true);
+			if (requireTargetMoving.get() && target != null) {
+				try {
+					Vec3 vel = target.getDeltaMovement();
+					if (Math.hypot(vel.x, vel.z) < 0.01) {
+						lastAction = "target stationary";
+						return;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
 			if (target != null && isBlockingWithShield(target)) {
 				return target;
 			}
