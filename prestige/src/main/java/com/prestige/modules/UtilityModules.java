@@ -2612,6 +2612,10 @@ public final class UtilityModules {
 				if (samples > 0) {
 					Ctx.drawText(graphics, "OK", x, line + 52, 0xFF222222);
 				}
+				Ctx.drawText(graphics, ratioText(), x, line + 62, 0xFF222222);
+				if (samples > 0) {
+					Ctx.drawText(graphics, "OK2", x, line + 72, 0xFF111111);
+				}
 			}
 		}
 	}

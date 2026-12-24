@@ -469,7 +469,7 @@ public final class VisualModules {
 				line += 11;
 				drawText(graphics, "AvgRange: " + (averageLength() < 0 ? "-" : formatDistance(averageLength()) + "m") + "  " + splitSummary(), 8, line, 0xFF555555);
 				line += 11;
-				drawText(graphics, "ThroughWalls: " + throughWalls.get() + "  Thickness: " + thickness.get() + "  Labels: " + showDistance.get(), 8, line, 0xFF555555);
+				drawText(graphics, "ThroughWalls: " + throughWalls.get() + "  Thickness: " + markerSize.get() + "  Labels: " + showDistance.get(), 8, line, 0xFF555555);
 				line += 11;
 				if (drawnNow > 0) {
 					drawText(graphics, "OK", 8, line, 0xFF555555);
