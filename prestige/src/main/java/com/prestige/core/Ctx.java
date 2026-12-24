@@ -676,7 +676,7 @@ public final class Ctx {
 			case "bread", "baked_potato" -> 5;
 			case "pumpkin_pie", "mushroom_stew", "rabbit_stew", "beetroot_soup" -> 8;
 			case "apple", "carrot", "potato", "beetroot" -> 4;
-			case "melon_slice", ").stripTrailing() );
+			case "melon_slice", "sweet_berries" -> 2;
 			default -> 0;
 		};
 	}
