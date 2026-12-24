@@ -647,7 +647,7 @@ public final class GrimTestModules {
 			}
 			prevAttack = atk;
 			if (pending != null) {
-				if (pending.hurtTime > 0) {
+				if (pending instanceof net.minecraft.world.entity.LivingEntity le && le.hurtTime > 0) {
 					registered++;
 					pending = null;
 				} else if (System.currentTimeMillis() - pendingAt > windowMs.get()) {
@@ -1142,9 +1142,9 @@ public final class GrimTestModules {
 	public static final class FallDistanceAnalyzer extends Module {
 		private final Setting.BoolSetting trackLanding = bool("Track Landings", true);
 		private final Setting.DoubleSetting warnFall = dbl("Warn Fall Distance", 8.0, 1.0, 60.0, 0.5);
-		private float currentMax;
-		private float lastFall;
-		private float maxFall;
+		private double currentMax;
+		private double lastFall;
+		private double maxFall;
 		private long landings;
 		private boolean wasGround = true;
 
@@ -1825,7 +1825,7 @@ public final class GrimTestModules {
 			try {
 				var inv = mc.player.getInventory();
 				for (int i = 0; i < 4; i++) {
-					String cur = itemPath(inv.getArmor(i));
+					String cur = itemPath(inv.getItem(36 + i));
 					if (!cur.equals(prevArmor[i])) {
 						if (!prevArmor[i].isEmpty() || cur.isEmpty()) {
 							changes++;
@@ -1986,7 +1986,7 @@ public final class GrimTestModules {
 			if (sync != null) {
 				try {
 					Map<String, Double> mm = sync.metrics();
-					ext = (long) mm.getOrDefault("externalChanges", 0.0);
+					ext = mm.getOrDefault("externalChanges", 0.0).longValue();
 				} catch (Throwable ignored) {
 				}
 			}

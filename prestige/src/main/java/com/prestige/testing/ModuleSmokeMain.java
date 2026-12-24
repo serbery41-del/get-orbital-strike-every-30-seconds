@@ -41,19 +41,19 @@ public final class ModuleSmokeMain {
 			return;
 		}
 
-		Map<Category, Integer> expected = Map.of(
-				Category.COMBAT, 30,
-				Category.MOVEMENT, 10,
-				Category.VISUALS, 10,
-				Category.INVENTORY, 10,
-				Category.UTILITY, 15,
-				Category.WORLD, 10,
-				Category.ADVANCED, 15,
-				Category.COMBAT_TESTING, 10,
-				Category.MOVEMENT_TESTING, 10,
-				Category.PACKET_DIAGNOSTICS, 10,
-				Category.INVENTORY_TESTING, 8,
-				Category.GRIM_ANALYSIS, 11);
+		Map<Category, Integer> expected = new java.util.HashMap<>();
+		expected.put(Category.COMBAT, 30);
+		expected.put(Category.MOVEMENT, 10);
+		expected.put(Category.VISUALS, 10);
+		expected.put(Category.INVENTORY, 10);
+		expected.put(Category.UTILITY, 15);
+		expected.put(Category.WORLD, 10);
+		expected.put(Category.ADVANCED, 15);
+		expected.put(Category.COMBAT_TESTING, 10);
+		expected.put(Category.MOVEMENT_TESTING, 10);
+		expected.put(Category.PACKET_DIAGNOSTICS, 10);
+		expected.put(Category.INVENTORY_TESTING, 8);
+		expected.put(Category.GRIM_ANALYSIS, 11);
 
 		System.out.println("== Registry ==");
 		if (manager.modules().size() != 149) {
