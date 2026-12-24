@@ -56,6 +56,34 @@ public final class Ctx {
 		}
 	}
 
+	// --- Server-side silent rotation (spoofed rotation on the wire, real POV untouched) ---
+	public static float silentYaw;
+	public static float silentPitch;
+	public static boolean silentRotationActive;
+	private static long silentExpiresAtMs;
+
+	public static void setSilentRotation(float yaw, float pitch) {
+		silentYaw = yaw;
+		silentPitch = pitch;
+		silentRotationActive = true;
+		silentExpiresAtMs = System.currentTimeMillis() + 250L;
+	}
+
+	public static void clearSilentRotation() {
+		silentRotationActive = false;
+	}
+
+	public static boolean silentRotationLive() {
+		if (!silentRotationActive) {
+			return false;
+		}
+		if (System.currentTimeMillis() > silentExpiresAtMs) {
+			silentRotationActive = false;
+			return false;
+		}
+		return true;
+	}
+
 	public static LocalPlayer player(Minecraft mc) {
 		return mc == null ? null : mc.player;
 	}

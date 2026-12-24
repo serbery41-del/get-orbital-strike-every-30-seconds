@@ -251,8 +251,12 @@ public final class CombatModules {
 		private final Setting.ChoiceSetting aimBehavior = choice("Aim Behavior", "Strike Only",
 				"Strike Only", "While Attacking", "Always");
 		private final Setting.BoolSetting silentAim = bool("Silent Aim (No Camera Move)", true);
+		private final Setting.BoolSetting silentPackets = bool("Packet Silent Aim (Server Sees Rotation)", true);
 		private final Setting.BoolSetting lungeSwap = bool("Wind Charge Lunge Swap", false);
 		private final Setting.BoolSetting lungeThrow = bool("Throw Charge Before Lunge Swap", true);
+		private final Setting.BoolSetting autoStunSlam = bool("Auto Stun Slam", false);
+		private final Setting.DoubleSetting stunSlamRange = dbl("Stun Slam Horizontal Range", 3.0, 1.0, 6.0, 0.25);
+		private final Setting.DoubleSetting stunSlamMinStrength = dbl("Stun Slam Min Strength", 0.5, 0.1, 1.0, 0.05);
 		private final Setting.ChoiceSetting swapTiming = choice("Swap Timing", "On Strike",
 				"On Strike", "Pre-Equip");
 		private final Setting.BoolSetting swapOnlyOnHit = bool("Swap To Mace Only On Hit", true);
@@ -274,6 +278,7 @@ public final class CombatModules {
 		private boolean steerUpHeld;
 		private boolean steerLeftHeld;
 		private boolean steerRightHeld;
+		private boolean stunSlamEngaged;
 		private String maceLoc = "none";
 		private int equipAttempts;
 		private int equipCooldown;
@@ -297,11 +302,12 @@ public final class CombatModules {
 		private Minecraft mcRef;
 
 		public AutoMace() {
-			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting with strike-time mace swap and aim (no constant lock-on), fall/cooldown gated smash attacks (silent aim by default: camera never moves), verified equip, hit confirmation and recovery.", Category.COMBAT);
+			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting with strike-time mace swap and aim (no constant lock-on), fall/cooldown gated smash attacks (packet silent aim by default: server sees the rotation, your POV never moves; optional auto stun slam dive), verified equip, hit confirmation and recovery.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
+			Ctx.clearSilentRotation();
 			try {
 				Minecraft mc = mcRef != null ? mcRef : Minecraft.getInstance();
 				if (mc != null) {
@@ -390,7 +396,9 @@ public final class CombatModules {
 						state = State.ACQUIRE;
 						return;
 					}
-					boolean window = strikeWindow(mc);
+					boolean slamWindow = stunSlamWindow(mc);
+					stunSlamEngaged = slamWindow;
+					boolean window = strikeWindow(mc) || slamWindow;
 					// Swap timing: "On Strike" only equips inside the strike window, so the
 					// mace is in hand for the hit itself instead of being held permanently.
 					if (autoSwap.get() && !maceReady) {
@@ -401,6 +409,7 @@ public final class CombatModules {
 					aimingActive = shouldAim(mc, window);
 					if (aimingActive) {
 						angleDiff = silentAim.get() ? silentAngleDiff(mc, target) : aimAt(mc, target);
+						updateSilentRotation(mc);
 						if (airControl.get() && wasAirborne) {
 							steer(mc, target);
 						}
@@ -416,6 +425,7 @@ public final class CombatModules {
 				case STRIKE -> {
 					if (target != null && (aimingActive || "Always".equals(aimBehavior.get()))) {
 						angleDiff = silentAim.get() ? silentAngleDiff(mc, target) : aimAt(mc, target);
+						updateSilentRotation(mc);
 						if (airControl.get() && wasAirborne) {
 							steer(mc, target);
 						}
@@ -719,6 +729,35 @@ public final class CombatModules {
 			return new float[]{wantYaw, wantPitch};
 		}
 
+		private void updateSilentRotation(Minecraft mc) {
+			if (!silentAim.get() || !silentPackets.get() || target == null) {
+				return;
+			}
+			float[] want = desiredRotation(mc, target);
+			Ctx.setSilentRotation(want[0], want[1]);
+		}
+
+		/** Auto Stun Slam window: airborne, falling, target below and close horizontally -> dive-strike it. */
+		private boolean stunSlamWindow(Minecraft mc) {
+			if (!autoStunSlam.get() || target == null) {
+				return false;
+			}
+			var player = mc.player;
+			if (player.onGround() || velY > -0.1) {
+				return false;
+			}
+			if (fallNow < minFall.get() * 0.5) {
+				return false;
+			}
+			if (target.getY() >= player.getY()) {
+				return false;
+			}
+			double dx = target.getX() - player.getX();
+			double dz = target.getZ() - player.getZ();
+			double horiz = Math.sqrt(dx * dx + dz * dz);
+			return horiz <= stunSlamRange.get();
+		}
+
 		/** Silent-aim angle: how far the real camera is from the target WITHOUT rotating it. */
 		private double silentAngleDiff(Minecraft mc, Entity e) {
 			var player = mc.player;
@@ -826,7 +865,7 @@ public final class CombatModules {
 			if (fallGateActive && !mc.player.onGround() && heightAboveGround < abortGroundHeight.get()) {
 				return false;
 			}
-			if (strengthNow < minStrength.get()) {
+			if (strengthNow < (stunSlamEngaged ? Math.min(minStrength.get(), stunSlamMinStrength.get()) : minStrength.get())) {
 				return false;
 			}
 			if (System.currentTimeMillis() - lastAttackAt < minIntervalMs.get()) {
@@ -886,7 +925,7 @@ public final class CombatModules {
 			if (fallGateActive && !mc.player.onGround() && heightAboveGround < abortGroundHeight.get()) {
 				return false;
 			}
-			if (strengthNow < minStrength.get()) {
+			if (strengthNow < (stunSlamEngaged ? Math.min(minStrength.get(), stunSlamMinStrength.get()) : minStrength.get())) {
 				return false;
 			}
 			if (System.currentTimeMillis() - lastAttackAt < minIntervalMs.get()) {
@@ -1026,7 +1065,7 @@ public final class CombatModules {
 					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get(),
 					"Aim: " + aimBehavior.get() + (aimingActive ? " [ENGAGED]" : ""),
 					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get(),
-					"SwapHit: " + swapOnlyOnHit.get() + "  Lunge: " + lungeSwap.get()
+					"SwapHit: " + swapOnlyOnHit.get() + "  Lunge: " + lungeSwap.get() + "  Slam: " + (autoStunSlam.get() ? (stunSlamEngaged ? "ENGAGED" : "on") : "off")
 			};
 			int ly = y + 14;
 			for (String line : lines) {

@@ -6,7 +6,8 @@
     "ConnectionSendMixin",
     "KnockbackMixin",
     "CommandMixin",
-    "GameModeStatsMixin"
+    "GameModeStatsMixin",
+    "SilentRotationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
