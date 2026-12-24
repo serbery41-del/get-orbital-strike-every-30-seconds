@@ -609,7 +609,7 @@ public final class Ctx {
 		return total;
 	}
 
-	**
+	/**
 	 * Puts an item matching the predicate into the selected hotbar slot:
 	 * selects it directly if it is already on the hotbar, otherwise swaps it
 	 * with whatever is currently selected. Returns true when held afterwards.
