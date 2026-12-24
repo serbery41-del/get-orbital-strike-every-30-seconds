@@ -5385,8 +5385,7 @@ public final class CombatModules {
 				try {
 					Vec3 vel = target.getDeltaMovement();
 					if (Math.hypot(vel.x, vel.z) < 0.01) {
-						lastAction = "target stationary";
-						return;
+						return null; // stationary shield-bearer: not worth the swap
 					}
 				} catch (Throwable ignored) {
 				}
