@@ -28,11 +28,29 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          ./gradlew build moduleSmokeTest --stacktrace 2>&1 | tee /tmp/prestige-build.log || {
-            python3 -c 'import pathlib; text=pathlib.Path("/tmp/prestige-build.log").read_text()[-12000:]; print("::error::" + text.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))'
+          ./gradlew build moduleSmokeTest --console=plain 2>&1 | tee /tmp/prestige-build.log || {
+            python3 - <<'PY'
+            import pathlib, re
+            log = pathlib.Path("/tmp/prestige-build.log").read_text(errors="replace").splitlines()
+            emitted = 0
+            for i, line in enumerate(log):
+                m = re.match(r"\s*(.+?\.java):(\d+): error: (.+)", line)
+                if m and emitted < 60:
+                    f, ln, msg = m.group(1), m.group(2), m.group(3)
+                    detail = line.strip()
+                    for nxt in log[i + 1:i + 4]:
+                        if "symbol:" in nxt or "location:" in nxt or "reason:" in nxt:
+                            detail += " | " + nxt.strip()
+                    print(f"::error file={f},line={ln}::{detail.replace('%', '%25').replace(chr(10), '%0A').replace(chr(13), '%0D')}")
+                    emitted += 1
+            if emitted == 0:
+                tail = "\n".join(log[-40:])
+                print("::error::" + tail.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))
+            PY
             exit 1
           }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: prestige-26.2
           path: prestige/build/libs/*.jar
