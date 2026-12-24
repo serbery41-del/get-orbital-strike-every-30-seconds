@@ -770,8 +770,7 @@ public final class CombatModules {
 		}
 
 		private void releaseKeys(Minecraft mc) {
-			// Only ever release keys this module pressed itself (steer ownership),
-			// and never while the player is physically still holding the key.
+			// Only ever release keys this module pressed itself (steer ownership).
 			// Releasing unconditionally every tick was killing the player's own
 			// W/A/D input, which felt like moving slower / drifting in the air.
 			try {
@@ -780,21 +779,15 @@ public final class CombatModules {
 				}
 				if (steerUpHeld) {
 					steerUpHeld = false;
-					if (!com.prestige.core.Input.keyDown(mc.options.keyUp.getKey().getValue())) {
-						setKeyDown(mc.options.keyUp, false);
-					}
+					setKeyDown(mc.options.keyUp, false);
 				}
 				if (steerLeftHeld) {
 					steerLeftHeld = false;
-					if (!com.prestige.core.Input.keyDown(mc.options.keyLeft.getKey().getValue())) {
-						setKeyDown(mc.options.keyLeft, false);
-					}
+					setKeyDown(mc.options.keyLeft, false);
 				}
 				if (steerRightHeld) {
 					steerRightHeld = false;
-					if (!com.prestige.core.Input.keyDown(mc.options.keyRight.getKey().getValue())) {
-						setKeyDown(mc.options.keyRight, false);
-					}
+					setKeyDown(mc.options.keyRight, false);
 				}
 			} catch (Throwable ignored) {
 			}
