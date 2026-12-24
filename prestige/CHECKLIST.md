@@ -1,4 +1,5 @@
 # Prestige — 100-module implementation checklist (Minecraft 26.2)
+**Build verified:** `./gradlew build moduleSmokeTest` green on CI (JDK 25, Minecraft 26.2) — see `.github/workflows/prestige-26.2.yml`.
 
 Toolchain: Mojang (unobfuscated) names, `net.fabricmc.fabric-loom`, Java 25, Gradle 9.9.4 wrapper, Loom 1.20-SNAPSHOT, Fabric Loader 0.20.1, Fabric API 0.161.2+26.2.
 

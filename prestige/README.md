@@ -29,6 +29,11 @@ with no client present, and exercises the configuration serializer and every
 feature preset. CI (`.github/workflows/prestige-26.2.yml`) runs the full
 build plus this test on JDK 25.
 
+**Build status: green.** `./gradlew build moduleSmokeTest` passes on CI
+(JDK 25 Temurin, Minecraft 26.2, Loom 1.20-SNAPSHOT, Loader 0.20.1,
+Fabric API 0.161.2+26.2); the compiled mod jar is attached to each run as
+the `prestige-26.2` artifact.
+
 ## Use
 
 - **Right Shift** opens the ClickGUI: category tabs, module search, per-module
