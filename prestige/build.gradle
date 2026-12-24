@@ -1,0 +1,61 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.version
+group = project.group
+
+base {
+	archivesName = 'prestige'
+}
+
+repositories {
+}
+
+loom {
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	inputs.property "projectName", project.name
+}
+
+// Head-less per-module smoke test: instantiates every module, round-trips its
+// settings through the config serializer, toggles it, calls its tick/HUD hooks
+// with no client present, and verifies the registry (exactly 100 modules with
+// the required per-category counts). Runs on CI without launching Minecraft.
+tasks.register('moduleSmokeTest', JavaExec) {
+	group = 'verification'
+	description = 'Instantiates all 100 Prestige modules and exercises config/toggle/tick paths headlessly.'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'com.prestige.testing.ModuleSmokeMain'
+}
+
+tasks.named('check') {
+	dependsOn 'moduleSmokeTest'
+}
