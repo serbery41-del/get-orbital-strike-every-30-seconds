@@ -4,6 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ConnectionSendMixin",
+    "ConnectionReceiveMixin",
+    "ClientPacketListenerMixin",
+    "ConnectionDisconnectMixin",
     "KnockbackMixin",
     "CommandMixin",
     "GameModeStatsMixin"

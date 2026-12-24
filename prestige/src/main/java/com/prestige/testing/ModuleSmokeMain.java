@@ -48,11 +48,16 @@ public final class ModuleSmokeMain {
 				Category.INVENTORY, 10,
 				Category.UTILITY, 15,
 				Category.WORLD, 10,
-				Category.ADVANCED, 15);
+				Category.ADVANCED, 15,
+				Category.COMBAT_TESTING, 10,
+				Category.MOVEMENT_TESTING, 10,
+				Category.PACKET_DIAGNOSTICS, 10,
+				Category.INVENTORY_TESTING, 8,
+				Category.GRIM_ANALYSIS, 11);
 
 		System.out.println("== Registry ==");
-		if (manager.modules().size() != 100) {
-			System.out.println("FAIL expected 100 modules, got " + manager.modules().size());
+		if (manager.modules().size() != 149) {
+			System.out.println("FAIL expected 149 modules, got " + manager.modules().size());
 			failures++;
 		}
 		for (var e : expected.entrySet()) {
@@ -115,8 +120,8 @@ public final class ModuleSmokeMain {
 			ModuleManager restored = new ModuleManager();
 			PrestigeModules.registerAll(restored);
 			ConfigManager.deserialize(restored, json);
-			boolean ok = restored.modules().size() == 100;
-			System.out.println((ok ? "PASS " : "FAIL ") + "config serialize/deserialize over 100 modules");
+			boolean ok = restored.modules().size() == 149;
+			System.out.println((ok ? "PASS " : "FAIL ") + "config serialize/deserialize over 149 modules");
 			if (!ok) {
 				failures++;
 			}
@@ -152,7 +157,56 @@ public final class ModuleSmokeMain {
 			failures++;
 		}
 
-		System.out.println(failures == 0 ? "SMOKE TEST PASSED (100 modules)" : "SMOKE TEST FAILED (" + failures + " failures)");
+
+		System.out.println("== BOB testing infrastructure ==");
+		try {
+			com.prestige.core.TestData.record("WARN", "Smoke", "smoke event");
+			boolean evOk = com.prestige.core.TestData.events().stream()
+					.anyMatch(e -> e.message().contains("smoke event"));
+			com.prestige.core.PacketHub.onReceive(
+					new net.minecraft.network.protocol.common.ClientboundKeepAlivePacket(7L));
+			com.prestige.core.PacketHub.onReceive(
+					new net.minecraft.network.protocol.common.ClientboundKeepAlivePacket(8L));
+			boolean kaOk = com.prestige.core.PacketHub.keepaliveCount() >= 2;
+			Module lat = manager.get("Network Latency Simulator");
+			boolean simOk = false;
+			if (lat != null) {
+				lat.setEnabled(true);
+				lat.setting("Delay Ms").set(60000);
+				lat.setting("Movement Packets Only").set(false);
+				var swing = new net.minecraft.network.protocol.game.ServerboundSwingPacket(
+						net.minecraft.world.InteractionHand.MAIN_HAND);
+				simOk = com.prestige.core.PacketHub.onSend(swing, null);
+				com.prestige.core.PacketHub.tick(null);
+				lat.setEnabled(false);
+				lat.setting("Delay Ms").set(0);
+				lat.setting("Movement Packets Only").set(true);
+			}
+			com.prestige.core.TestFramework.start("idle-baseline");
+			boolean runOk = com.prestige.core.TestFramework.isActive();
+			com.prestige.core.TestFramework.finishForTest();
+			boolean repOk = com.prestige.core.TestFramework.lastReport() != null;
+			boolean fileOk = false;
+			if (repOk) {
+				java.nio.file.Path rp = com.prestige.core.TestFramework.exportReport(
+						com.prestige.core.TestFramework.lastReport(), java.nio.file.Path.of("build/smoke-reports"));
+				fileOk = rp != null && java.nio.file.Files.exists(rp);
+			}
+			java.nio.file.Path evp = com.prestige.core.Evidence.capture("smoke");
+			boolean evOk2 = evp != null && java.nio.file.Files.exists(evp);
+			boolean allOk = evOk && kaOk && simOk && runOk && repOk && fileOk && evOk2;
+			System.out.println((allOk ? "PASS " : "FAIL ") + "grim infra (events=" + evOk
+					+ " keepalive=" + kaOk + " simdelay=" + simOk + " scenario=" + runOk
+					+ " report=" + repOk + " export=" + fileOk + " evidence=" + evOk2 + ")");
+			if (!allOk) {
+				failures++;
+			}
+		} catch (Throwable t) {
+			System.out.println("FAIL grim infra: " + t);
+			t.printStackTrace();
+			failures++;
+		}
+		System.out.println(failures == 0 ? "SMOKE TEST PASSED (149 modules)" : "SMOKE TEST FAILED (" + failures + " failures)");
 		System.exit(failures == 0 ? 0 : 1);
 	}
 }

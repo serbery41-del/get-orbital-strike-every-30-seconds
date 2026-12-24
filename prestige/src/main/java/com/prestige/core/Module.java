@@ -1,6 +1,8 @@
 package com.prestige.core;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Map;
 import java.util.List;
 
 import net.minecraft.client.DeltaTracker;
@@ -114,6 +116,11 @@ public abstract class Module {
 	}
 
 	/** Called once when the module is switched on. */
+	/** Live numeric metrics published for the BOB testing framework. Empty by default. */
+	public Map<String, Double> metrics() {
+		return Collections.emptyMap();
+	}
+
 	public void onEnable() {
 	}
 

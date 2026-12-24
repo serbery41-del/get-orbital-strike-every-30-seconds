@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -29,6 +31,8 @@ import com.prestige.core.ModuleManager;
 import com.prestige.core.PlayerData;
 import com.prestige.core.PrestigeCore;
 import com.prestige.core.Setting;
+import com.prestige.core.Evidence;
+import com.prestige.core.TestFramework;
 import com.prestige.core.Theme;
 
 /**
@@ -51,17 +55,19 @@ public class PrestigeScreen extends Screen {
 	}
 
 	// Palette
-	private static final int COL_PANEL = 0xFF0C1720;
-	private static final int COL_BOX = 0xFF12222E;
-	private static final int COL_BOX2 = 0xFF162836;
-	private static final int COL_BORDER = 0xFF22394B;
+	private static final int COL_PANEL = 0xD9081424;
+	private static final int COL_BOX = 0xC20D1D33;
+	private static final int COL_BOX2 = 0xD9122A44;
+	private static final int COL_BORDER = 0xFF21507E;
 	private static final int COL_TEXT = 0xFFD9E6EF;
-	private static final int COL_DIM = 0xFF8FA6B5;
-	private static final int COL_FAINT = 0xFF607586;
+	private static final int COL_DIM = 0xFF93B4CC;
+	private static final int COL_FAINT = 0xFF64809C;
 	private static final int COL_DARK_ON_ACCENT = 0xFF05231A;
 	private static final int COL_GOLD = 0xFFFFC94D;
 
 	private static final Category[] SIDEBAR_ORDER = {
+			Category.COMBAT_TESTING, Category.MOVEMENT_TESTING, Category.PACKET_DIAGNOSTICS,
+			Category.INVENTORY_TESTING, Category.GRIM_ANALYSIS,
 			Category.COMBAT, Category.MOVEMENT, Category.VISUALS, Category.WORLD,
 			Category.INVENTORY, Category.UTILITY, Category.ADVANCED
 	};
@@ -75,6 +81,9 @@ public class PrestigeScreen extends Screen {
 	private boolean compact;
 	private int scaleIdx;
 	private int profileIdx;
+	private int view; // 0 modules, 1 scenarios, 2 reports
+	private String selectedScenarioId;
+	private int selectedReportIdx;
 	private int cardScroll;
 	private int settingsScroll;
 
@@ -111,7 +120,7 @@ public class PrestigeScreen extends Screen {
 	private final List<Hit> hitsRight = new ArrayList<>();
 
 	public PrestigeScreen() {
-		super(Component.literal("BOB MADRID"));
+		super(Component.literal("BOB CLIENT"));
 		openFlag = true;
 		loadFavorites();
 	}
@@ -230,12 +239,13 @@ public class PrestigeScreen extends Screen {
 	}
 
 	private void drawHeader(GuiGraphicsExtractor g, int x, int y, int w, int headerH, int accent) {
-		int brandX = x + 10;
+		int brandX = x + 27;
 		int brandY = y + 7;
+		drawLogoMark(g, x + 9, y + 6, accent);
 		Ctx.drawText(g, "BOB ", brandX, brandY, 0xFFFFFFFF);
 		int madridX = brandX + Ctx.textWidth("BOB ");
-		Ctx.drawText(g, "MADRID", madridX, brandY, accent);
-		int chipX = madridX + Ctx.textWidth("MADRID") + 6;
+		Ctx.drawText(g, "CLIENT", madridX, brandY, accent);
+		int chipX = madridX + Ctx.textWidth("CLIENT") + 6;
 		String chip = "FABRIC v2.4.0";
 		int chipW = Ctx.textWidth(chip) + 8;
 		if (chipX + chipW < x + w - 260) {
@@ -337,7 +347,38 @@ public class PrestigeScreen extends Screen {
 			final int hitY = rowY;
 			hits.add(new Hit(x + 4, hitY, sidebarW - 6, rowH - 2, () -> {
 				tab = selectedCat;
+				view = 0;
 				search = "";
+				captureSearch = false;
+				cardScroll = 0;
+			}));
+			rowY += rowH;
+		}
+
+		// BOB testing views (Test Scenarios / Session Reports).
+		Ctx.fill(g, x + 8, rowY + 2, x + sidebarW - 10, rowY + 3, COL_BORDER);
+		rowY += 6;
+		String[][] viewRows = {{"Test Scenarios", "1"}, {"Session Reports", "2"}};
+		for (String[] vr : viewRows) {
+			int v = Integer.parseInt(vr[1]);
+			boolean isView = view == v;
+			if (isView) {
+				Ctx.fill(g, x + 4, rowY, x + sidebarW - 2, rowY + rowH - 2, COL_BOX2);
+				Ctx.fill(g, x + 4, rowY, x + 7, rowY + rowH - 2, accent);
+			}
+			Ctx.fill(g, x + 12, rowY + 5, x + 17, rowY + 10, isView ? accent : COL_FAINT);
+			Ctx.drawText(g, vr[0], x + 24, rowY + 5, isView ? 0xFFFFFFFF : COL_DIM);
+			if (v == 1 && TestFramework.isActive()) {
+				String a = "LIVE";
+				int aw = Ctx.textWidth(a) + 6;
+				int ax = x + sidebarW - 4 - aw;
+				Ctx.fill(g, ax, rowY + 3, ax + aw, rowY + 12, blend(COL_BOX, accent, 0.30));
+				Ctx.drawText(g, a, ax + 3, rowY + 4, accent);
+			}
+			final int fv = v;
+			final int hitY2 = rowY;
+			hits.add(new Hit(x + 4, hitY2, sidebarW - 6, rowH - 2, () -> {
+				view = fv;
 				captureSearch = false;
 				cardScroll = 0;
 			}));
@@ -365,11 +406,19 @@ public class PrestigeScreen extends Screen {
 		} catch (Throwable ignored) {
 		}
 		Ctx.drawText(g, truncate(user, sidebarW - 40), x + 31, userY + 2, COL_TEXT);
-		Ctx.drawText(g, "BOB MADRID", x + 31, userY + 12, COL_FAINT);
+		Ctx.drawText(g, "BOB CLIENT", x + 31, userY + 12, COL_FAINT);
 	}
 
 	private void drawMain(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
 		ModuleManager manager = manager();
+		if (view == 1) {
+			drawScenariosView(g, x, y, w, bottomY, accent);
+			return;
+		}
+		if (view == 2) {
+			drawReportsView(g, x, y, w, bottomY, accent);
+			return;
+		}
 		boolean searching = !search.isEmpty();
 		String title = searching ? "SEARCH RESULTS" : tab.label.toUpperCase(java.util.Locale.ROOT);
 		Ctx.drawText(g, title, x, y, 0xFFFFFFFF);
@@ -582,6 +631,14 @@ public class PrestigeScreen extends Screen {
 		Ctx.fill(g, x, y, x + 1, bottomY, COL_BORDER);
 		int innerX = x + 8;
 		int innerW = w - 16;
+		if (view == 1) {
+			drawScenarioPanel(g, x, y, w, bottomY, accent);
+			return;
+		}
+		if (view == 2) {
+			drawReportPanel(g, x, y, w, bottomY, accent);
+			return;
+		}
 		if (selected == null) {
 			Ctx.drawText(g, "Select a module", innerX, y + 6, COL_FAINT);
 			Ctx.drawText(g, "Click a card to edit", innerX, y + 16, COL_FAINT);
@@ -795,7 +852,7 @@ public class PrestigeScreen extends Screen {
 		int total = manager == null ? 0 : manager.modules().size();
 		String ping = footerPing();
 		String stats = "FPS: " + displayFps + " | Ping: " + ping + " | Modules: " + enabled + "/" + total + " | ";
-		String brand = "BOB MADRID Premium - Dev Build";
+		String brand = "BOB CLIENT - Built to Test";
 		int totalW = Ctx.textWidth(stats) + Ctx.textWidth(brand);
 		int sx = x + w - 8 - totalW;
 		Ctx.drawText(g, stats, sx, y + footerH - 8, COL_FAINT);
@@ -888,7 +945,7 @@ public class PrestigeScreen extends Screen {
 			case "Ice" -> "Midnight Cyan";
 			case "Emerald" -> "Matrix Green";
 			case "Crimson" -> "Crimson";
-			case "Azure" -> "Azure";
+			case "Azure" -> "Electric Blue";
 			case "Amber" -> "Amber";
 			case "Rose" -> "Rose";
 			case "Prestige" -> "Prestige Violet";
@@ -968,6 +1025,215 @@ public class PrestigeScreen extends Screen {
 			return String.valueOf((long) r);
 		}
 		return String.valueOf(r);
+	}
+
+
+	// --- BOB CLIENT testing views ----------------------------------------------
+
+	private void drawScenariosView(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		Ctx.drawText(g, "TEST SCENARIOS", x, y, 0xFFFFFFFF);
+		String sub = TestFramework.isActive()
+				? "Running: " + TestFramework.active().name() + " " + (int) (TestFramework.progress() * 100) + "%"
+				: "Select a scenario, then start the test";
+		Ctx.drawText(g, sub, x, y + 10, COL_FAINT);
+		int listY = y + 24;
+		if (TestFramework.isActive() && promptVisible()) {
+			for (String line : wrapText(TestFramework.prompt(), w - 8)) {
+				Ctx.drawText(g, line, x, listY, accent);
+				listY += 10;
+			}
+			listY += 4;
+		}
+		int rowH = 28;
+		int ry = listY;
+		for (TestFramework.ScenarioDef def : TestFramework.scenarios()) {
+			if (ry + rowH > bottomY - 20) {
+				break;
+			}
+			boolean sel = def.id().equals(selectedScenarioId);
+			boolean running = TestFramework.isActive() && TestFramework.active().id().equals(def.id());
+			Ctx.fill(g, x, ry, x + w, ry + rowH - 2, sel ? blend(COL_BOX2, accent, 0.28) : COL_BOX);
+			Ctx.outline(g, x, ry, w, rowH - 2, sel ? accent : COL_BORDER);
+			Ctx.drawText(g, truncate(def.name(), w - 70), x + 8, ry + 3, running ? accent : 0xFFFFFFFF);
+			Ctx.drawText(g, TestFramework.durationSeconds() + "s", x + w - 34, ry + 3, COL_FAINT);
+			Ctx.drawText(g, truncate(def.description(), w - 16), x + 8, ry + 14, COL_FAINT);
+			final String id = def.id();
+			final int hitY = ry;
+			hits.add(new Hit(x, hitY, w, rowH - 2, () -> selectedScenarioId = id));
+			ry += rowH;
+		}
+		int btnY = bottomY - 15;
+		String btn = TestFramework.isActive() ? "Abort Test" : "Start Selected Test";
+		Ctx.fill(g, x, btnY, x + w, btnY + 13, blend(COL_BOX2, accent, 0.35));
+		Ctx.outline(g, x, btnY, w, 13, accent);
+		Ctx.drawCenteredText(g, btn, x + w / 2, btnY + 3, COL_TEXT);
+		hits.add(new Hit(x, btnY, w, 13, () -> {
+			if (TestFramework.isActive()) {
+				TestFramework.abort("aborted from GUI");
+				showToast("Test aborted");
+			} else {
+				String id = selectedScenarioId != null ? selectedScenarioId : TestFramework.scenarios().get(0).id();
+				selectedScenarioId = id;
+				TestFramework.start(id);
+				showToast("Started " + TestFramework.definition(id).name());
+			}
+		}));
+	}
+
+	private boolean promptVisible() {
+		ModuleManager m = manager();
+		if (m == null) {
+			return true;
+		}
+		Module sm = m.get("Test Scenario Manager");
+		if (sm == null) {
+			return true;
+		}
+		Setting<Boolean> s = sm.setting("Prompt HUD");
+		return s == null || Boolean.TRUE.equals(s.get());
+	}
+
+	private void drawScenarioPanel(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		int innerX = x + 8;
+		int innerW = w - 16;
+		String id = selectedScenarioId;
+		if (id == null && !TestFramework.scenarios().isEmpty()) {
+			id = TestFramework.scenarios().get(0).id();
+			selectedScenarioId = id;
+		}
+		TestFramework.ScenarioDef def = id == null ? null : TestFramework.definition(id);
+		if (def == null) {
+			Ctx.drawText(g, "No scenario selected", innerX, y + 6, COL_FAINT);
+			return;
+		}
+		int ly = y + 2;
+		Ctx.drawText(g, truncate(def.name(), innerW), innerX, ly, 0xFFFFFFFF);
+		ly += 12;
+		for (String line : wrapText(def.description(), innerW)) {
+			Ctx.drawText(g, line, innerX, ly, COL_DIM);
+			ly += 10;
+		}
+		ly += 4;
+		Ctx.drawText(g, "Instructions:", innerX, ly, accent);
+		ly += 11;
+		for (String line : wrapText(def.instructions(), innerW)) {
+			Ctx.drawText(g, line, innerX, ly, COL_TEXT);
+			ly += 10;
+		}
+		ly += 4;
+		Ctx.drawText(g, "Expected checks:", innerX, ly, accent);
+		ly += 11;
+		for (String line : TestFramework.checkDescriptions(def.id())) {
+			Ctx.drawText(g, truncate(line, innerW), innerX, ly, COL_DIM);
+			ly += 10;
+		}
+		ly += 4;
+		Ctx.drawText(g, "Expected clean: " + def.expectedClean(), innerX, ly, COL_FAINT);
+		ly += 11;
+		Ctx.drawText(g, TestFramework.isActive()
+				? "Status: RUNNING " + (int) (TestFramework.progress() * 100) + "%"
+				: "Status: idle", innerX, ly, COL_FAINT);
+	}
+
+	private void drawReportsView(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		Ctx.drawText(g, "SESSION REPORTS", x, y, 0xFFFFFFFF);
+		List<TestFramework.Report> history = TestFramework.history();
+		Ctx.drawText(g, history.size() + " recorded runs | newest first", x, y + 10, COL_FAINT);
+		int ry = y + 24;
+		if (history.isEmpty()) {
+			Ctx.drawText(g, "No test runs yet. Start a scenario from Test Scenarios.", x, ry, COL_FAINT);
+			return;
+		}
+		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm:ss");
+		for (int i = 0; i < history.size(); i++) {
+			if (ry + 15 > bottomY) {
+				break;
+			}
+			TestFramework.Report r = history.get(i);
+			boolean sel = i == selectedReportIdx;
+			Ctx.fill(g, x, ry, x + w, ry + 13, sel ? blend(COL_BOX2, accent, 0.28) : COL_BOX);
+			Ctx.outline(g, x, ry, w, 13, sel ? accent : COL_BORDER);
+			Ctx.drawText(g, fmt.format(new Date(r.startedAtMs())), x + 6, ry + 3, COL_FAINT);
+			Ctx.drawText(g, truncate(r.scenarioName(), w - 150), x + 58, ry + 3, COL_TEXT);
+			int vc = "FAIL".equals(r.overall()) ? 0xFFFF3355 : "WARN".equals(r.overall()) ? 0xFFFFD23E : accent;
+			Ctx.drawText(g, r.overall(), x + w - Ctx.textWidth(r.overall()) - 6, ry + 3, vc);
+			final int idx = i;
+			final int hitY = ry;
+			hits.add(new Hit(x, hitY, w, 13, () -> selectedReportIdx = idx));
+			ry += 15;
+		}
+	}
+
+	private void drawReportPanel(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		int innerX = x + 8;
+		int innerW = w - 16;
+		List<TestFramework.Report> history = TestFramework.history();
+		if (history.isEmpty() || selectedReportIdx < 0 || selectedReportIdx >= history.size()) {
+			Ctx.drawText(g, "Select a report", innerX, y + 6, COL_FAINT);
+			return;
+		}
+		TestFramework.Report r = history.get(selectedReportIdx);
+		int ly = y + 2;
+		Ctx.drawText(g, truncate(r.scenarioName(), innerW), innerX, ly, 0xFFFFFFFF);
+		ly += 12;
+		int vc = "FAIL".equals(r.overall()) ? 0xFFFF3355 : "WARN".equals(r.overall()) ? 0xFFFFD23E : accent;
+		Ctx.drawText(g, "Overall: " + r.overall() + "  (" + (r.durationMs() / 1000) + "s)", innerX, ly, vc);
+		ly += 14;
+		for (TestFramework.CheckResult c : r.checks()) {
+			String line = c.label() + ": " + c.actual() + "/" + c.expected() + " " + c.verdict();
+			for (String wl : wrapText(line, innerW)) {
+				Ctx.drawText(g, truncate(wl, innerW), innerX, ly, COL_DIM);
+				ly += 10;
+			}
+		}
+		int btnY = bottomY - 32;
+		Ctx.fill(g, innerX, btnY, innerX + innerW, btnY + 12, blend(COL_BOX2, accent, 0.35));
+		Ctx.outline(g, innerX, btnY, innerW, 12, accent);
+		Ctx.drawCenteredText(g, "Export Report", innerX + innerW / 2, btnY + 2, COL_TEXT);
+		hits.add(new Hit(innerX, btnY, innerW, 12, () -> {
+			java.nio.file.Path p = TestFramework.exportReport(r);
+			showToast(p == null ? "Export failed" : "Exported " + p.getFileName());
+		}));
+		int btn2Y = bottomY - 16;
+		Ctx.fill(g, innerX, btn2Y, innerX + innerW, btn2Y + 12, COL_BOX2);
+		Ctx.outline(g, innerX, btn2Y, innerW, 12, COL_BORDER);
+		Ctx.drawCenteredText(g, "Capture Evidence", innerX + innerW / 2, btn2Y + 2, COL_DIM);
+		hits.add(new Hit(innerX, btn2Y, innerW, 12, () -> {
+			java.nio.file.Path p = Evidence.capture("gui-report");
+			showToast(p == null ? "Capture failed" : "Evidence " + p.getFileName());
+		}));
+	}
+
+	private static List<String> wrapText(String text, int maxW) {
+		List<String> out = new ArrayList<>();
+		if (text == null || text.isEmpty()) {
+			return out;
+		}
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			String candidate = line.length() == 0 ? word : line + " " + word;
+			if (Ctx.textWidth(candidate) > maxW && line.length() > 0) {
+				out.add(line.toString());
+				line = new StringBuilder(word);
+			} else {
+				line = new StringBuilder(candidate);
+			}
+		}
+		if (line.length() > 0) {
+			out.add(line.toString());
+		}
+		return out;
+	}
+
+	private void drawLogoMark(GuiGraphicsExtractor g, int x, int y, int accent) {
+		String[] rows = {"11110", "10001", "10001", "11110", "10001", "10001", "11110"};
+		for (int r = 0; r < rows.length; r++) {
+			for (int c = 0; c < 5; c++) {
+				if (rows[r].charAt(c) == '1') {
+					Ctx.fill(g, x + c * 2, y + r * 2, x + c * 2 + 2, y + r * 2 + 2, accent);
+				}
+			}
+		}
 	}
 
 	// --- Favorites persistence --------------------------------------------------

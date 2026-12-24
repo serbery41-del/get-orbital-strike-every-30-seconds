@@ -417,7 +417,7 @@ public final class AdvancedModules {
 	// 93. Theme Manager
 	// =============================================================================
 	public static final class ThemeManager extends Module {
-		private final Setting.ChoiceSetting accent = choice("Accent", "Ice", "Prestige", "Crimson", "Azure", "Emerald", "Amber", "Ice", "Rose");
+		private final Setting.ChoiceSetting accent = choice("Accent", "Azure", "Prestige", "Crimson", "Azure", "Emerald", "Amber", "Ice", "Rose");
 		private final Setting.BoolSetting translucent = bool("Translucent Panels", true);
 		private final Setting.IntSetting panelAlpha = int_("Panel Alpha Percent", 70, 20, 100);
 
