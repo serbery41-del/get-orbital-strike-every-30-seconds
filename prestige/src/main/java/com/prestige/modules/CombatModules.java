@@ -6727,7 +6727,8 @@ public final class CombatModules {
 			if (t.lethal) {
 				return 0xFF33FF77;
 			}
-			if (t.selfDmg >= effectiveHealth(mc())) {
+			Minecraft c = mc();
+			if (c != null && c.player != null && t.selfDmg >= effectiveHealth(c.player)) {
 				return 0xFFFF33AA;
 			}
 			return t.targetDmg >= 10 ? 0xFF44FF66 : t.targetDmg >= 5 ? 0xFFFFAA22 : 0xFFFF4444;
