@@ -1,5 +1,6 @@
 package com.prestige.core;
 
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,11 +24,37 @@ public final class Input {
 	private static final Map<Integer, Boolean> buttonEdges = new HashMap<>();
 
 	public static long windowHandle() {
+		long handle = 0L;
 		try {
-			return GLFW.glfwGetCurrentContext();
-		} catch (Throwable t) {
-			return 0L;
+			handle = GLFW.glfwGetCurrentContext();
+		} catch (Throwable ignored) {
 		}
+		if (handle != 0L) {
+			return handle;
+		}
+		// Fallback: the current GLFW context can be unavailable on the tick
+		// thread in 26.2, so read the native handle off the game window.
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.getWindow() != null) {
+				Object win = mc.getWindow();
+				for (String name : new String[]{"handle", "window", "glfwWindow"}) {
+					try {
+						Field f = Ctx.findField(win.getClass(), name);
+						if (f != null) {
+							f.setAccessible(true);
+							Object v = f.get(win);
+							if (v instanceof Number n && n.longValue() != 0L) {
+								return n.longValue();
+							}
+						}
+					} catch (Throwable ignored) {
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return handle;
 	}
 
 	public static boolean keyDown(int glfwKey) {

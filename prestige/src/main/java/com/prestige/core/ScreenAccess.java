@@ -7,10 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
 /**
- * Reflective bridge to the 26.2 screen holder ({@code Minecraft#getInstance().gui}).
- * The Fabric 26.2 post moved screen access from {@code Minecraft} to {@code Gui};
- * resolving it reflectively keeps this working whether the accessor is the
- * {@code gui} field, a {@code screen()} getter or a direct field.
+ * Bridge to the 26.2 screen holder ({@code Minecraft#getInstance().gui}).
+ * Prefers the direct accessors documented for 26.2 ({@code gui.screen()} /
+ * {@code gui.setScreen(screen)}), with reflective fallbacks retained so the
+ * bridge keeps working if the accessor shape differs.
  */
 public final class ScreenAccess {
 	private ScreenAccess() {
@@ -33,11 +33,20 @@ public final class ScreenAccess {
 	}
 
 	public static Screen current(Minecraft mc) {
+		if (mc == null) {
+			return null;
+		}
+		// Direct 26.2 accessor first.
+		try {
+			Object v = mc.gui.screen();
+			return v instanceof Screen s ? s : null;
+		} catch (Throwable ignored) {
+		}
 		Object gui = guiObject(mc);
 		if (gui == null) {
 			return null;
 		}
-		// Try a screen() accessor first, then the backing field.
+		// Reflection fallbacks: public accessor, then backing field.
 		try {
 			Method m = gui.getClass().getMethod("screen");
 			Object v = m.invoke(gui);
@@ -64,6 +73,12 @@ public final class ScreenAccess {
 		if (mc == null) {
 			return;
 		}
+		// Direct 26.2 accessor first (properly initializes the screen).
+		try {
+			mc.gui.setScreen(screen);
+			return;
+		} catch (Throwable ignored) {
+		}
 		Object gui = guiObject(mc);
 		if (gui != null) {
 			try {
@@ -73,14 +88,13 @@ public final class ScreenAccess {
 			} catch (Throwable ignored) {
 			}
 		}
-		// Last resort: set fields directly (and init/removed hooks are best-effort).
+		// Last resort: set the backing field directly (init hooks not called).
 		try {
 			if (gui != null) {
 				Field f = Ctx.findField(gui.getClass(), "screen");
 				if (f != null) {
 					f.setAccessible(true);
 					f.set(gui, screen);
-					return;
 				}
 			}
 		} catch (Throwable ignored) {

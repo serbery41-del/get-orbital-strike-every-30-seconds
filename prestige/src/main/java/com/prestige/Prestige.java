@@ -8,8 +8,12 @@ import org.slf4j.LoggerFactory;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -51,6 +55,7 @@ public final class Prestige implements ClientModInitializer {
 	private static boolean wasAlive;
 	private static boolean lastOffhandTotem;
 	private static Method getFpsMethod;
+	private static KeyMapping toggleGuiKey;
 	private static long tickStartNs;
 
 	public static Identifier id(String path) {
@@ -64,6 +69,17 @@ public final class Prestige implements ClientModInitializer {
 		PrestigeModules.registerAll(manager);
 		ConfigManager.load(manager);
 		loaded = true;
+
+		// Registered keybind for the ClickGUI (default Right Shift, rebindable in Controls).
+		// This is the primary open path: it does not depend on GLFW polling state.
+		try {
+			KeyMapping.Category category = KeyMapping.Category.register(id("gui"));
+			toggleGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+					"key.prestige.toggle_gui", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+			LOGGER.info("[Prestige] GUI keybind registered (default Right Shift)");
+		} catch (Throwable t) {
+			LOGGER.warn("[Prestige] Could not register GUI keybind; input polling fallback remains active", t);
+		}
 
 		Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> {
 			PlayerData.recordCrash("uncaught:" + thread.getName(), throwable);
@@ -97,7 +113,19 @@ public final class Prestige implements ClientModInitializer {
 			boolean screenOpen = ScreenAccess.hasScreenOpen(mc);
 
 			// ClickGUI toggle (Right Shift) — only when no other screen is capturing input.
-			if (!screenOpen && Input.keyPressedEdge(GLFW.GLFW_KEY_RIGHT_SHIFT)) {
+			// ClickGUI toggle: registered keybind first, GLFW polling as fallback.
+			boolean guiKeyPressed = false;
+			if (toggleGuiKey != null) {
+				boolean queued = false;
+				while (toggleGuiKey.consumeClick()) {
+					queued = true;
+				}
+				// While our own screen is open it handles Right Shift itself (to close).
+				if (queued && !(ScreenAccess.current(mc) instanceof PrestigeScreen)) {
+					guiKeyPressed = true;
+				}
+			}
+			if (!screenOpen && (guiKeyPressed || Input.keyPressedEdge(GLFW.GLFW_KEY_RIGHT_SHIFT))) {
 				ClickGui.toggle(mc);
 				screenOpen = true;
 			}
