@@ -59,6 +59,8 @@ public class PrestigeScreen extends Screen {
 	private static final int HEADER_H = 15;
 	private static final int ROW_H = 13;
 	private static final int SET_H = 12;
+	private static final int SEARCH_W = 180;
+	private static final int SEARCH_H = 16;
 
 	@FunctionalInterface
 	private interface HitAction {
@@ -88,6 +90,9 @@ public class PrestigeScreen extends Screen {
 	private final List<Frame> frames = new ArrayList<>();
 	private boolean framesInit;
 	private final List<Hit> hits = new ArrayList<>();
+
+	private String searchQuery = "";
+	private boolean searchFocused;
 
 	private Module expanded;
 	private Module captureBindFor;
@@ -178,6 +183,7 @@ public class PrestigeScreen extends Screen {
 			}
 		}
 		renderFooter(graphics, manager, accent);
+		renderSearch(graphics, manager, accent);
 		if (!toast.isEmpty() && System.currentTimeMillis() < toastUntil) {
 			int tw = Ctx.textWidth(toast) + 12;
 			int tx = (width - tw) / 2;
@@ -192,7 +198,11 @@ public class PrestigeScreen extends Screen {
 		// Keep the window reachable on screen.
 		f.x = Math.max(0, Math.min(f.x, Math.max(0, width - WIN_W)));
 		f.y = Math.max(0, Math.min(f.y, Math.max(0, height - HEADER_H - 8)));
+		boolean searching = !searchQuery.trim().isEmpty();
 		List<Module> modules = manager.byCategory(f.category);
+		if (searching) {
+			modules = modules.stream().filter(this::matchesSearch).toList();
+		}
 
 		int contentH = 0;
 		for (Module m : modules) {
@@ -202,7 +212,7 @@ public class PrestigeScreen extends Screen {
 			}
 		}
 		int maxView = Math.max(40, Math.min(contentH, height - f.y - HEADER_H - 26));
-		int viewH = f.collapsed ? 0 : maxView;
+		int viewH = f.collapsed && !searching ? 0 : maxView;
 		if (contentH <= viewH) {
 			f.scroll = 0;
 		} else {
@@ -219,14 +229,14 @@ public class PrestigeScreen extends Screen {
 		String count = String.valueOf(modules.size());
 		Ctx.drawText(g, count, f.x + WIN_W - 22 - Ctx.textWidth(count), f.y + 3, COL_FAINT);
 		Ctx.fill(g, f.x + WIN_W - 15, f.y + 2, f.x + WIN_W - 3, f.y + 13, COL_BOX);
-		Ctx.drawCenteredText(g, f.collapsed ? "+" : "-", f.x + WIN_W - 9, f.y + 3, COL_DIM);
+		Ctx.drawCenteredText(g, (f.collapsed && !searching) ? "+" : "-", f.x + WIN_W - 9, f.y + 3, COL_DIM);
 		hits.add(new Hit(f.x, f.y, WIN_W, HEADER_H, 0, button -> {
 			dragFrame = f;
 			dragOffX = clickX - f.x;
 			dragOffY = clickY - f.y;
 		}));
 		hits.add(new Hit(f.x + WIN_W - 15, f.y + 2, 12, 11, -1, button -> f.collapsed = !f.collapsed));
-		if (f.collapsed) {
+		if (f.collapsed && !searching) {
 			return;
 		}
 
@@ -398,6 +408,56 @@ public class PrestigeScreen extends Screen {
 		}
 	}
 
+	private boolean matchesSearch(Module m) {
+		String q = searchQuery.trim().toLowerCase(Locale.ROOT);
+		if (q.isEmpty()) {
+			return true;
+		}
+		return m.name.toLowerCase(Locale.ROOT).contains(q)
+				|| (m.description != null && m.description.toLowerCase(Locale.ROOT).contains(q))
+				|| m.category.label.toLowerCase(Locale.ROOT).contains(q);
+	}
+
+	private int searchBoxX() {
+		return Math.max(0, (width - SEARCH_W) / 2);
+	}
+
+	private void resetScrolls() {
+		for (Frame f : frames) {
+			f.scroll = 0;
+		}
+	}
+
+	private void renderSearch(GuiGraphicsExtractor g, ModuleManager manager, int accent) {
+		int x = searchBoxX();
+		int y = 8;
+		Ctx.fill(g, x, y, x + SEARCH_W, y + SEARCH_H, COL_HEADER);
+		Ctx.outline(g, x, y, SEARCH_W, SEARCH_H, searchFocused ? accent : COL_BORDER);
+		String shown;
+		if (!searchQuery.isEmpty()) {
+			shown = searchQuery + (searchFocused ? "_" : "");
+		} else {
+			shown = searchFocused ? "_" : "Search modules...";
+		}
+		Ctx.drawText(g, truncate(shown, SEARCH_W - 52), x + 6, y + 4,
+				searchQuery.isEmpty() && !searchFocused ? COL_FAINT : COL_TEXT);
+		if (!searchQuery.trim().isEmpty() && manager != null) {
+			int n = 0;
+			for (Module m : manager.modules()) {
+				if (matchesSearch(m)) {
+					n++;
+				}
+			}
+			String cnt = n + " hits";
+			Ctx.drawText(g, cnt, x + SEARCH_W - 4 - Ctx.textWidth(cnt), y + 4, COL_FAINT);
+		}
+		hits.add(new Hit(x, y, SEARCH_W, SEARCH_H, -1, button -> {
+			searchFocused = true;
+			captureTextFor = null;
+			captureBindFor = null;
+		}));
+	}
+
 	private void renderFooter(GuiGraphicsExtractor g, ModuleManager manager, int accent) {
 		String hint = "PRESTIGE  |  LMB toggle  .  RMB settings  .  MMB bind  .  drag headers  .  wheel scrolls  .  RShift closes";
 		Ctx.drawText(g, hint, 8, height - 14, COL_FAINT);
@@ -462,6 +522,9 @@ public class PrestigeScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		clickX = (int) event.x();
 		clickY = (int) event.y();
+		if (searchFocused && (clickX < searchBoxX() || clickX >= searchBoxX() + SEARCH_W || clickY < 8 || clickY >= 8 + SEARCH_H)) {
+			searchFocused = false;
+		}
 		int button = event.button();
 		for (int i = hits.size() - 1; i >= 0; i--) {
 			Hit hit = hits.get(i);
@@ -504,6 +567,20 @@ public class PrestigeScreen extends Screen {
 			captureBindFor = null;
 			return true;
 		}
+		if (searchFocused) {
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (!searchQuery.isEmpty()) {
+					searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+				}
+				resetScrolls();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_ESCAPE) {
+				searchFocused = false;
+				return true;
+			}
+			return true;
+		}
 		if (captureTextFor != null) {
 			if (key == GLFW.GLFW_KEY_BACKSPACE) {
 				String v = captureTextFor.get();
@@ -525,6 +602,11 @@ public class PrestigeScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
+		if (searchFocused) {
+			searchQuery += event.codepointAsString();
+			resetScrolls();
+			return true;
+		}
 		if (captureTextFor != null) {
 			captureTextFor.set(captureTextFor.get() + event.codepointAsString());
 			return true;

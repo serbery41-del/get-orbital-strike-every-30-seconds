@@ -251,8 +251,11 @@ public final class CombatModules {
 		private final Setting.ChoiceSetting aimBehavior = choice("Aim Behavior", "Strike Only",
 				"Strike Only", "While Attacking", "Always");
 		private final Setting.BoolSetting silentAim = bool("Silent Aim (No Camera Move)", true);
+		private final Setting.BoolSetting lungeSwap = bool("Wind Charge Lunge Swap", false);
+		private final Setting.BoolSetting lungeThrow = bool("Throw Charge Before Lunge Swap", true);
 		private final Setting.ChoiceSetting swapTiming = choice("Swap Timing", "On Strike",
 				"On Strike", "Pre-Equip");
+		private final Setting.BoolSetting swapOnlyOnHit = bool("Swap To Mace Only On Hit", true);
 		private final Setting.BoolSetting swapBackAfterHit = bool("Swap Back After Hit", true);
 		private final Setting.BoolSetting requireAttackKey = bool("Require Attack Key", false);
 		private final Setting.BoolSetting airControl = bool("Air Control", true);
@@ -266,6 +269,8 @@ public final class CombatModules {
 		private Entity target;
 		private String targetLabel = "-";
 		private boolean maceReady;
+		private boolean hasMaceAnywhere;
+		private boolean prevAttackDown;
 		private String maceLoc = "none";
 		private int equipAttempts;
 		private int equipCooldown;
@@ -346,6 +351,7 @@ public final class CombatModules {
 				return;
 			}
 			updateSensors(mc);
+			handleLunge(mc);
 			boolean wasAirborne = !player.onGround();
 
 			switch (state) {
@@ -362,7 +368,7 @@ public final class CombatModules {
 						}
 					}
 					boolean airborne = !player.onGround();
-					if (autoSwap.get() && !maceReady && "Pre-Equip".equals(swapTiming.get()) && (target != null || airborne)) {
+					if (!swapOnlyOnHit.get() && player.onGround() && autoSwap.get() && !maceReady && "Pre-Equip".equals(swapTiming.get()) && (target != null || airborne)) {
 						equipMace(mc);
 					}
 					if (target != null) {
@@ -385,7 +391,7 @@ public final class CombatModules {
 					// Swap timing: "On Strike" only equips inside the strike window, so the
 					// mace is in hand for the hit itself instead of being held permanently.
 					if (autoSwap.get() && !maceReady) {
-						if ("Pre-Equip".equals(swapTiming.get()) || window) {
+						if (!swapOnlyOnHit.get() && player.onGround() && ("Pre-Equip".equals(swapTiming.get()) || window)) {
 							equipMace(mc);
 						}
 					}
@@ -400,8 +406,7 @@ public final class CombatModules {
 						angleDiff = 999.0;
 						releaseKeys(mc);
 					}
-					if (window && canStrike(mc)) {
-						doStrike(mc);
+					if (window && canStrike(mc) && doStrike(mc)) {
 						state = State.STRIKE;
 					}
 				}
@@ -421,6 +426,42 @@ public final class CombatModules {
 
 		// --- Sensors ---------------------------------------------------------------
 
+		private boolean isWindCharge(ItemStack s) {
+			return s != null && !s.isEmpty() && itemPath(s).contains("wind_charge");
+		}
+
+		/**
+		 * Lunge swap: with a wind charge in hand, a left-click press throws the
+		 * charge (optional launch tech) and immediately swaps to the mace so the
+		 * follow-up fall smash is ready. Bind Auto Mace itself as the lunge key.
+		 */
+		private void handleLunge(Minecraft mc) {
+			boolean down = false;
+			try {
+				down = isKeyDown(mc.options.keyAttack);
+			} catch (Throwable ignored) {
+			}
+			boolean edge = down && !prevAttackDown;
+			prevAttackDown = down;
+			if (!edge || !lungeSwap.get()) {
+				return;
+			}
+			try {
+				if (!isWindCharge(mainHand())) {
+					return;
+				}
+				if (lungeThrow.get()) {
+					useMainHand();
+				}
+				if (autoSwap.get()) {
+					equipCooldown = 0;
+					equipMace(mc);
+					debug(mc, "lunge swap to mace");
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+
 		private void updateSensors(Minecraft mc) {
 			var player = mc.player;
 			fallNow = player.fallDistance;
@@ -429,6 +470,7 @@ public final class CombatModules {
 			heightAboveGround = heightAboveGround(mc);
 			maceReady = isMace(mainHand());
 			maceLoc = locateMace(mc);
+			hasMaceAnywhere = !"none".equals(maceLoc);
 			if (maceReady) {
 				equipAttempts = 0;
 			}
@@ -798,7 +840,16 @@ public final class CombatModules {
 		}
 
 		private boolean canStrike(Minecraft mc) {
-			if (target == null || !maceReady || !isMace(mainHand())) {
+			if (target == null) {
+				return false;
+			}
+			if (swapOnlyOnHit.get()) {
+				// The mace is swapped in at the hit itself (doStrike), so striking
+				// only requires a mace existing somewhere (or already being held).
+				if (!maceReady && !isMace(mainHand()) && (!autoSwap.get() || !hasMaceAnywhere)) {
+					return false;
+				}
+			} else if (!maceReady || !isMace(mainHand())) {
 				return false;
 			}
 			if (targetDist > maxRange.get()) {
@@ -823,7 +874,17 @@ public final class CombatModules {
 			return true;
 		}
 
-		private void doStrike(Minecraft mc) {
+		private boolean doStrike(Minecraft mc) {
+			if (swapOnlyOnHit.get() && autoSwap.get() && !isMace(mainHand())) {
+				// Only now — at the hit itself — do we swap to the mace. Nothing
+				// swaps while airborne during tracking.
+				equipCooldown = 0;
+				equipMace(mc);
+				if (!isMace(mainHand())) {
+					debug(mc, "strike aborted: mace equip failed");
+					return false;
+				}
+			}
 			try {
 				healthBefore = target instanceof LivingEntity le ? le.getHealth() : -1.0f;
 			} catch (Throwable ignored) {
@@ -852,6 +913,7 @@ public final class CombatModules {
 			swings++;
 			debug(mc, "strike at " + targetLabel + " dist=" + fmt(targetDist)
 					+ " fall=" + fmt(fallNow) + " str=" + fmt(strengthNow));
+			return true;
 		}
 
 		private void verifyStrike(Minecraft mc) {
@@ -928,7 +990,7 @@ public final class CombatModules {
 				return;
 			}
 			int w = 190;
-			int h = 106;
+			int h = 116;
 			int y = 8;
 			Ctx.fill(g, 4, y, 4 + w, y + h, 0xB0081424);
 			Ctx.outline(g, 4, y, w, h, Theme.accent());
@@ -942,7 +1004,7 @@ public final class CombatModules {
 					"Hits: " + hits + "  Misses: " + misses + "  Err: " + internalErrors,
 					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get(),
 					"Aim: " + aimBehavior.get() + (aimingActive ? " [ENGAGED]" : ""),
-					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get()
+					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get() + "\n\t\t\t\t\t,\n\t\t\t\t\t\"SwapHit: \" + swapOnlyOnHit.get() + \"  Lunge: \" + lungeSwap.get()
 			};
 			int ly = y + 14;
 			for (String line : lines) {
