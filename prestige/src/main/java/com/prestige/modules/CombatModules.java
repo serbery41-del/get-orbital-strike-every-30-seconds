@@ -11,13 +11,17 @@ import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import com.prestige.core.Category;
@@ -27,6 +31,7 @@ import com.prestige.core.Notifications;
 import com.prestige.core.PlayerData;
 import com.prestige.core.Setting;
 import com.prestige.core.Theme;
+import com.prestige.core.TestData;
 
 /**
  * Combat modules 1–30. Anti-cheat evasion/bypass functionality is deliberately
@@ -213,13 +218,89 @@ public final class CombatModules {
 	// 1. Auto Mace
 	// =============================================================================
 	public static final class AutoMace extends Module {
-		private final Setting.DoubleSetting range = dbl("Range", 4.5, 1.0, 8.0, 0.25);
-		private final Setting.IntSetting minFall = int_("Minimum Fall Distance", 3, 1, 20);
-		private final Setting.BoolSetting swap = bool("Swap To Mace", true);
-		private final Setting.BoolSetting onlyAbove = bool("Only While Above Target", true);
+		// --- Target selection ---
+		private final Setting.ChoiceSetting targetMode = choice("Target Mode", "Nearest",
+				"Nearest", "Lowest Health", "Crosshair Priority", "Closest Angle");
+		private final Setting.DoubleSetting maxRange = dbl("Max Range", 4.5, 2.0, 8.0, 0.25);
+		private final Setting.DoubleSetting acquireRange = dbl("Acquire Range", 9.0, 2.0, 16.0, 0.5);
+		private final Setting.IntSetting fovDegrees = int_("FOV Degrees", 360, 10, 360);
+		private final Setting.ChoiceSetting targetType = choice("Target Type", "All Living",
+				"All Living", "Players Only", "Mobs Only");
+		private final Setting.BoolSetting requireLos = bool("Require Line Of Sight", true);
+		private final Setting.BoolSetting stickyTarget = bool("Sticky Target", true);
+		private final Setting.BoolSetting ignoreInvisible = bool("Ignore Invisible", false);
+		private final Setting.BoolSetting skipFriends = bool("Skip Friends", true);
+		// --- Aim ---
+		private final Setting.ChoiceSetting aimMode = choice("Aim Mode", "Snap", "Snap", "Smooth");
+		private final Setting.DoubleSetting turnSpeed = dbl("Turn Speed (deg/tick)", 45.0, 1.0, 180.0, 1.0);
+		private final Setting.DoubleSetting aimTolerance = dbl("Aim Tolerance (deg)", 10.0, 0.0, 45.0, 0.5);
+		private final Setting.DoubleSetting aimHeight = dbl("Aim Height (0-1)", 0.75, 0.0, 1.0, 0.05);
+		private final Setting.BoolSetting predictMovement = bool("Predict Movement", true);
+		private final Setting.DoubleSetting predictionFactor = dbl("Prediction Factor", 1.0, 0.0, 3.0, 0.1);
+		// --- Attack ---
+		private final Setting.BoolSetting requireFalling = bool("Require Falling", true);
+		private final Setting.BoolSetting smashOnly = bool("Smash Attacks Only", false);
+		private final Setting.DoubleSetting minFall = dbl("Min Fall Distance", 1.0, 0.0, 10.0, 0.5);
+		private final Setting.DoubleSetting minStrength = dbl("Min Attack Strength", 0.85, 0.1, 1.0, 0.05);
+		private final Setting.IntSetting minIntervalMs = int_("Min Attack Interval Ms", 250, 0, 1000);
+		private final Setting.DoubleSetting abortGroundHeight = dbl("Abort If Ground Within", 0.4, 0.0, 3.0, 0.1);
+		private final Setting.BoolSetting autoSwap = bool("Auto Swap To Mace", true);
+		private final Setting.BoolSetting swapBack = bool("Swap Back After Fight", false);
+		private final Setting.BoolSetting airControl = bool("Air Control", true);
+		// --- Debug ---
+		private final Setting.BoolSetting debugLog = bool("Debug Logging", false);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
+
+		private enum State { IDLE, ACQUIRE, TRACK, STRIKE }
+
+		private State state = State.IDLE;
+		private Entity target;
+		private String targetLabel = "-";
+		private boolean maceReady;
+		private String maceLoc = "none";
+		private int equipAttempts;
+		private int equipCooldown;
+		private int prevSelected = -1;
+		private boolean swappedByUs;
+		private double fallNow;
+		private double velY;
+		private double heightAboveGround = 99.0;
+		private double angleDiff = 999.0;
+		private double strengthNow;
+		private double targetDist = -1.0;
+		private long lastAttackAt;
+		private long strikeAt;
+		private float healthBefore = -1.0f;
+		private long swings;
+		private long hits;
+		private long misses;
+		private long lastDebugAt;
+		private int internalErrors;
+		private Minecraft mcRef;
 
 		public AutoMace() {
-			super("Auto Mace", "Swaps to a mace and strikes while falling onto a target below for smash damage.", Category.COMBAT);
+			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting, visible snap/smooth aim, fall and cooldown gated smash attacks, verified auto-equip, hit confirmation and recovery.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			try {
+				Minecraft mc = mcRef != null ? mcRef : Minecraft.getInstance();
+				if (mc != null) {
+					releaseKeys(mc);
+					if (swappedByUs && swapBack.get() && prevSelected >= 0) {
+						try {
+							selectHotbar(prevSelected);
+						} catch (Throwable ignored) {
+						}
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+			target = null;
+			swappedByUs = false;
+			prevSelected = -1;
+			state = State.IDLE;
 		}
 
 		@Override
@@ -227,25 +308,525 @@ public final class CombatModules {
 			if (!ready(mc)) {
 				return;
 			}
-			Entity target = nearestTarget(range.get() + 4, true, false, true);
+			mcRef = mc;
+			try {
+				tickInternal(mc);
+				internalErrors = 0;
+			} catch (Throwable t) {
+				internalErrors++;
+				debug(mc, "error recovered: " + t);
+				PlayerData.logEvent("[AutoMace] recovered from error: " + t);
+				target = null;
+				state = State.ACQUIRE;
+				releaseKeys(mc);
+				if (internalErrors > 30) {
+					internalErrors = 0;
+					debug(mc, "too many errors, resetting state");
+				}
+			}
+		}
+
+		private void tickInternal(Minecraft mc) {
+			var player = mc.player;
+			if (player == null || !player.isAlive() || player.getHealth() <= 0) {
+				target = null;
+				state = State.IDLE;
+				releaseKeys(mc);
+				return;
+			}
+			updateSensors(mc);
+			boolean wasAirborne = !player.onGround();
+
+			switch (state) {
+				case IDLE -> {
+					releaseKeys(mc);
+					state = State.ACQUIRE;
+				}
+				case ACQUIRE -> {
+					if (target == null || !isValidTarget(mc, target, false)) {
+						target = acquireTarget(mc);
+						if (target != null) {
+							targetLabel = labelOf(target);
+							debug(mc, "acquired " + targetLabel + " dist=" + fmt(targetDist));
+						}
+					}
+					boolean airborne = !player.onGround();
+					if (autoSwap.get() && !maceReady && (target != null || airborne)) {
+						equipMace(mc);
+					}
+					if (target != null) {
+						state = State.TRACK;
+					}
+				}
+				case TRACK -> {
+					if (!isValidTarget(mc, target, false)) {
+						debug(mc, "lost target " + targetLabel);
+						target = null;
+						releaseKeys(mc);
+						if (swapBack.get() && swappedByUs && player.onGround()) {
+							restoreSlot(mc);
+						}
+						state = State.ACQUIRE;
+						return;
+					}
+					if (autoSwap.get() && !maceReady) {
+						equipMace(mc);
+					}
+					angleDiff = aimAt(mc, target);
+					if (airControl.get() && wasAirborne) {
+						steer(mc, target);
+					} else {
+						releaseKeys(mc);
+					}
+					if (canStrike(mc)) {
+						doStrike(mc);
+						state = State.STRIKE;
+					}
+				}
+				case STRIKE -> {
+					angleDiff = target != null ? aimAt(mc, target) : 999.0;
+					if (airControl.get() && wasAirborne && target != null) {
+						steer(mc, target);
+					}
+					verifyStrike(mc);
+				}
+			}
+		}
+
+		// --- Sensors ---------------------------------------------------------------
+
+		private void updateSensors(Minecraft mc) {
+			var player = mc.player;
+			fallNow = player.fallDistance;
+			velY = player.getDeltaMovement().y;
+			strengthNow = attackStrength(0.5f);
+			heightAboveGround = heightAboveGround(mc);
+			maceReady = isMace(mainHand());
+			maceLoc = locateMace(mc);
+			if (maceReady) {
+				equipAttempts = 0;
+			}
+			if (target != null) {
+				targetDist = target.distanceTo(player);
+			}
+		}
+
+		private double heightAboveGround(Minecraft mc) {
+			try {
+				var p = mc.player;
+				double x = p.getX();
+				double y = p.getY();
+				double z = p.getZ();
+				for (int i = 1; i <= 24; i++) {
+					BlockPos bp = BlockPos.containing(x, y - i, z);
+					var st = mc.level.getBlockState(bp);
+					if (!st.isAir() && !st.getCollisionShape(mc.level, bp).isEmpty()) {
+						return Math.max(0.0, y - (bp.getY() + 1));
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+			return 99.0;
+		}
+
+		private String locateMace(Minecraft mc) {
+			try {
+				if (isMace(mainHand())) {
+					return "mainhand";
+				}
+				var menu = mc.player.containerMenu;
+				if (menu != null) {
+					for (int i = 36; i <= 44 && i < menu.slots.size(); i++) {
+						if (isMace(menu.getSlot(i).getItem())) {
+							return "hotbar " + (i - 36);
+						}
+					}
+					for (int i = 9; i <= 35 && i < menu.slots.size(); i++) {
+						if (isMace(menu.getSlot(i).getItem())) {
+							return "inventory";
+						}
+					}
+				}
+				if (isMace(offHand())) {
+					return "offhand";
+				}
+			} catch (Throwable ignored) {
+			}
+			return "none";
+		}
+
+		// --- Equipment ---------------------------------------------------------------
+
+		private boolean equipMace(Minecraft mc) {
+			if (isMace(mainHand())) {
+				maceReady = true;
+				equipAttempts = 0;
+				return true;
+			}
+			if (!autoSwap.get()) {
+				return false;
+			}
+			if ("none".equals(maceLoc)) {
+				return false;
+			}
+			if (equipCooldown > 0) {
+				equipCooldown--;
+				return false;
+			}
+			if (prevSelected < 0) {
+				try {
+					prevSelected = selectedHotbarIndex();
+				} catch (Throwable ignored) {
+				}
+			}
+			boolean ok = false;
+			try {
+				ok = ensureInMainHand(CombatModules::isMace);
+			} catch (Throwable t) {
+				debug(mc, "equip threw: " + t);
+			}
+			equipAttempts++;
+			if (ok && isMace(mainHand())) {
+				maceReady = true;
+				swappedByUs = true;
+				equipAttempts = 0;
+				debug(mc, "mace equipped (" + maceLoc + ")");
+				return true;
+			}
+			equipCooldown = 3;
+			if (equipAttempts >= 6) {
+				debug(mc, "no usable mace found after retries (loc=" + maceLoc + ")");
+				equipAttempts = 0;
+			}
+			return false;
+		}
+
+		private void restoreSlot(Minecraft mc) {
+			if (prevSelected >= 0) {
+				try {
+					selectHotbar(prevSelected);
+					debug(mc, "restored hotbar slot " + prevSelected);
+				} catch (Throwable ignored) {
+				}
+				swappedByUs = false;
+				prevSelected = -1;
+			}
+		}
+
+		// --- Targeting ---------------------------------------------------------------
+
+		private String labelOf(Entity e) {
+			try {
+				return e.getClass().getSimpleName() + " \"" + displayName(e) + "\"";
+			} catch (Throwable t) {
+				return e.getClass().getSimpleName();
+			}
+		}
+
+		private boolean isValidTarget(Minecraft mc, Entity e, boolean acquisition) {
+			if (e == null || mc == null || mc.player == null) {
+				return false;
+			}
+			if (e == mc.player || !e.isAlive()) {
+				return false;
+			}
+			if (!(e instanceof LivingEntity le) || le.getHealth() <= 0) {
+				return false;
+			}
+			String type = targetType.get();
+			boolean isPlayer = e instanceof Player;
+			if ("Players Only".equals(type) && !isPlayer) {
+				return false;
+			}
+			if ("Mobs Only".equals(type) && isPlayer) {
+				return false;
+			}
+			if (ignoreInvisible.get() && e.isInvisible()) {
+				return false;
+			}
+			if (skipFriends.get() && isPlayer && PlayerData.isFriend(displayName(e))) {
+				return false;
+			}
+			double dist = e.distanceTo(mc.player);
+			if (dist > acquireRange.get()) {
+				return false;
+			}
+			if (acquisition && fovDegrees.get() < 360) {
+				double ang = angleTo(e);
+				if (ang > fovDegrees.get() / 2.0) {
+					return false;
+				}
+			}
+			if (requireLos.get() && !hasLos(mc, e)) {
+				return false;
+			}
+			return true;
+		}
+
+		private boolean hasLos(Minecraft mc, Entity e) {
+			try {
+				Vec3 eye = mc.player.getEyePosition();
+				Vec3 to = e.getEyePosition();
+				var ctx = new ClipContext(eye, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
+				var hit = mc.level.clip(ctx);
+				if (hit.getType() == HitResult.Type.MISS) {
+					return true;
+				}
+				return hit.getLocation().distanceTo(eye) >= eye.distanceTo(to) - 0.5;
+			} catch (Throwable t) {
+				return true;
+			}
+		}
+
+		private Entity acquireTarget(Minecraft mc) {
+			Entity best = null;
+			double bestScore1 = Double.MAX_VALUE;
+			double bestScore2 = Double.MAX_VALUE;
+			String mode = targetMode.get();
+			Entity cross = null;
+			try {
+				if (mc.hitResult instanceof EntityHitResult ehr) {
+					cross = ehr.getEntity();
+				}
+			} catch (Throwable ignored) {
+			}
+			try {
+				for (Entity e : mc.level.entitiesForRendering()) {
+					if (!isValidTarget(mc, e, true)) {
+						continue;
+					}
+					double dist = e.distanceTo(mc.player);
+					double s1;
+					double s2 = dist;
+					switch (mode) {
+						case "Lowest Health" -> {
+							s1 = ((LivingEntity) e).getHealth();
+						}
+						case "Crosshair Priority" -> {
+							s1 = (e == cross) ? 0.0 : 1.0;
+						}
+						case "Closest Angle" -> {
+							s1 = fovDegrees.get() >= 360 ? dist : angleTo(e);
+						}
+						default -> {
+							s1 = dist;
+						}
+					}
+					if (s1 < bestScore1 - 1e-9 || (Math.abs(s1 - bestScore1) < 1e-9 && s2 < bestScore2)) {
+						best = e;
+						bestScore1 = s1;
+						bestScore2 = s2;
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+			if (best != null) {
+				targetDist = best.distanceTo(mc.player);
+			}
+			return best;
+		}
+
+		// --- Aim (visible camera rotation; never spoofed packets) ----------------------
+
+		private Vec3 aimPoint(Minecraft mc, Entity e) {
+			Vec3 pos = e.position();
+			if (predictMovement.get()) {
+				double dist = e.distanceTo(mc.player);
+				double lead = Math.min(8.0, dist) * predictionFactor.get();
+				pos = pos.add(e.getDeltaMovement().scale(lead));
+			}
+			double aimY = pos.y + e.getBbHeight() * aimHeight.get();
+			return new Vec3(pos.x, aimY, pos.z);
+		}
+
+		private double aimAt(Minecraft mc, Entity e) {
+			var player = mc.player;
+			Vec3 eye = player.getEyePosition();
+			Vec3 aim = aimPoint(mc, e);
+			float wantYaw = yawTo(eye, aim);
+			float wantPitch = Math.max(-90.0f, Math.min(90.0f, pitchTo(eye, aim)));
+			float curYaw = player.getYRot();
+			float curPitch = player.getXRot();
+			if ("Snap".equals(aimMode.get())) {
+				player.setYRot(wantYaw);
+				player.setXRot(wantPitch);
+				return Math.max(Math.abs(wrapDegrees(wantYaw - player.getYRot())),
+						Math.abs(wantPitch - player.getXRot()));
+			}
+			double step = turnSpeed.get();
+			float dy = wrapDegrees(wantYaw - curYaw);
+			float dp = wantPitch - curPitch;
+			float moveYaw = (float) Math.max(-step, Math.min(step, dy));
+			float movePitch = (float) Math.max(-step, Math.min(step, dp));
+			player.setYRot(curYaw + moveYaw);
+			player.setXRot(Math.max(-90.0f, Math.min(90.0f, curPitch + movePitch)));
+			float remainYaw = Math.abs(wrapDegrees(wantYaw - player.getYRot()));
+			float remainPitch = Math.abs(wantPitch - player.getXRot());
+			return Math.max(remainYaw, remainPitch);
+		}
+
+		private void steer(Minecraft mc, Entity target) {
+			try {
+				setKeyDown(mc.options.keyUp, true);
+				float desired = yawTo(mc.player.position(), target.position());
+				float rel = wrapDegrees(desired - mc.player.getYRot());
+				setKeyDown(mc.options.keyLeft, rel < -45.0f);
+				setKeyDown(mc.options.keyRight, rel > 45.0f);
+			} catch (Throwable ignored) {
+			}
+		}
+
+		private void releaseKeys(Minecraft mc) {
+			try {
+				if (mc != null && mc.options != null) {
+					setKeyDown(mc.options.keyUp, false);
+					setKeyDown(mc.options.keyLeft, false);
+					setKeyDown(mc.options.keyRight, false);
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+
+		// --- Strike --------------------------------------------------------------------
+
+		private boolean fallingGate(Minecraft mc) {
+			boolean falling = !mc.player.onGround() && velY < -0.05;
+			if (smashOnly.get()) {
+				return falling && fallNow >= minFall.get();
+			}
+			if (requireFalling.get()) {
+				return falling && fallNow >= minFall.get();
+			}
+			return true;
+		}
+
+		private boolean canStrike(Minecraft mc) {
+			if (target == null || !maceReady || !isMace(mainHand())) {
+				return false;
+			}
+			if (targetDist > maxRange.get()) {
+				return false;
+			}
+			if (angleDiff > aimTolerance.get()) {
+				return false;
+			}
+			if (!fallingGate(mc)) {
+				return false;
+			}
+			boolean fallGateActive = requireFalling.get() || smashOnly.get();
+			if (fallGateActive && !mc.player.onGround() && heightAboveGround < abortGroundHeight.get()) {
+				return false;
+			}
+			if (strengthNow < minStrength.get()) {
+				return false;
+			}
+			if (System.currentTimeMillis() - lastAttackAt < minIntervalMs.get()) {
+				return false;
+			}
+			return true;
+		}
+
+		private void doStrike(Minecraft mc) {
+			try {
+				healthBefore = target instanceof LivingEntity le ? le.getHealth() : -1.0f;
+			} catch (Throwable ignored) {
+				healthBefore = -1.0f;
+			}
+			attack(target);
+			lastAttackAt = System.currentTimeMillis();
+			strikeAt = lastAttackAt;
+			swings++;
+			debug(mc, "strike at " + targetLabel + " dist=" + fmt(targetDist)
+					+ " fall=" + fmt(fallNow) + " str=" + fmt(strengthNow));
+		}
+
+		private void verifyStrike(Minecraft mc) {
 			if (target == null) {
+				state = State.ACQUIRE;
 				return;
 			}
-			if (swap.get() && !isMace(mainHand())) {
-				equipBest(CombatModules::isMace);
+			boolean confirmed = false;
+			try {
+				if (target instanceof LivingEntity le) {
+					if (le.hurtTime > 0 || (healthBefore >= 0 && le.getHealth() < healthBefore - 0.01f)) {
+						confirmed = true;
+					}
+				}
+			} catch (Throwable ignored) {
 			}
-			boolean falling = !onGroundField(mc.player) && mc.player.getDeltaMovement().y < -0.05;
-			double horizontal = Math.hypot(target.getX() - mc.player.getX(), target.getZ() - mc.player.getZ());
-			if (onlyAbove.get() && !(target.getY() < mc.player.getY() - 0.5)) {
+			long age = System.currentTimeMillis() - strikeAt;
+			if (confirmed) {
+				hits++;
+				debug(mc, "hit confirmed on " + targetLabel);
+				finishStrike(mc, true);
+			} else if (age > 300) {
+				misses++;
+				debug(mc, "strike missed " + targetLabel + " (dist=" + fmt(targetDist) + ")");
+				finishStrike(mc, false);
+			}
+		}
+
+		private void finishStrike(Minecraft mc, boolean hit) {
+			if (target == null || !isValidTarget(mc, target, false)) {
+				target = null;
+				releaseKeys(mc);
+				state = State.ACQUIRE;
+			} else {
+				state = State.TRACK;
+			}
+		}
+
+		// --- Debug ---------------------------------------------------------------------
+
+		private void debug(Minecraft mc, String msg) {
+			if (!debugLog.get()) {
 				return;
 			}
-			if (horizontal > 1.8) {
+			long now = System.currentTimeMillis();
+			if (now - lastDebugAt < 400L) {
 				return;
 			}
-			rotateToward(target.getEyePosition(), 0.8, true);
-			if (isMace(mainHand()) && falling && trackedFallDistance >= minFall.get()
-					&& distance(mc.player, target) <= range.get() && attackStrength(0.5f) >= 0.75f) {
-				attack(target);
+			lastDebugAt = now;
+			PlayerData.logEvent("[AutoMace] " + msg);
+			try {
+				if (mc != null && mc.player != null) {
+					mc.player.sendSystemMessage(Component.literal("[AutoMace] " + msg));
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+
+		private static String fmt(double v) {
+			if (Double.isNaN(v) || Double.isInfinite(v)) {
+				return "-";
+			}
+			return String.format(java.util.Locale.ROOT, "%.2f", v);
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 190;
+			int h = 92;
+			int y = TestData.hudY(h);
+			Ctx.fill(g, 4, y, 4 + w, y + h, 0xB0081424);
+			Ctx.outline(g, 4, y, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Mace [debug]", 8, y + 3, Theme.accent());
+			String[] lines = {
+					"State: " + state + "  Mace: " + maceLoc,
+					"Target: " + targetLabel + " @" + fmt(targetDist),
+					"Angle: " + fmt(angleDiff) + "deg  Str: " + fmt(strengthNow),
+					"Fall: " + fmt(fallNow) + "  velY: " + fmt(velY),
+					"Ground: " + fmt(heightAboveGround) + "  Swings: " + swings,
+					"Hits: " + hits + "  Misses: " + misses + "  Err: " + internalErrors,
+					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get()
+			};
+			int ly = y + 14;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}

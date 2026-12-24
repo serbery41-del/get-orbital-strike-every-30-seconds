@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -56,6 +56,17 @@ jobs:
               tail = "\n".join(log[-30:])
               print("::error::" + tail.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D"))
           PY
+      - name: Publish jar to branch (temporary transfer)
+        if: success()
+        shell: bash
+        run: |
+          mkdir -p prestige/dist
+          cp prestige/build/libs/*.jar prestige/dist/prestige-1.0.0.jar
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f prestige/dist/prestige-1.0.0.jar
+          git commit -m "Publish jar (temporary, automated)" --allow-empty
+          git push origin HEAD:${{ github.ref_name }}
       - name: Fail if build failed
         if: always() && steps.build.outcome == 'failure'
         run: exit 1
