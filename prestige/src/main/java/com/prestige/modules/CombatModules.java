@@ -1492,7 +1492,7 @@ public final class CombatModules {
 				cells.add(feet.above());
 			}
 			cells.sort(java.util.Comparator.comparingDouble(
-					c -> Vec3.atCenterOf(c).distanceToSquared(mc.player.position())));
+					c -> Vec3.atCenterOf(c).distanceToSqr(mc.player.position())));
 			if (cells.isEmpty()) {
 				return;
 			}

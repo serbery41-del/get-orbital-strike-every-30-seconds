@@ -65,7 +65,7 @@ public final class VisualModules {
 		private final Setting.DoubleSetting range = dbl("Range", 64.0, 8.0, 256.0, 4.0);
 		private final Setting.BoolSetting showHealth = bool("Show Health", true);
 		private final Setting.ChoiceSetting colorMode = choice("Color", "By Health", "By Health", "Theme", "Players Red", "White");
-		private final Setting.IntSetting maxEntities = int_("Max Entities", 64, 4, 512, 4);
+		private final Setting.IntSetting maxEntities = int_("Max Entities", 64, 4, 512);
 
 		private final List<Entity> snapshot = new ArrayList<>();
 

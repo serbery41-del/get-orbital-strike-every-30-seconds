@@ -203,7 +203,7 @@ public final class UtilityModules {
 			}
 			if (every(10, 0)) {
 				cachedLines.clear();
-				cachedEnabled = manager.enabledCount();
+				cachedEnabled = (int) manager.enabledCount();
 				cachedTotal = manager.modules().size();
 				for (Category cat : Category.values()) {
 					long on = manager.byCategory(cat).stream().filter(m -> m.enabled).count();
