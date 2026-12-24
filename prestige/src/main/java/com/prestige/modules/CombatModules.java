@@ -247,6 +247,12 @@ public final class CombatModules {
 		private final Setting.DoubleSetting abortGroundHeight = dbl("Abort If Ground Within", 0.4, 0.0, 3.0, 0.1);
 		private final Setting.BoolSetting autoSwap = bool("Auto Swap To Mace", true);
 		private final Setting.BoolSetting swapBack = bool("Swap Back After Fight", false);
+		private final Setting.ChoiceSetting aimBehavior = choice("Aim Behavior", "Strike Only",
+				"Strike Only", "While Attacking", "Always");
+		private final Setting.ChoiceSetting swapTiming = choice("Swap Timing", "On Strike",
+				"On Strike", "Pre-Equip");
+		private final Setting.BoolSetting swapBackAfterHit = bool("Swap Back After Hit", true);
+		private final Setting.BoolSetting requireAttackKey = bool("Require Attack Key", false);
 		private final Setting.BoolSetting airControl = bool("Air Control", true);
 		// --- Debug ---
 		private final Setting.BoolSetting debugLog = bool("Debug Logging", false);
@@ -263,6 +269,7 @@ public final class CombatModules {
 		private int equipCooldown;
 		private int prevSelected = -1;
 		private boolean swappedByUs;
+		private boolean aimingActive;
 		private double fallNow;
 		private double velY;
 		private double heightAboveGround = 99.0;
@@ -280,7 +287,7 @@ public final class CombatModules {
 		private Minecraft mcRef;
 
 		public AutoMace() {
-			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting, visible snap/smooth aim, fall and cooldown gated smash attacks, verified auto-equip, hit confirmation and recovery.", Category.COMBAT);
+			super("Auto Mace", "State-machine mace combat: configurable 360-degree targeting with strike-time mace swap and aim (no constant lock-on), fall/cooldown gated smash attacks, verified equip, hit confirmation and recovery.", Category.COMBAT);
 		}
 
 		@Override
@@ -301,6 +308,7 @@ public final class CombatModules {
 			target = null;
 			swappedByUs = false;
 			prevSelected = -1;
+			aimingActive = false;
 			state = State.IDLE;
 		}
 
@@ -352,7 +360,7 @@ public final class CombatModules {
 						}
 					}
 					boolean airborne = !player.onGround();
-					if (autoSwap.get() && !maceReady && (target != null || airborne)) {
+					if (autoSwap.get() && !maceReady && "Pre-Equip".equals(swapTiming.get()) && (target != null || airborne)) {
 						equipMace(mc);
 					}
 					if (target != null) {
@@ -363,31 +371,46 @@ public final class CombatModules {
 					if (!isValidTarget(mc, target, false)) {
 						debug(mc, "lost target " + targetLabel);
 						target = null;
+						aimingActive = false;
 						releaseKeys(mc);
-						if (swapBack.get() && swappedByUs && player.onGround()) {
+						if (swappedByUs && (swapBackAfterHit.get() || (swapBack.get() && player.onGround()))) {
 							restoreSlot(mc);
 						}
 						state = State.ACQUIRE;
 						return;
 					}
+					boolean window = strikeWindow(mc);
+					// Swap timing: "On Strike" only equips inside the strike window, so the
+					// mace is in hand for the hit itself instead of being held permanently.
 					if (autoSwap.get() && !maceReady) {
-						equipMace(mc);
+						if ("Pre-Equip".equals(swapTiming.get()) || window) {
+							equipMace(mc);
+						}
 					}
-					angleDiff = aimAt(mc, target);
-					if (airControl.get() && wasAirborne) {
-						steer(mc, target);
+					aimingActive = shouldAim(mc, window);
+					if (aimingActive) {
+						angleDiff = aimAt(mc, target);
+						if (airControl.get() && wasAirborne) {
+							steer(mc, target);
+						}
 					} else {
+						// Not aiming: no lock-on, no steering fighting the player's movement.
+						angleDiff = 999.0;
 						releaseKeys(mc);
 					}
-					if (canStrike(mc)) {
+					if (window && canStrike(mc)) {
 						doStrike(mc);
 						state = State.STRIKE;
 					}
 				}
 				case STRIKE -> {
-					angleDiff = target != null ? aimAt(mc, target) : 999.0;
-					if (airControl.get() && wasAirborne && target != null) {
-						steer(mc, target);
+					if (target != null && (aimingActive || "Always".equals(aimBehavior.get()))) {
+						angleDiff = aimAt(mc, target);
+						if (airControl.get() && wasAirborne) {
+							steer(mc, target);
+						}
+					} else {
+						releaseKeys(mc);
 					}
 					verifyStrike(mc);
 				}
@@ -701,6 +724,60 @@ public final class CombatModules {
 			return true;
 		}
 
+		/**
+		 * True when everything for a hit is satisfied EXCEPT aim alignment and
+		 * mace-in-hand: range, fall gate, ground-abort, attack strength,
+		 * interval and the optional manual attack-key requirement. This is
+		 * the moment the mace swap and the aim engage.
+		 */
+		private boolean strikeWindow(Minecraft mc) {
+			if (target == null) {
+				return false;
+			}
+			if (targetDist < 0 || targetDist > maxRange.get()) {
+				return false;
+			}
+			if (!fallingGate(mc)) {
+				return false;
+			}
+			boolean fallGateActive = requireFalling.get() || smashOnly.get();
+			if (fallGateActive && !mc.player.onGround() && heightAboveGround < abortGroundHeight.get()) {
+				return false;
+			}
+			if (strengthNow < minStrength.get()) {
+				return false;
+			}
+			if (System.currentTimeMillis() - lastAttackAt < minIntervalMs.get()) {
+				return false;
+			}
+			if (requireAttackKey.get()) {
+				try {
+					if (!isKeyDown(mc.options.keyAttack)) {
+						return false;
+					}
+				} catch (Throwable ignored) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/** Aim Behavior setting: Strike Only aims inside the strike window; While Attacking aims only while the user holds attack/use; Always is the old permanent lock-on. */
+		private boolean shouldAim(Minecraft mc, boolean window) {
+			String behaviour = aimBehavior.get();
+			if ("Always".equals(behaviour)) {
+				return true;
+			}
+			if ("While Attacking".equals(behaviour)) {
+				try {
+					return isKeyDown(mc.options.keyAttack) || isKeyDown(mc.options.keyUse);
+				} catch (Throwable ignored) {
+					return false;
+				}
+			}
+			return window;
+		}
+
 		private boolean canStrike(Minecraft mc) {
 			if (target == null || !maceReady || !isMace(mainHand())) {
 				return false;
@@ -768,6 +845,11 @@ public final class CombatModules {
 		}
 
 		private void finishStrike(Minecraft mc, boolean hit) {
+			aimingActive = false;
+			if (swapBackAfterHit.get() && swappedByUs) {
+				// The mace was only borrowed for the hit; hand the slot back now.
+				restoreSlot(mc);
+			}
 			if (target == null || !isValidTarget(mc, target, false)) {
 				target = null;
 				releaseKeys(mc);
@@ -810,7 +892,7 @@ public final class CombatModules {
 				return;
 			}
 			int w = 190;
-			int h = 92;
+			int h = 106;
 			int y = 8;
 			Ctx.fill(g, 4, y, 4 + w, y + h, 0xB0081424);
 			Ctx.outline(g, 4, y, w, h, Theme.accent());
@@ -822,7 +904,9 @@ public final class CombatModules {
 					"Fall: " + fmt(fallNow) + "  velY: " + fmt(velY),
 					"Ground: " + fmt(heightAboveGround) + "  Swings: " + swings,
 					"Hits: " + hits + "  Misses: " + misses + "  Err: " + internalErrors,
-					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get()
+					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get(),
+					"Aim: " + aimBehavior.get() + (aimingActive ? " [ENGAGED]" : ""),
+					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get()
 			};
 			int ly = y + 14;
 			for (String line : lines) {
@@ -884,49 +968,66 @@ public final class CombatModules {
 	// 3. Auto Crystal
 	// =============================================================================
 	public static final class AutoCrystal extends Module {
-		private final Setting.DoubleSetting range = dbl("Range", 6.0, 2.0, 10.0, 0.25);
+		// --- Targeting ---
+		private final Setting.DoubleSetting targetRange = dbl("Target Range", 8.0, 2.0, 16.0, 0.5);
+		private final Setting.DoubleSetting placeRange = dbl("Place Range", 5.5, 2.0, 8.0, 0.25);
+		private final Setting.BoolSetting stickyTarget = bool("Sticky Target", true);
+		private final Setting.BoolSetting skipFriends = bool("Skip Friends", true);
+		// --- Damage gates ---
 		private final Setting.IntSetting minDamage = int_("Minimum Damage", 4, 0, 40);
 		private final Setting.IntSetting maxSelf = int_("Maximum Self Damage", 6, 0, 40);
+		private final Setting.BoolSetting facePlace = bool("Face Place", false);
+		private final Setting.BoolSetting requireLethal = bool("Require Lethal Break", false);
+		private final Setting.BoolSetting armorAdjusted = bool("Armor-Adjusted Prediction", true);
+		private final Setting.DoubleSetting damageRadius = dbl("Damage Radius", 6.0, 3.0, 10.0, 0.5);
+		// --- Cycle ---
+		private final Setting.BoolSetting breakExisting = bool("Break Existing Crystals", true);
+		private final Setting.BoolSetting sequential = bool("Sequential Cycles", true);
+		private final Setting.IntSetting cycleCooldown = int_("Cycle Cooldown", 14, 0, 100);
 		private final Setting.IntSetting placeDelay = int_("Place Delay", 2, 0, 20);
 		private final Setting.IntSetting breakDelay = int_("Break Delay", 1, 0, 20);
-		private final Setting.BoolSetting facePlace = bool("Face Place (ignore exposure)", false);
-		private final Setting.BoolSetting rotate = bool("Rotate To Crystal", true);
+		private final Setting.BoolSetting swapBack = bool("Swap Back After Cycle", true);
+		private final Setting.BoolSetting antiSuicide = bool("Anti Suicide", true);
+		// --- Aim / prediction ---
+		private final Setting.ChoiceSetting rotateMode = choice("Rotate Mode", "Snap", "Snap", "Smooth", "None");
+		private final Setting.DoubleSetting rotateSmoothness = dbl("Rotate Smoothness", 0.6, 0.05, 1.0, 0.05);
+		private final Setting.BoolSetting predictMovement = bool("Predict Movement", true);
+		private final Setting.DoubleSetting predictionFactor = dbl("Prediction Factor", 1.0, 0.0, 3.0, 0.1);
+		// --- Debug ---
+		private final Setting.BoolSetting debugLog = bool("Debug Logging", false);
+		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
-		private int state;
+		private enum Phase { SCAN, PLACE, BREAK, COOLDOWN }
+
+		private Phase phase = Phase.SCAN;
+		private Entity target;
+		private String targetLabel = "-";
+		private BlockPos placedBase;
 		private int timer;
-		private BlockPos placedOn;
-		private Entity trackedTarget;
+		private int phaseTicks;
+		private int prevSlot = -1;
+		private boolean swappedByUs;
+		private double lastTargetDmg;
+		private double lastSelfDmg;
+		private String spotLabel = "-";
+		private long cycles;
+		private long breaks;
+		private long passes;
+		private long lastDebugAt;
+		private Minecraft mcRef;
 
 		public AutoCrystal() {
-			super("Auto Crystal", "Crystal PvP cycle: places an end crystal on obsidian near the target and breaks it when predicted damage is favourable.", Category.COMBAT);
+			super("Auto Crystal", "Crystal PvP cycle: scores every blast-resistant placement by predicted (armor-adjusted) damage to the target vs yourself, places at the best spot, then breaks only while the numbers still favour you. Face-place, lethal-gating, movement prediction and anti-suicide included.", Category.COMBAT);
 		}
 
 		@Override
 		public void onDisable() {
-			state = 0;
+			restoreCrystalSlot(mcRef);
+			phase = Phase.SCAN;
+			target = null;
+			placedBase = null;
 			timer = 0;
-			placedOn = null;
-			trackedTarget = null;
-		}
-
-		private double predicted(Vec3 pos, Entity victim) {
-			double dmg = crystalDamage(pos, victim, 6.0);
-			if (facePlace.get()) {
-				double dist = pos.distanceTo(victim.getEyePosition());
-				double impact = Math.max(0, 1.0 - dist / 12.0);
-				double f = (impact * impact + impact) / 2.0;
-				dmg = Math.max(dmg, (f * 7.0 * 12.0 + 1.0) * 0.25);
-			}
-			return dmg;
-		}
-
-		private boolean favourable(Vec3 pos) {
-			if (trackedTarget == null) {
-				return false;
-			}
-			double vsTarget = predicted(pos, trackedTarget);
-			double vsSelf = predicted(pos, player());
-			return vsTarget >= minDamage.get() && vsSelf <= maxSelf.get();
+			phaseTicks = 0;
 		}
 
 		@Override
@@ -934,82 +1035,490 @@ public final class CombatModules {
 			if (!ready(mc)) {
 				return;
 			}
+			mcRef = mc;
+			try {
+				tickInternal(mc);
+			} catch (Throwable t) {
+				debug(mc, "error recovered: " + t);
+				phase = Phase.SCAN;
+				placedBase = null;
+				restoreCrystalSlot(mc);
+			}
+		}
+
+		private void tickInternal(Minecraft mc) {
+			phaseTicks++;
+			switch (phase) {
+				case SCAN -> scanPhase(mc);
+				case PLACE -> placePhase(mc);
+				case BREAK -> breakPhase(mc);
+				case COOLDOWN -> {
+					if (timer > 0) {
+						timer--;
+					} else {
+						toPhase(Phase.SCAN);
+					}
+				}
+			}
+		}
+
+		private void toPhase(Phase next) {
+			phase = next;
+			phaseTicks = 0;
+		}
+
+		// --- Target handling --------------------------------------------------------
+
+		private boolean validTarget(Minecraft mc, Entity e) {
+			if (e == null || e == mc.player || !e.isAlive()) {
+				return false;
+			}
+			if (!(e instanceof LivingEntity le) || le.getHealth() <= 0) {
+				return false;
+			}
+			if (skipFriends.get() && e instanceof Player && PlayerData.isFriend(displayName(e))) {
+				return false;
+			}
+			return distance(mc.player, e) <= targetRange.get() + 2.0;
+		}
+
+		private Entity acquireTarget(Minecraft mc) {
+			if (stickyTarget.get() && validTarget(mc, target)) {
+				return target;
+			}
+			Entity found = nearestTarget(targetRange.get(), true, false, skipFriends.get());
+			if (found != null) {
+				target = found;
+				targetLabel = displayName(found);
+				debug(mc, "acquired " + targetLabel);
+			}
+			return found;
+		}
+
+		private Vec3 predictedPos(Entity e) {
+			Vec3 pos = e.position();
+			if (!predictMovement.get() || e == null) {
+				return pos;
+			}
+			try {
+				Minecraft mc = mcRef;
+				double dist = mc != null && mc.player != null ? distance(mc.player, e) : 4.0;
+				double ticks = Math.min(12.0, Math.max(1.0, dist)) * 0.5 * predictionFactor.get();
+				return pos.add(e.getDeltaMovement().scale(ticks));
+			} catch (Throwable ignored) {
+				return pos;
+			}
+		}
+
+		// --- Damage model -----------------------------------------------------------
+
+		/** Armor-adjusted explosion estimate; facePlace ignores line-of-sight exposure for the victim. */
+		private double adjustedDamage(Vec3 explosionPos, Entity victim, Vec3 victimPosOverride, boolean ignoreExposure) {
+			if (explosionPos == null || victim == null) {
+				return 0.0;
+			}
+			try {
+				net.minecraft.world.phys.AABB box = victim.getBoundingBox();
+				if (victimPosOverride != null) {
+					Vec3 delta = victimPosOverride.subtract(victim.position());
+					box = box.move(delta.x, delta.y, delta.z);
+				}
+				double power = damageRadius.get();
+				double dist = Math.sqrt(boxDistanceSq(explosionPos, box));
+				double impact = 1.0 - dist / (power * 2.0);
+				if (impact <= 0) {
+					return 0.0;
+				}
+				double f = (impact * impact + impact) / 2.0;
+				double raw = f * 7.0 * power * 2.0 + 1.0;
+				if (!ignoreExposure) {
+					// Exposure is sampled against the victim's real box; with a
+					// predicted position this is approximate but conservative.
+					raw *= explosionExposure(explosionPos, victim);
+				}
+				if (armorAdjusted.get() && victim instanceof LivingEntity le) {
+					try {
+						int armor = le.getArmorValue();
+						raw *= Math.max(0.15, 1.0 - armor * 0.04);
+					} catch (Throwable ignored) {
+					}
+				}
+				return raw;
+			} catch (Throwable t) {
+				return 0.0;
+			}
+		}
+
+		private double targetDamageAt(Vec3 explosionPos) {
+			if (target == null) {
+				return 0.0;
+			}
+			return adjustedDamage(explosionPos, target, predictedPos(target), facePlace.get());
+		}
+
+		private double selfDamageAt(Vec3 explosionPos) {
+			Minecraft mc = mcRef;
+			if (mc == null || mc.player == null) {
+				return 0.0;
+			}
+			return adjustedDamage(explosionPos, mc.player, null, false);
+		}
+
+		private double effectiveHealth(Entity e) {
+			if (e instanceof LivingEntity le) {
+				return le.getHealth() + Math.max(0.0f, le.getAbsorptionAmount());
+			}
+			return 20.0;
+		}
+
+		private boolean clearShot(Vec3 from, Vec3 to) {
+			try {
+				return hasClearPath(from, to);
+			} catch (Throwable t) {
+				return true;
+			}
+		}
+
+		/** Full favourability test for breaking a crystal at {@code pos} right now. */
+		private boolean favourable(Vec3 pos, boolean checkLethal) {
+			double vsTarget = targetDamageAt(pos);
+			double vsSelf = selfDamageAt(pos);
+			lastTargetDmg = vsTarget;
+			lastSelfDmg = vsSelf;
+			if (vsTarget < minDamage.get()) {
+				return false;
+			}
+			if (vsSelf > maxSelf.get()) {
+				return false;
+			}
+			if (antiSuicide.get()) {
+				Minecraft mc = mcRef;
+				if (mc != null && mc.player != null && vsSelf >= effectiveHealth(mc.player)) {
+					return false;
+				}
+			}
+			if (checkLethal && requireLethal.get() && target != null && vsTarget < effectiveHealth(target)) {
+				return false;
+			}
+			return true;
+		}
+
+		// --- Rotation -----------------------------------------------------------------
+
+		private void rotateFor(Vec3 look) {
+			switch (rotateMode.get()) {
+				case "None" -> {
+				}
+				case "Smooth" -> rotateToward(look, rotateSmoothness.get(), true);
+				default -> rotateToward(look, 1.0, true);
+			}
+		}
+
+		// --- Slot handling ------------------------------------------------------------
+
+		private boolean equipCrystal(Minecraft mc) {
+			try {
+				if (itemPath(mainHand()).equals("end_crystal")) {
+					return true;
+				}
+				if (prevSlot < 0) {
+					prevSlot = selectedHotbarIndex();
+				}
+				boolean ok = equipPreferred("end_crystal");
+				if (ok) {
+					swappedByUs = true;
+				}
+				return ok;
+			} catch (Throwable t) {
+				return false;
+			}
+		}
+
+		private void restoreCrystalSlot(Minecraft mc) {
+			try {
+				if (swapBack.get() && swappedByUs && prevSlot >= 0 && mc != null && mc.player != null) {
+					selectHotbar(prevSlot);
+				}
+			} catch (Throwable ignored) {
+			}
+			swappedByUs = false;
+			prevSlot = -1;
+		}
+
+		// --- Phases -------------------------------------------------------------------
+
+		private void scanPhase(Minecraft mc) {
+			Entity t = acquireTarget(mc);
+			if (t == null) {
+				return;
+			}
+			// 1) Break a pre-existing crystal if the numbers favour us right now.
+			if (breakExisting.get()) {
+				Entity bestCrystal = null;
+				double bestDmg = -1.0;
+				for (Entity e : entitiesInRange(targetRange.get() + 4.0)) {
+					if (!isCrystal(e)) {
+						continue;
+					}
+					Vec3 cPos = e.position().add(0, 0.4, 0);
+					if (distance(mc.player, e) > placeRange.get() + 3.0) {
+						continue;
+					}
+					if (!clearShot(mc.player.getEyePosition(), cPos)) {
+						continue;
+					}
+					if (!favourable(cPos, true)) {
+						continue;
+					}
+					if (lastTargetDmg > bestDmg) {
+						bestDmg = lastTargetDmg;
+						bestCrystal = e;
+					}
+				}
+				if (bestCrystal != null) {
+					rotateFor(bestCrystal.position());
+					attack(bestCrystal);
+					breaks++;
+					debug(mc, "broke existing crystal near " + targetLabel + " (~" + fmt(lastTargetDmg) + " dmg)");
+					finishCycle(mc);
+					return;
+				}
+			}
+			// 2) Otherwise find the best placement spot and move to PLACE.
+			BlockPos best = findBestSpot(mc, t);
+			if (best == null) {
+				return;
+			}
+			placedBase = best;
+			toPhase(Phase.PLACE);
+		}
+
+		private void placePhase(Minecraft mc) {
+			if (placedBase == null || !validTarget(mc, target)) {
+				placedBase = null;
+				toPhase(Phase.SCAN);
+				return;
+			}
+			if (phaseTicks > 60) {
+				debug(mc, "placement timed out");
+				placedBase = null;
+				restoreCrystalSlot(mc);
+				toPhase(Phase.SCAN);
+				return;
+			}
+			if (!isBlastResistant(placedBase) || !isAir(placedBase.above())) {
+				// World changed under us (someone mined/filled the spot): rescan.
+				placedBase = null;
+				toPhase(Phase.SCAN);
+				return;
+			}
+			BlockHitResult face = findPlacementFace(placedBase);
+			if (face == null) {
+				placedBase = null;
+				toPhase(Phase.SCAN);
+				return;
+			}
+			if (!equipCrystal(mc)) {
+				if (phaseTicks > 20) {
+					debug(mc, "no end crystals available");
+					placedBase = null;
+					toPhase(Phase.SCAN);
+				}
+				return;
+			}
+			Vec3 placePos = Vec3.atCenterOf(placedBase.above());
+			lastTargetDmg = targetDamageAt(placePos);
+			lastSelfDmg = selfDamageAt(placePos);
+			spotLabel = placedBase.toShortString();
+			rotateFor(Vec3.atCenterOf(placedBase));
+			if (useOnBlock(face.getBlockPos(), face.getDirection())) {
+				cycles++;
+				debug(mc, "placed crystal at " + spotLabel + " (pred tgt " + fmt(lastTargetDmg) + ", self " + fmt(lastSelfDmg) + ")");
+				timer = placeDelay.get();
+				toPhase(Phase.BREAK);
+			}
+		}
+
+		private void breakPhase(Minecraft mc) {
 			if (timer > 0) {
 				timer--;
 				return;
 			}
-			switch (state) {
-				case 0 -> {
-					trackedTarget = nearestTarget(range.get() + 2, true, false, true);
-					if (trackedTarget == null) {
-						return;
+			if (placedBase == null || !validTarget(mc, target)) {
+				placedBase = null;
+				restoreCrystalSlot(mc);
+				toPhase(Phase.SCAN);
+				return;
+			}
+			if (phaseTicks > 80) {
+				// Crystal never appeared or was taken: give up cleanly.
+				debug(mc, "break timed out at " + placedBase.toShortString());
+				placedBase = null;
+				restoreCrystalSlot(mc);
+				toPhase(Phase.SCAN);
+				return;
+			}
+			Entity crystal = findPlacedCrystal(mc);
+			if (crystal == null) {
+				return;
+			}
+			Vec3 cPos = crystal.position().add(0, 0.4, 0);
+			// Re-validate with live positions: the target may have moved out,
+			// and our own health may have changed since placement.
+			if (!favourable(cPos, true)) {
+				if (antiSuicide.get() && lastSelfDmg >= effectiveHealth(mc.player)) {
+					passes++;
+					debug(mc, "anti-suicide abort: self ~" + fmt(lastSelfDmg) + " >= health");
+					placedBase = null;
+					restoreCrystalSlot(mc);
+					toPhase(Phase.SCAN);
+				} else {
+					debugThrottled(mc, "holding break: tgt ~" + fmt(lastTargetDmg) + ", self ~" + fmt(lastSelfDmg));
+				}
+				return;
+			}
+			if (!clearShot(mc.player.getEyePosition(), cPos)) {
+				debugThrottled(mc, "no line of sight to crystal");
+				return;
+			}
+			rotateFor(crystal.position());
+			attack(crystal);
+			breaks++;
+			debug(mc, "broke crystal (~" + fmt(lastTargetDmg) + " dmg to " + targetLabel + ", ~" + fmt(lastSelfDmg) + " self)");
+			placedBase = null;
+			finishCycle(mc);
+		}
+
+		private void finishCycle(Minecraft mc) {
+			restoreCrystalSlot(mc);
+			if (sequential.get()) {
+				timer = breakDelay.get();
+			} else {
+				timer = cycleCooldown.get();
+			}
+			toPhase(Phase.COOLDOWN);
+		}
+
+		// --- Placement search -----------------------------------------------------------
+
+		private BlockPos findBestSpot(Minecraft mc, Entity t) {
+			Vec3 pred = predictedPos(t);
+			BlockPos feet = BlockPos.containing(pred.x, pred.y, pred.z);
+			BlockPos best = null;
+			double bestScore = -Double.MAX_VALUE;
+			for (int dx = -2; dx <= 2; dx++) {
+				for (int dz = -2; dz <= 2; dz++) {
+					BlockPos base = new BlockPos(feet.getX() + dx, feet.getY(), feet.getZ() + dz);
+					if (!isBlastResistant(base) || !isAir(base.above())) {
+						continue;
 					}
-					// Break an existing crystal near the target first.
-					for (Entity e : entitiesInRange(range.get() + 3)) {
-						if (isCrystal(e) && distance(e, trackedTarget) < 4.5 && favourable(e.position())) {
-							if (rotate.get()) {
-								rotateToward(e.position(), 1.0, true);
-							}
-							attack(e);
-							timer = breakDelay.get();
-							return;
-						}
+					Vec3 cPos = Vec3.atCenterOf(base.above());
+					if (cPos.distanceTo(mc.player.position()) > placeRange.get()) {
+						continue;
 					}
-					// Find a blast-resistant block to place on.
-					BlockPos feet = BlockPos.containing(trackedTarget.getX(), trackedTarget.getY(), trackedTarget.getZ());
-					BlockPos best = null;
-					double bestDist = Double.MAX_VALUE;
-					int[] ring = {-2, -1, 0, 1, 2};
-					for (int dx : ring) {
-						for (int dz : ring) {
-							BlockPos base = new BlockPos(feet.getX() + dx, feet.getY(), feet.getZ() + dz);
-							if (!isBlastResistant(base) || !isAir(base.above())) {
-								continue;
-							}
-							double d = Vec3.atCenterOf(base.above()).distanceTo(mc.player.position());
-							if (d < bestDist && d <= range.get() + 1.5) {
-								bestDist = d;
-								best = base;
-							}
-						}
+					if (!clearShot(mc.player.getEyePosition(), Vec3.atCenterOf(base))) {
+						continue;
 					}
-					if (best == null) {
-						return;
+					if (findPlacementFace(base) == null) {
+						continue;
 					}
-					if (!equipPreferred("end_crystal")) {
-						return;
+					double vsTarget = targetDamageAt(cPos);
+					double vsSelf = selfDamageAt(cPos);
+					if (vsTarget < minDamage.get() || vsSelf > maxSelf.get()) {
+						continue;
 					}
-					placedOn = best;
-					Vec3 crystalPos = Vec3.atCenterOf(best.above());
-					if (!favourable(crystalPos)) {
-						placedOn = null;
-						return;
+					if (antiSuicide.get() && vsSelf >= effectiveHealth(mc.player)) {
+						continue;
 					}
-					if (rotate.get()) {
-						rotateToward(Vec3.atCenterOf(best), 1.0, true);
-					}
-					if (useOnBlock(best, net.minecraft.core.Direction.UP)) {
-						state = 1;
-						timer = placeDelay.get();
+					double score = vsTarget - vsSelf;
+					if (score > bestScore) {
+						bestScore = score;
+						best = base;
+						lastTargetDmg = vsTarget;
+						lastSelfDmg = vsSelf;
 					}
 				}
-				case 1 -> {
-					// Break the crystal we just placed (or any crystal on the block).
-					for (Entity e : entitiesInRange(range.get() + 2)) {
-						if (isCrystal(e) && placedOn != null
-								&& BlockPos.containing(e.getX(), e.getY() - 1, e.getZ()).equals(placedOn)) {
-							if (rotate.get()) {
-								rotateToward(e.position(), 1.0, true);
-							}
-							attack(e);
-							break;
-						}
-					}
-					state = 0;
-					placedOn = null;
-					timer = breakDelay.get();
+			}
+			if (best != null) {
+				spotLabel = best.toShortString();
+				debug(mc, "best spot " + spotLabel + " score " + fmt(bestScore)
+						+ " (tgt " + fmt(lastTargetDmg) + ", self " + fmt(lastSelfDmg) + ")");
+			}
+			return best;
+		}
+
+		private Entity findPlacedCrystal(Minecraft mc) {
+			if (placedBase == null) {
+				return null;
+			}
+			Entity best = null;
+			double bestDist = Double.MAX_VALUE;
+			for (Entity e : entitiesInRange(placeRange.get() + 3.0)) {
+				if (!isCrystal(e)) {
+					continue;
 				}
-				default -> state = 0;
+				BlockPos below = BlockPos.containing(e.getX(), e.getY() - 1, e.getZ());
+				if (!below.equals(placedBase)) {
+					continue;
+				}
+				double d = e.distanceTo(mc.player);
+				if (d < bestDist) {
+					bestDist = d;
+					best = e;
+				}
+			}
+			return best;
+		}
+
+		// --- Debug ------------------------------------------------------------------------
+
+		private void debug(Minecraft mc, String msg) {
+			if (!debugLog.get()) {
+				return;
+			}
+			long now = System.currentTimeMillis();
+			if (now - lastDebugAt < 250L) {
+				return;
+			}
+			lastDebugAt = now;
+			PlayerData.logEvent("[AutoCrystal] " + msg);
+		}
+
+		private void debugThrottled(Minecraft mc, String msg) {
+			debug(mc, msg);
+		}
+
+		private static String fmt(double v) {
+			if (Double.isNaN(v) || Double.isInfinite(v)) {
+				return "-";
+			}
+			return String.format(java.util.Locale.ROOT, "%.1f", v);
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
+			if (g == null || !enabled || !debugHud.get()) {
+				return;
+			}
+			int w = 210;
+			int h = 112;
+			Ctx.fill(g, 4, 8, 4 + w, 8 + h, 0xB0081424);
+			Ctx.outline(g, 4, 8, w, h, Theme.accent());
+			Ctx.drawText(g, "Auto Crystal [debug]", 8, 11, Theme.accent());
+			String[] lines = {
+					"Phase: " + phase + "  ticks: " + phaseTicks,
+					"Target: " + targetLabel,
+					"Spot: " + spotLabel,
+					"Pred tgt: " + fmt(lastTargetDmg) + "  self: " + fmt(lastSelfDmg),
+					"Target HP: " + (target instanceof LivingEntity le ? fmt(le.getHealth()) : "-"),
+					"Cycles: " + cycles + "  Breaks: " + breaks + "  Passes: " + passes,
+					"Min: " + minDamage.get() + "  MaxSelf: " + maxSelf.get(),
+					"Faceplace: " + facePlace.get() + "  Lethal: " + requireLethal.get()
+			};
+			int ly = 22;
+			for (String line : lines) {
+				Ctx.drawText(g, line, 8, ly, 0xFFD6E6F2);
+				ly += 10;
 			}
 		}
 	}
