@@ -1021,7 +1021,7 @@ public final class AdvancedModules {
 			if (pct <= 0) {
 				return "AutoGC off";
 			}
-			int now = Math.round(heapFrac() * 100);
+			int now = (int) Math.round(heapFrac() * 100);
 			if (now >= pct) {
 				return "AutoGC ARMED " + now + "%>=" + pct + "%";
 			}
