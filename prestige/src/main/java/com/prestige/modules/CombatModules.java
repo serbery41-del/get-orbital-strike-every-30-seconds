@@ -1722,6 +1722,7 @@ public final class CombatModules {
 		private long restores;
 		private Entity lastEnemy;
 		private boolean wantNow;
+		private double enemyDist = -1.0;
 		private int enemySeenTicks;
 		private long lastNotifyAt;
 		private int lastEquipTick = -1000;
@@ -1733,6 +1734,8 @@ public final class CombatModules {
 		@Override
 		public void onDisable() {
 			restoreSlot();
+			enemySeenTicks = 0;
+			lastEquipTick = -1000;
 			lastEnemy = null;
 			lingerLeft = 0;
 			wantNow = false;
@@ -1820,6 +1823,7 @@ public final class CombatModules {
 				enemy = null;
 			}
 			lastEnemy = enemy;
+			enemyDist = enemy != null ? distance(mc.player, enemy) : -1.0;
 			if (enemy != null) {
 				enemySeenTicks += Math.max(2, checkInterval.get());
 				if (notifyOnEnemy.get()) {
@@ -1883,7 +1887,7 @@ public final class CombatModules {
 			Ctx.drawText(g, "Auto Sword [debug]", 8, 11, Theme.accent());
 			String[] lines = {
 					"Want: " + wantNow + "  Linger: " + Math.max(0, lingerLeft),
-					"Enemy: " + (lastEnemy != null ? displayName(lastEnemy) : "-"),
+					"Enemy: " + (lastEnemy != null ? displayName(lastEnemy) : "-") + " @ " + Math.round(enemyDist * 10) / 10.0 + "m",
 					"Held weapon: " + holdingWeapon() + "  Tier: " + tierScore(itemPath(mainHand())),
 					"Equips: " + equips + "  Restores: " + restores,
 					"Priority: " + weaponPriority.get() + "  Floor: " + minTierScore.get(),
@@ -1906,6 +1910,7 @@ public final class CombatModules {
 		private final Setting.ChoiceSetting mode = choice("Mode", "When Shielded", "When Shielded", "Always In Range", "Shield Or Totem");
 		private final Setting.IntSetting checkInterval = int_("Check Interval", 5, 1, 40);
 		private final Setting.IntSetting minTierScore = int_("Minimum Tier Score", 0, 0, 60);
+		private final Setting.IntSetting minDurabilityPercent = int_("Min Durability Percent", 10, 0, 90);
 		private final Setting.IntSetting lingerTicks = int_("Linger Ticks", 30, 0, 200);
 		private final Setting.BoolSetting restoreAfter = bool("Restore After Shield Down", true);
 		private final Setting.BoolSetting onlyWhenLooking = bool("Only When Enemy Looking", false);
@@ -1947,7 +1952,20 @@ public final class CombatModules {
 		}
 
 		private Predicate<ItemStack> axePredicate() {
-			return s -> isAxe(s) && tierScore(itemPath(s)) >= minTierScore.get();
+			return s -> isAxe(s) && tierScore(itemPath(s)) >= minTierScore.get() && axeDurableEnough(s);
+		}
+
+		/** Don't bother equipping a nearly-broken axe. */
+		private boolean axeDurableEnough(ItemStack stack) {
+			try {
+				if (stack.getMaxDamage() <= 0) {
+					return true;
+				}
+				float remaining = 1.0f - (float) stack.getDamageValue() / stack.getMaxDamage();
+				return remaining * 100.0f > minDurabilityPercent.get();
+			} catch (Throwable t) {
+				return true;
+			}
 		}
 
 		private boolean holdingAxe() {
@@ -2368,6 +2386,7 @@ public final class CombatModules {
 		private final Setting.IntSetting skipBelowDurability = int_("Skip Below Durability %", 5, 0, 90);
 		private final Setting.BoolSetting swapElytra = bool("Swap Elytra For Chestplate", false);
 		private final Setting.IntSetting swapCooldownTicks = int_("Swap Cooldown Ticks", 2, 0, 40);
+		private final Setting.BoolSetting notifyKitComplete = bool("Notify When Kit Complete", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private static final int[] ARMOUR_MENU_SLOTS = {5, 6, 7, 8}; // head, chest, legs, boots
@@ -2377,6 +2396,8 @@ public final class CombatModules {
 		private int lastSwapTick = -1000;
 		private long swaps;
 		private String lastAction = "-";
+		private boolean kitCompleteNotified;
+		private long lastKitNotifyAt;
 		private final int[] slotTier = new int[4];
 		private final int[] slotBestTier = new int[4];
 
@@ -2516,8 +2537,17 @@ public final class CombatModules {
 			}
 			if (chosen < 0) {
 				lastAction = "kit complete";
+				if (notifyKitComplete.get() && !kitCompleteNotified) {
+					long now = System.currentTimeMillis();
+					if (now - lastKitNotifyAt > 15000L) {
+						lastKitNotifyAt = now;
+						Notifications.push("Auto Armor: kit complete");
+					}
+					kitCompleteNotified = true;
+				}
 				return;
 			}
+			kitCompleteNotified = false;
 			if (mc.player.tickCount - lastSwapTick < swapCooldownTicks.get()) {
 				return; // pace the clicks: one swap per cooldown keeps the server happy
 			}
@@ -4004,6 +4034,8 @@ public final class CombatModules {
 		private final Setting.BoolSetting restoreSlot = bool("Restore Slot After Eating", true);
 		private final Setting.IntSetting stopAtHunger = int_("Stop At Hunger", 20, 10, 20);
 		private final Setting.IntSetting eatCooldownTicks = int_("Eat Cooldown Ticks", 20, 0, 200);
+		private final Setting.BoolSetting stopWhenHealthFull = bool("Stop When Health Full", false);
+		private final Setting.BoolSetting preferHotbarFood = bool("Prefer Hotbar Food", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int eating;
@@ -4066,7 +4098,23 @@ public final class CombatModules {
 			int best = -1;
 			int bestValue = -1;
 			boolean bestCooked = false;
-			for (int i = 5; i <= 45; i++) {
+			int[] order = new int[41];
+			int oi = 0;
+			if (preferHotbarFood.get()) {
+				for (int i = 36; i <= 44; i++) {
+					order[oi++] = i;
+				}
+			}
+			for (int i = 5; i <= 35; i++) {
+				order[oi++] = i;
+			}
+			if (!preferHotbarFood.get()) {
+				for (int i = 36; i <= 44; i++) {
+					order[oi++] = i;
+				}
+			}
+			for (int idx = 0; idx < oi; idx++) {
+				int i = order[idx];
 				ItemStack stack = menuStack(i);
 				if (!foodAllowed(stack)) {
 					continue;
@@ -4114,7 +4162,9 @@ public final class CombatModules {
 			if (eating > 0) {
 				eating--;
 				// Stop when full, when the food is gone (consumed), or on timeout.
-				if (hunger() >= stopAtHunger.get() || eating <= 0 || !handIsFood()) {
+				boolean fullHealth = stopWhenHealthFull.get()
+						&& mc.player.getHealth() >= mc.player.getMaxHealth() - 0.01f;
+				if (fullHealth || hunger() >= stopAtHunger.get() || eating <= 0 || !handIsFood()) {
 					lastMealTick = mc.player.tickCount;
 					release(mc);
 					eating = 0;
@@ -4193,12 +4243,14 @@ public final class CombatModules {
 		private final Setting.BoolSetting includeHotbarDuplicates = bool("Include Hotbar Duplicates", false);
 		private final Setting.BoolSetting skipConsumablesInUse = bool("Skip Held Consumable", true);
 		private final Setting.BoolSetting priorityRefill = bool("Priority Refill", true);
+		private final Setting.BoolSetting notifyOnRefill = bool("Notify On Refill", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int cursor;
 		private int prioritySlot = -1;
 		private final int[] lastCounts = new int[10];
 		private long refills;
+		private long lastNotifyAt;
 		private String lastRefill = "-";
 		private int lastCursorSlot = -1;
 
@@ -4216,6 +4268,7 @@ public final class CombatModules {
 		public void onDisable() {
 			cursor = 0;
 			prioritySlot = -1;
+			java.util.Arrays.fill(lastCounts, -1);
 		}
 
 		/** Watches hotbar counts: a slot whose count just DROPPED below the minimum becomes the next refill priority. */
@@ -4304,6 +4357,16 @@ public final class CombatModules {
 			}
 			clickSlot(source, 0, ContainerInput.QUICK_MOVE);
 			refills++;
+			if (notifyOnRefill.get()) {
+				long now = System.currentTimeMillis();
+				if (now - lastNotifyAt > 10000L) {
+					lastNotifyAt = now;
+					try {
+						Notifications.push("Auto Refill: restocked slot " + hotbarIndex);
+					} catch (Throwable ignored) {
+					}
+				}
+			}
 			lastCursorSlot = hotbarIndex;
 			try {
 				lastRefill = stack.isEmpty() ? itemPath(menuStack(source)) : itemPath(stack);
@@ -4393,6 +4456,7 @@ public final class CombatModules {
 		private final Setting.BoolSetting dontInterruptEating = bool("Don't Interrupt Eating", true);
 		private final Setting.BoolSetting emergencyBreakSwap = bool("Emergency Break Swap", true);
 		private final Setting.BoolSetting notifyOnSwap = bool("Notify On Swap", false);
+		private final Setting.BoolSetting keepMaceEquipped = bool("Keep Mace When Auto Mace On", true);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int lastSwapTick = -1000;
@@ -4401,6 +4465,9 @@ public final class CombatModules {
 		private long swaps;
 		private String lastReason = "-";
 		private float lastDurabilityPct = -1.0f;
+		private long durabilitySwaps;
+		private long bestSwaps;
+		private long breakSwaps;
 
 		public AutoSwap() {
 			super("Auto Swap", "Swaps in a fresh weapon when the held weapon's durability runs critically low, and/or automatically upgrades to the best weapon in your inventory.", Category.COMBAT);
@@ -4518,18 +4585,42 @@ public final class CombatModules {
 			if (!want) {
 				return;
 			}
+			// Never wrestle the mace away while Auto Mace is armed and holding it.
+			if (keepMaceEquipped.get() && isMace(held)) {
+				try {
+					Module mace = PrestigeCore.manager() == null ? null : PrestigeCore.manager().get("Auto Mace");
+					if (mace != null && mace.enabled) {
+						return;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
 			if (dontInterruptEating.get() && isEatingOrDrinking()) {
 				return;
 			}
 			lastSwapTick = mc.player.tickCount;
 			if (useOffhandWeapon.get() && tryOffhandSwap()) {
 				swaps++;
+				if (broke) {
+					breakSwaps++;
+				} else if (durTrigger) {
+					durabilitySwaps++;
+				} else {
+					bestSwaps++;
+				}
 				lastReason = broke ? "break swap (offhand)" : "offhand (" + (durTrigger ? "durability" : "best") + ")";
 				notifySwap();
 				return;
 			}
 			if (equipBest(combatWeaponPredicate())) {
 				swaps++;
+				if (broke) {
+					breakSwaps++;
+				} else if (durTrigger) {
+					durabilitySwaps++;
+				} else {
+					bestSwaps++;
+				}
 				lastReason = broke ? "break swap" : (durTrigger ? "durability swap" : "best weapon swap");
 				notifySwap();
 			}
@@ -4561,7 +4652,8 @@ public final class CombatModules {
 					"Mode: " + triggerMode.get(),
 					"Durability: " + (lastDurabilityPct < 0 ? "-" : Math.round(lastDurabilityPct) + "%"),
 					"Swaps: " + swaps + "  Last: " + lastReason,
-					"Held tier: " + tierScore(itemPath(mainHand()))
+					"Held tier: " + tierScore(itemPath(mainHand())),
+					"By reason: dur " + durabilitySwaps + " / best " + bestSwaps + " / break " + breakSwaps
 			};
 			int ly = 22;
 			for (String line : lines) {
@@ -4583,10 +4675,16 @@ public final class CombatModules {
 		private final Setting.BoolSetting noSneaking = bool("Don't Sprint Sneaking", true);
 		private final Setting.BoolSetting noWhileBlocking = bool("Don't Sprint While Blocking", false);
 		private final Setting.BoolSetting noWhileUsing = bool("Don't Sprint While Using Item", false);
+		private final Setting.BoolSetting mustBeOnGround = bool("Must Be On Ground", false);
+		private final Setting.BoolSetting resetOnHurt = bool("Reset Sprint On Hurt", false);
+		private final Setting.IntSetting startDelayTicks = int_("Start Delay Ticks", 0, 0, 40);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private boolean sprinting;
+		private int prevHurtTime;
+		private int resetTicksLeft;
 		private long sprintTicks;
+		private int forwardTicks;
 		private String lastBlocker = "-";
 
 		public AutoSprint() {
@@ -4686,8 +4784,19 @@ public final class CombatModules {
 			if (noWhileUsing.get() && usingItemNow()) {
 				return "using item";
 			}
-			if (hunger() <= hungerMinimum.get()) {
+			// Hunger hysteresis: once sprinting, keep going until hunger drops
+			// fully to the minimum (avoids sprint flicker at the threshold).
+			int min = hungerMinimum.get();
+			if (hunger() <= min && !(sprinting && hunger() <= min + 2)) {
 				return "hungry";
+			}
+			if (mustBeOnGround.get()) {
+				try {
+					if (!onGroundField(mc.player)) {
+						return "airborne";
+					}
+				} catch (Throwable ignored) {
+				}
 			}
 			return null;
 		}
@@ -4700,9 +4809,39 @@ public final class CombatModules {
 				lastBlocker = "not ready";
 				return;
 			}
+			// Fresh-hit detection: a hurtTime spike while sprinting briefly
+			// releases sprint so the knockback reset window opens.
+			if (resetOnHurt.get()) {
+				try {
+					int ht = mc.player.hurtTime;
+					if (ht > prevHurtTime && ht >= 8 && sprinting) {
+						resetTicksLeft = 2;
+					}
+					prevHurtTime = ht;
+				} catch (Throwable ignored) {
+				}
+			}
+			if (resetTicksLeft > 0) {
+				resetTicksLeft--;
+				setSprint(mc, false);
+				sprinting = false;
+				lastBlocker = "hurt reset";
+				return;
+			}
 			String blocker = suppressionReason(mc);
 			lastBlocker = blocker == null ? "-" : blocker;
 			boolean want = blocker == null;
+			if (want && startDelayTicks.get() > 0) {
+				// Require continuous forward intent before engaging, so tapping
+				// W briefly doesn't flicker the sprint key.
+				forwardTicks++;
+				if (forwardTicks < startDelayTicks.get()) {
+					want = false;
+					lastBlocker = "start delay (" + forwardTicks + "/" + startDelayTicks.get() + ")";
+				}
+			} else {
+				forwardTicks = 0;
+			}
 			if (want) {
 				sprintTicks++;
 			}
@@ -4726,7 +4865,7 @@ public final class CombatModules {
 					"Sprinting: " + sprinting + "  Ticks: " + sprintTicks,
 					"Blocked by: " + lastBlocker,
 					"Hunger: " + hunger() + " (min " + hungerMinimum.get() + ")",
-					"Mode: " + sprintMode.get()
+					"Mode: " + sprintMode.get() + "  StartDelay: " + startDelayTicks.get()
 			};
 			int ly = 22;
 			for (String line : lines) {
@@ -4749,12 +4888,18 @@ public final class CombatModules {
 		private final Setting.IntSetting maxAngle = int_("Max Angle Degrees", 40, 5, 120);
 		private final Setting.BoolSetting requireForward = bool("Require Forward Held", true);
 		private final Setting.IntSetting reengageDelayTicks = int_("Reengage Delay Ticks", 1, 0, 10);
+		private final Setting.ChoiceSetting restoreSprintMode = choice("Restore Sprint Mode", "If Was Moving", "If Was Moving", "Only If Still Held");
+		private final Setting.BoolSetting doubleTap = bool("Double Tap", false);
+		private final Setting.BoolSetting requireSprinting = bool("Require Sprinting", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int phase;
 		private int timer;
 		private boolean wasMoving;
+		private boolean sprintWasHeld;
+		private int prevHurtTime;
 		private long taps;
+		private int lastTapTick = -10000;
 		private Entity tracked;
 		private float trackedHealth = -1.0f;
 
@@ -4797,9 +4942,11 @@ public final class CombatModules {
 				}
 				float hp = living.getHealth();
 				boolean dropped = trackedHealth >= 0.0f && hp < trackedHealth - 0.01f;
-				boolean hurtNow = living.hurtTime > 0 && trackedHealth >= living.hurtTime;
+				// Fresh hurt: hurtTime jumped up this tick (a hit lands at 10 and counts down).
+				boolean freshHurt = living.hurtTime > prevHurtTime && living.hurtTime >= 8;
+				prevHurtTime = living.hurtTime;
 				trackedHealth = hp;
-				return dropped || hurtNow;
+				return dropped || freshHurt;
 			} catch (Throwable t) {
 				return false;
 			}
@@ -4820,15 +4967,26 @@ public final class CombatModules {
 				if (releaseMode.get().equals("W And Sprint") && (forwardDown(mc) || wasMoving)) {
 					setKeyDown(mc.options.keyUp, true);
 				}
-				setKeyDown(mc.options.keySprint, forwardDown(mc) || wasMoving);
+				boolean restoreSprint = restoreSprintMode.get().equals("Only If Still Held")
+						? sprintWasHeld : (forwardDown(mc) || wasMoving);
+				setKeyDown(mc.options.keySprint, restoreSprint);
 			} catch (Throwable ignored) {
 			}
 		}
 
 		private void beginTap(Minecraft mc) {
 			wasMoving = forwardDown(mc);
+			try {
+				sprintWasHeld = isKeyDown(mc.options.keySprint);
+			} catch (Throwable ignored) {
+				sprintWasHeld = false;
+			}
 			releaseKeys(mc);
 			taps++;
+			try {
+				lastTapTick = mc.player.tickCount;
+			} catch (Throwable ignored) {
+			}
 			phase = 1;
 			timer = releaseTicks.get();
 		}
@@ -4852,6 +5010,11 @@ public final class CombatModules {
 					if (tracked != target) {
 						tracked = target;
 						trackedHealth = target instanceof LivingEntity le ? le.getHealth() : -1.0f;
+						try {
+							prevHurtTime = target instanceof LivingEntity le2 ? le2.hurtTime : 0;
+						} catch (Throwable ignored) {
+							prevHurtTime = 0;
+						}
 					}
 					boolean byKey = attackKeyDown(mc)
 							&& attackStrength(0.5f) * 100.0f >= strengthPercent.get();
@@ -4861,6 +5024,14 @@ public final class CombatModules {
 						case "Both" -> byKey || byHit;
 						default -> byKey;
 					};
+					if (requireSprinting.get()) {
+						try {
+							if (!mc.player.isSprinting()) {
+								go = false;
+							}
+						} catch (Throwable ignored) {
+						}
+					}
 					if (go) {
 						beginTap(mc);
 					}
@@ -4879,7 +5050,10 @@ public final class CombatModules {
 					}
 				}
 				case 2 -> {
-					if (--timer <= 0) {
+					if (doubleTap.get() && attackKeyDown(mc)
+							&& attackStrength(0.5f) * 100.0f >= strengthPercent.get()) {
+						phase = 0; // chain straight into the next tap window
+					} else if (--timer <= 0) {
 						phase = 0;
 					}
 				}
@@ -4901,7 +5075,9 @@ public final class CombatModules {
 					"Phase: " + phase + "  Timer: " + timer,
 					"Target: " + (tracked != null ? displayName(tracked) : "-"),
 					"Taps: " + taps + "  WasMoving: " + wasMoving,
-					"Trigger: " + triggerMode.get() + "  Release: " + releaseMode.get()
+					"Trigger: " + triggerMode.get() + "  Release: " + releaseMode.get(),
+					"Restore sprint: " + restoreSprintMode.get(),
+					"Last tap tick: " + lastTapTick
 			};
 			int ly = 22;
 			for (String line : lines) {
@@ -4927,6 +5103,9 @@ public final class CombatModules {
 		private final Setting.IntSetting jumpCooldownTicks = int_("Jump Cooldown Ticks", 5, 0, 40);
 		private final Setting.BoolSetting noJumpInWater = bool("Don't Jump In Water", true);
 		private final Setting.BoolSetting requireHeadroom = bool("Require Headroom", true);
+		private final Setting.BoolSetting playersOnly = bool("Players Only", false);
+		private final Setting.DoubleSetting maxHeightDiff = dbl("Max Target Height Diff", 1.0, 0.0, 6.0, 0.25);
+		private final Setting.BoolSetting requireLos = bool("Require Line Of Sight", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int lastJumpTick = -1000;
@@ -4935,6 +5114,7 @@ public final class CombatModules {
 		private Entity currentTarget;
 		private boolean fallingNow;
 		private double velYNow;
+		private float strengthPctNow;
 
 		public AutoCrit() {
 			super("Auto Crit", "Times attacks for the falling crit window (and hops to open it when grounded), with fall-speed gating, headroom/water/elytra safety and selectable target modes.", Category.COMBAT);
@@ -5003,6 +5183,9 @@ public final class CombatModules {
 					if (!(e instanceof LivingEntity) || e == mc.player || !e.isAlive()) {
 						continue;
 					}
+					if (playersOnly.get() && !(e instanceof Player)) {
+						continue;
+					}
 					if (e instanceof Player && PlayerData.isFriend(displayName(e))) {
 						continue;
 					}
@@ -5014,7 +5197,7 @@ public final class CombatModules {
 				}
 				return best != null && bestAngle <= 60 ? best : null;
 			}
-			Entity near = nearestTarget(range.get(), true, true, true);
+			Entity near = nearestTarget(range.get(), true, !playersOnly.get(), true);
 			if (near == null || angleTo(near) > 35) {
 				return null;
 			}
@@ -5054,9 +5237,23 @@ public final class CombatModules {
 			if (target == null || !(target instanceof LivingEntity)) {
 				return;
 			}
+			// Crits need downward motion onto the target: don't swing at targets above us.
+			if (target.getY() > mc.player.getY() + maxHeightDiff.get()) {
+				currentTarget = target;
+				return;
+			}
 			if (requireAttackKey.get() && !attackKeyDown(mc)) {
 				return;
 			}
+			if (requireLos.get()) {
+				try {
+					if (!hasLineOfSight(target)) {
+						return;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
+			strengthPctNow = attackStrength(0.5f) * 100.0f;
 			velYNow = mc.player.getDeltaMovement().y;
 			fallingNow = !onGroundField(mc.player) && velYNow <= -minFallSpeed.get();
 			if (fallingNow && attackStrength(0.5f) * 100.0f >= cooldownPercent.get()) {
@@ -5086,7 +5283,7 @@ public final class CombatModules {
 			String[] lines = {
 					"Target: " + (currentTarget != null ? displayName(currentTarget) : "-"),
 					"Falling: " + fallingNow + "  velY: " + Math.round(velYNow * 100.0) / 100.0,
-					"Strength: " + Math.round(attackStrength(0.5f) * 100.0f) + "%",
+					"Strength: " + Math.round(strengthPctNow) + "% (need " + cooldownPercent.get() + "%)",
 					"Crits: " + crits + "  Jumps: " + jumps,
 					"Mode: " + targetMode.get()
 			};
@@ -5109,6 +5306,10 @@ public final class CombatModules {
 		private final Setting.IntSetting strikeCooldownTicks = int_("Strike Cooldown Ticks", 12, 1, 100);
 		private final Setting.IntSetting strengthPercent = int_("Strength Percent", 80, 10, 100);
 		private final Setting.BoolSetting includeShieldMobs = bool("Include Shield Mobs", false);
+		private final Setting.BoolSetting chaseTarget = bool("Chase Target", false);
+		private final Setting.BoolSetting keepAxeAfterBreak = bool("Keep Axe After Break", false);
+		private final Setting.IntSetting reengageCooldownTicks = int_("Reengage Cooldown Ticks", 20, 0, 200);
+		private final Setting.BoolSetting notifyOnBreak = bool("Notify On Break", false);
 		private final Setting.BoolSetting rotateToTarget = bool("Rotate To Target", true);
 		private final Setting.BoolSetting dontInterruptEating = bool("Don't Interrupt Eating", true);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
@@ -5117,8 +5318,10 @@ public final class CombatModules {
 		private boolean engaged;
 		private int engageTick = -10000;
 		private int lastStrikeTick = -10000;
+		private int lastBreakTick = -100000;
 		private long strikes;
 		private long breaks;
+		private long engagements;
 		private Entity currentTarget;
 		private boolean targetShielded;
 
@@ -5146,6 +5349,11 @@ public final class CombatModules {
 		}
 
 		private void restorePrevious() {
+			if (keepAxeAfterBreak.get()) {
+				previousSlot = -1;
+				engaged = false;
+				return;
+			}
 			if (revert.get() && previousSlot >= 0) {
 				try {
 					selectHotbar(previousSlot);
@@ -5181,6 +5389,24 @@ public final class CombatModules {
 			return engaged && mc.player.tickCount - engageTick > revertTicks.get();
 		}
 
+		/** While engaged, walk at the target so the axe connects even if they backpedal. */
+		private void steerChase(Minecraft mc, Entity target) {
+			try {
+				if (distance(mc.player, target) <= 2.2) {
+					setKeyDown(mc.options.keyUp, false);
+					setKeyDown(mc.options.keyLeft, false);
+					setKeyDown(mc.options.keyRight, false);
+					return;
+				}
+				setKeyDown(mc.options.keyUp, true);
+				float desired = yawTo(mc.player.position(), target.position());
+				float rel = wrapDegrees(desired - mc.player.getYRot());
+				setKeyDown(mc.options.keyLeft, rel < -30.0f);
+				setKeyDown(mc.options.keyRight, rel > 30.0f);
+			} catch (Throwable ignored) {
+			}
+		}
+
 		private void strike(Minecraft mc, Entity target) {
 			if (rotateToTarget.get()) {
 				rotateToward(target.getEyePosition(), 0.9, true);
@@ -5202,8 +5428,15 @@ public final class CombatModules {
 			// Shield dropped (or target died/left) while engaged: success, revert now.
 			if (engaged && target == null) {
 				breaks++;
+				if (notifyOnBreak.get()) {
+					Notifications.push("Auto Shield Break: shield down");
+				}
+				lastBreakTick = mc.player.tickCount;
 				restorePrevious();
 				return;
+			}
+			if (!engaged && mc.player.tickCount - lastBreakTick < reengageCooldownTicks.get()) {
+				return; // rest briefly after a break instead of instantly re-engaging the same shield
 			}
 			if (engageExpired(mc)) {
 				restorePrevious();
@@ -5220,12 +5453,16 @@ public final class CombatModules {
 					previousSlot = selectedHotbarIndex();
 					engageTick = mc.player.tickCount;
 					engaged = true;
+					engagements++;
 				}
 				if (!equipBest(axePredicate())) {
 					previousSlot = -1;
 					engaged = false;
 					return;
 				}
+			}
+			if (chaseTarget.get() && engaged) {
+				steerChase(mc, target);
 			}
 			if (mc.player.tickCount - lastStrikeTick < strikeCooldownTicks.get()) {
 				return;
@@ -5249,7 +5486,9 @@ public final class CombatModules {
 					"Target: " + (currentTarget != null ? displayName(currentTarget) : "-"),
 					"Shielded: " + targetShielded + "  Engaged: " + engaged,
 					"Holding axe: " + holdingAxe(),
-					"Strikes: " + strikes + "  Breaks: " + breaks
+					"Strikes: " + strikes + "  Breaks: " + breaks + "  Engagements: " + engagements,
+					"Chase: " + chaseTarget.get() + "  Engaged: " + engaged
+						+ "  Age: " + (engaged && mc() != null && mc().player != null ? mc().player.tickCount - engageTick : 0)
 			};
 			int ly = 22;
 			for (String line : lines) {
@@ -5274,6 +5513,7 @@ public final class CombatModules {
 		private final Setting.BoolSetting ignorePassiveMobs = bool("Ignore Passive Mobs", false);
 		private final Setting.IntSetting minIntervalMs = int_("Min Interval Ms", 50, 0, 500);
 		private final Setting.BoolSetting snapToTarget = bool("Snap To Target", false);
+		private final Setting.BoolSetting hitMarker = bool("Hit Marker", true);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private long swings;
@@ -5283,6 +5523,7 @@ public final class CombatModules {
 		private long lastAttackAt;
 		private Entity currentTarget;
 		private String lastBlockReason = "-";
+		private int hitMarkerTicks;
 
 		public TriggerBot() {
 			super("Trigger Bot", "Attacks automatically when the crosshair (or nearest in-FOV target) is valid and the swing is charged; weapon/passive filters and hit confirmation included.", Category.COMBAT);
@@ -5388,6 +5629,9 @@ public final class CombatModules {
 				return;
 			}
 			verifySwing();
+			if (hitMarkerTicks > 0) {
+				hitMarkerTicks--;
+			}
 			if (requireAttackKey.get()) {
 				try {
 					if (!isKeyDown(mc.options.keyAttack)) {
@@ -5428,12 +5672,27 @@ public final class CombatModules {
 			lastSwingTarget = target;
 			lastAttackAt = now;
 			swings++;
+			if (hitMarker.get()) {
+				hitMarkerTicks = 5;
+			}
 			attack(target);
 		}
 
 		@Override
 		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
-			if (g == null || !enabled || !debugHud.get()) {
+			if (g == null || !enabled) {
+				return;
+			}
+			if (hitMarker.get() && hitMarkerTicks > 0) {
+				int cx = g.guiWidth() / 2;
+				int cy = g.guiHeight() / 2;
+				int c = 0xFFFF5555;
+				Ctx.fill(g, cx - 6, cy - 1, cx - 3, cy, c);
+				Ctx.fill(g, cx + 3, cy - 1, cx + 6, cy, c);
+				Ctx.fill(g, cx - 1, cy - 6, cx, cy - 3, c);
+				Ctx.fill(g, cx - 1, cy + 3, cx, cy + 6, c);
+			}
+			if (!debugHud.get()) {
 				return;
 			}
 			int w = 200;
@@ -5471,10 +5730,16 @@ public final class CombatModules {
 		private final Setting.BoolSetting distanceFalloff = bool("Distance Falloff", false);
 		private final Setting.DoubleSetting maxTurnPerTick = dbl("Max Turn Per Tick", 180.0, 1.0, 180.0, 1.0);
 		private final Setting.BoolSetting ignoreInvisible = bool("Ignore Invisible", false);
+		private final Setting.BoolSetting verticalAssist = bool("Vertical Assist", true);
+		private final Setting.BoolSetting requireLos = bool("Require Line Of Sight", false);
+		private final Setting.IntSetting snapAngle = int_("Snap Angle", 5, 0, 45);
+		private final Setting.ChoiceSetting smoothCurve = choice("Smoothness Curve", "Linear", "Linear", "Quadratic");
+		private final Setting.BoolSetting weaponsOnly = bool("Weapons Only Targets", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private Entity locked;
 		private long assistTicks;
+		private long targetSwitches;
 		private double lastAngle = -1.0;
 		private double lastEffectiveSmoothness;
 
@@ -5501,6 +5766,15 @@ public final class CombatModules {
 			if (ignoreInvisible.get() && e.isInvisible()) {
 				return false;
 			}
+			if (weaponsOnly.get() && e instanceof Player player) {
+				try {
+					ItemStack held = player.getMainHandItem();
+					if (!(isSword(held) || isAxe(held) || isMace(held))) {
+						return false;
+					}
+				} catch (Throwable ignored) {
+				}
+			}
 			return true;
 		}
 
@@ -5521,11 +5795,22 @@ public final class CombatModules {
 				if (!targetOk(e)) {
 					continue;
 				}
+				if (requireLos.get()) {
+					try {
+						if (!hasLineOfSight(e)) {
+							continue;
+						}
+					} catch (Throwable ignored) {
+					}
+				}
 				double ang = angleTo(e);
 				if (ang < bestAngle) {
 					bestAngle = ang;
 					best = e;
 				}
+			}
+			if (best != null && best != locked) {
+				targetSwitches++;
 			}
 			locked = best;
 			return best;
@@ -5547,6 +5832,9 @@ public final class CombatModules {
 
 		private double effectiveSmoothness(Minecraft mc, Entity e) {
 			double base = smoothness.get();
+			if (smoothCurve.get().equals("Quadratic")) {
+				base = base * base; // gentler far from the target, firmer up close
+			}
 			if (distanceFalloff.get()) {
 				try {
 					double frac = Math.min(1.0, distance(mc.player, e) / Math.max(0.1, range.get()));
@@ -5565,7 +5853,7 @@ public final class CombatModules {
 			float wantYaw = yawTo(eye, aim);
 			float wantPitch = Math.max(-90.0f, Math.min(90.0f, pitchTo(eye, aim)));
 			float dy = wrapDegrees(wantYaw - player.getYRot());
-			float dp = wantPitch - player.getXRot();
+			float dp = verticalAssist.get() ? wantPitch - player.getXRot() : 0.0f;
 			double cap = Math.max(0.1, maxTurnPerTick.get());
 			float moveYaw = (float) Math.max(-cap, Math.min(cap, dy * smoothing));
 			float movePitch = (float) Math.max(-cap, Math.min(cap, dp * smoothing));
@@ -5602,7 +5890,11 @@ public final class CombatModules {
 			} catch (Throwable ignored) {
 				lastAngle = -1.0;
 			}
-			lastAngle = stepToward(mc, aimPoint(mc, target), effectiveSmoothness(mc, target));
+			double effSmooth = effectiveSmoothness(mc, target);
+			if (snapAngle.get() > 0 && lastAngle >= 0 && lastAngle <= snapAngle.get()) {
+				effSmooth = 1.0; // already nearly on target: snap the last degrees shut
+			}
+			lastAngle = stepToward(mc, aimPoint(mc, target), effSmooth);
 			assistTicks++;
 		}
 
@@ -5621,7 +5913,9 @@ public final class CombatModules {
 					"Remaining angle: " + Math.round(lastAngle * 10) / 10.0 + "deg",
 					"Effective smooth: " + Math.round(lastEffectiveSmoothness * 100.0) / 100.0,
 					"Assist ticks: " + assistTicks,
-					"Cap: " + maxTurnPerTick.get() + "deg/t  Sticky: " + stickyTarget.get()
+					"Cap: " + maxTurnPerTick.get() + "deg/t  Sticky: " + stickyTarget.get(),
+					"Weapons only: " + weaponsOnly.get() + "  LOS: " + requireLos.get(),
+					"Switches: " + targetSwitches
 			};
 			int ly = 22;
 			for (String line : lines) {
@@ -5645,12 +5939,17 @@ public final class CombatModules {
 		private final Setting.BoolSetting showAngle = bool("Show Angle", false);
 		private final Setting.BoolSetting fadeOut = bool("Fade Out", true);
 		private final Setting.IntSetting fadeDelayTicks = int_("Fade Delay Ticks", 20, 0, 100);
+		private final Setting.IntSetting barHeight = int_("Bar Height", 6, 2, 14);
+		private final Setting.BoolSetting showBorder = bool("Show Border", true);
+		private final Setting.BoolSetting decimalHealth = bool("Decimal Health", false);
+		private final Setting.BoolSetting showArmor = bool("Show Armor Value", false);
 
 		private String cachedName = "";
 		private String cachedHeldItem = "";
 		private float cachedHealth;
 		private float cachedMaxHealth = 1.0f;
 		private float cachedAbsorption;
+		private int cachedArmor;
 		private double cachedDistance;
 		private double cachedAngle;
 		private boolean hasCached;
@@ -5698,6 +5997,11 @@ public final class CombatModules {
 			cachedHealth = living.getHealth();
 			cachedMaxHealth = living.getMaxHealth();
 			cachedAbsorption = living.getAbsorptionAmount();
+			try {
+				cachedArmor = living.getArmorValue();
+			} catch (Throwable ignored) {
+				cachedArmor = 0;
+			}
 			cachedDistance = distance(mc.player, target);
 			try {
 				cachedAngle = angleTo(target);
@@ -5771,6 +6075,9 @@ public final class CombatModules {
 			if (showAbsorption.get() && cachedAbsorption > 0.0f) {
 				lines++;
 			}
+			if (showArmor.get() && cachedArmor > 0) {
+				lines++;
+			}
 			if (showHeldItem.get()) {
 				lines++;
 			}
@@ -5780,7 +6087,9 @@ public final class CombatModules {
 			int h = lines * 10 + 6;
 			int border = hurtFlashTicks > 0 ? 0xFFFF4444 : ThemeAccent();
 			Ctx.fill(graphics, x - 4, y - 4, x + w + 4, y + h + 4, fadeColor(0xB0101016));
-			Ctx.outline(graphics, x - 4, y - 4, w + 8, h + 8, fadeColor(border));
+			if (showBorder.get()) {
+				Ctx.outline(graphics, x - 4, y - 4, w + 8, h + 8, fadeColor(border));
+			}
 			int line = y;
 			if (showName.get()) {
 				Ctx.drawText(graphics, cachedName, x, line, fadeColor(0xFFFFFFFF));
@@ -5788,11 +6097,13 @@ public final class CombatModules {
 			}
 			if (showHealth.get()) {
 				float frac = Math.max(0, Math.min(1, cachedHealth / Math.max(1.0f, cachedMaxHealth)));
-				int bh = 6;
+				int bh = Math.max(2, barHeight.get());
 				Ctx.fill(graphics, x, line, x + w, line + bh, fadeColor(0xFF333340));
 				int color = frac > 0.5f ? 0xFF44DD66 : frac > 0.25f ? 0xFFFFAA22 : 0xFFFF3344;
 				Ctx.fill(graphics, x, line, x + (int) (w * frac), line + bh, fadeColor(color));
-				String hp = Math.round(cachedHealth * 10) / 10.0 + " / " + Math.round(cachedMaxHealth);
+				String hp = decimalHealth.get()
+						? (Math.round(cachedHealth * 10) / 10.0) + " / " + (Math.round(cachedMaxHealth * 10) / 10.0)
+						: Math.round(cachedHealth) + " / " + Math.round(cachedMaxHealth);
 				Ctx.drawCenteredText(graphics, hp, x + w / 2, line - 1, fadeColor(0xFFFFFFFF));
 				line += bh + 3;
 			}
@@ -5802,6 +6113,10 @@ public final class CombatModules {
 				Ctx.fill(graphics, x, line, x + w, line + bh, fadeColor(0xFF333340));
 				Ctx.fill(graphics, x, line, x + (int) (w * afrac), line + bh, fadeColor(0xFFFFCC44));
 				line += bh + 3;
+			}
+			if (showArmor.get() && cachedArmor > 0) {
+				Ctx.drawText(graphics, "Armor: " + cachedArmor, x, line, fadeColor(0xFFAAAAAA));
+				line += 10;
 			}
 			if (showHeldItem.get()) {
 				Ctx.drawText(graphics, cachedHeldItem, x, line, fadeColor(0xFFAAAAAA));
@@ -6053,6 +6368,9 @@ public final class CombatModules {
 		private final Setting.BoolSetting secondLayer = bool("Second Layer", false);
 		private final Setting.BoolSetting rotate = bool("Rotate", true);
 		private final Setting.BoolSetting includeCorners = bool("Include Corners", false);
+		private final Setting.BoolSetting floorFill = bool("Fill Floor Below", true);
+		private final Setting.BoolSetting pauseWhileMoving = bool("Pause While Moving", false);
+		private final Setting.BoolSetting notifyComplete = bool("Notify When Complete", false);
 		private final Setting.BoolSetting onlyNearEnemy = bool("Only When Enemy Near", false);
 		private final Setting.DoubleSetting enemyRange = dbl("Enemy Range", 10.0, 3.0, 24.0, 0.5);
 		private final Setting.BoolSetting restoreSlot = bool("Restore Slot When Complete", true);
@@ -6064,6 +6382,7 @@ public final class CombatModules {
 		private long blocksPlaced;
 		private int shellFilled;
 		private int shellTotal;
+		private long lastNotifyAt;
 		private String lastCell = "-";
 
 		public Surround() {
@@ -6163,6 +6482,15 @@ public final class CombatModules {
 			if (onlyNearEnemy.get() && nearestTarget(enemyRange.get(), true, false, true) == null) {
 				return;
 			}
+			if (pauseWhileMoving.get()) {
+				try {
+					Vec3 vel = mc.player.getDeltaMovement();
+					if (Math.hypot(vel.x, vel.z) > 0.08) {
+						return; // finishing a sprint with blocks around your feet is a face-plant
+					}
+				} catch (Throwable ignored) {
+				}
+			}
 			BlockPos feet = BlockPos.containing(mc.player.getX(), mc.player.getY(), mc.player.getZ());
 			List<BlockPos> cells = shellCells(feet);
 			shellTotal = cells.size();
@@ -6180,8 +6508,22 @@ public final class CombatModules {
 					target = cell;
 				}
 			}
+			// Standing over a gap? Fill the block under our feet first.
+			if (target == null && floorFill.get() && !isSolidBlock(feet.below()) && isAir(feet.below())) {
+				BlockPos belowCell = feet.below();
+				if (cellPlaceable(mc, belowCell)) {
+					target = belowCell;
+				}
+			}
 			if (target == null) {
 				if (shellFilled >= shellTotal && shellTotal > 0) {
+					if (notifyComplete.get()) {
+						long nowMs = System.currentTimeMillis();
+						if (nowMs - lastNotifyAt > 15000L) {
+							lastNotifyAt = nowMs;
+							Notifications.push("Surround: shell complete (" + shellTotal + " blocks)");
+						}
+					}
 					restorePrevSlot();
 				}
 				return;
@@ -6238,12 +6580,19 @@ public final class CombatModules {
 		private final Setting.BoolSetting requireEnemyNear = bool("Require Enemy Near", false);
 		private final Setting.DoubleSetting enemyRange = dbl("Enemy Range", 12.0, 4.0, 32.0, 1.0);
 		private final Setting.BoolSetting notifySnap = bool("Notify On Snap", false);
+		private final Setting.IntSetting verticalSearch = int_("Vertical Search", 1, 0, 3);
+		private final Setting.DoubleSetting maxSnapDistance = dbl("Max Snap Distance", 16.0, 2.0, 32.0, 0.5);
+		private final Setting.BoolSetting holeEsp = bool("Show Hole Marker", false);
+		private final Setting.BoolSetting onlyWhenHurt = bool("Only Snap When Hurt", false);
+		private final Setting.IntSetting hurtGatePercent = int_("Hurt Gate Percent", 80, 1, 100);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private int timer;
 		private long snaps;
+		private long searches;
 		private String lastHole = "-";
 		private double lastScore;
+		private BlockPos bestHolePos;
 
 		public HoleSnap() {
 			super("Hole Snap", "Snaps you into the best nearby hole (scored by blast resistance and distance) within the search radius.", Category.COMBAT);
@@ -6308,11 +6657,12 @@ public final class CombatModules {
 		}
 
 		private BlockPos findBestHole(Minecraft mc) {
+			searches++;
 			BlockPos origin = BlockPos.containing(mc.player.getX(), mc.player.getY(), mc.player.getZ());
 			BlockPos best = null;
 			double bestScore = -1.0;
 			int r = radius.get();
-			for (int y = -1; y <= 1; y++) {
+			for (int y = -verticalSearch.get(); y <= verticalSearch.get(); y++) {
 				for (int z = -r; z <= r; z++) {
 					for (int x = -r; x <= r; x++) {
 						BlockPos candidate = new BlockPos(origin.getX() + x, origin.getY() + y, origin.getZ() + z);
@@ -6326,6 +6676,7 @@ public final class CombatModules {
 				}
 			}
 			lastScore = bestScore;
+			bestHolePos = best;
 			return best;
 		}
 
@@ -6344,6 +6695,12 @@ public final class CombatModules {
 			if (requireEnemyNear.get() && nearestTarget(enemyRange.get(), true, false, true) == null) {
 				return;
 			}
+			if (onlyWhenHurt.get()) {
+				float pctNow = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
+				if (pctNow >= hurtGatePercent.get()) {
+					return;
+				}
+			}
 			BlockPos here = BlockPos.containing(mc.player.getX(), mc.player.getY(), mc.player.getZ());
 			if (alreadyInHole(here)) {
 				lastHole = "already in hole";
@@ -6355,6 +6712,10 @@ public final class CombatModules {
 				return;
 			}
 			double dist = Vec3.atCenterOf(best).distanceTo(mc.player.position());
+			if (dist > maxSnapDistance.get()) {
+				lastHole = "best too far (" + Math.round(dist) + "m)";
+				return;
+			}
 			if (dist <= 0.01) {
 				return;
 			}
@@ -6380,7 +6741,22 @@ public final class CombatModules {
 
 		@Override
 		public void onHud(GuiGraphicsExtractor g, DeltaTracker d) {
-			if (g == null || !enabled || !debugHud.get()) {
+			if (g == null || !enabled) {
+				return;
+			}
+			Minecraft mc = mc();
+			if (holeEsp.get() && bestHolePos != null && mc != null && mc.player != null) {
+				try {
+					var proj = project(mc, g, Vec3.atCenterOf(bestHolePos));
+					if (proj.visible()) {
+						drawMarker(g, proj.x(), proj.y(), 4, 0xFF44FF88);
+						String label = "hole (" + Math.round(lastScore) + ")";
+						drawText(g, label, (int) proj.x() + 6, (int) proj.y() - 4, 0xFF44FF88);
+					}
+				} catch (Throwable ignored) {
+				}
+			}
+			if (!debugHud.get()) {
 				return;
 			}
 			int w = 200;
@@ -6390,7 +6766,7 @@ public final class CombatModules {
 			Ctx.drawText(g, "Hole Snap [debug]", 8, 11, Theme.accent());
 			String[] lines = {
 					"Last: " + lastHole + "  Score: " + Math.round(lastScore),
-					"Snaps: " + snaps + "  Cooldown: " + timer,
+					"Snaps: " + snaps + "  Searches: " + searches + "  Cooldown: " + timer,
 					"Radius: " + radius.get() + "  Blast req: " + requireBlast.get()
 			};
 			int ly = 22;
@@ -6414,13 +6790,19 @@ public final class CombatModules {
 		private final Setting.IntSetting minPopsToShow = int_("Min Pops To Show", 1, 1, 20);
 		private final Setting.ChoiceSetting hudPosition = choice("HUD Position", "Top Left", "Top Left", "Bottom Left");
 		private final Setting.BoolSetting resetOnEnable = bool("Reset Counts On Enable", false);
+		private final Setting.BoolSetting countOwnPops = bool("Count Own Pops", true);
+		private final Setting.BoolSetting logPops = bool("Log Pops To Event Log", false);
 
 		private final Map<java.util.UUID, Boolean> hadTotem = new HashMap<>();
+		private boolean ownHadTotem;
 		private final Map<java.util.UUID, Boolean> hadMainhandTotem = new HashMap<>();
 		private final Map<String, Long> lastPopAt = new HashMap<>();
 		private long observedPops;
 		private String lastPopName = "-";
 		private long lastPopAtMs;
+		private String streakName = "-";
+		private int streakCount;
+		private String lastDimension = "";
 
 		public TotemCounter() {
 			super("Totem Counter", "Counts totem pops per player (totem leaves the hand while they survive) with a sortable HUD leaderboard, recent-pop highlighting and notifications.", Category.COMBAT);
@@ -6446,6 +6828,16 @@ public final class CombatModules {
 		private void recordPop(String name) {
 			int pops = PlayerData.recordTotemPop(name);
 			observedPops++;
+			long nowMs = System.currentTimeMillis();
+			if (name.equals(streakName) && lastPopAtMs > 0 && nowMs - lastPopAtMs < 8000L) {
+				streakCount++;
+			} else {
+				streakName = name;
+				streakCount = 1;
+			}
+			if (logPops.get()) {
+				PlayerData.logEvent("[TotemCounter] " + name + " popped totem (x" + pops + ")");
+			}
 			lastPopName = name;
 			lastPopAtMs = System.currentTimeMillis();
 			lastPopAt.put(name, lastPopAtMs);
@@ -6473,6 +6865,34 @@ public final class CombatModules {
 			}
 			if (!every(3, 0)) {
 				return;
+			}
+			// Dimension change: UUID watches from the old world are stale.
+			try {
+				String dim = mc.level.dimension().identifier().toString();
+				if (!dim.equals(lastDimension)) {
+					if (!lastDimension.isEmpty()) {
+						hadTotem.clear();
+						hadMainhandTotem.clear();
+					}
+					lastDimension = dim;
+				}
+			} catch (Throwable ignored) {
+			}
+			if (countOwnPops.get()) {
+				boolean hasOwn = false;
+				try {
+					hasOwn = isTotem(mc.player.getOffhandItem());
+				} catch (Throwable ignored) {
+				}
+				if (ownHadTotem && !hasOwn && mc.player.isAlive() && mc.player.getHealth() > 0) {
+					recordPop("You");
+				}
+				ownHadTotem = hasOwn;
+			} else {
+				try {
+					ownHadTotem = isTotem(mc.player.getOffhandItem());
+				} catch (Throwable ignored) {
+				}
 			}
 			List<Player> players = playersInRange(range.get());
 			for (Player other : players) {
@@ -6542,12 +6962,15 @@ public final class CombatModules {
 			int shown = Math.min(6, entries.size());
 			int x = 8;
 			int w = 150;
-			int h = shown * 12 + 24;
+			int h = shown * 12 + 34;
 			int y = hudPosition.get().equals("Bottom Left") ? graphics.guiHeight() - h - 8 : 120;
 			Ctx.fill(graphics, x, y, x + w, y + h, 0xB0101016);
 			Ctx.drawText(graphics, "Totem Counter", x + 4, y + 2, Theme.accent());
 			Ctx.drawText(graphics, "Last: " + lastPopName + " (" + agoLabel(lastPopAtMs) + ")", x + 4, y + 12, 0xFF888888);
-			int line = y + 24;
+			if (streakCount > 1) {
+				Ctx.drawText(graphics, "Streak: " + streakName + " x" + streakCount, x + 4, y + 22, 0xFFFF8844);
+			}
+			int line = y + 34;
 			long now = System.currentTimeMillis();
 			for (int i = 0; i < shown; i++) {
 				var e = entries.get(i);
@@ -6557,7 +6980,9 @@ public final class CombatModules {
 				Ctx.drawText(graphics, e.getKey() + "  x" + e.getValue(), x + 4, line, color);
 				line += 12;
 			}
-			Ctx.drawText(graphics, "Observed: " + observedPops, x + 4, line, 0xFF777777);
+			long secs = Math.max(1, PlayerData.sessionSeconds());
+			long perMin = observedPops * 60L / secs;
+			Ctx.drawText(graphics, "Observed: " + observedPops + " (" + perMin + "/min)", x + 4, line, 0xFF777777);
 		}
 	}
 
@@ -6796,6 +7221,8 @@ public final class CombatModules {
 		private final Setting.BoolSetting showVelocity = bool("Show Velocity", false);
 		private final Setting.BoolSetting showTierBar = bool("Show Tier Bar", true);
 		private final Setting.DoubleSetting maxLandingHorizontal = dbl("Max Landing Horizontal", 1.2, 0.3, 4.0, 0.1);
+		private final Setting.BoolSetting showFallDistance = bool("Show Fall Distance", true);
+		private final Setting.BoolSetting showTierPreview = bool("Show Tier Preview", false);
 		private final Setting.BoolSetting debugHud = bool("Debug HUD", false);
 
 		private Entity targetBelow;
@@ -6948,13 +7375,20 @@ public final class CombatModules {
 			if (showVelocity.get()) {
 				boxH += 11;
 			}
+			if (showTierPreview.get()) {
+				boxH += 11;
+			}
 			if (showTierBar.get()) {
 				boxH += 10;
 			}
 			Ctx.fill(graphics, x - 4, y - 4, x + 176, y + boxH, 0xB0101016);
 			int line = y;
 			if (showCurrent.get()) {
-				Ctx.drawText(graphics, "Mace now: ~" + Math.round(currentSmash * 10) / 10.0, x, line, 0xFFFFFFFF);
+				String nowText = "Mace now: ~" + Math.round(currentSmash * 10) / 10.0;
+				if (showFallDistance.get()) {
+					nowText += " (fall " + Math.round(ownFall * 10) / 10.0 + "m)";
+				}
+				Ctx.drawText(graphics, nowText, x, line, 0xFFFFFFFF);
 				line += 11;
 			}
 			if (showLanding.get() && targetBelow != null) {
@@ -6974,6 +7408,12 @@ public final class CombatModules {
 				Ctx.drawText(graphics, "velY " + Math.round(vel.y * 100.0) / 100.0
 						+ "  horiz " + Math.round(Math.hypot(vel.x, vel.z) * 100.0) / 100.0
 						+ (landingHorizontal >= 0 ? "  miss " + Math.round(landingHorizontal * 10) / 10.0 : ""), x, line, 0xFFAAAAAA);
+				line += 11;
+			}
+			if (showTierPreview.get()) {
+				String tiers = "Tiers 1.5/3/8/25m: " + Math.round(maceDamage(1.5)) + "/" + Math.round(maceDamage(3.0))
+						+ "/" + Math.round(maceDamage(8.0)) + "/" + Math.round(maceDamage(25.0));
+				Ctx.drawText(graphics, tiers, x, line, 0xFFAAAAAA);
 				line += 11;
 			}
 			if (showTierBar.get()) {
