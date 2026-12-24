@@ -1,7 +1,14 @@
 package com.prestige.gui;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.lwjgl.glfw.GLFW;
 
@@ -14,6 +21,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import com.prestige.core.Category;
+import com.prestige.core.ConfigManager;
 import com.prestige.core.Ctx;
 import com.prestige.core.Input;
 import com.prestige.core.Module;
@@ -24,10 +32,9 @@ import com.prestige.core.Setting;
 import com.prestige.core.Theme;
 
 /**
- * The Prestige ClickGUI: a real 26.2 {@link Screen} with category tabs, module
- * search, per-module expansion (every setting is editable inline), keybind
- * capture and text capture. Opened with Right Shift (configurable via the
- * toggle key handled in the client entrypoint).
+ * The BOB MADRID ClickGUI: a real 26.2 {@link Screen} with a sidebar category
+ * list, module cards, a settings panel for the selected module, search,
+ * filters, favorites, themes and profiles. Opened with Right Shift.
  */
 public class PrestigeScreen extends Screen {
 	private static boolean openFlag;
@@ -43,13 +50,56 @@ public class PrestigeScreen extends Screen {
 		com.prestige.core.ScreenAccess.set(mc, new PrestigeScreen());
 	}
 
-	private Category tab = Category.COMBAT;
-	private String expandedModule;
+	// Palette
+	private static final int COL_PANEL = 0xFF0C1720;
+	private static final int COL_BOX = 0xFF12222E;
+	private static final int COL_BOX2 = 0xFF162836;
+	private static final int COL_BORDER = 0xFF22394B;
+	private static final int COL_TEXT = 0xFFD9E6EF;
+	private static final int COL_DIM = 0xFF8FA6B5;
+	private static final int COL_FAINT = 0xFF607586;
+	private static final int COL_DARK_ON_ACCENT = 0xFF05231A;
+	private static final int COL_GOLD = 0xFFFFC94D;
+
+	private static final Category[] SIDEBAR_ORDER = {
+			Category.COMBAT, Category.MOVEMENT, Category.VISUALS, Category.WORLD,
+			Category.INVENTORY, Category.UTILITY, Category.ADVANCED
+	};
+	private static final String[] FILTER_LABELS = {"All", "Active", "Favorites", "Keybound"};
+	private static final int[] SCALE_PRESETS = {100, 125, 150};
+
+	private Category tab = Category.MOVEMENT;
+	private Module selected;
 	private String search = "";
-	private int scroll;
+	private int filter;
+	private boolean compact;
+	private int scaleIdx;
+	private int profileIdx;
+	private int cardScroll;
+	private int settingsScroll;
+
 	private Module captureBindFor;
 	private Setting.TextSetting captureTextFor;
 	private boolean captureSearch;
+
+	private Setting<?> dragSetting;
+	private int dragX;
+	private int dragW;
+	private double dragMin;
+	private double dragMax;
+
+	private final Set<String> favorites = new LinkedHashSet<>();
+	private final Deque<String> recent = new ArrayDeque<>();
+
+	private String toast = "";
+	private long toastUntil;
+
+	private int fpsFrames;
+	private long fpsWindowStart;
+	private int displayFps;
+
+	private int mainRectX, mainRectY, mainRectW, mainRectH;
+	private int setRectX, setRectY, setRectW, setRectH;
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {
 		boolean contains(int mx, int my) {
@@ -58,13 +108,13 @@ public class PrestigeScreen extends Screen {
 	}
 
 	private final List<Hit> hits = new ArrayList<>();
-	private String hoverDescription = "";
+	private final List<Hit> hitsRight = new ArrayList<>();
 
 	public PrestigeScreen() {
-		super(Component.literal("Prestige"));
+		super(Component.literal("BOB MADRID"));
 		openFlag = true;
+		loadFavorites();
 	}
-
 
 	@Override
 	public void removed() {
@@ -72,6 +122,8 @@ public class PrestigeScreen extends Screen {
 		captureBindFor = null;
 		captureTextFor = null;
 		captureSearch = false;
+		dragSetting = null;
+		saveFavorites();
 		super.removed();
 	}
 
@@ -84,208 +136,865 @@ public class PrestigeScreen extends Screen {
 		return PrestigeCore.manager();
 	}
 
+	private static int blend(int bg, int fg, double t) {
+		int r = (int) (((bg >> 16) & 0xFF) * (1.0 - t) + ((fg >> 16) & 0xFF) * t);
+		int g = (int) (((bg >> 8) & 0xFF) * (1.0 - t) + ((fg >> 8) & 0xFF) * t);
+		int b = (int) ((bg & 0xFF) * (1.0 - t) + (fg & 0xFF) * t);
+		return 0xFF000000 | (r << 16) | (g << 8) | b;
+	}
+
+	private static String truncate(String s, int maxW) {
+		if (s == null) {
+			return "";
+		}
+		if (Ctx.textWidth(s) <= maxW) {
+			return s;
+		}
+		String suffix = "...";
+		int sw = Ctx.textWidth(suffix);
+		int end = s.length();
+		while (end > 0 && Ctx.textWidth(s.substring(0, end)) + sw > maxW) {
+			end--;
+		}
+		return s.substring(0, end) + suffix;
+	}
+
+	private void showToast(String msg) {
+		toast = msg;
+		toastUntil = System.currentTimeMillis() + 2600L;
+	}
+
+	private void updateFps() {
+		long now = System.currentTimeMillis();
+		if (fpsWindowStart == 0L) {
+			fpsWindowStart = now;
+		}
+		fpsFrames++;
+		if (now - fpsWindowStart >= 500L) {
+			displayFps = (int) Math.round(fpsFrames * 1000.0 / Math.max(1L, now - fpsWindowStart));
+			fpsFrames = 0;
+			fpsWindowStart = now;
+		}
+	}
+
 	// --- Rendering ------------------------------------------------------------
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		hits.clear();
-		hoverDescription = "";
+		hitsRight.clear();
+		updateFps();
+		Minecraft mc = Minecraft.getInstance();
+		if (dragSetting != null) {
+			if (mc == null || !Input.mouseButtonDown(0)) {
+				dragSetting = null;
+			} else {
+				applyDrag(Input.mouseX(mc));
+			}
+		}
 		int accent = Theme.accent();
-		int panel = Theme.panelColorWithAlpha();
 
-		int w = Math.min(560, this.width - 16);
-		int h = Math.min(this.height - 16, 430);
+		double sf = 1.0 + scaleIdx * 0.15;
+		int w = Math.max(320, Math.min((int) (648 * sf), this.width - 16));
+		int h = Math.max(250, Math.min((int) (412 * sf), this.height - 16));
 		int x = (this.width - w) / 2;
-		int y = Math.max(8, (this.height - h) / 2);
+		int y = Math.max(6, (this.height - h) / 2);
 
-		Ctx.fill(graphics, x, y, x + w, y + h, panel);
-		Ctx.outline(graphics, x, y, w, h, accent);
+		Ctx.fill(graphics, x, y, x + w, y + h, COL_PANEL);
+		Ctx.outline(graphics, x, y, w, h, COL_BORDER);
+		Ctx.outline(graphics, x + 2, y + 2, w - 4, h - 4, blend(COL_PANEL, accent, 0.20));
 
-		ModuleManager manager = manager();
-		long enabledCount = manager == null ? 0 : manager.enabledCount();
-		int total = manager == null ? 0 : manager.modules().size();
+		int headerH = 32;
+		int footerH = 15;
+		int sidebarW = 126;
+		int rightW = 188;
+		int likedRight = x + w - rightW;
+		int mainX = x + sidebarW + 10;
+		int mainW = Math.max(80, likedRight - x - sidebarW - 18);
 
-		Ctx.drawText(graphics, "PRESTIGE  §d26.2", x + 8, y + 6, accent);
-		String right = enabledCount + "/" + total + " enabled   [RShift close]";
-		Ctx.drawText(graphics, right, x + w - Ctx.textWidth(right) - 8, y + 6, 0xFFAAAAAA);
+		drawHeader(graphics, x, y, w, headerH, accent);
+		Ctx.fill(graphics, x + 4, y + headerH + 2, x + w - 4, y + headerH + 3, COL_BORDER);
+		drawSidebar(graphics, x, y, sidebarW, headerH, footerH, h, accent);
+		drawMain(graphics, mainX, y + headerH + 8, mainW, y + h - footerH, accent);
+		drawSettingsPanel(graphics, likedRight, y + headerH + 4, rightW - 4, y + h - footerH - 2, accent);
+		drawFooter(graphics, x, y + h - footerH, w, footerH, accent);
 
-		// Category tabs.
-		int tabY = y + 20;
-		int tabX = x + 8;
-		for (Category cat : Category.values()) {
-			String label = cat.label;
-			int tw = Ctx.textWidth(label) + 10;
-			boolean active = search.isEmpty() && tab == cat;
-			Ctx.fill(graphics, tabX, tabY, tabX + tw, tabY + 11, active ? accent : 0xFF22222E);
-			Ctx.drawCenteredText(graphics, label, tabX + tw / 2, tabY + 2, active ? 0xFF101016 : 0xFFCCCCCC);
-			final Category selected = cat;
-			hits.add(new Hit(tabX, tabY, tw, 11, () -> {
-				tab = selected;
-				search = "";
-				scroll = 0;
-			}));
-			tabX += tw + 4;
+		if (!toast.isEmpty() && System.currentTimeMillis() < toastUntil) {
+			int tw = Ctx.textWidth(toast) + 16;
+			int tx = x + (w - tw) / 2;
+			int ty = y + h - footerH - 20;
+			Ctx.fill(graphics, tx, ty, tx + tw, ty + 13, blend(COL_BOX2, accent, 0.25));
+			Ctx.outline(graphics, tx, ty, tw, 13, accent);
+			Ctx.drawCenteredText(graphics, toast, tx + tw / 2, ty + 3, COL_TEXT);
+		}
+	}
+
+	private void drawHeader(GuiGraphicsExtractor g, int x, int y, int w, int headerH, int accent) {
+		int brandX = x + 10;
+		int brandY = y + 7;
+		Ctx.drawText(g, "BOB ", brandX, brandY, 0xFFFFFFFF);
+		int madridX = brandX + Ctx.textWidth("BOB ");
+		Ctx.drawText(g, "MADRID", madridX, brandY, accent);
+		int chipX = madridX + Ctx.textWidth("MADRID") + 6;
+		String chip = "FABRIC v2.4.0";
+		int chipW = Ctx.textWidth(chip) + 8;
+		if (chipX + chipW < x + w - 260) {
+			Ctx.fill(g, chipX, y + 7, chipX + chipW, y + 17, blend(COL_BOX2, accent, 0.35));
+			Ctx.drawText(g, chip, chipX + 4, y + 8, accent);
 		}
 
-		// Search line.
-		int searchY = tabY + 15;
-		String searchLabel = "Search: " + (search.isEmpty() ? "(click to type)" : search) + (captureSearch ? "_" : "");
-		Ctx.fill(graphics, x + 8, searchY, x + w - 8, searchY + 11, 0xFF181824);
-		Ctx.drawText(graphics, searchLabel, x + 12, searchY + 2, captureSearch ? accent : 0xFFAAAAAA);
-		hits.add(new Hit(x + 8, searchY, w - 16, 11, () -> {
+		// Right-side controls: GUI Scale, Compact Mode, Theme.
+		int ctrlY = y + 8;
+		int themeW = 104;
+		int themeX = x + w - 10 - themeW;
+		String themeLabel = themeDisplayName();
+		boolean wide = w >= 560;
+		if (wide) {
+			Ctx.drawText(g, "Theme", themeX, y + 1, COL_FAINT);
+		}
+		Ctx.fill(g, themeX, ctrlY, themeX + themeW, ctrlY + 11, COL_BOX2);
+		Ctx.outline(g, themeX, ctrlY, themeW, 11, COL_BORDER);
+		Ctx.drawCenteredText(g, truncate(themeLabel, themeW - 14), themeX + themeW / 2, ctrlY + 2, COL_TEXT);
+		hits.add(new Hit(themeX, ctrlY, themeW, 11, () -> cycleTheme(1)));
+		hitsRight.add(new Hit(themeX, ctrlY, themeW, 11, () -> cycleTheme(-1)));
+
+		String compactLabel = "Compact Mode";
+		int compactTextX = themeX - 6 - Ctx.textWidth(compactLabel);
+		if (wide) {
+			Ctx.drawText(g, compactLabel, compactTextX, ctrlY + 2, compact ? COL_TEXT : COL_FAINT);
+		}
+		int pillX = compactTextX - 22;
+		drawPill(g, pillX, ctrlY + 1, 20, 9, compact, accent);
+		hits.add(new Hit(pillX - 2, ctrlY - 1, 24, 13, () -> {
+			compact = !compact;
+			showToast(compact ? "Compact mode on" : "Compact mode off");
+		}));
+
+		String scaleText = SCALE_PRESETS[scaleIdx] + "%";
+		int scaleW = 44;
+		int scaleX = pillX - 8 - scaleW;
+		if (wide) {
+			Ctx.drawText(g, "GUI Scale", scaleX, y + 1, COL_FAINT);
+		}
+		Ctx.fill(g, scaleX, ctrlY, scaleX + scaleW, ctrlY + 11, COL_BOX2);
+		Ctx.outline(g, scaleX, ctrlY, scaleW, 11, COL_BORDER);
+		Ctx.drawCenteredText(g, scaleText, scaleX + scaleW / 2, ctrlY + 2, COL_TEXT);
+		hits.add(new Hit(scaleX, ctrlY, scaleW, 11, () -> {
+			scaleIdx = (scaleIdx + 1) % SCALE_PRESETS.length;
+		}));
+		hitsRight.add(new Hit(scaleX, ctrlY, scaleW, 11, () -> {
+			scaleIdx = (scaleIdx + SCALE_PRESETS.length - 1) % SCALE_PRESETS.length;
+		}));
+
+		// Search box between brand and controls.
+		int searchX = chipX + chipW + 10;
+		if (searchX < brandX + 130) {
+			searchX = brandX + 130;
+		}
+		int searchW = Math.max(90, scaleX - 12 - searchX);
+		Ctx.fill(g, searchX, ctrlY, searchX + searchW, ctrlY + 11, COL_BOX);
+		Ctx.outline(g, searchX, ctrlY, searchW, 11, captureSearch ? accent : COL_BORDER);
+		String searchText;
+		if (captureSearch || !search.isEmpty()) {
+			searchText = search + (captureSearch ? "_" : "");
+			Ctx.drawText(g, truncate(searchText, searchW - 8), searchX + 4, ctrlY + 2, COL_TEXT);
+		} else {
+			searchText = "[Ctrl + F] Search modules, binds, or configs...";
+			Ctx.drawText(g, truncate(searchText, searchW - 8), searchX + 4, ctrlY + 2, COL_FAINT);
+		}
+		final int sx = searchX;
+		final int sy = ctrlY;
+		final int sw = searchW;
+		hits.add(new Hit(sx, sy, sw, 11, () -> {
 			captureSearch = true;
 			captureTextFor = null;
 			captureBindFor = null;
 		}));
+	}
 
-		// Module list.
-		int listY = searchY + 15;
-		int listBottom = y + h - 24;
-		int rowH = 11;
-		List<Module> visible = manager == null ? List.of()
-				: (!search.isEmpty() ? manager.search(search) : manager.byCategory(tab));
-
-		// Build rows (module header + optional expanded settings) with heights.
-		record Row(Module module, boolean isSetting, Setting<?> setting, Module owner) {
+	private void drawSidebar(GuiGraphicsExtractor g, int x, int y, int sidebarW, int headerH, int footerH, int panelH, int accent) {
+		ModuleManager manager = manager();
+		int rowY = y + headerH + 8;
+		int rowH = 19;
+		for (Category cat : SIDEBAR_ORDER) {
+			boolean isTab = tab == cat && search.isEmpty();
+			if (isTab) {
+				Ctx.fill(g, x + 4, rowY, x + sidebarW - 2, rowY + rowH - 2, COL_BOX2);
+				Ctx.fill(g, x + 4, rowY, x + 7, rowY + rowH - 2, accent);
+			}
+			int dotColor = isTab ? accent : COL_FAINT;
+			Ctx.fill(g, x + 12, rowY + 5, x + 17, rowY + 10, dotColor);
+			Ctx.drawText(g, cat.label, x + 24, rowY + 5, isTab ? 0xFFFFFFFF : COL_DIM);
+			boolean anyActive = manager != null && manager.byCategory(cat).stream().anyMatch(m -> m.enabled);
+			if (anyActive) {
+				String a = "ACTIVE";
+				int aw = Ctx.textWidth(a) + 6;
+				int ax = x + sidebarW - 4 - aw;
+				Ctx.fill(g, ax, rowY + 3, ax + aw, rowY + 12, blend(COL_BOX, accent, 0.30));
+				Ctx.drawText(g, a, ax + 3, rowY + 4, accent);
+			}
+			final Category selectedCat = cat;
+			final int hitY = rowY;
+			hits.add(new Hit(x + 4, hitY, sidebarW - 6, rowH - 2, () -> {
+				tab = selectedCat;
+				search = "";
+				captureSearch = false;
+				cardScroll = 0;
+			}));
+			rowY += rowH;
 		}
-		List<Row> rows = new ArrayList<>();
-		for (Module m : visible) {
-			rows.add(new Row(m, false, null, m));
-			if (m.name.equals(expandedModule)) {
-				for (Setting<?> s : m.settings) {
-					rows.add(new Row(m, true, s, m));
-				}
-				rows.add(new Row(m, true, null, m)); // bind row marker
+
+		// Profile selector + user box at the bottom of the sidebar.
+		int bottomY = y + panelH - footerH;
+		int profY = bottomY - 46;
+		Ctx.fill(g, x + 6, profY, x + sidebarW - 6, profY + 18, COL_BOX);
+		Ctx.outline(g, x + 6, profY, sidebarW - 12, 18, COL_BORDER);
+		Ctx.fill(g, x + 10, profY + 5, x + 16, profY + 12, COL_FAINT);
+		Ctx.drawText(g, truncate(profileLabel(), sidebarW - 36), x + 21, profY + 5, COL_TEXT);
+		Ctx.drawText(g, ">", x + sidebarW - 14, profY + 5, COL_DIM);
+		hits.add(new Hit(x + 6, profY, sidebarW - 12, 18, this::cycleProfile));
+
+		int userY = bottomY - 24;
+		Ctx.fill(g, x + 11, userY + 2, x + 25, userY + 16, blend(COL_BOX2, accent, 0.45));
+		String user = "Guest";
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.player != null) {
+				user = mc.player.getName().getString();
+			}
+		} catch (Throwable ignored) {
+		}
+		Ctx.drawText(g, truncate(user, sidebarW - 40), x + 31, userY + 2, COL_TEXT);
+		Ctx.drawText(g, "BOB MADRID", x + 31, userY + 12, COL_FAINT);
+	}
+
+	private void drawMain(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		ModuleManager manager = manager();
+		boolean searching = !search.isEmpty();
+		String title = searching ? "SEARCH RESULTS" : tab.label.toUpperCase(java.util.Locale.ROOT);
+		Ctx.drawText(g, title, x, y, 0xFFFFFFFF);
+
+		List<Module> base = manager == null ? List.of()
+				: (searching ? manager.search(search) : manager.byCategory(tab));
+		long activeCount = base.stream().filter(m -> m.enabled).count();
+		String sub = activeCount + " modules active | Total " + base.size();
+		Ctx.drawText(g, sub, x, y + 10, COL_FAINT);
+
+		// Filter chips on the right of the title row.
+		int chipY = y;
+		int cx = x + w;
+		for (int i = FILTER_LABELS.length - 1; i >= 0; i--) {
+			String label = FILTER_LABELS[i];
+			int cw = Ctx.textWidth(label) + 12;
+			cx -= cw;
+			boolean active = filter == i;
+			Ctx.fill(g, cx, chipY, cx + cw, chipY + 11, active ? blend(COL_BOX2, accent, 0.30) : COL_BOX);
+			Ctx.outline(g, cx, chipY, cw, 11, active ? accent : COL_BORDER);
+			Ctx.drawCenteredText(g, label, cx + cw / 2, chipY + 2, active ? accent : COL_DIM);
+			final int f = i;
+			final int fx = cx;
+			hits.add(new Hit(fx, chipY, cw, 11, () -> {
+				filter = f;
+				cardScroll = 0;
+			}));
+			cx -= 4;
+		}
+
+		int boxesY = y + 22;
+		int boxesBottom = boxesY;
+		if (!compact) {
+			int halfW = (w - 6) / 2;
+			boolean hasRecent = !recent.isEmpty();
+			boolean hasFavs = !favorites.isEmpty();
+			if (hasRecent && hasFavs) {
+				boxesBottom = drawChipBox(g, x, boxesY, halfW, "Recently Enabled", recentChips(manager), accent);
+				drawChipBox(g, x + halfW + 6, boxesY, halfW, "Favorites", favoriteChips(manager), accent);
+			} else if (hasRecent) {
+				boxesBottom = drawChipBox(g, x, boxesY, w, "Recently Enabled", recentChips(manager), accent);
+			} else if (hasFavs) {
+				boxesBottom = drawChipBox(g, x, boxesY, w, "Favorites", favoriteChips(manager), accent);
+			}
+			if (hasRecent || hasFavs) {
+				boxesBottom += 6;
 			}
 		}
-		int maxScroll = Math.max(0, rows.size() - Math.max(1, (listBottom - listY) / rowH));
-		scroll = Math.max(0, Math.min(scroll, maxScroll));
 
-		graphics.enableScissor(x + 4, listY, x + w - 4, listBottom);
-		int ry = listY - scroll * rowH;
-		for (Row row : rows) {
-			if (ry + rowH < listY) {
-				ry += rowH;
+		List<Module> visible = new ArrayList<>();
+		for (Module m : base) {
+			if (filter == 1 && !m.enabled) {
 				continue;
 			}
-			if (ry > listBottom) {
+			if (filter == 2 && !favorites.contains(m.name)) {
+				continue;
+			}
+			if (filter == 3 && m.keybind < 0) {
+				continue;
+			}
+			visible.add(m);
+		}
+
+		int areaX = x;
+		int areaY = boxesBottom;
+		int areaW = w;
+		int areaH = Math.max(20, bottomY - areaY - 2);
+		mainRectX = areaX;
+		mainRectY = areaY;
+		mainRectW = areaW;
+		mainRectH = areaH;
+
+		int cardH = compact ? 24 : 38;
+		int gap = 6;
+		int cardW = Math.max(90, (areaW - gap) / 2);
+		int rows = (visible.size() + 1) / 2;
+		int totalH = rows * (cardH + gap);
+		int maxScroll = Math.max(0, totalH - areaH + gap);
+		cardScroll = Math.max(0, Math.min(cardScroll, maxScroll));
+
+		g.enableScissor(areaX, areaY, areaX + areaW, areaY + areaH);
+		if (visible.isEmpty()) {
+			Ctx.drawCenteredText(g, "No modules match the current filter.", areaX + areaW / 2, areaY + 10, COL_FAINT);
+		}
+		for (int i = 0; i < visible.size(); i++) {
+			Module m = visible.get(i);
+			int col = i % 2;
+			int row = i / 2;
+			int cardX = areaX + col * (cardW + gap);
+			int cardY = areaY - cardScroll + row * (cardH + gap);
+			if (cardY + cardH < areaY || cardY > areaY + areaH) {
+				continue;
+			}
+			boolean fullyVisible = cardY >= areaY && cardY + cardH <= areaY + areaH;
+			boolean isSelected = selected != null && selected.name.equals(m.name);
+			int bg = isSelected ? blend(COL_BOX2, accent, 0.28) : COL_BOX;
+			Ctx.fill(g, cardX, cardY, cardX + cardW, cardY + cardH, bg);
+			Ctx.outline(g, cardX, cardY, cardW, cardH, isSelected ? accent : COL_BORDER);
+			Ctx.drawText(g, truncate(m.name, cardW - 44), cardX + 8, cardY + 4,
+					m.enabled ? 0xFFFFFFFF : COL_TEXT);
+
+			// Toggle pill (top-right).
+			int pillX = cardX + cardW - 28;
+			int pillY = cardY + 4;
+			drawPill(g, pillX, pillY, 20, 9, m.enabled, accent);
+
+			if (!compact) {
+				Ctx.drawText(g, truncate(m.description, cardW - 16), cardX + 8, cardY + 14, COL_FAINT);
+				// Keybind chip (bottom-left).
+				String bind = m.keybind >= 0 ? Input.keyName(m.keybind) : "NONE";
+				int bw = Ctx.textWidth(bind) + 8;
+				int bx = cardX + 8;
+				int by = cardY + cardH - 12;
+				Ctx.fill(g, bx, by, bx + bw, by + 9, COL_BOX2);
+				Ctx.outline(g, bx, by, bw, 9, COL_BORDER);
+				Ctx.drawText(g, bind, bx + 4, by + 1, m.keybind >= 0 ? accent : COL_FAINT);
+				// Favorite star (bottom-right).
+				boolean fav = favorites.contains(m.name);
+				Ctx.drawText(g, "*", cardX + cardW - 24, by + 1, fav ? COL_GOLD : COL_FAINT);
+			}
+
+			if (fullyVisible) {
+				final Module target = m;
+				hits.add(new Hit(cardX, cardY, cardW, cardH, () -> selectModule(target)));
+				hits.add(new Hit(pillX - 2, pillY - 2, 24, 13, () -> toggleModule(target)));
+				if (!compact) {
+					String bind = target.keybind >= 0 ? Input.keyName(target.keybind) : "NONE";
+					int bw = Ctx.textWidth(bind) + 8;
+					hits.add(new Hit(cardX + 8, cardY + cardH - 12, bw, 9, () -> {
+						selectModule(target);
+						captureBindFor = target;
+						captureTextFor = null;
+						captureSearch = false;
+						showToast("Press a key for " + target.name);
+					}));
+					hits.add(new Hit(cardX + cardW - 28, cardY + cardH - 13, 14, 11, () -> toggleFavorite(target)));
+				}
+			}
+		}
+		g.disableScissor();
+
+		if (maxScroll > 0) {
+			int trackX = areaX + areaW - 4;
+			Ctx.fill(g, trackX, areaY, trackX + 3, areaY + areaH, 0xFF1A2B38);
+			int thumbH = Math.max(14, areaH * areaH / Math.max(1, totalH));
+			int thumbY = areaY + (areaH - thumbH) * cardScroll / Math.max(1, maxScroll);
+			Ctx.fill(g, trackX, thumbY, trackX + 3, thumbY + thumbH, blend(COL_BOX2, accent, 0.5));
+		}
+	}
+
+	private int drawChipBox(GuiGraphicsExtractor g, int x, int y, int w, String label, List<Module> chips, int accent) {
+		int h = 24;
+		Ctx.fill(g, x, y, x + w, y + h, COL_BOX);
+		Ctx.outline(g, x, y, w, h, COL_BORDER);
+		Ctx.drawText(g, label, x + 6, y + 3, COL_DIM);
+		int cx = x + 6;
+		int cy = y + 13;
+		for (Module m : chips) {
+			String text = m.name + (m.keybind >= 0 ? " (" + Input.keyName(m.keybind) + ")" : "");
+			int cw = Ctx.textWidth(text) + 8;
+			if (cx + cw > x + w - 4) {
 				break;
 			}
-			Module m = row.module();
-			if (!row.isSetting()) {
-				boolean expanded = m.name.equals(expandedModule);
-				boolean over = mouseX >= x + 8 && mouseX < x + w - 8 && mouseY >= ry && mouseY < ry + rowH;
-				if (over) {
-					hoverDescription = m.description;
-				}
-				Ctx.fill(graphics, x + 8, ry, x + w - 8, ry + rowH - 1, expanded ? 0xFF26263A : 0x00101016);
-				String box = m.enabled ? "[ON] " : "[OFF]";
-				Ctx.drawText(graphics, box, x + 12, ry + 2, m.enabled ? accent : 0xFF666677);
-				Ctx.drawText(graphics, m.name, x + 48, ry + 2, m.enabled ? 0xFFFFFFFF : 0xFFBBBBBB);
-				String bind = m.keybind >= 0 ? Input.keyName(m.keybind) : "-";
-				Ctx.drawText(graphics, expanded ? "▾" : "▸", x + w - 70, ry + 2, 0xFF888899);
-				Ctx.drawText(graphics, bind, x + w - 8 - Ctx.textWidth(bind), ry + 2, 0xFF777788);
-				final Module target = m;
-				final int rowTop = ry;
-				hits.add(new Hit(x + 8, rowTop, w - 16, rowH, () -> {
-					if (expandedModule != null && expandedModule.equals(target.name)) {
-						expandedModule = null;
-					} else {
-						expandedModule = target.name;
-					}
-				}));
-				// Left third also toggles quickly via double-purpose: handled in mouseClicked by coordinates.
-				rowToggleHits.put(target.name, new int[]{x + 8, rowTop, 40, rowH});
-			} else if (row.setting() != null) {
-				Setting<?> s = row.setting();
-				int sx = x + 28;
-				Ctx.drawText(graphics, s.name, sx, ry + 2, 0xFFAAAAAA);
-				String value = settingDisplay(s);
-				int vw = Math.max(70, Ctx.textWidth(value) + 10);
-				int vx = x + w - 8 - vw;
-				Ctx.fill(graphics, vx, ry, vx + vw, ry + rowH - 1, 0xFF1C1C28);
-				boolean capturing = captureTextFor == s;
-				Ctx.drawCenteredText(graphics, value + (capturing ? "_" : ""), vx + vw / 2, ry + 2,
-						capturing ? accent : 0xFFFFFFFF);
-				final Setting<?> targetSetting = s;
-				final Module owner = row.owner();
-				final int rowTop = ry;
-				hits.add(new Hit(vx, rowTop, vw, rowH, () -> adjustSetting(targetSetting, 1, owner)));
-				hitsRight.add(new Hit(vx, rowTop, vw, rowH, () -> adjustSetting(targetSetting, -1, owner)));
-				if (s instanceof Setting.TextSetting) {
-					hits.add(new Hit(sx, rowTop, Math.max(10, vx - sx - 4), rowH, () -> {
-						captureTextFor = (Setting.TextSetting) targetSetting;
-						captureSearch = false;
-						captureBindFor = null;
-					}));
-				}
-			} else {
-				// Bind row for the expanded module.
-				String label = captureBindFor == m ? "Press a key... (Esc cancels, BSpace unbinds)"
-						: "Bind: " + Input.keyName(m.keybind) + "  (click, then press a key)";
-				Ctx.drawText(graphics, label, x + 28, ry + 2, captureBindFor == m ? accent : 0xFF888899);
-				final Module target = m;
-				final int rowTop = ry;
-				hits.add(new Hit(x + 28, rowTop, w - 60, rowH, () -> {
-					captureBindFor = target;
-					captureTextFor = null;
-					captureSearch = false;
+			Ctx.fill(g, cx, cy, cx + cw, cy + 9, COL_BOX2);
+			Ctx.outline(g, cx, cy, cw, 9, blend(COL_BOX2, accent, 0.4));
+			Ctx.drawText(g, text, cx + 4, cy + 1, COL_TEXT);
+			final Module target = m;
+			hits.add(new Hit(cx, cy, cw, 9, () -> {
+				tab = target.category;
+				search = "";
+				captureSearch = false;
+				cardScroll = 0;
+				selectModule(target);
+			}));
+			cx += cw + 4;
+		}
+		return y + h;
+	}
+
+	private List<Module> recentChips(ModuleManager manager) {
+		List<Module> out = new ArrayList<>();
+		if (manager == null) {
+			return out;
+		}
+		for (String name : recent) {
+			Module m = manager.get(name);
+			if (m != null) {
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	private List<Module> favoriteChips(ModuleManager manager) {
+		List<Module> out = new ArrayList<>();
+		if (manager == null) {
+			return out;
+		}
+		for (String name : favorites) {
+			Module m = manager.get(name);
+			if (m != null) {
+				out.add(m);
+			}
+		}
+		return out;
+	}
+
+	private void drawSettingsPanel(GuiGraphicsExtractor g, int x, int y, int w, int bottomY, int accent) {
+		Ctx.fill(g, x, y, x + w, bottomY, blend(COL_PANEL, 0xFF000000, 0.0));
+		Ctx.fill(g, x, y, x + 1, bottomY, COL_BORDER);
+		int innerX = x + 8;
+		int innerW = w - 16;
+		if (selected == null) {
+			Ctx.drawText(g, "Select a module", innerX, y + 6, COL_FAINT);
+			Ctx.drawText(g, "Click a card to edit", innerX, y + 16, COL_FAINT);
+			Ctx.drawText(g, "its settings here.", innerX, y + 26, COL_FAINT);
+			setRectX = innerX;
+			setRectY = y;
+			setRectW = innerW;
+			setRectH = Math.max(0, bottomY - y);
+			return;
+		}
+		Module m = selected;
+		Ctx.drawText(g, truncate(m.name + " Settings", innerW - 52), innerX, y + 2, 0xFFFFFFFF);
+		String badge = m.enabled ? "Active" : "Off";
+		int bw = Ctx.textWidth(badge) + 10;
+		int bx = x + w - 8 - bw;
+		Ctx.fill(g, bx, y + 1, bx + bw, y + 11, m.enabled ? accent : COL_BOX2);
+		Ctx.drawText(g, badge, bx + 5, y + 2, m.enabled ? COL_DARK_ON_ACCENT : COL_FAINT);
+
+		// Reset button.
+		int btnY = y + 15;
+		Ctx.fill(g, innerX, btnY, innerX + innerW, btnY + 12, COL_BOX2);
+		Ctx.outline(g, innerX, btnY, innerW, 12, COL_BORDER);
+		Ctx.drawCenteredText(g, "Reset to Default", innerX + innerW / 2, btnY + 2, COL_TEXT);
+		hits.add(new Hit(innerX, btnY, innerW, 12, () -> {
+			for (Setting<?> s : m.settings) {
+				s.reset();
+			}
+			showToast(m.name + " reset to defaults");
+			PlayerData.logEvent("Reset " + m.name + " to defaults");
+		}));
+
+		int listY = btnY + 16;
+		int listH = Math.max(16, bottomY - listY);
+		setRectX = innerX;
+		setRectY = listY;
+		setRectW = innerW;
+		setRectH = listH;
+
+		// Total height first so scroll can clamp.
+		int totalH = 0;
+		for (Setting<?> s : m.settings) {
+			totalH += settingBlockHeight(s) + 4;
+		}
+		totalH += 24; // keybind row
+		int maxScroll = Math.max(0, totalH - listH);
+		settingsScroll = Math.max(0, Math.min(settingsScroll, maxScroll));
+
+		g.enableScissor(innerX - 2, listY, innerX + innerW + 2, listY + listH);
+		int sy = listY - settingsScroll;
+		for (Setting<?> s : m.settings) {
+			int bh = settingBlockHeight(s);
+			if (sy + bh >= listY && sy <= listY + listH) {
+				boolean fullyVisible = sy >= listY && sy + bh <= listY + listH;
+				drawSettingRow(g, s, m, innerX, sy, innerW, accent, fullyVisible);
+			}
+			sy += bh + 4;
+		}
+		// Keybind row.
+		if (sy >= listY && sy + 20 <= listY + listH) {
+			Ctx.drawText(g, "Keybind", innerX, sy + 1, COL_DIM);
+			String label = captureBindFor == m ? "Press a key... (Esc cancels)"
+					: "(Press Key: " + (m.keybind >= 0 ? Input.keyName(m.keybind) : "Unbound") + ")";
+			Ctx.fill(g, innerX, sy + 10, innerX + innerW, sy + 20, COL_BOX);
+			Ctx.outline(g, innerX, sy + 10, innerW, 10, captureBindFor == m ? accent : COL_BORDER);
+			Ctx.drawCenteredText(g, truncate(label, innerW - 8), innerX + innerW / 2, sy + 11,
+					captureBindFor == m ? accent : COL_TEXT);
+			hits.add(new Hit(innerX, sy, innerW, 20, () -> {
+				selectModule(m);
+				captureBindFor = m;
+				captureTextFor = null;
+				captureSearch = false;
+				showToast("Press a key for " + m.name);
+			}));
+		}
+		g.disableScissor();
+
+		if (maxScroll > 0) {
+			int trackX = x + w - 5;
+			Ctx.fill(g, trackX, listY, trackX + 3, listY + listH, 0xFF1A2B38);
+			int thumbH = Math.max(12, listH * listH / Math.max(1, totalH));
+			int thumbY = listY + (listH - thumbH) * settingsScroll / Math.max(1, maxScroll);
+			Ctx.fill(g, trackX, thumbY, trackX + 3, thumbY + thumbH, blend(COL_BOX2, accent, 0.5));
+		}
+	}
+
+	private int settingBlockHeight(Setting<?> s) {
+		if (s instanceof Setting.IntSetting || s instanceof Setting.DoubleSetting) {
+			return 30;
+		}
+		if (s instanceof Setting.ChoiceSetting) {
+			return 20;
+		}
+		if (s instanceof Setting.TextSetting) {
+			return 20;
+		}
+		return 14; // bool
+	}
+
+	private void drawSettingRow(GuiGraphicsExtractor g, Setting<?> s, Module owner, int x, int y, int w, int accent, boolean fullyVisible) {
+		if (s instanceof Setting.BoolSetting boolS) {
+			Ctx.outline(g, x, y + 1, 9, 9, COL_BORDER);
+			if (Boolean.TRUE.equals(boolS.get())) {
+				Ctx.fill(g, x + 2, y + 3, x + 7, y + 8, accent);
+			}
+			Ctx.drawText(g, truncate(s.name, w - 20), x + 15, y + 1, COL_TEXT);
+			if (fullyVisible) {
+				hits.add(new Hit(x, y, w, 12, () -> {
+					boolS.toggle();
+					PlayerData.logEvent(owner.name + " -> " + s.name + " = " + boolS.get());
 				}));
 			}
-			ry += rowH;
+			return;
 		}
-		graphics.disableScissor();
-
-		// Footer: hovered/expanded description + counts by category.
-		String footer = hoverDescription.isEmpty()
-				? (expandedModule != null && manager != null ? descOf(manager, expandedModule) : "Hover a module for its description. Wheel scrolls, click expands.")
-				: hoverDescription;
-		Ctx.drawText(graphics, footer, x + 8, y + h - 18, 0xFF9999AA);
-		String counts = manager == null ? "" : countsLine(manager);
-		Ctx.drawText(graphics, counts, x + 8, y + h - 9, 0xFF666677);
-	}
-
-	private final java.util.Map<String, int[]> rowToggleHits = new java.util.HashMap<>();
-	private final List<Hit> hitsRight = new ArrayList<>();
-
-	private String countsLine(ModuleManager manager) {
-		StringBuilder sb = new StringBuilder();
-		for (Category cat : Category.values()) {
-			long on = manager.byCategory(cat).stream().filter(m -> m.enabled).count();
-			sb.append(cat.label).append(' ').append(on).append('/').append(manager.countByCategory(cat)).append("  ");
+		if (s instanceof Setting.IntSetting intS) {
+			Ctx.drawText(g, truncate(s.name, w - 44), x, y, COL_DIM);
+			String v = String.valueOf(intS.get());
+			Ctx.drawText(g, v, x + w - Ctx.textWidth(v), y, COL_TEXT);
+			drawSlider(g, x, y + 12, w, (intS.get() - intS.min) / (double) Math.max(1, intS.max - intS.min), accent);
+			Ctx.drawText(g, String.valueOf(intS.min), x, y + 21, COL_FAINT);
+			String max = String.valueOf(intS.max);
+			Ctx.drawText(g, max, x + w - Ctx.textWidth(max), y + 21, COL_FAINT);
+			if (fullyVisible) {
+				final int sx = x;
+				final int sy = y;
+				hits.add(new Hit(sx, sy, w, 26, () -> beginDrag(intS, double.class, intS.min, intS.max, sx, sx + w)));
+			}
+			return;
 		}
-		return sb.toString();
+		if (s instanceof Setting.DoubleSetting dblS) {
+			Ctx.drawText(g, truncate(s.name, w - 52), x, y, COL_DIM);
+			String v = formatDouble(dblS.get());
+			Ctx.drawText(g, v, x + w - Ctx.textWidth(v), y, COL_TEXT);
+			drawSlider(g, x, y + 12, w, (dblS.get() - dblS.min) / Math.max(0.0001, dblS.max - dblS.min), accent);
+			Ctx.drawText(g, formatDouble(dblS.min), x, y + 21, COL_FAINT);
+			String max = formatDouble(dblS.max);
+			Ctx.drawText(g, max, x + w - Ctx.textWidth(max), y + 21, COL_FAINT);
+			if (fullyVisible) {
+				final int sx = x;
+				final int sy = y;
+				hits.add(new Hit(sx, sy, w, 26, () -> beginDrag(dblS, double.class, dblS.min, dblS.max, sx, sx + w)));
+			}
+			return;
+		}
+		if (s instanceof Setting.ChoiceSetting) {
+			Ctx.drawText(g, truncate(s.name, w - 86), x, y + 2, COL_DIM);
+			String v = String.valueOf(s.get());
+			int bw = Math.min(w - 4, Ctx.textWidth(v) + 22);
+			int bx = x + w - bw;
+			Ctx.fill(g, bx, y + 1, bx + bw, y + 12, COL_BOX2);
+			Ctx.outline(g, bx, y + 1, bw, 11, COL_BORDER);
+			Ctx.drawText(g, truncate(v, bw - 20), bx + 5, y + 3, COL_TEXT);
+			Ctx.drawText(g, "v", bx + bw - 10, y + 3, COL_FAINT);
+			if (fullyVisible) {
+				hits.add(new Hit(bx, y + 1, bw, 11, () -> {
+					s.adjust(1);
+					PlayerData.logEvent(owner.name + " -> " + s.name + " = " + s.get());
+				}));
+				hitsRight.add(new Hit(bx, y + 1, bw, 11, () -> {
+					s.adjust(-1);
+					PlayerData.logEvent(owner.name + " -> " + s.name + " = " + s.get());
+				}));
+			}
+			return;
+		}
+		if (s instanceof Setting.TextSetting textS) {
+			Ctx.drawText(g, truncate(s.name, w - 86), x, y + 2, COL_DIM);
+			String v = textS.get() == null || textS.get().isEmpty() ? "(empty)" : textS.get();
+			int bw = Math.min(w - 4, Math.max(56, Ctx.textWidth(v) + 12));
+			int bx = x + w - bw;
+			boolean capturing = captureTextFor == textS;
+			Ctx.fill(g, bx, y + 1, bx + bw, y + 12, COL_BOX);
+			Ctx.outline(g, bx, y + 1, bw, 11, capturing ? accent : COL_BORDER);
+			Ctx.drawText(g, truncate(v + (capturing ? "_" : ""), bw - 8), bx + 4, y + 3, capturing ? accent : COL_TEXT);
+			if (fullyVisible) {
+				hits.add(new Hit(bx, y, bw, 14, () -> {
+					captureTextFor = textS;
+					captureSearch = false;
+					captureBindFor = null;
+				}));
+			}
+			return;
+		}
+		// Fallback generic row.
+		Ctx.drawText(g, truncate(s.name, w - 50), x, y + 1, COL_DIM);
+		String v = fmtValue(s);
+		Ctx.drawText(g, v, x + w - Ctx.textWidth(v), y + 1, COL_TEXT);
 	}
 
-	private String descOf(ModuleManager manager, String moduleName) {
-		Module m = manager.get(moduleName);
-		return m == null ? "" : m.description;
+	private void drawSlider(GuiGraphicsExtractor g, int x, int y, int w, double frac, int accent) {
+		frac = Math.max(0.0, Math.min(1.0, frac));
+		Ctx.fill(g, x, y, x + w, y + 3, 0xFF2A3F4E);
+		int fillW = (int) Math.round(w * frac);
+		if (fillW > 0) {
+			Ctx.fill(g, x, y, x + fillW, y + 3, accent);
+		}
+		int knobX = Math.max(x, Math.min(x + w - 5, x + fillW - 2));
+		Ctx.fill(g, knobX, y - 2, knobX + 5, y + 5, 0xFFFFFFFF);
 	}
 
-	private String settingDisplay(Setting<?> s) {
+	private void drawPill(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on, int accent) {
+		Ctx.fill(g, x, y, x + w, y + h, on ? accent : 0xFF3A4A55);
+		int knobW = Math.max(5, w / 2 - 2);
+		int knobX = on ? x + w - knobW - 1 : x + 1;
+		Ctx.fill(g, knobX, y + 1, knobX + knobW, y + h - 1, 0xFFFFFFFF);
+	}
+
+	private void drawFooter(GuiGraphicsExtractor g, int x, int y, int w, int footerH, int accent) {
+		Ctx.fill(g, x + 2, y, x + w - 2, y + 1, COL_BORDER);
+		ModuleManager manager = manager();
+		long enabled = manager == null ? 0 : manager.enabledCount();
+		int total = manager == null ? 0 : manager.modules().size();
+		String ping = footerPing();
+		String stats = "FPS: " + displayFps + " | Ping: " + ping + " | Modules: " + enabled + "/" + total + " | ";
+		String brand = "BOB MADRID Premium - Dev Build";
+		int totalW = Ctx.textWidth(stats) + Ctx.textWidth(brand);
+		int sx = x + w - 8 - totalW;
+		Ctx.drawText(g, stats, sx, y + footerH - 8, COL_FAINT);
+		Ctx.drawText(g, brand, sx + Ctx.textWidth(stats), y + footerH - 8, accent);
+	}
+
+	private String footerPing() {
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.player != null && mc.getConnection() != null) {
+				var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+				if (info != null && info.getLatency() >= 0) {
+					return info.getLatency() + "ms";
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+		return "--";
+	}
+
+	// --- Actions ----------------------------------------------------------------
+
+	private void selectModule(Module m) {
+		selected = m;
+		settingsScroll = 0;
+	}
+
+	private void toggleModule(Module m) {
+		ModuleManager manager = manager();
+		boolean now;
+		if (manager != null) {
+			now = manager.toggle(m.name);
+		} else {
+			m.toggle();
+			now = m.enabled;
+		}
+		if (now) {
+			recent.remove(m.name);
+			recent.addFirst(m.name);
+			while (recent.size() > 5) {
+				recent.removeLast();
+			}
+		}
+		showToast("Module '" + m.name + "' " + (now ? "enabled" : "disabled"));
+		PlayerData.logEvent("Module " + m.name + " " + (now ? "enabled" : "disabled"));
+	}
+
+	private void toggleFavorite(Module m) {
+		if (favorites.contains(m.name)) {
+			favorites.remove(m.name);
+			showToast(m.name + " removed from favorites");
+		} else {
+			favorites.add(m.name);
+			showToast(m.name + " added to favorites");
+		}
+		saveFavorites();
+	}
+
+	private void cycleProfile() {
+		ModuleManager manager = manager();
+		profileIdx = (profileIdx + 1) % 6;
+		if (manager != null) {
+			if (profileIdx == 0) {
+				ConfigManager.load(manager);
+			} else {
+				ConfigManager.loadProfile(manager, profileIdx);
+			}
+			showToast("Loaded " + profileLabel());
+		}
+		cardScroll = 0;
+	}
+
+	private String profileLabel() {
+		return profileIdx == 0 ? "Default.json" : "Profile" + profileIdx + ".json";
+	}
+
+	private String themeDisplayName() {
+		String value = "Prestige";
+		ModuleManager manager = manager();
+		if (manager != null) {
+			Module tm = manager.get("Theme Manager");
+			if (tm != null) {
+				Setting<String> s = tm.setting("Accent");
+				if (s != null && s.get() != null) {
+					value = s.get();
+				}
+			}
+		}
+		return switch (value) {
+			case "Ice" -> "Midnight Cyan";
+			case "Emerald" -> "Matrix Green";
+			case "Crimson" -> "Crimson";
+			case "Azure" -> "Azure";
+			case "Amber" -> "Amber";
+			case "Rose" -> "Rose";
+			case "Prestige" -> "Prestige Violet";
+			default -> "Prestige Violet";
+		};
+	}
+
+	private void cycleTheme(int dir) {
+		ModuleManager manager = manager();
+		if (manager == null) {
+			return;
+		}
+		Module tm = manager.get("Theme Manager");
+		if (tm == null) {
+			return;
+		}
+		Setting<String> s = tm.setting("Accent");
+		if (s != null) {
+			s.adjust(dir);
+			showToast("Theme: " + themeDisplayName());
+		}
+	}
+
+	private void beginDrag(Setting<?> s, Class<?> unused, double min, double max, int x1, int x2) {
+		dragSetting = s;
+		dragX = x1;
+		dragW = Math.max(1, x2 - x1);
+		dragMin = min;
+		dragMax = max;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null) {
+			applyDrag(Input.mouseX(mc));
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void applyDrag(int mouseX) {
+		if (dragSetting == null) {
+			return;
+		}
+		double frac = (mouseX - dragX) / (double) dragW;
+		frac = Math.max(0.0, Math.min(1.0, frac));
+		double val = dragMin + frac * (dragMax - dragMin);
+		if (dragSetting instanceof Setting.IntSetting intS) {
+			int iv = (int) Math.round(val);
+			if (intS.step > 0) {
+				iv = Math.round(iv / (float) intS.step) * intS.step;
+			}
+			iv = Math.max(intS.min, Math.min(intS.max, iv));
+			intS.set(iv);
+		} else if (dragSetting instanceof Setting.DoubleSetting dblS) {
+			if (dblS.step > 0) {
+				val = Math.round(val / dblS.step) * dblS.step;
+			}
+			val = Math.max(dblS.min, Math.min(dblS.max, val));
+			dblS.set(Math.round(val * 100.0) / 100.0);
+		}
+	}
+
+	private String fmtValue(Setting<?> s) {
 		if (s instanceof Setting.BoolSetting) {
-			return (Boolean) s.get() ? "ON" : "OFF";
+			return Boolean.TRUE.equals(s.get()) ? "ON" : "OFF";
 		}
 		if (s instanceof Setting.DoubleSetting) {
-			return String.valueOf(Math.round((Double) s.get() * 100.0) / 100.0);
+			return formatDouble((Double) s.get());
 		}
 		if (s instanceof Setting.TextSetting) {
 			String v = (String) s.get();
-			return v.isEmpty() ? "(empty)" : v;
+			return v == null || v.isEmpty() ? "(empty)" : v;
 		}
 		return String.valueOf(s.get());
 	}
 
-	private void adjustSetting(Setting<?> s, int direction, Module owner) {
-		if (s instanceof Setting.TextSetting) {
-			captureTextFor = (Setting.TextSetting) s;
-			captureSearch = false;
-			captureBindFor = null;
-			return;
+	private String formatDouble(double v) {
+		double r = Math.round(v * 100.0) / 100.0;
+		if (r == Math.rint(r)) {
+			return String.valueOf((long) r);
 		}
-		s.adjust(direction);
-		if (owner != null) {
-			com.prestige.core.PlayerData.logEvent(owner.name + " -> " + s.name + " = " + s.get());
+		return String.valueOf(r);
+	}
+
+	// --- Favorites persistence --------------------------------------------------
+
+	private Path favoritesFile() {
+		return ConfigManager.configDir().resolve("favorites.txt");
+	}
+
+	private void loadFavorites() {
+		try {
+			Path p = favoritesFile();
+			if (Files.exists(p)) {
+				for (String line : Files.readAllLines(p, StandardCharsets.UTF_8)) {
+					String t = line.trim();
+					if (!t.isEmpty()) {
+						favorites.add(t);
+					}
+				}
+			}
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private void saveFavorites() {
+		try {
+			Files.write(favoritesFile(), favorites, StandardCharsets.UTF_8);
+		} catch (Throwable ignored) {
 		}
 	}
 
@@ -296,19 +1005,6 @@ public class PrestigeScreen extends Screen {
 		int mx = (int) event.x();
 		int my = (int) event.y();
 		int button = event.button();
-		// Quick-toggle zone (the [ON]/[OFF] box) toggles without expanding.
-		if (button == 0) {
-			for (var entry : rowToggleHits.entrySet()) {
-				int[] r = entry.getValue();
-				if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
-					ModuleManager manager = manager();
-					if (manager != null) {
-						manager.toggle(entry.getKey());
-					}
-					return true;
-				}
-			}
-		}
 		List<Hit> pool = button == 1 ? hitsRight : hits;
 		for (int i = pool.size() - 1; i >= 0; i--) {
 			Hit hit = pool.get(i);
@@ -331,8 +1027,18 @@ public class PrestigeScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		scroll = Math.max(0, scroll - (int) Math.signum(verticalAmount) * 3);
-		return true;
+		int mx = (int) mouseX;
+		int my = (int) mouseY;
+		int step = (int) Math.signum(verticalAmount) * 36;
+		if (mx >= mainRectX && mx < mainRectX + mainRectW && my >= mainRectY && my < mainRectY + mainRectH) {
+			cardScroll = Math.max(0, cardScroll - step);
+			return true;
+		}
+		if (mx >= setRectX && mx < setRectX + setRectW && my >= setRectY && my < setRectY + setRectH) {
+			settingsScroll = Math.max(0, settingsScroll - step);
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
 	@Override
@@ -345,6 +1051,7 @@ public class PrestigeScreen extends Screen {
 			}
 			captureBindFor.keybind = key == GLFW.GLFW_KEY_BACKSPACE ? -1 : key;
 			PlayerData.logEvent("Bound " + captureBindFor.name + " to " + Input.keyName(captureBindFor.keybind));
+			showToast(captureBindFor.name + " bound to " + Input.keyName(captureBindFor.keybind));
 			captureBindFor = null;
 			return true;
 		}
@@ -354,33 +1061,44 @@ public class PrestigeScreen extends Screen {
 					search = search.isEmpty() ? "" : search.substring(0, search.length() - 1);
 				} else if (captureTextFor != null) {
 					String v = captureTextFor.get();
-					captureTextFor.set(v.isEmpty() ? "" : v.substring(0, v.length() - 1));
+					captureTextFor.set(v == null || v.isEmpty() ? "" : v.substring(0, v.length() - 1));
 				}
 				return true;
 			}
 			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
 				captureTextFor = null;
 				captureSearch = false;
-				scroll = 0;
+				cardScroll = 0;
 				return true;
 			}
 			if (key == GLFW.GLFW_KEY_ESCAPE) {
+				if (captureSearch) {
+					search = "";
+					cardScroll = 0;
+				}
 				captureTextFor = null;
 				captureSearch = false;
 				return true;
 			}
 			return super.keyPressed(event);
 		}
+		if (key == GLFW.GLFW_KEY_F
+				&& (Input.keyDown(GLFW.GLFW_KEY_LEFT_CONTROL) || Input.keyDown(GLFW.GLFW_KEY_RIGHT_CONTROL))) {
+			captureSearch = true;
+			captureTextFor = null;
+			captureBindFor = null;
+			return true;
+		}
 		if (key == GLFW.GLFW_KEY_RIGHT_SHIFT || key == GLFW.GLFW_KEY_ESCAPE) {
 			close();
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_PAGE_DOWN) {
-			scroll += 10;
+			cardScroll += 120;
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_PAGE_UP) {
-			scroll = Math.max(0, scroll - 10);
+			cardScroll = Math.max(0, cardScroll - 120);
 			return true;
 		}
 		return super.keyPressed(event);
@@ -391,7 +1109,7 @@ public class PrestigeScreen extends Screen {
 		String typed = event.codepointAsString();
 		if (captureSearch) {
 			search += typed;
-			scroll = 0;
+			cardScroll = 0;
 			return true;
 		}
 		if (captureTextFor != null) {
