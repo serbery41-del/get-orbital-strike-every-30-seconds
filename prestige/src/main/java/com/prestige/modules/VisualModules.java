@@ -65,6 +65,7 @@ public final class VisualModules {
 		private final Setting.DoubleSetting range = dbl("Range", 64.0, 8.0, 256.0, 4.0);
 		private final Setting.BoolSetting showHealth = bool("Show Health", true);
 		private final Setting.ChoiceSetting colorMode = choice("Color", "By Health", "By Health", "Theme", "Players Red", "White");
+		private final Setting.IntSetting maxEntities = int_("Max Entities", 64, 4, 512, 4);
 
 		private final List<Entity> snapshot = new ArrayList<>();
 
@@ -105,8 +106,9 @@ public final class VisualModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
+			int drawn = 0;
 			for (Entity e : snapshot) {
-				if (!e.isAlive()) {
+				if (!e.isAlive() || ++drawn > maxEntities.get()) {
 					continue;
 				}
 				int color = switch (colorMode.get()) {
@@ -138,8 +140,30 @@ public final class VisualModules {
 		private final Setting.ChoiceSetting origin = choice("Origin", "Bottom Center", "Bottom Center", "Center", "Top Center");
 		private final Setting.BoolSetting throughWalls = bool("Through Walls", true);
 
+		private final List<Entity> snapshot = new ArrayList<>();
+
 		public Tracers() {
 			super("Tracers", "Lines from the screen edge point to every tracked entity (true 3D projection).", Category.VISUALS);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			if (!ready(mc) || !every(4, 0)) {
+				return;
+			}
+			snapshot.clear();
+			for (Entity e : entitiesInRange(range.get())) {
+				boolean player = e instanceof Player;
+				if (player && !players.get()) {
+					continue;
+				}
+				if (!player && !mobs.get()) {
+					continue;
+				}
+				if (snapshot.size() < 128) {
+					snapshot.add(e);
+				}
+			}
 		}
 
 		@Override
@@ -154,14 +178,11 @@ public final class VisualModules {
 				case "Top Center" -> 0;
 				default -> graphics.guiHeight();
 			};
-			for (Entity e : entitiesInRange(range.get())) {
+			for (Entity e : snapshot) {
+				if (!e.isAlive()) {
+					continue;
+				}
 				boolean player = e instanceof Player;
-				if (player && !players.get()) {
-					continue;
-				}
-				if (!player && !mobs.get()) {
-					continue;
-				}
 				if (!throughWalls.get() && !hasLineOfSight(e)) {
 					continue;
 				}
@@ -187,16 +208,18 @@ public final class VisualModules {
 		private final Setting.BoolSetting showDistance = bool("Show Distance", true);
 		private final Setting.BoolSetting shadow = bool("Text Shadow", true);
 
+		private final List<Entity> snapshot = new ArrayList<>();
+
 		public Nametags() {
 			super("Nametags", "Floating name/health/distance tags above entities (custom styling, works at any distance).", Category.VISUALS);
 		}
 
 		@Override
-		public void onHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-			Minecraft mc = mc();
-			if (mc == null || !ready(mc) || graphics == null) {
+		public void onTick(Minecraft mc) {
+			if (!ready(mc) || !every(4, 0)) {
 				return;
 			}
+			snapshot.clear();
 			for (Entity e : entitiesInRange(range.get())) {
 				if (!(e instanceof LivingEntity)) {
 					continue;
@@ -208,6 +231,23 @@ public final class VisualModules {
 				if (!player && !mobs.get()) {
 					continue;
 				}
+				if (snapshot.size() < 128) {
+					snapshot.add(e);
+				}
+			}
+		}
+
+		@Override
+		public void onHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+			Minecraft mc = mc();
+			if (mc == null || !ready(mc) || graphics == null) {
+				return;
+			}
+			for (Entity e : snapshot) {
+				if (!e.isAlive()) {
+					continue;
+				}
+				boolean player = e instanceof Player;
 				Vec3 head = e.getBoundingBox().getCenter().add(0, e.getBoundingBox().getYsize() / 2.0 + 0.35, 0);
 				var proj = project(mc, graphics, head);
 				if (!proj.visible()) {
@@ -373,6 +413,7 @@ public final class VisualModules {
 		private final Setting.IntSetting scanInterval = int_("Scan Interval Ticks", 60, 20, 400);
 
 		private final List<BlockPos> found = new ArrayList<>();
+		private final Map<String, Integer> counts = new LinkedHashMap<>();
 
 		public XRay() {
 			super("X-Ray", "Through-wall markers for ores and other valuable blocks in range (chunk scan).", Category.VISUALS);
@@ -421,6 +462,10 @@ public final class VisualModules {
 				case "Valuable Blocks" -> isOre(path) || isValuable(path);
 				default -> isOre(path);
 			}, 512, 200_000));
+			counts.clear();
+			for (BlockPos pos : found) {
+				counts.merge(blockPathAt(pos), 1, Integer::sum);
+			}
 		}
 
 		@Override
@@ -429,10 +474,8 @@ public final class VisualModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
-			Map<String, Integer> counts = new LinkedHashMap<>();
 			for (BlockPos pos : found) {
 				String path = blockPathAt(pos);
-				counts.merge(path, 1, Integer::sum);
 				var proj = project(mc, graphics, Vec3.atCenterOf(pos));
 				if (proj.visible()) {
 					drawMarker(graphics, proj.x(), proj.y(), 3, colorFor(path));
@@ -465,8 +508,30 @@ public final class VisualModules {
 		private final Setting.IntSetting margin = int_("Edge Margin", 14, 4, 60);
 		private final Setting.BoolSetting showDistance = bool("Show Distance", true);
 
+		private final List<Entity> snapshot = new ArrayList<>();
+
 		public EntityIndicators() {
 			super("Entity Indicators", "Off-screen edge arrows point toward entities outside your view.", Category.VISUALS);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			if (!ready(mc) || !every(4, 0)) {
+				return;
+			}
+			snapshot.clear();
+			for (Entity e : entitiesInRange(range.get())) {
+				boolean player = e instanceof Player;
+				if (player && !players.get()) {
+					continue;
+				}
+				if (!player && !mobs.get()) {
+					continue;
+				}
+				if (snapshot.size() < 128) {
+					snapshot.add(e);
+				}
+			}
 		}
 
 		@Override
@@ -479,14 +544,11 @@ public final class VisualModules {
 			int cy = graphics.guiHeight() / 2;
 			int rx = cx - margin.get();
 			int ry = cy - margin.get();
-			for (Entity e : entitiesInRange(range.get())) {
+			for (Entity e : snapshot) {
+				if (!e.isAlive()) {
+					continue;
+				}
 				boolean player = e instanceof Player;
-				if (player && !players.get()) {
-					continue;
-				}
-				if (!player && !mobs.get()) {
-					continue;
-				}
 				var proj = project(mc, graphics, e.getEyePosition());
 				if (proj.visible() && proj.depth() > 0) {
 					continue;
@@ -516,8 +578,22 @@ public final class VisualModules {
 		private final Setting.BoolSetting showHeldItem = bool("Show Held Item", true);
 		private final Setting.BoolSetting colorByRelation = bool("Color By Friend/Enemy", true);
 
+		private final List<Player> snapshot = new ArrayList<>();
+
 		public PlayerHighlights() {
 			super("Player Highlights", "Highlighted player boxes coloured by relation (friend/enemy/stranger) with held-item labels.", Category.VISUALS);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			if (!ready(mc) || !every(4, 0)) {
+				return;
+			}
+			snapshot.clear();
+			snapshot.addAll(playersInRange(range.get()));
+			if (snapshot.size() > 128) {
+				snapshot.subList(128, snapshot.size()).clear();
+			}
 		}
 
 		@Override
@@ -526,7 +602,10 @@ public final class VisualModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
-			for (Player player : playersInRange(range.get())) {
+			for (Player player : snapshot) {
+				if (!player.isAlive()) {
+					continue;
+				}
 				String name = displayName(player);
 				int color = COL_WHITE;
 				if (colorByRelation.get()) {
@@ -564,6 +643,7 @@ public final class VisualModules {
 		private final Setting.IntSetting chargePercent = int_("Charge Percent", 100, 10, 100);
 		private final Setting.BoolSetting showLanding = bool("Show Landing Point", true);
 		private final Setting.IntSetting maxPoints = int_("Max Points", 60, 10, 200);
+		private final Setting.BoolSetting requireHeld = bool("Only With Projectile Held", true);
 
 		private final List<Vec3> points = new ArrayList<>();
 		private Vec3 landing;
@@ -579,6 +659,9 @@ public final class VisualModules {
 			}
 			points.clear();
 			landing = null;
+			if (requireHeld.get() && !holdsProjectile(mc)) {
+				return;
+			}
 			double[] params = switch (projectile.get()) {
 				case "Arrow" -> new double[]{3.0, 0.05, 0.99};
 				case "Snowball" -> new double[]{1.5, 0.03, 0.99};
@@ -590,17 +673,29 @@ public final class VisualModules {
 			Vec3 vel = lookVector(mc.player).scale(speed);
 			for (int t = 0; t < maxPoints.get() * 3; t++) {
 				points.add(new Vec3(pos.x, pos.y, pos.z));
+				Vec3 prev = pos;
 				vel = new Vec3(vel.x * params[2], (vel.y - params[1]) * params[2], vel.z * params[2]);
 				pos = pos.add(vel);
 				BlockPos bp = BlockPos.containing(pos.x, pos.y, pos.z);
 				if (isSolidBlock(bp)) {
-					landing = new Vec3(pos.x, pos.y, pos.z);
+					landing = prev;
 					break;
 				}
 				if (t > maxPoints.get()) {
 					break;
 				}
 			}
+		}
+
+		private boolean holdsProjectile(Minecraft mc) {
+			String held = itemPath(mainHand());
+			return switch (projectile.get()) {
+				case "Ender Pearl" -> held.contains("ender_pearl");
+				case "Arrow" -> held.contains("bow") || held.contains("crossbow");
+				case "Snowball" -> held.contains("snowball");
+				case "Fireball" -> held.contains("fire_charge");
+				default -> true;
+			};
 		}
 
 		@Override
@@ -665,13 +760,18 @@ public final class VisualModules {
 			}
 			if (showTime.get()) {
 				long dayTime = Ctx.dayTimeTicks(mc.level);
-				long hours = ((dayTime % 24000) + 6000) / 1000;
-				long mins = ((dayTime % 1000) * 60) / 1000;
-				lines.add(String.format("Time: %02d:%02d", hours % 24, mins));
+				if (dayTime < 0) {
+					lines.add("Time: --:--");
+				} else {
+					long hours = ((dayTime % 24000) + 6000) / 1000;
+					long mins = ((dayTime % 1000) * 60) / 1000;
+					lines.add(String.format("Time: %02d:%02d", hours % 24, mins));
+				}
 			}
 			if (showWeather.get()) {
 				try {
-					lines.add("Weather: " + (mc.level.isRaining() ? "Rain" : "Clear"));
+					String weather = mc.level.isThundering() ? "Thunderstorm" : mc.level.isRaining() ? "Rain" : "Clear";
+					lines.add("Weather: " + weather);
 				} catch (Throwable ignored) {
 				}
 			}

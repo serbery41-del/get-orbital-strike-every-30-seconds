@@ -190,9 +190,7 @@ public final class AdvancedModules {
 				}
 				int avg = (int) (sum / history.size());
 				String text = "min " + min + "  avg " + avg + "  max " + max + "ms";
-				Ctx.drawText(graphics, text, x + 4, y + 2, 0xFFAAAAAA);
-				// right-aligned-ish second line is drawn over the graph area header space
-				Ctx.drawText(graphics, "", x + 4, y + 24, 0xFFAAAAAA);
+				Ctx.drawText(graphics, text, x + w + 4 - textWidth(text), y + 2, 0xFFAAAAAA);
 			}
 		}
 	}
@@ -220,7 +218,7 @@ public final class AdvancedModules {
 			}
 			if (mc != null && mc.level != null) {
 				int count = 0;
-				for (var e : mc.level.entitiesForRendering()) {
+				for (var e : entities()) {
 					count++;
 				}
 				entityCount = count;
@@ -306,7 +304,7 @@ public final class AdvancedModules {
 			}
 			if (bars.get()) {
 				float fracUsed = max == Long.MAX_VALUE ? (float) used / total : (float) used / max;
-				float fracTotal = (float) total / max;
+				float fracTotal = max == Long.MAX_VALUE ? 1.0f : (float) total / max;
 				Ctx.fill(graphics, x + 4, y + 24, x + w + 4, y + 29, 0xFF333340);
 				Ctx.fill(graphics, x + 4, y + 24, x + 4 + (int) (w * fracTotal), y + 29, 0xFF666677);
 				Ctx.fill(graphics, x + 4, y + 24, x + 4 + (int) (w * fracUsed), y + 29, Theme.accent());
@@ -362,6 +360,8 @@ public final class AdvancedModules {
 		private final Setting.BoolSetting loadProfile = bool("Load Profile Now", false);
 		private final Setting.BoolSetting showSlots = bool("Show Slots HUD", true);
 
+		private final long[] cachedSizes = new long[6];
+
 		public ProfileManager() {
 			super("Profile Manager", "Five named configuration profiles (prestige/profile-N.json) saved/loaded independently from the main config.", Category.ADVANCED);
 		}
@@ -371,6 +371,18 @@ public final class AdvancedModules {
 			ModuleManager manager = PrestigeCore.manager();
 			if (manager == null) {
 				return;
+			}
+			if (every(20, 0)) {
+				for (int sIdx = 1; sIdx <= 5; sIdx++) {
+					cachedSizes[sIdx] = -1;
+					try {
+						var file = ConfigManager.profileFile(sIdx);
+						if (Files.exists(file)) {
+							cachedSizes[sIdx] = Files.size(file) / 1024;
+						}
+					} catch (Exception ignored) {
+					}
+				}
 			}
 			if (saveProfile.get()) {
 				saveProfile.set(false);
@@ -396,16 +408,8 @@ public final class AdvancedModules {
 			Ctx.drawText(graphics, "Profiles", x + 4, y + 3, Theme.accent());
 			int line = y + 14;
 			for (int s = 1; s <= 5; s++) {
-				boolean exists = false;
-				long sizeKb = 0;
-				try {
-					var file = ConfigManager.profileFile(s);
-					if (Files.exists(file)) {
-						exists = true;
-						sizeKb = Files.size(file) / 1024;
-					}
-				} catch (Exception ignored) {
-				}
+				boolean exists = cachedSizes[s] >= 0;
+				long sizeKb = Math.max(0, cachedSizes[s]);
 				String text = "Slot " + s + ": " + (exists ? sizeKb + "KB" : "empty") + (s == slot.get() ? " <-" : "");
 				Ctx.drawText(graphics, text, x + 4, line, s == slot.get() ? 0xFFFFFFFF : 0xFFAAAAAA);
 				line += 10;
@@ -472,8 +476,30 @@ public final class AdvancedModules {
 		private final Setting.BoolSetting highlightConflicts = bool("Highlight Conflicts", true);
 		private final Setting.IntSetting maxShown = int_("Max Shown", 12, 4, 40);
 
+		private final List<Module> cachedBound = new ArrayList<>();
+		private final Map<Integer, Integer> cachedCounts = new HashMap<>();
+
 		public KeybindManager() {
 			super("Keybind Manager", "Live list of every module keybind with duplicate-conflict highlighting (rebind in the ClickGUI).", Category.ADVANCED);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			if (!every(20, 0)) {
+				return;
+			}
+			ModuleManager manager = PrestigeCore.manager();
+			if (manager == null) {
+				return;
+			}
+			cachedBound.clear();
+			cachedCounts.clear();
+			for (Module m : manager.modules()) {
+				if (m.keybind >= 0) {
+					cachedBound.add(m);
+					cachedCounts.merge(m.keybind, 1, Integer::sum);
+				}
+			}
 		}
 
 		@Override
@@ -482,18 +508,8 @@ public final class AdvancedModules {
 			if (mc == null || graphics == null || !showHud.get()) {
 				return;
 			}
-			ModuleManager manager = PrestigeCore.manager();
-			if (manager == null) {
-				return;
-			}
-			Map<Integer, Integer> counts = new HashMap<>();
-			List<Module> bound = new ArrayList<>();
-			for (Module m : manager.modules()) {
-				if (m.keybind >= 0) {
-					bound.add(m);
-					counts.merge(m.keybind, 1, Integer::sum);
-				}
-			}
+			List<Module> bound = cachedBound;
+			Map<Integer, Integer> counts = cachedCounts;
 			if (bound.isEmpty()) {
 				return;
 			}
@@ -557,7 +573,7 @@ public final class AdvancedModules {
 		private final Setting.BoolSetting flushToFile = bool("Flush To File", true);
 		private final Setting.IntSetting maxLines = int_("HUD Lines", 8, 1, 20);
 
-		private int flushed;
+		private String lastFlushedLine;
 
 		public EventLogger() {
 			super("Event Logger", "Rolling event log (toggles, damage, pops, packets) shown in the HUD and flushed to prestige/events.log.", Category.ADVANCED);
@@ -571,13 +587,23 @@ public final class AdvancedModules {
 			}
 			if (flushToFile.get() && every(60, 0)) {
 				var lines = PlayerData.eventLog();
-				if (flushed < lines.size()) {
-					for (int i = flushed; i < lines.size(); i++) {
-						PlayerData.appendToLogFile("events.log", lines.get(i));
+				int start = 0;
+				if (lastFlushedLine != null) {
+					start = -1;
+					for (int i = lines.size() - 1; i >= 0; i--) {
+						if (lines.get(i) == lastFlushedLine) {
+							start = i + 1;
+							break;
+						}
 					}
-					flushed = lines.size();
-				} else if (lines.size() < flushed) {
-					flushed = 0;
+					if (start < 0) {
+						// Cursor fell off the trimmed log: flush only the tail.
+						start = Math.max(0, lines.size() - 50);
+					}
+				}
+				for (int i = start; i < lines.size(); i++) {
+					PlayerData.appendToLogFile("events.log", lines.get(i));
+					lastFlushedLine = lines.get(i);
 				}
 			}
 		}

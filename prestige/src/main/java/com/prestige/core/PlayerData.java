@@ -137,7 +137,7 @@ public final class PlayerData {
 	private static final Deque<Long> sentPacketTimes = new ArrayDeque<>();
 	private static final Deque<Integer> latencySamples = new ArrayDeque<>();
 
-	public static void recordSentPacket(String typeName) {
+	public static synchronized void recordSentPacket(String typeName) {
 		sentPacketCounts.merge(typeName, 1L, Long::sum);
 		long now = System.currentTimeMillis();
 		sentPacketTimes.addLast(now);
@@ -147,7 +147,7 @@ public final class PlayerData {
 		}
 	}
 
-	public static int sentPacketsPerSecond() {
+	public static synchronized int sentPacketsPerSecond() {
 		long cutoff = System.currentTimeMillis() - 5000;
 		while (!sentPacketTimes.isEmpty() && sentPacketTimes.peekFirst() < cutoff) {
 			sentPacketTimes.pollFirst();
@@ -188,7 +188,7 @@ public final class PlayerData {
 		return max - min;
 	}
 
-	public static void resetPacketStats() {
+	public static synchronized void resetPacketStats() {
 		sentPacketCounts.clear();
 		sentPacketTimes.clear();
 	}

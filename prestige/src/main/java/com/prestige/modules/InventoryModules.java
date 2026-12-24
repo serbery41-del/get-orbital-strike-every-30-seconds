@@ -74,14 +74,16 @@ public final class InventoryModules {
 	/** Best menu slot for a block type by its keyword (used by Auto Tool / Auto Mine). */
 	static int bestToolSlotFor(String blockPath) {
 		String needed;
-		if (blockPath.contains("log") || blockPath.contains("wood") || blockPath.contains("planks")
-				|| blockPath.contains("leaves") || blockPath.contains("pumpkin") || blockPath.contains("melon")) {
+		if (blockPath.contains("leaves")) {
+			needed = "_sword"; // leaves break fastest with a sword (shears aside)
+		} else if (blockPath.contains("log") || blockPath.contains("wood") || blockPath.contains("planks")
+				|| blockPath.contains("pumpkin") || blockPath.contains("melon")) {
 			needed = "_axe";
 		} else if (blockPath.contains("dirt") || blockPath.contains("sand") || blockPath.contains("gravel")
-				|| blockPath.contains("clay") || blockPath.contains("soul_sand") || blockPath.contains("snow")) {
+				|| blockPath.contains("clay") || blockPath.contains("soul_sand") || blockPath.contains("snow")
+				|| blockPath.contains("grass_block") || blockPath.contains("podzol")
+				|| blockPath.contains("mycelium") || blockPath.contains("mud")) {
 			needed = "shovel";
-		} else if (blockPath.contains("leaves")) {
-			needed = "hoe";
 		} else {
 			needed = "pickaxe";
 		}
@@ -124,8 +126,8 @@ public final class InventoryModules {
 				return;
 			}
 			var menu = playerMenu();
-			if (menu == null) {
-				return;
+			if (menu == null || menu() != menu) {
+				return; // container open: player-menu clicks would desync
 			}
 			if (consolidate.get()) {
 				// Find a partial stack with a matching stack elsewhere and merge via shift-click.
@@ -185,6 +187,7 @@ public final class InventoryModules {
 		private final Setting.BoolSetting reverse = bool("Reverse Order", false);
 
 		private int cursor;
+		private int lastContainerId = -1;
 
 		public AutoLoot() {
 			super("Auto Loot", "Shift-loots an open container slot by slot until it is empty.", Category.INVENTORY);
@@ -199,6 +202,10 @@ public final class InventoryModules {
 			var inv = playerMenu();
 			if (menu == null || inv == null || menu == inv) {
 				return;
+			}
+			if (menu.containerId != lastContainerId) {
+				lastContainerId = menu.containerId;
+				cursor = 0;
 			}
 			if (chestsOnly.get()) {
 				String kind = menu.getClass().getSimpleName().toLowerCase();
@@ -246,6 +253,9 @@ public final class InventoryModules {
 		@Override
 		public void onTick(Minecraft mc) {
 			if (!ready(mc) || !every(Math.max(1, interval.get()), 0)) {
+				return;
+			}
+			if (menu() != playerMenu()) {
 				return;
 			}
 			if (keepSword.get() && CombatModules.isSword(mainHand())) {
@@ -330,10 +340,16 @@ public final class InventoryModules {
 				setKeyDown(mc.options.keyAttack, false);
 				return;
 			}
+			if (!targetMode.get().equals("Crosshair Block") && !matches(blockPathAt(targetPos))) {
+				// Target block was mined/broken: re-scan instead of walking to air.
+				targetPos = null;
+				setKeyDown(mc.options.keyAttack, false);
+				return;
+			}
 			Vec3 centre = Vec3.atCenterOf(targetPos);
 			double dist = mc.player.getEyePosition().distanceTo(centre);
 			rotateToward(centre, 0.6, true);
-			if (equipTool.get() && every(10, 0)) {
+			if (equipTool.get() && every(10, 0) && menu() == playerMenu()) {
 				int slot = bestToolSlotFor(blockPathAt(targetPos));
 				if (slot >= 0 && mainHand().getItem() != menuStack(slot).getItem()) {
 					CombatModules.equipSlot(slot);
@@ -347,6 +363,9 @@ public final class InventoryModules {
 					to = to.normalize().scale(0.22);
 					Vec3 vel = mc.player.getDeltaMovement();
 					mc.player.setDeltaMovement(to.x, vel.y, to.z);
+					if (wallInFront(mc.player, 0.8)) {
+						jump();
+					}
 				}
 			} else {
 				setKeyDown(mc.options.keyAttack, true);
@@ -377,6 +396,9 @@ public final class InventoryModules {
 		@Override
 		public void onTick(Minecraft mc) {
 			if (!ready(mc) || !every(Math.max(1, interval.get()), 0)) {
+				return;
+			}
+			if (menu() != playerMenu()) {
 				return;
 			}
 			int from = 9;
@@ -438,6 +460,9 @@ public final class InventoryModules {
 			if (!ready(mc) || !every(Math.max(2, interval.get()), 0)) {
 				return;
 			}
+			if (menu() != playerMenu()) {
+				return;
+			}
 			for (int hotbar = 0; hotbar < 9; hotbar++) {
 				String type = slotTypes[hotbar].get();
 				if (type.equals("Any")) {
@@ -448,21 +473,15 @@ public final class InventoryModules {
 					continue;
 				}
 				int source = -1;
-				for (int i = 9; i <= 44; i++) {
-					if (i == menuSlot) {
-						continue;
-					}
-					if (matchesType(menuStack(i), type) && !type.equals(slotTypes[(i >= 36 ? i - 36 : 0)].get())) {
+				for (int i = 9; i <= 35 && source < 0; i++) {
+					if (matchesType(menuStack(i), type)) {
 						source = i;
-						break;
 					}
 				}
-				if (source < 0) {
-					for (int i = 9; i <= 44; i++) {
-						if (i != menuSlot && matchesType(menuStack(i), type)) {
-							source = i;
-							break;
-						}
+				for (int i = 36; i <= 44 && source < 0; i++) {
+					if (i != menuSlot && matchesType(menuStack(i), type)
+							&& slotTypes[i - 36].get().equals("Any")) {
+						source = i;
 					}
 				}
 				if (source >= 0) {
@@ -492,6 +511,9 @@ public final class InventoryModules {
 			if (!ready(mc) || !every(Math.max(1, interval.get()), 0)) {
 				return;
 			}
+			if (menu() != playerMenu()) {
+				return;
+			}
 			int[] armourMenuSlots = {5, 6, 7, 8};
 			String[] suffixes = {"_helmet", "_chestplate", "_leggings", "_boots"};
 			int idx = cursor % 4;
@@ -508,6 +530,8 @@ public final class InventoryModules {
 				return;
 			}
 			int currentScore = current.isEmpty() ? -1 : tierScore(itemPath(current));
+			float currentDur = current.isEmpty() || current.getMaxDamage() <= 0 ? 1.0f
+					: 1.0f - (float) current.getDamageValue() / current.getMaxDamage();
 			int best = -1;
 			int bestScore = currentScore;
 			for (int i = 9; i <= 44; i++) {
@@ -516,8 +540,13 @@ public final class InventoryModules {
 					continue;
 				}
 				int score = tierScore(itemPath(s));
-				if (score > bestScore) {
-					bestScore = score;
+				float dur = s.getMaxDamage() <= 0 ? 1.0f
+						: 1.0f - (float) s.getDamageValue() / s.getMaxDamage();
+				boolean betterTier = score > bestScore;
+				boolean sameTierFresher = score == currentScore && !current.isEmpty()
+						&& dur > currentDur + 0.05f;
+				if (betterTier || sameTierFresher) {
+					bestScore = Math.max(bestScore, score);
 					best = i;
 				}
 			}
@@ -554,6 +583,9 @@ public final class InventoryModules {
 			if (!ready(mc) || !every(Math.max(2, interval.get()), 0)) {
 				return;
 			}
+			if (menu() != playerMenu()) {
+				return;
+			}
 			switch (offhandLoadout.get()) {
 				case "Totem" -> ensureInOffHand(CombatModules::isTotem);
 				case "Shield" -> ensureInOffHand(CombatModules::isShield);
@@ -576,8 +608,11 @@ public final class InventoryModules {
 					}
 				}
 			}
-			if (keepWeaponSelected.get() && mainHand().isEmpty()) {
-				CombatModules.equipBest(s -> CombatModules.isSword(s) || CombatModules.isAxe(s) || CombatModules.isMace(s));
+			if (keepWeaponSelected.get()) {
+				int bs = CombatModules.bestSlot(s -> CombatModules.isSword(s) || CombatModules.isAxe(s) || CombatModules.isMace(s));
+				if (bs >= 0 && tierScore(itemPath(menuStack(bs))) > tierScore(itemPath(mainHand()))) {
+					CombatModules.equipSlot(bs);
+				}
 			}
 		}
 	}
@@ -590,8 +625,45 @@ public final class InventoryModules {
 		private final Setting.BoolSetting showCounts = bool("Show Counts", true);
 		private final Setting.IntSetting maxResults = int_("Max Results", 8, 1, 20);
 
+		private final List<String> cached = new ArrayList<>();
+
 		public ItemSearch() {
 			super("Item Search", "Live inventory search: lists matching items with slot numbers and stack counts (edit Query in the GUI).", Category.INVENTORY);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			if (!ready(mc) || !every(10, 0)) {
+				return;
+			}
+			refreshSearch();
+		}
+
+		private void refreshSearch() {
+			cached.clear();
+			String q = query.get() == null ? "" : query.get().trim().toLowerCase();
+			if (q.isEmpty()) {
+				cached.add("Item Search: set a Query");
+				return;
+			}
+			for (int i = 5; i <= 45 && cached.size() < maxResults.get(); i++) {
+				ItemStack s = menuStack(i);
+				if (s.isEmpty()) {
+					continue;
+				}
+				String hover = "";
+				try {
+					hover = s.getHoverName().getString().toLowerCase();
+				} catch (Throwable ignored) {
+				}
+				if (itemPath(s).contains(q) || hover.contains(q)) {
+					String where = i >= 36 && i <= 44 ? "hotbar " + (i - 35) : i == 45 ? "offhand" : "inv " + (i - 8);
+					cached.add(where + ": " + itemPath(s) + (showCounts.get() ? " x" + s.getCount() : ""));
+				}
+			}
+			if (cached.isEmpty()) {
+				cached.add("No items match '" + q + "'");
+			}
 		}
 
 		@Override
@@ -600,22 +672,10 @@ public final class InventoryModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
-			String q = query.get().trim().toLowerCase();
-			List<String> lines = new ArrayList<>();
-			if (q.isEmpty()) {
-				lines.add("Item Search: set a Query");
-			} else {
-				for (int i = 5; i <= 45 && lines.size() < maxResults.get(); i++) {
-					ItemStack s = menuStack(i);
-					if (!s.isEmpty() && itemPath(s).contains(q)) {
-						String where = i >= 36 && i <= 44 ? "hotbar " + (i - 35) : i == 45 ? "offhand" : "inv " + (i - 8);
-						lines.add(where + ": " + itemPath(s) + (showCounts.get() ? " x" + s.getCount() : ""));
-					}
-				}
-				if (lines.isEmpty()) {
-					lines.add("No items match '" + q + "'");
-				}
+			if (cached.isEmpty()) {
+				refreshSearch();
 			}
+			List<String> lines = cached;
 			int x = graphics.guiWidth() - 180;
 			int y = graphics.guiHeight() - 20 - lines.size() * 10;
 			Ctx.fill(graphics, x, y, x + 172, y + lines.size() * 10 + 6, 0xB0101016);
@@ -637,7 +697,7 @@ public final class InventoryModules {
 		private final Setting.BoolSetting showHeld = bool("Show Held Items", true);
 		private final Setting.BoolSetting notify = bool("Notify When Critical", true);
 
-		private final Set<Integer> warned = new HashSet<>();
+		private final Set<String> warned = new HashSet<>();
 
 		public DurabilityMonitor() {
 			super("Durability Monitor", "Durability bars/warnings for armour and held items; flags pieces about to break.", Category.INVENTORY);
@@ -659,11 +719,13 @@ public final class InventoryModules {
 			for (int slot : slots) {
 				ItemStack s = menuStack(slot);
 				float d = durability(s);
-				if (d * 100.0f <= 50.0f) {
-					warned.remove(slot);
+				String key = slot + ":" + itemPath(s);
+				if (d * 100.0f > 50.0f) {
+					// Item recovered (repaired/swapped): allow a future warning.
+					warned.remove(key);
 				}
 				if (!s.isEmpty() && s.getMaxDamage() > 0 && d * 100.0f <= warningPercent.get()) {
-					if (notify.get() && warned.add(slot)) {
+					if (notify.get() && warned.add(key)) {
 						Notifications.push("Durability critical: " + itemPath(s) + " " + Math.round(d * 100) + "%");
 					}
 				}

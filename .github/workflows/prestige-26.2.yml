@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -59,3 +59,19 @@ jobs:
       - name: Fail if build failed
         if: always() && steps.build.outcome == 'failure'
         run: exit 1
+
+      - name: Publish jar to branch (transfer)
+        if: success()
+        run: |
+          set -e
+          mkdir -p prestige/dist
+          for jar in prestige/build/libs/*.jar; do
+            case "$jar" in *sources*) continue ;; esac
+            cp "$jar" prestige/dist/prestige-1.0.0.jar
+          done
+          ls -la prestige/dist
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f prestige/dist/prestige-1.0.0.jar
+          git commit -m "CI: publish prestige jar" || true
+          git push origin HEAD:${{ github.ref_name }}

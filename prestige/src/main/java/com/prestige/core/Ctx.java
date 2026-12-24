@@ -595,6 +595,12 @@ public final class Ctx {
 		if (menuSlot < 0 || menuSlot >= m.slots.size()) {
 			return;
 		}
+		if (menu() != m) {
+			// A container screen is open: player-menu clicks would desync
+			// against the server's currently open menu. Refuse centrally so
+			// every inventory module is safe without per-module checks.
+			return;
+		}
 		try {
 			mc.gameMode.handleContainerInput(m.containerId, menuSlot, button, type, p);
 		} catch (Throwable ignored) {

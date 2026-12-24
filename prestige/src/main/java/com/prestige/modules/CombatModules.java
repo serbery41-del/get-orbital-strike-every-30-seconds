@@ -4,8 +4,10 @@ import static com.prestige.core.Ctx.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import net.minecraft.client.Minecraft;
@@ -837,6 +839,7 @@ public final class CombatModules {
 		private final Setting.IntSetting healthPercent = int_("Health Percent", 50, 1, 100);
 		private final Setting.IntSetting retryTicks = int_("Retry Interval", 4, 1, 40);
 		private final Setting.BoolSetting notifyMissing = bool("Notify When Missing", true);
+		private final Setting.BoolSetting combatRange = bool("Also Equip Near Enemies", true);
 		private boolean notified;
 
 		public AutoTotem() {
@@ -859,7 +862,9 @@ public final class CombatModules {
 			}
 			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
 			if (pct > healthPercent.get()) {
-				return;
+				if (!combatRange.get() || nearestTarget(12, true, false, true) == null) {
+					return;
+				}
 			}
 			if (!every(Math.max(1, retryTicks.get()), 0)) {
 				return;
@@ -980,7 +985,7 @@ public final class CombatModules {
 						placedOn = null;
 						return;
 					}
-					if (distance(mc.player, trackedTarget) > 0) {
+					if (rotate.get()) {
 						rotateToward(Vec3.atCenterOf(best), 1.0, true);
 					}
 					if (useOnBlock(best, net.minecraft.core.Direction.UP)) {
@@ -1016,9 +1021,24 @@ public final class CombatModules {
 		private final Setting.DoubleSetting range = dbl("Enemy Range", 8.0, 1.0, 32.0, 1.0);
 		private final Setting.IntSetting checkInterval = int_("Check Interval", 10, 2, 100);
 		private final Setting.BoolSetting keepOutOfCombat = bool("Unequip Out Of Combat", false);
+		private int previousSlot = -1;
+		private boolean equippedByUs;
 
 		public AutoSword() {
 			super("Auto Sword", "Equips the best sword in the inventory while an enemy player is nearby.", Category.COMBAT);
+		}
+
+		@Override
+		public void onDisable() {
+			restoreSlot();
+		}
+
+		private void restoreSlot() {
+			if (keepOutOfCombat.get() && equippedByUs && previousSlot >= 0) {
+				selectHotbar(previousSlot);
+			}
+			previousSlot = -1;
+			equippedByUs = false;
 		}
 
 		@Override
@@ -1029,10 +1049,14 @@ public final class CombatModules {
 			Entity enemy = nearestTarget(range.get(), true, false, true);
 			if (enemy != null) {
 				if (!isSword(mainHand())) {
+					if (!equippedByUs) {
+						previousSlot = selectedHotbarIndex();
+						equippedByUs = true;
+					}
 					equipBest(CombatModules::isSword);
 				}
-			} else if (keepOutOfCombat.get() && isSword(mainHand())) {
-				// Leave the choice of the next tool to the player; simply stop forcing the sword.
+			} else if (keepOutOfCombat.get() && equippedByUs) {
+				restoreSlot();
 			}
 		}
 	}
@@ -1073,6 +1097,7 @@ public final class CombatModules {
 		private final Setting.IntSetting lookAngle = int_("Look Angle", 30, 5, 120);
 		private final Setting.BoolSetting overrideTotem = bool("Override Totem Offhand", false);
 		private final Setting.BoolSetting onlyVsAttackers = bool("Only Vs Sword/Axe Users", true);
+		private final Setting.BoolSetting vsArrows = bool("Also Block Incoming Arrows", false);
 
 		private boolean holding;
 
@@ -1115,6 +1140,23 @@ public final class CombatModules {
 				}
 				threat = true;
 				break;
+			}
+			if (!threat && vsArrows.get()) {
+				for (Entity e : entities()) {
+					String cn = e.getClass().getSimpleName();
+					if (!cn.contains("Arrow") && !cn.contains("Trident")) {
+						continue;
+					}
+					if (distance(mc.player, e) > 10) {
+						continue;
+					}
+					Vec3 toPlayer = mc.player.position().subtract(e.position());
+					if (toPlayer.lengthSqr() > 1.0E-4
+							&& toPlayer.normalize().dot(e.getDeltaMovement()) > 0) {
+						threat = true;
+						break;
+					}
+				}
 			}
 			if (threat) {
 				if (isTotem(offHand()) && !overrideTotem.get()) {
@@ -1167,6 +1209,8 @@ public final class CombatModules {
 			nextSlot++;
 			ItemStack current = menuStack(menuSlot);
 			int currentScore = current.isEmpty() ? -1 : tierScore(itemPath(current));
+			float currentDur = current.isEmpty() || current.getMaxDamage() <= 0 ? 1.0f
+					: 1.0f - (float) current.getDamageValue() / current.getMaxDamage();
 			int best = -1;
 			int bestScore = currentScore;
 			for (int i = 9; i <= 44; i++) {
@@ -1175,12 +1219,14 @@ public final class CombatModules {
 					continue;
 				}
 				int score = tierScore(itemPath(s));
-				if (score > bestScore) {
-					bestScore = score;
+				float dur = s.getMaxDamage() <= 0 ? 1.0f
+						: 1.0f - (float) s.getDamageValue() / s.getMaxDamage();
+				boolean betterTier = score > bestScore;
+				boolean sameTierFresher = score == currentScore && !current.isEmpty()
+						&& dur > currentDur + 0.05f;
+				if (betterTier || sameTierFresher) {
+					bestScore = Math.max(bestScore, score);
 					best = i;
-				}
-				if (itemPath(s).contains("turtle_helmet") && suffix.equals("_helmet")) {
-					// handled by tierScore("turtle_helmet") = 42
 				}
 			}
 			if (best >= 0) {
@@ -1250,9 +1296,14 @@ public final class CombatModules {
 			float pct = mc.player.getHealth() / Math.max(1.0f, mc.player.getMaxHealth()) * 100.0f;
 			if (pct <= healthPercent.get()) {
 				// Prefer splash healing thrown up when enabled, otherwise drink.
-				if (splash.get() && tryUseNamed("healing", true)) {
+				if (splash.get()) {
+					// Pitch up BEFORE the throw so the arc goes overhead.
+					float prevPitch = mc.player.getXRot();
 					mc.player.setXRot(-75.0f);
-					return;
+					if (tryUseNamed("healing", true)) {
+						return;
+					}
+					mc.player.setXRot(prevPitch);
 				}
 				if (tryUseNamed("healing", false)) {
 					return;
@@ -1312,6 +1363,13 @@ public final class CombatModules {
 			} else if (enemy != null) {
 				// Aim away from the threat, slightly upward.
 				Vec3 away = mc.player.position().subtract(enemy.position());
+				if (away.lengthSqr() < 1.0E-4) {
+					Vec3 look = lookVector(mc.player);
+					away = new Vec3(-look.x, 0, -look.z);
+					if (away.lengthSqr() < 1.0E-4) {
+						away = new Vec3(0, 0, -1);
+					}
+				}
 				Vec3 aim = mc.player.getEyePosition().add(away.normalize().scale(10)).add(new Vec3(0, 4, 0));
 				rotateToward(aim, 1.0, true);
 				mc.player.setXRot(mc.player.getXRot() - 12.0f);
@@ -1371,6 +1429,10 @@ public final class CombatModules {
 				placed = useOnBlock(feet.below(), net.minecraft.core.Direction.UP);
 			}
 			if (placed) {
+				if (delay.get() <= 0 && restoreSlot.get() && previousSlot >= 0) {
+					selectHotbar(previousSlot);
+					previousSlot = -1;
+				}
 				timer = delay.get();
 			} else {
 				previousSlot = -1;
@@ -1429,6 +1491,8 @@ public final class CombatModules {
 				}
 				cells.add(feet.above());
 			}
+			cells.sort(java.util.Comparator.comparingDouble(
+					c -> Vec3.atCenterOf(c).distanceToSquared(mc.player.position())));
 			if (cells.isEmpty()) {
 				return;
 			}
@@ -1497,6 +1561,9 @@ public final class CombatModules {
 			}
 			switch (state) {
 				case 0 -> {
+					if (inNether(mc)) {
+						return; // anchors are safe (useless) in the Nether
+					}
 					target = nearestTarget(range.get(), true, false, skipFriends.get());
 					if (target == null) {
 						return;
@@ -1682,7 +1749,13 @@ public final class CombatModules {
 			if (best < 0) {
 				return;
 			}
-			equipSlot(best);
+			if (!equipSlot(best)) {
+				// Best food is in the main inventory: start eating with
+				// whatever is in hand; the next scans will try again.
+				setKeyDown(mc.options.keyUse, true);
+				eating = maxEatTicks.get();
+				return;
+			}
 			setKeyDown(mc.options.keyUse, true);
 			eating = maxEatTicks.get();
 		}
@@ -1821,6 +1894,7 @@ public final class CombatModules {
 
 		private int phase;
 		private int timer;
+		private boolean wasMoving;
 
 		public AutoWTap() {
 			super("Auto W-Tap", "Briefly releases W/sprint each time you land a hit so sprint knockback resets, then re-engages.", Category.COMBAT);
@@ -1847,6 +1921,7 @@ public final class CombatModules {
 					Entity target = nearestTarget(range.get(), true, true, true);
 					boolean inFront = target != null && angleTo(target) < 40;
 					if (attacking && inFront && attackStrength(0.5f) >= 0.9f) {
+						wasMoving = isKeyDown(mc.options.keyUp);
 						setKeyDown(mc.options.keySprint, false);
 						setKeyDown(mc.options.keyUp, false);
 						phase = 1;
@@ -1855,8 +1930,10 @@ public final class CombatModules {
 				}
 				case 1 -> {
 					if (--timer <= 0) {
-						setKeyDown(mc.options.keyUp, true);
-						setKeyDown(mc.options.keySprint, true);
+						if (isKeyDown(mc.options.keyUp) || wasMoving) {
+							setKeyDown(mc.options.keyUp, true);
+						}
+						setKeyDown(mc.options.keySprint, isKeyDown(mc.options.keySprint) || wasMoving);
 						phase = 2;
 						timer = cooldown.get();
 					}
@@ -2025,8 +2102,25 @@ public final class CombatModules {
 			if (onlyAttacking.get() && !isKeyDown(mc.options.keyAttack) && !isKeyDown(mc.options.keyUse)) {
 				return;
 			}
-			Entity target = nearestTarget(range.get(), true, includeMobs.get(), true);
-			if (target == null || angleTo(target) > fov.get()) {
+			Entity target = null;
+			double bestAngle = fov.get();
+			for (Entity e : entitiesInRange(range.get())) {
+				if (!(e instanceof LivingEntity)) {
+					continue;
+				}
+				if (!includeMobs.get() && !(e instanceof Player)) {
+					continue;
+				}
+				if (e instanceof Player && PlayerData.isFriend(displayName(e))) {
+					continue;
+				}
+				double a = angleTo(e);
+				if (a < bestAngle) {
+					bestAngle = a;
+					target = e;
+				}
+			}
+			if (target == null) {
 				return;
 			}
 			rotateToward(target.getEyePosition(), smoothness.get(), true);
@@ -2043,8 +2137,31 @@ public final class CombatModules {
 		private final Setting.ChoiceSetting position = choice("Position", "Top Right", "Top Right", "Below Crosshair", "Top Left");
 		private final Setting.BoolSetting showName = bool("Show Name", true);
 
+		private String cachedName = "";
+		private float cachedHealth;
+		private float cachedMaxHealth = 1.0f;
+		private double cachedDistance;
+		private boolean hasCached;
+
 		public TargetHUD() {
 			super("Target HUD", "Shows the current target's name, health bar and distance.", Category.COMBAT);
+		}
+
+		@Override
+		public void onTick(Minecraft mc) {
+			hasCached = false;
+			if (!ready(mc)) {
+				return;
+			}
+			Entity target = currentTarget(mc);
+			if (target == null || !(target instanceof LivingEntity living)) {
+				return;
+			}
+			cachedName = displayName(target);
+			cachedHealth = living.getHealth();
+			cachedMaxHealth = living.getMaxHealth();
+			cachedDistance = distance(mc.player, target);
+			hasCached = true;
 		}
 
 		private Entity currentTarget(Minecraft mc) {
@@ -2066,8 +2183,7 @@ public final class CombatModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
-			Entity target = currentTarget(mc);
-			if (target == null || !(target instanceof LivingEntity living)) {
+			if (!hasCached) {
 				return;
 			}
 			int w = barWidth.get();
@@ -2092,21 +2208,21 @@ public final class CombatModules {
 			Ctx.outline(graphics, x - 4, y - 4, w + 8, h + 8, ThemeAccent());
 			int line = y;
 			if (showName.get()) {
-				Ctx.drawText(graphics, displayName(target), x, line, 0xFFFFFFFF);
+				Ctx.drawText(graphics, cachedName, x, line, 0xFFFFFFFF);
 				line += 10;
 			}
 			if (showHealth.get()) {
-				float frac = Math.max(0, Math.min(1, living.getHealth() / Math.max(1.0f, living.getMaxHealth())));
+				float frac = Math.max(0, Math.min(1, cachedHealth / Math.max(1.0f, cachedMaxHealth)));
 				int bh = 6;
 				Ctx.fill(graphics, x, line, x + w, line + bh, 0xFF333340);
 				int color = frac > 0.5f ? 0xFF44DD66 : frac > 0.25f ? 0xFFFFAA22 : 0xFFFF3344;
 				Ctx.fill(graphics, x, line, x + (int) (w * frac), line + bh, color);
-				String hp = Math.round(living.getHealth() * 10) / 10.0 + " / " + Math.round(living.getMaxHealth());
+				String hp = Math.round(cachedHealth * 10) / 10.0 + " / " + Math.round(cachedMaxHealth);
 				Ctx.drawCenteredText(graphics, hp, x + w / 2, line - 1, 0xFFFFFFFF);
 				line += bh + 3;
 			}
 			if (showDistance.get()) {
-				Ctx.drawText(graphics, formatDistance(distance(mc.player, target)) + "m", x, line, 0xFFAAAAAA);
+				Ctx.drawText(graphics, formatDistance(cachedDistance) + "m", x, line, 0xFFAAAAAA);
 			}
 		}
 
@@ -2188,10 +2304,27 @@ public final class CombatModules {
 			if (switchTimer > 0) {
 				switchTimer--;
 			}
-			if (lastTarget == null || !candidates.contains(lastTarget) || switchTimer <= 0) {
+			if (lastTarget == null || !candidates.contains(lastTarget)
+					|| (lastTarget instanceof LivingEntity living && living.getHealth() <= 0)) {
 				switchIndex = (switchIndex + 1) % candidates.size();
 				target = candidates.get(switchIndex);
-				switchTimer = 12;
+				switchTimer = 40;
+			} else if (switchTimer <= 0) {
+				// Sticky timeout: pick the nearest other candidate.
+				Entity nearest = candidates.get(0);
+				double nd = Double.MAX_VALUE;
+				for (Entity e : candidates) {
+					if (e == lastTarget) {
+						continue;
+					}
+					double d = distance(mc.player, e);
+					if (d < nd) {
+						nd = d;
+						nearest = e;
+					}
+				}
+				target = nearest;
+				switchTimer = 40;
 			} else {
 				target = lastTarget;
 			}
@@ -2350,7 +2483,7 @@ public final class CombatModules {
 					}
 				}
 			}
-			if (best != null && bestDist > 0.01) {
+			if (best != null && bestDist > 0.01 && mc.player.getDeltaMovement().y > -0.5) {
 				mc.player.setPos(best.getX() + 0.5, best.getY(), best.getZ() + 0.5);
 				mc.player.setDeltaMovement(0, 0, 0);
 				timer = cooldown.get();
@@ -2392,6 +2525,13 @@ public final class CombatModules {
 					}
 				}
 			}
+			if (every(200, 0)) {
+				Set<java.util.UUID> alive = new HashSet<>();
+				for (Player other : playersInRange(range.get())) {
+					alive.add(other.getUUID());
+				}
+				hadTotem.keySet().retainAll(alive);
+			}
 		}
 
 		@Override
@@ -2420,9 +2560,6 @@ public final class CombatModules {
 			}
 		}
 
-		private static int Theme_accent_unused() {
-			return com.prestige.core.Theme.accent();
-		}
 	}
 
 	// =============================================================================
@@ -2515,6 +2652,8 @@ public final class CombatModules {
 		private double predictedFall;
 		private double currentSmash;
 		private double landingDamage;
+		private double ownFall;
+		private double prevY = Double.NaN;
 
 		public MacePrediction() {
 			super("Mace Prediction", "Estimates mace smash damage now and at the predicted landing fall distance onto the target below.", Category.COMBAT);
@@ -2543,10 +2682,17 @@ public final class CombatModules {
 			if (!ready(mc)) {
 				return;
 			}
-			currentSmash = maceDamage(trackedFallDistance);
+			double dy = Double.isNaN(prevY) ? 0.0 : Math.max(0.0, prevY - mc.player.getY());
+			if (onGroundField(mc.player)) {
+				ownFall = 0;
+			} else {
+				ownFall += dy;
+			}
+			prevY = mc.player.getY();
+			currentSmash = maceDamage(ownFall);
 			targetBelow = null;
 			landingDamage = 0;
-			predictedFall = trackedFallDistance;
+			predictedFall = ownFall;
 			for (Entity e : entitiesInRange(range.get())) {
 				if (!(e instanceof LivingEntity) || e.getY() >= mc.player.getY()) {
 					continue;
@@ -2558,7 +2704,7 @@ public final class CombatModules {
 				// Simulate the fall to the target's height with vanilla gravity/drag.
 				double y = mc.player.getY();
 				double vy = mc.player.getDeltaMovement().y;
-				double fall = trackedFallDistance;
+				double fall = ownFall;
 				for (int t = 0; t < 200 && y > e.getY(); t++) {
 					vy = (vy - 0.08) * 0.98;
 					y += vy;

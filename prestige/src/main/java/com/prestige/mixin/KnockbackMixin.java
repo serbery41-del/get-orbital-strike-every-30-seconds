@@ -4,6 +4,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 
 import com.prestige.core.Module;
@@ -20,6 +21,11 @@ import com.prestige.core.Setting;
 public abstract class KnockbackMixin {
 	@ModifyVariable(method = "knockback(DDD)V", at = @At("HEAD"), argsOnly = true, require = 0)
 	private double prestige$scaleKnockback(double strength) {
+		// Only the local player: never scale knockback dealt to mobs/others.
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || (Object) this != mc.player) {
+			return strength;
+		}
 		ModuleManager manager = PrestigeCore.manager();
 		if (manager == null) {
 			return strength;

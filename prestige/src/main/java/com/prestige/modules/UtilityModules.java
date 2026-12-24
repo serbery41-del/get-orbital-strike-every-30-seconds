@@ -41,6 +41,7 @@ public final class UtilityModules {
 		private final Setting.IntSetting cps = int_("CPS", 10, 1, 50);
 		private final Setting.BoolSetting onlyHeld = bool("Only While Key Held", true);
 		private final Setting.BoolSetting swingOnlyInRange = bool("Require Target In Range", true);
+		private final Setting.BoolSetting respectCooldown = bool("Respect Attack Cooldown", true);
 
 		private double accumulator;
 		private boolean usePhase;
@@ -68,6 +69,9 @@ public final class UtilityModules {
 			accumulator += cps.get() / 20.0;
 			while (accumulator >= 1.0) {
 				accumulator -= 1.0;
+				if (respectCooldown.get() && !mode.get().equals("Use") && attackStrength(0.5f) < 0.9f) {
+					continue; // do not waste clicks mid-swing
+				}
 				Entity target = crosshairEntity();
 				boolean inRange = target != null && distance(mc.player, target) <= 6.0;
 				switch (mode.get()) {
@@ -105,6 +109,7 @@ public final class UtilityModules {
 
 		private float lastHealth = -1;
 		private final Map<java.util.UUID, Float> enemyHealth = new HashMap<>();
+		private final java.util.Set<java.util.UUID> seenPlayers = new java.util.HashSet<>();
 
 		public CombatLogging() {
 			super("Combat Logging", "Writes a timestamped combat log (prestige/combat.log): damage taken/dealt, deaths and respawns.", Category.UTILITY);
@@ -127,10 +132,12 @@ public final class UtilityModules {
 				PlayerData.appendToLogFile("combat.log", "death at " + mc.player.position());
 			}
 			lastHealth = health;
-			if (!damageDealt.get()) {
+			if (!damageDealt.get() || !every(4, 0)) {
 				return;
 			}
+			seenPlayers.clear();
 			for (Player enemy : playersInRange(24)) {
+				seenPlayers.add(enemy.getUUID());
 				float hp = enemy.getHealth();
 				Float before = enemyHealth.put(enemy.getUUID(), hp);
 				if (before != null && hp < before - 0.01f) {
@@ -140,6 +147,9 @@ public final class UtilityModules {
 						Notifications.push(line);
 					}
 				}
+			}
+			if (tickCount % 200 == 0 && enemyHealth.size() > 64) {
+				enemyHealth.keySet().retainAll(seenPlayers);
 			}
 		}
 
@@ -154,6 +164,10 @@ public final class UtilityModules {
 		private final Setting.BoolSetting enableVisuals = bool("Enable All Visuals", false);
 		private final Setting.BoolSetting disableAll = bool("Disable Everything", false);
 		private final Setting.BoolSetting saveOnToggle = bool("Auto-Save On Bulk Action", true);
+
+		private final List<String> cachedLines = new ArrayList<>();
+		private int cachedEnabled;
+		private int cachedTotal;
 
 		public ModuleManagerModule() {
 			super("Module Manager", "Bulk module control panel: enable whole categories or disable everything, with a live status readout.", Category.UTILITY);
@@ -187,6 +201,15 @@ public final class UtilityModules {
 			if (acted && saveOnToggle.get()) {
 				ConfigManager.save(manager);
 			}
+			if (every(10, 0)) {
+				cachedLines.clear();
+				cachedEnabled = manager.enabledCount();
+				cachedTotal = manager.modules().size();
+				for (Category cat : Category.values()) {
+					long on = manager.byCategory(cat).stream().filter(m -> m.enabled).count();
+					cachedLines.add(cat.label + " " + on + "/" + manager.countByCategory(cat));
+				}
+			}
 		}
 
 		@Override
@@ -203,11 +226,10 @@ public final class UtilityModules {
 			int y = 8;
 			Ctx.fill(graphics, x, y, x + 142, y + 62, 0xB0101016);
 			Ctx.outline(graphics, x, y, 142, 62, Theme.accent());
-			Ctx.drawText(graphics, "Modules " + manager.enabledCount() + "/" + manager.modules().size(), x + 5, y + 3, Theme.accent());
+			Ctx.drawText(graphics, "Modules " + cachedEnabled + "/" + cachedTotal, x + 5, y + 3, Theme.accent());
 			int line = y + 14;
-			for (Category cat : Category.values()) {
-				long on = manager.byCategory(cat).stream().filter(m -> m.enabled).count();
-				Ctx.drawText(graphics, cat.label + " " + on + "/" + manager.countByCategory(cat), x + 5, line, 0xFFCCCCCC);
+			for (String text : cachedLines) {
+				Ctx.drawText(graphics, text, x + 5, line, 0xFFCCCCCC);
 				line += 10;
 			}
 		}
@@ -288,6 +310,7 @@ public final class UtilityModules {
 		private final Setting.BoolSetting hud = bool("Show HUD List", true);
 
 		private final Map<String, Vec3> lastSeen = new HashMap<>();
+		private final List<String> cachedLines = new ArrayList<>();
 		private float lastHealth = -1;
 
 		public EnemyTracker() {
@@ -299,8 +322,19 @@ public final class UtilityModules {
 			if (!ready(mc)) {
 				return;
 			}
-			for (Player enemy : playersInRange(range.get())) {
-				lastSeen.put(PlayerData.norm(displayName(enemy)), enemy.position());
+			if (every(5, 0)) {
+				cachedLines.clear();
+				for (Player enemy : playersInRange(range.get())) {
+					String norm = PlayerData.norm(displayName(enemy));
+					if (PlayerData.isEnemy(displayName(enemy))) {
+						lastSeen.put(norm, enemy.position());
+						cachedLines.add(displayName(enemy) + " " + formatDistance(distance(mc.player, enemy)) + "m"
+								+ (showHealth.get() ? " hp" + Math.round(enemy.getHealth()) : ""));
+					}
+				}
+				if (tickCount % 200 == 0) {
+					lastSeen.keySet().retainAll(PlayerData.enemies);
+				}
 			}
 			float health = mc.player.getHealth();
 			if (autoMarkAttackers.get() && lastHealth >= 0 && health < lastHealth - 0.01f) {
@@ -325,15 +359,7 @@ public final class UtilityModules {
 			if (mc == null || !ready(mc) || graphics == null || !hud.get()) {
 				return;
 			}
-			List<String> lines = new ArrayList<>();
-			for (Player enemy : playersInRange(range.get())) {
-				if (!PlayerData.isEnemy(displayName(enemy))) {
-					continue;
-				}
-				String line = displayName(enemy) + " " + formatDistance(distance(mc.player, enemy)) + "m"
-						+ (showHealth.get() ? " hp" + Math.round(enemy.getHealth()) : "");
-				lines.add(line);
-			}
+			List<String> lines = cachedLines;
 			if (lines.isEmpty()) {
 				return;
 			}
@@ -395,8 +421,16 @@ public final class UtilityModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
+			String dim = "";
+			try {
+				dim = mc.level.dimension().identifier().toString();
+			} catch (Throwable ignored) {
+			}
 			List<PlayerData.Waypoint> visible = new ArrayList<>();
 			for (PlayerData.Waypoint w : PlayerData.waypoints) {
+				if (!w.dimension().isEmpty() && !w.dimension().equals(dim)) {
+					continue; // coordinates are meaningless in another dimension
+				}
 				double d = mc.player.position().distanceTo(new Vec3(w.x(), w.y(), w.z()));
 				if (d <= range.get()) {
 					visible.add(w);
@@ -435,6 +469,7 @@ public final class UtilityModules {
 		private final Setting.BoolSetting chunkCoords = bool("Show Chunk Coordinates", true);
 		private final Setting.BoolSetting netherCoords = bool("Show Nether-Scaled Coordinates", true);
 		private final Setting.BoolSetting showBiome = bool("Show Biome", false);
+		private final Setting.BoolSetting fractional = bool("Show Fractional Position", false);
 
 		public CoordinatesHUD() {
 			super("Coordinates HUD", "XYZ position with chunk coordinates and Nether-scaled (x/z / 8) conversion.", Category.UTILITY);
@@ -450,7 +485,11 @@ public final class UtilityModules {
 			int bx = mc.player.getBlockX();
 			int by = mc.player.getBlockY();
 			int bz = mc.player.getBlockZ();
-			lines.add(String.format("XYZ: %d / %d / %d", bx, by, bz));
+			if (fractional.get()) {
+				lines.add(String.format("XYZ: %.1f / %.1f / %.1f", mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+			} else {
+				lines.add(String.format("XYZ: %d / %d / %d", bx, by, bz));
+			}
 			if (chunkCoords.get()) {
 				lines.add(String.format("Chunk: %d, %d  (local %d, %d)", bx >> 4, bz >> 4, bx & 15, bz & 15));
 			}
@@ -482,6 +521,7 @@ public final class UtilityModules {
 	public static final class DirectionHUD extends Module {
 		private final Setting.BoolSetting showDegrees = bool("Show Degrees", true);
 		private final Setting.BoolSetting compassBar = bool("Show Compass Bar", true);
+		private final Setting.BoolSetting showPitch = bool("Show Pitch", true);
 
 		public DirectionHUD() {
 			super("Direction HUD", "Compass heading (8-wind + degrees) with a scrolling cardinal strip and pitch readout.", Category.UTILITY);
@@ -503,8 +543,9 @@ public final class UtilityModules {
 			}
 			int cx = graphics.guiWidth() / 2;
 			int y = 22;
-			String pitchText = "pitch " + Math.round(mc.player.getXRot());
-			String combined = heading + "  ·  " + pitchText;
+			String combined = showPitch.get()
+					? heading + "  ·  pitch " + Math.round(mc.player.getXRot())
+					: heading;
 			Ctx.fill(graphics, cx - textWidth(combined) / 2 - 6, y - 3, cx + textWidth(combined) / 2 + 6, y + 11, 0xB0101016);
 			Ctx.drawText(graphics, combined, cx - textWidth(combined) / 2, y, 0xFFFFFFFF);
 			if (compassBar.get()) {
@@ -547,10 +588,19 @@ public final class UtilityModules {
 			if (effects.isEmpty()) {
 				return;
 			}
+			int visibleRows = 0;
+			for (var e : effects) {
+				if (!(e.getDuration() < 0 && !showInfinite.get())) {
+					visibleRows++;
+				}
+			}
+			if (visibleRows == 0) {
+				return;
+			}
 			int x = 8;
 			int y = 86;
 			int w = 170;
-			int h = effects.size() * 12 + 8;
+			int h = visibleRows * 12 + 8;
 			Ctx.fill(graphics, x, y, x + w, y + h, 0xB0101016);
 			int line = y + 4;
 			for (var effect : effects) {
@@ -608,18 +658,21 @@ public final class UtilityModules {
 				return;
 			}
 			List<String> lines = new ArrayList<>();
+			List<Integer> pcts = new ArrayList<>();
 			if (showTotal.get()) {
 				lines.add("Armor: " + mc.player.getArmorValue() + " pts");
+				pcts.add(100);
 			}
 			if (showPieces.get()) {
 				String[] labels = {"head", "chest", "legs", "boots"};
 				for (int a = 0; a < 4; a++) {
 					var s = menuStack(5 + a);
 					if (!s.isEmpty()) {
-						String pct = s.getMaxDamage() > 0
-								? Math.round((1.0f - (float) s.getDamageValue() / s.getMaxDamage()) * 100) + "%"
-								: "—";
-						lines.add(labels[a] + " " + pct);
+						int pct = s.getMaxDamage() > 0
+								? Math.round((1.0f - (float) s.getDamageValue() / s.getMaxDamage()) * 100)
+								: 100;
+						lines.add(labels[a] + " " + (s.getMaxDamage() > 0 ? pct + "%" : "—"));
+						pcts.add(pct);
 					}
 				}
 			}
@@ -630,10 +683,16 @@ public final class UtilityModules {
 			int y = 160;
 			Ctx.fill(graphics, x, y, x + 150, y + lines.size() * 10 + 6, 0xB0101016);
 			int line = y + 3;
-			for (String text : lines) {
-				Ctx.drawText(graphics, text, x + 4, line, 0xFFCCCCCC);
+			for (int i = 0; i < lines.size(); i++) {
+				int pct = i < pcts.size() ? pcts.get(i) : 100;
+				int color = pct <= 25 ? 0xFFFF4444 : pct <= 50 ? 0xFFFFAA22 : 0xFFCCCCCC;
+				Ctx.drawText(graphics, textOf(lines, i), x + 4, line, color);
 				line += 10;
 			}
+		}
+
+		private static String textOf(List<String> lines, int i) {
+			return lines.get(i);
 		}
 	}
 
@@ -668,7 +727,9 @@ public final class UtilityModules {
 				return;
 			}
 			String text = PlayerData.currentFps + " FPS" + (showMs.get() && PlayerData.currentFps > 0
-					? "  (" + Math.round(1000.0 / PlayerData.currentFps) + "ms)" : "");
+					? "  (" + Math.round(1000.0 / PlayerData.currentFps) + "ms)" : "")
+					+ (showMs.get() && PlayerData.avgTickMs > 0
+					? "  tick " + String.format(java.util.Locale.ROOT, "%.1f", PlayerData.avgTickMs) + "ms" : "");
 			int x = graphics.guiWidth() - textWidth(text) - 14;
 			int y = 8;
 			Ctx.fill(graphics, x - 4, y - 2, x + textWidth(text) + 4, y + 12, 0xB0101016);
@@ -810,7 +871,7 @@ public final class UtilityModules {
 			}
 			if (showPlayers.get()) {
 				int count = 0;
-				for (Entity e : mc.level.entitiesForRendering()) {
+				for (Entity e : entities()) {
 					if (e instanceof Player) {
 						count++;
 					}
@@ -857,10 +918,12 @@ public final class UtilityModules {
 			if (!ready(mc)) {
 				return;
 			}
+			java.util.Set<java.util.UUID> seenNow = new java.util.HashSet<>();
 			for (Entity e : entitiesInRange(24)) {
 				if (!(e instanceof LivingEntity living)) {
 					continue;
 				}
+				seenNow.add(e.getUUID());
 				boolean alive = living.isAlive() && living.getHealth() > 0;
 				Float before = trackedHealth.put(e.getUUID(), living.getHealth());
 				if (before != null && living.getHealth() < before - 0.01f) {
@@ -869,6 +932,10 @@ public final class UtilityModules {
 				if (alive) {
 					wasAlive.add(e.getUUID());
 				}
+			}
+			if (tickCount % 200 == 0) {
+				trackedHealth.keySet().retainAll(seenNow);
+				wasAlive.retainAll(seenNow);
 			}
 			// Kill credit: Kill Aura's target disappearing while it was low-health.
 			Entity auraTarget = CombatModules.KillAura.lastTarget;

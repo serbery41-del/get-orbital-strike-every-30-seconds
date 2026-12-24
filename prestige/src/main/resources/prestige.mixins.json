@@ -3,6 +3,7 @@
   "package": "com.prestige.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "ConnectionSendMixin",
     "KnockbackMixin",
     "CommandMixin",
     "GameModeStatsMixin"

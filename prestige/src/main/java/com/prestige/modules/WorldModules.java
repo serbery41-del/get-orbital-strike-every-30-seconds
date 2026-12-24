@@ -52,11 +52,18 @@ public final class WorldModules {
 		private final Setting.BoolSetting autoInteract = bool("Auto Interact", true);
 		private final Setting.IntSetting interval = int_("Interact Interval", 12, 2, 100);
 		private final Setting.BoolSetting showInfo = bool("Show Target Block Info", true);
+		private final Setting.ChoiceSetting interactKind = choice("Interactables", "Non-GUI Blocks", "Non-GUI Blocks", "All Blocks");
 
 		private int timer;
 
 		public BlockInteraction() {
 			super("Block Interaction", "Shows targeted-block info and auto-uses interactable blocks (doors, buttons, chests...) while looking at them.", Category.WORLD);
+		}
+
+		static boolean isGuiBlock(String path) {
+			return path.contains("chest") || path.contains("bed") || path.contains("crafting_table")
+					|| path.contains("furnace") || path.contains("anvil") || path.contains("enchanting_table")
+					|| path.contains("ender_chest") || path.contains("shulker_box");
 		}
 
 		static boolean isInteractable(String path) {
@@ -79,8 +86,12 @@ public final class WorldModules {
 			if (hit == null || hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
 				return;
 			}
-			if (!isInteractable(blockPathAt(hit.getBlockPos()))) {
+			String path = blockPathAt(hit.getBlockPos());
+			if (!isInteractable(path)) {
 				return;
+			}
+			if (interactKind.get().equals("Non-GUI Blocks") && isGuiBlock(path)) {
+				return; // do not loop-open chests/tables the player just closed
 			}
 			if (useOnBlock(hit.getBlockPos(), hit.getDirection())) {
 				timer = interval.get();
@@ -139,6 +150,9 @@ public final class WorldModules {
 			}
 			if (timer > 0) {
 				timer--;
+				return;
+			}
+			if (mc.player.isInWater() || mc.player.isInLava()) {
 				return;
 			}
 			boolean moving = isKeyDown(mc.options.keyUp) || isKeyDown(mc.options.keyLeft) || isKeyDown(mc.options.keyRight);
@@ -217,6 +231,9 @@ public final class WorldModules {
 			if (blocksOnly.get() && !buildingBlock("Any Building Block").test(mainHand())) {
 				return;
 			}
+			if (BlockInteraction.isGuiBlock(blockPathAt(hit.getBlockPos()))) {
+				return; // placing against a chest would just re-open it
+			}
 			useOnBlock(hit.getBlockPos(), hit.getDirection());
 		}
 	}
@@ -228,6 +245,7 @@ public final class WorldModules {
 		private final Setting.IntSetting extraClicks = int_("Extra Break Calls", 3, 1, 10);
 		private final Setting.BoolSetting requireAttackHeld = bool("Require Attack Held", true);
 		private final Setting.DoubleSetting range = dbl("Range", 6.0, 3.0, 8.0, 0.5);
+		private final Setting.BoolSetting onlyCorrectTool = bool("Only With Correct Tool", false);
 
 		public FastBreak() {
 			super("Fast Break", "Accelerates block breaking by issuing extra vanilla break-progress updates per tick.", Category.WORLD);
@@ -244,6 +262,12 @@ public final class WorldModules {
 			BlockHitResult hit = crosshairBlock(range.get());
 			if (hit == null || hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
 				return;
+			}
+			if (onlyCorrectTool.get()) {
+				int slot = InventoryModules.bestToolSlotFor(blockPathAt(hit.getBlockPos()));
+				if (slot >= 0 && mainHand().getItem() != menuStack(slot).getItem()) {
+					return;
+				}
 			}
 			try {
 				for (int i = 0; i < extraClicks.get(); i++) {
@@ -285,7 +309,15 @@ public final class WorldModules {
 			if (showEntity.get()) {
 				var target = crosshairEntity();
 				if (target != null) {
-					double d = distance(mc.player, target);
+					// Eye to closest point on the hitbox: the distance your
+					// attack actually travelled, not centre-to-centre.
+					var bb = target.getBoundingBox();
+					Vec3 eye = mc.player.getEyePosition();
+					Vec3 closest = new Vec3(
+							Math.max(bb.minX, Math.min(bb.maxX, eye.x)),
+							Math.max(bb.minY, Math.min(bb.maxY, eye.y)),
+							Math.max(bb.minZ, Math.min(bb.maxZ, eye.z)));
+					double d = eye.distanceTo(closest);
 					lines.add("Entity reach: " + formatDistance(d) + "m" + (d > limit.get() ? " !" : ""));
 				} else {
 					lines.add("Entity reach: --");
@@ -338,9 +370,12 @@ public final class WorldModules {
 			ItemStack held = mainHand();
 			String heldPath = itemPath(held);
 			int tier = tierScore(heldPath);
-			boolean correctTool = (heldPath.contains("pickaxe") && (path.contains("stone") || path.contains("_ore") || path.contains("deepslate")))
-					|| (heldPath.endsWith("_axe") && (path.contains("log") || path.contains("wood")))
-					|| (heldPath.contains("shovel") && (path.contains("dirt") || path.contains("sand")));
+			boolean correctTool = (heldPath.contains("pickaxe") && (path.contains("stone") || path.contains("_ore") || path.contains("deepslate")
+					|| path.contains("netherrack") || path.contains("obsidian") || path.contains("debris")))
+					|| (heldPath.endsWith("_axe") && (path.contains("log") || path.contains("wood") || path.contains("planks")))
+					|| (heldPath.contains("shovel") && (path.contains("dirt") || path.contains("sand") || path.contains("gravel")
+					|| path.contains("clay") || path.contains("snow")))
+					|| (heldPath.endsWith("_sword") && path.contains("leaves"));
 			if (correctTool) {
 				base = Math.max(1, base / (1 + tier / 12));
 			}
@@ -445,7 +480,11 @@ public final class WorldModules {
 			if (mc == null || !ready(mc) || graphics == null) {
 				return;
 			}
+			int markers = 0;
 			for (BlockPos pos : found) {
+				if (++markers > 64) {
+					break; // nearest first: cap the per-frame projection cost
+				}
 				Ctx.drawProjectedBlock(mc, graphics, pos, VisualModules.XRay.colorFor(blockPathAt(pos)));
 			}
 			int x = graphics.guiWidth() - 190;
@@ -510,7 +549,15 @@ public final class WorldModules {
 				}
 			}
 			if (!targetedOnly.get()) {
-				// (Reserved for future multi-block overlays; targeted mode is the supported behaviour.)
+				int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+				for (int[] d : dirs) {
+					BlockPos n = pos.offset(d[0], d[1], d[2]);
+					if (isSolidBlock(n)) {
+						var nbb = new net.minecraft.world.phys.AABB(n.getX(), n.getY(), n.getZ(),
+								n.getX() + 1, n.getY() + 1, n.getZ() + 1);
+						Ctx.drawProjectedBox(mc, graphics, nbb, withAlpha(accent, 70));
+					}
+				}
 			}
 		}
 	}
@@ -528,6 +575,7 @@ public final class WorldModules {
 		private final Setting.BoolSetting showStatus = bool("Show Match Status", true);
 
 		private SchematicParser.Schematic schematic;
+		private List<BlockPos> nonAir = new ArrayList<>();
 		private String loadedName = "";
 		private String parseError = "";
 		private int matched;
@@ -569,10 +617,23 @@ public final class WorldModules {
 			if (!name.equals(loadedName)) {
 				loadedName = name;
 				schematic = null;
+				nonAir = new ArrayList<>();
 				parseError = "";
 				if (path != null) {
 					try {
 						schematic = SchematicParser.parse(path);
+						// Cache non-air cells once: ticks/HUD iterate this list
+						// instead of re-scanning the whole schematic volume.
+						for (int y = 0; y < schematic.height(); y++) {
+							for (int z = 0; z < schematic.length(); z++) {
+								for (int x = 0; x < schematic.width(); x++) {
+									String expected = schematic.blockAt(x, y, z);
+									if (!expected.isEmpty() && !expected.endsWith(":air") && !expected.equals("minecraft:air")) {
+										nonAir.add(new BlockPos(x, y, z));
+									}
+								}
+							}
+						}
 					} catch (Exception e) {
 						parseError = e.getMessage();
 					}
@@ -586,27 +647,23 @@ public final class WorldModules {
 			}
 			BlockPos origin = mc.player.blockPosition().offset(offsetX.get(), offsetY.get(), offsetZ.get());
 			int drawn = 0;
-			for (int y = 0; y < schematic.height() && drawn < maxMarkers.get(); y++) {
-				for (int z = 0; z < schematic.length() && drawn < maxMarkers.get(); z++) {
-					for (int x = 0; x < schematic.width() && drawn < maxMarkers.get(); x++) {
-						String expected = schematic.blockAt(x, y, z);
-						if (expected.isEmpty() || expected.endsWith(":air") || expected.equals("minecraft:air")) {
-							continue;
-						}
-						BlockPos world = origin.offset(x, y, z);
-						if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
-							continue;
-						}
-						String actual = blockPathAt(world);
-						String expectedPath = expected.contains(":") ? expected.substring(expected.indexOf(':') + 1) : expected;
-						if (actual.equals(expectedPath)) {
-							matched++;
-						} else {
-							missing++;
-						}
-						drawn++;
-					}
+			for (BlockPos local : nonAir) {
+				if (drawn >= maxMarkers.get()) {
+					break;
 				}
+				BlockPos world = origin.offset(local.getX(), local.getY(), local.getZ());
+				if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
+					continue;
+				}
+				String actual = blockPathAt(world);
+				String expected = schematic.blockAt(local.getX(), local.getY(), local.getZ());
+				String expectedPath = expected.contains(":") ? expected.substring(expected.indexOf(':') + 1) : expected;
+				if (actual.equals(expectedPath)) {
+					matched++;
+				} else {
+					missing++;
+				}
+				drawn++;
 			}
 			totalShown = drawn;
 		}
@@ -625,26 +682,22 @@ public final class WorldModules {
 			}
 			BlockPos origin = mc.player.blockPosition().offset(offsetX.get(), offsetY.get(), offsetZ.get());
 			int drawn = 0;
-			for (int y = 0; y < schematic.height() && drawn < maxMarkers.get(); y++) {
-				for (int z = 0; z < schematic.length() && drawn < maxMarkers.get(); z++) {
-					for (int x = 0; x < schematic.width() && drawn < maxMarkers.get(); x++) {
-						String expected = schematic.blockAt(x, y, z);
-						if (expected.isEmpty() || expected.endsWith(":air") || expected.equals("minecraft:air")) {
-							continue;
-						}
-						BlockPos world = origin.offset(x, y, z);
-						if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
-							continue;
-						}
-						String actual = blockPathAt(world);
-						String expectedPath = expected.contains(":") ? expected.substring(expected.indexOf(':') + 1) : expected;
-						int color = showStatus.get()
-								? (actual.equals(expectedPath) ? 0xFF44DD66 : 0xFFFFAA22)
-								: Theme.accent();
-						Ctx.drawProjectedBlock(mc, graphics, world, withAlpha(color, 200));
-						drawn++;
-					}
+			for (BlockPos local : nonAir) {
+				if (drawn >= maxMarkers.get()) {
+					break;
 				}
+				BlockPos world = origin.offset(local.getX(), local.getY(), local.getZ());
+				if (world.distSqr(mc.player.blockPosition()) > range.get() * range.get()) {
+					continue;
+				}
+				String actual = blockPathAt(world);
+				String expected = schematic.blockAt(local.getX(), local.getY(), local.getZ());
+				String expectedPath = expected.contains(":") ? expected.substring(expected.indexOf(':') + 1) : expected;
+				int color = showStatus.get()
+						? (actual.equals(expectedPath) ? 0xFF44DD66 : 0xFFFFAA22)
+						: Theme.accent();
+				Ctx.drawProjectedBlock(mc, graphics, world, withAlpha(color, 200));
+				drawn++;
 			}
 			String status = schematic.width() + "x" + schematic.height() + "x" + schematic.length()
 					+ "  blocks " + schematic.nonAirCount() + "  shown " + totalShown
@@ -751,8 +804,12 @@ public final class WorldModules {
 				return;
 			}
 			remaining = 0;
+			BlockPos feet = mc.player.blockPosition();
 			for (int[] local : localOffsets) {
 				BlockPos world = worldPos(local);
+				if (world.equals(feet)) {
+					continue; // placing into your own cell just fails/shoves
+				}
 				if (!isAir(world)) {
 					continue;
 				}
