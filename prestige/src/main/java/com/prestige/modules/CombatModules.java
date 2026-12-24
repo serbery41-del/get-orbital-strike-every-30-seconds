@@ -26,6 +26,7 @@ import com.prestige.core.Module;
 import com.prestige.core.Notifications;
 import com.prestige.core.PlayerData;
 import com.prestige.core.Setting;
+import com.prestige.core.Theme;
 
 /**
  * Combat modules 1–30. Anti-cheat evasion/bypass functionality is deliberately

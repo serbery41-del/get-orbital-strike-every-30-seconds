@@ -436,7 +436,7 @@ public final class WorldModules {
 				return;
 			}
 			found.clear();
-			found.addAll(scanBlocks(mc.player.blockPosition(), (int) radius.get(), this::matches, 256, 160_000));
+			found.addAll(scanBlocks(mc.player.blockPosition(), radius.get().intValue(), this::matches, 256, 160_000));
 		}
 
 		@Override

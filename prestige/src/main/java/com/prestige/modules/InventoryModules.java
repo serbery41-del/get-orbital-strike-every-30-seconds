@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -322,7 +323,7 @@ public final class InventoryModules {
 						? hit.getBlockPos() : null;
 			} else if (targetPos == null || !every(25, 7) || ++refresh > 40) {
 				refresh = 0;
-				var found = scanBlocks(mc.player.blockPosition(), (int) searchRadius.get(), this::matches, 1, 60_000);
+				var found = scanBlocks(mc.player.blockPosition(), searchRadius.get().intValue(), this::matches, 1, 60_000);
 				targetPos = found.isEmpty() ? null : found.get(0);
 			}
 			if (targetPos == null) {

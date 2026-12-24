@@ -1299,6 +1299,38 @@ public final class Ctx {
 		}
 	}
 
+
+	/** Day-time ticks via reflection (the accessor was renamed across versions). */
+	public static long dayTimeTicks(net.minecraft.world.level.Level level) {
+		if (level == null) {
+			return 0L;
+		}
+		for (String name : new String[]{"getDayTime", "dayTime", "getDaytime"}) {
+			try {
+				var m = level.getClass().getMethod(name);
+				Object v = m.invoke(level);
+				if (v instanceof Number n) {
+					return n.longValue();
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		for (String name : new String[]{"dayTime"}) {
+			try {
+				Field f = findField(level.getClass(), name);
+				if (f != null) {
+					f.setAccessible(true);
+					Object v = f.get(level);
+					if (v instanceof Number n) {
+						return n.longValue();
+					}
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		return 0L;
+	}
+
 	public static boolean isCrystal(Entity e) {
 		return e instanceof EndCrystal;
 	}

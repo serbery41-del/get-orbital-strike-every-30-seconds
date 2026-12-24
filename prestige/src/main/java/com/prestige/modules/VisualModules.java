@@ -117,7 +117,7 @@ public final class VisualModules {
 				};
 				Ctx.drawProjectedBox(mc, graphics, e.getBoundingBox().inflate(0.05), color);
 				if (showHealth.get() && e instanceof LivingEntity living) {
-					Vec3 top = e.getBoundingBox().getCenter().add(0, e.getBoundingBox().getYSize() / 2.0 + 0.3, 0);
+					Vec3 top = e.getBoundingBox().getCenter().add(0, e.getBoundingBox().getYsize() / 2.0 + 0.3, 0);
 					var proj = project(mc, graphics, top);
 					if (proj.visible()) {
 						String hp = Math.round(living.getHealth()) + "";
@@ -208,7 +208,7 @@ public final class VisualModules {
 				if (!player && !mobs.get()) {
 					continue;
 				}
-				Vec3 head = e.getBoundingBox().getCenter().add(0, e.getBoundingBox().getYSize() / 2.0 + 0.35, 0);
+				Vec3 head = e.getBoundingBox().getCenter().add(0, e.getBoundingBox().getYsize() / 2.0 + 0.35, 0);
 				var proj = project(mc, graphics, head);
 				if (!proj.visible()) {
 					continue;
@@ -261,7 +261,7 @@ public final class VisualModules {
 				return;
 			}
 			BlockPos centre = mc.player.blockPosition();
-			int r = (int) range.get();
+			int r = range.get().intValue();
 			found.clear();
 			found.addAll(scanBlocks(centre, r, path -> {
 				boolean chests = path.contains("chest");
@@ -321,7 +321,7 @@ public final class VisualModules {
 				return;
 			}
 			found.clear();
-			found.addAll(scanBlocks(mc.player.blockPosition(), (int) range.get(),
+			found.addAll(scanBlocks(mc.player.blockPosition(), range.get().intValue(),
 					path -> path.equals("chest") || path.equals("trapped_chest") || path.equals("ender_chest"),
 					256, 160_000));
 		}
@@ -416,7 +416,7 @@ public final class VisualModules {
 				return;
 			}
 			found.clear();
-			found.addAll(scanBlocks(mc.player.blockPosition(), (int) scanRadius.get(), path -> switch (category.get()) {
+			found.addAll(scanBlocks(mc.player.blockPosition(), scanRadius.get().intValue(), path -> switch (category.get()) {
 				case "Ores + Storage" -> isOre(path) || StorageESP.isStorage(path);
 				case "Valuable Blocks" -> isOre(path) || isValuable(path);
 				default -> isOre(path);
@@ -546,7 +546,7 @@ public final class VisualModules {
 					String held = itemPath(player.getMainHandItem());
 					if (!held.isEmpty()) {
 						var proj = project(mc, graphics, player.getBoundingBox().getCenter()
-								.add(0, player.getBoundingBox().getYSize() / 2.0 + 0.25, 0));
+								.add(0, player.getBoundingBox().getYsize() / 2.0 + 0.25, 0));
 						if (proj.visible()) {
 							drawText(graphics, held, (int) proj.x() - textWidth(held) / 2, (int) proj.y() + 9, withAlpha(color, 230));
 						}
@@ -664,7 +664,7 @@ public final class VisualModules {
 				}
 			}
 			if (showTime.get()) {
-				long dayTime = mc.level.getDayTime();
+				long dayTime = Ctx.dayTimeTicks(mc.level);
 				long hours = ((dayTime % 24000) + 6000) / 1000;
 				long mins = ((dayTime % 1000) * 60) / 1000;
 				lines.add(String.format("Time: %02d:%02d", hours % 24, mins));
