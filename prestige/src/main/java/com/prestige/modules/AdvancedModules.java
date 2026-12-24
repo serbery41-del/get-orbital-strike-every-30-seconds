@@ -1848,6 +1848,14 @@ public final class AdvancedModules {
 			return "oldest push " + secs + "s ago";
 		}
 
+		private String capStateText() {
+			int size = Notifications.notes().size();
+			if (size >= maxShown.get()) {
+				return "at cap";
+			}
+			return "below cap";
+		}
+
 		private void doClear() {
 			int n = Notifications.notes().size();
 			Notifications.clear();
@@ -1946,7 +1954,7 @@ public final class AdvancedModules {
 				Ctx.drawText(graphics, "Cleared: " + clearedCount + " (" + clearAgoText() + ")  Cap " + capText(), x, y + 12, 0xFF666666);
 				Ctx.drawText(graphics, "Rate " + rateText() + " · " + recentText() + "  Dur " + duration.get() + "s", x, y + 23, 0xFF555555);
 				Ctx.drawText(graphics, "Last: " + lastNoteText(), x, y + 34, 0xFF444444);
-				Ctx.drawText(graphics, queueText() + " · " + droppedText(), x, y + 45, 0xFF333333);
+				Ctx.drawText(graphics, queueText() + " · " + droppedText() + " · " + capStateText(), x, y + 45, 0xFF333333);
 				Ctx.drawText(graphics, summaryText() + " · clears: " + clearHistoryText(), x, y + 56, 0xFF222222);
 				Ctx.drawText(graphics, seenText() + " · " + oldestPushText() + " · tests " + testCount, x, y + 67, 0xFF111111);
 			}
@@ -2746,6 +2754,10 @@ public final class AdvancedModules {
 			return seenCrash.isEmpty() ? "no crash seen" : "tracking latest";
 		}
 
+		private String histSizeText() {
+			return "hist " + history.size() + "/5";
+		}
+
 		@Override
 		public void onEnable() {
 			seenCrash = PlayerData.lastCrash;
@@ -2789,7 +2801,7 @@ public final class AdvancedModules {
 				String dbg = "Session crashes: " + PlayerData.crashCount + "  History: " + history.size() + "  " + historyIndexText();
 				Ctx.drawText(graphics, dbg, x, y - 23, 0xFFAA6677);
 				Ctx.drawText(graphics, "Enabled now: " + enabledModuleCount() + "  Reports: " + reportCount + " (" + reportAgoText() + ")", x, y - 34, 0xFF995566);
-				Ctx.drawText(graphics, sessionText() + "  Include list: " + includeEnabled.get(), x, y - 45, 0xFF884455);
+				Ctx.drawText(graphics, sessionText() + "  " + histSizeText() + "  Include list: " + includeEnabled.get(), x, y - 45, 0xFF884455);
 				Ctx.drawText(graphics, reportCharsText() + "  ·  oldest: " + oldestHistoryText(), x, y - 56, 0xFF773344);
 				Ctx.drawText(graphics, includeStateText() + "  ·  first on: " + firstEnabledText() + "  ·  " + seenStateText(), x, y - 67, 0xFF662233);
 			}
