@@ -1004,7 +1004,8 @@ public final class CombatModules {
 					"Hits: " + hits + "  Misses: " + misses + "  Err: " + internalErrors,
 					"FOV: " + fovDegrees.get() + "  Mode: " + targetMode.get(),
 					"Aim: " + aimBehavior.get() + (aimingActive ? " [ENGAGED]" : ""),
-					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get() + "\n\t\t\t\t\t,\n\t\t\t\t\t\"SwapHit: \" + swapOnlyOnHit.get() + \"  Lunge: \" + lungeSwap.get()
+					"Swap: " + swapTiming.get() + "  Back: " + swapBackAfterHit.get(),
+					"SwapHit: " + swapOnlyOnHit.get() + "  Lunge: " + lungeSwap.get()
 			};
 			int ly = y + 14;
 			for (String line : lines) {
