@@ -1722,7 +1722,7 @@ public final class InventoryModules {
 			if (hasFood) {
 				return false;
 			}
-			int slot = findHotbarSlot(InventoryModules::isFoodProxy);
+			int slot = findHotbarSlot(st -> isFood(st));
 			if (slot < 0) {
 				slot = findMenuSlot(st -> isFood(st));
 			}
@@ -1732,10 +1732,6 @@ public final class InventoryModules {
 				return true;
 			}
 			return false;
-		}
-
-		static boolean isFoodProxy(ItemStack st) {
-			return isFood(st);
 		}
 
 		@Override
