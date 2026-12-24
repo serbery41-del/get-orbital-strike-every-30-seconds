@@ -21,7 +21,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -544,7 +544,7 @@ public final class Ctx {
 		}
 	}
 
-	public static void clickSlot(int menuSlot, int button, ClickType type) {
+	public static void clickSlot(int menuSlot, int button, ContainerInput type) {
 		Minecraft mc = mc();
 		LocalPlayer p = player();
 		AbstractContainerMenu m = playerMenu();
@@ -555,7 +555,7 @@ public final class Ctx {
 			return;
 		}
 		try {
-			mc.gameMode.handleInventoryMouseClick(m.containerId, menuSlot, button, type, p);
+			mc.gameMode.handleContainerInput(m.containerId, menuSlot, button, type, p);
 		} catch (Throwable ignored) {
 		}
 	}
@@ -572,9 +572,9 @@ public final class Ctx {
 			}
 		} catch (Throwable ignored) {
 		}
-		clickSlot(a, 0, ClickType.PICKUP);
-		clickSlot(b, 0, ClickType.PICKUP);
-		clickSlot(a, 0, ClickType.PICKUP);
+		clickSlot(a, 0, ContainerInput.PICKUP);
+		clickSlot(b, 0, ContainerInput.PICKUP);
+		clickSlot(a, 0, ContainerInput.PICKUP);
 	}
 
 	/** Finds a player-menu slot (5..45, i.e. excluding the crafting grid) matching a predicate, or -1. */
@@ -762,7 +762,7 @@ public final class Ctx {
 	public static String effectName(MobEffectInstance instance) {
 		try {
 			var holder = instance.getEffect();
-			String id = holder.unwrapKey().map(k -> k.location().getPath()).orElse("");
+			String id = holder.unwrapKey().map(k -> k.identifier().getPath()).orElse("");
 			if (id.startsWith("effect.")) {
 				id = id.substring("effect.".length());
 			}

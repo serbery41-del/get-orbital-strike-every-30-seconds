@@ -11,7 +11,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -139,7 +139,7 @@ public final class InventoryModules {
 						}
 						ItemStack b = menuStack(j);
 						if (!b.isEmpty() && b.getItem() == a.getItem() && b.getCount() < b.getMaxStackSize()) {
-							clickSlot(j, 0, ClickType.QUICK_MOVE);
+							clickSlot(j, 0, ContainerInput.QUICK_MOVE);
 							return;
 						}
 					}
@@ -168,7 +168,7 @@ public final class InventoryModules {
 						}
 					}
 					if (best >= 0) {
-						clickSlot(best, 0, ClickType.QUICK_MOVE);
+						clickSlot(best, 0, ContainerInput.QUICK_MOVE);
 					}
 				}
 			}
@@ -221,7 +221,7 @@ public final class InventoryModules {
 				cursor++;
 				if (!menu.slots.get(index).getItem().isEmpty()) {
 					try {
-						mc.gameMode.handleInventoryMouseClick(menu.containerId, index, 0, ClickType.QUICK_MOVE, mc.player);
+						mc.gameMode.handleContainerInput(menu.containerId, index, 0, ContainerInput.QUICK_MOVE, mc.player);
 					} catch (Throwable ignored) {
 					}
 					return;

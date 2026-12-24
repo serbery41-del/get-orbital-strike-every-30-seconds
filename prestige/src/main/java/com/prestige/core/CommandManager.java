@@ -168,7 +168,7 @@ public final class CommandManager {
 				var p = mc.player;
 				String dim = "";
 				try {
-					dim = mc.level.dimension().location().toString();
+					dim = mc.level.dimension().identifier().toString();
 				} catch (Throwable ignored) {
 				}
 				PlayerData.waypoints.add(new PlayerData.Waypoint(name, p.getX(), p.getY(), p.getZ(), dim, Theme.accent()));
@@ -286,7 +286,7 @@ public final class CommandManager {
 		PlayerData.logEvent(message);
 		if (mc != null && mc.player != null) {
 			try {
-				mc.player.displayClientMessage(Component.literal("[Prestige] " + message), false);
+				mc.player.sendSystemMessage(Component.literal("[Prestige] " + message));
 			} catch (Throwable ignored) {
 			}
 		}

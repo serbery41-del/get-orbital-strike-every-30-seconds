@@ -652,14 +652,14 @@ public final class VisualModules {
 			if (showBiome.get()) {
 				try {
 					Holder<Biome> biome = mc.level.getBiome(mc.player.blockPosition());
-					String path = biome.unwrapKey().map(k -> k.location().getPath()).orElse("unknown");
+					String path = biome.unwrapKey().map(k -> k.identifier().getPath()).orElse("unknown");
 					lines.add("Biome: " + path);
 				} catch (Throwable ignored) {
 				}
 			}
 			if (showDimension.get()) {
 				try {
-					lines.add("Dimension: " + mc.level.dimension().location().getPath());
+					lines.add("Dimension: " + mc.level.dimension().identifier().getPath());
 				} catch (Throwable ignored) {
 				}
 			}

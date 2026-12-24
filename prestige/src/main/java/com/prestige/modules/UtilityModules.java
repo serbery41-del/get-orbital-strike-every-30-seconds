@@ -377,7 +377,7 @@ public final class UtilityModules {
 			}
 			String dim = "";
 			try {
-				dim = mc.level.dimension().location().toString();
+				dim = mc.level.dimension().identifier().toString();
 			} catch (Throwable ignored) {
 			}
 			String wpName = name.get().isBlank() ? "waypoint" : name.get().trim();
@@ -460,7 +460,7 @@ public final class UtilityModules {
 			if (showBiome.get()) {
 				try {
 					String path = mc.level.getBiome(mc.player.blockPosition()).unwrapKey()
-							.map(k -> k.location().getPath()).orElse("unknown");
+							.map(k -> k.identifier().getPath()).orElse("unknown");
 					lines.add("Biome: " + path);
 				} catch (Throwable ignored) {
 				}
@@ -819,7 +819,7 @@ public final class UtilityModules {
 			}
 			if (showDimension.get()) {
 				try {
-					lines.add("Dimension: " + mc.level.dimension().location().getPath());
+					lines.add("Dimension: " + mc.level.dimension().identifier().getPath());
 				} catch (Throwable ignored) {
 				}
 			}

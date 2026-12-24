@@ -15,7 +15,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -899,7 +899,7 @@ public final class CombatModules {
 
 		private boolean inNether(Minecraft mc) {
 			try {
-				return mc.level.dimension().location().getPath().contains("nether");
+				return mc.level.dimension().identifier().getPath().contains("nether");
 			} catch (Throwable t) {
 				return false;
 			}
@@ -1138,7 +1138,7 @@ public final class CombatModules {
 				for (int i = 9; i <= 35; i++) {
 					ItemStack candidate = menuStack(i);
 					if (!candidate.isEmpty() && candidate.getItem() == stack.getItem()) {
-						clickSlot(i, 0, ClickType.QUICK_MOVE);
+						clickSlot(i, 0, ContainerInput.QUICK_MOVE);
 						return;
 					}
 				}
