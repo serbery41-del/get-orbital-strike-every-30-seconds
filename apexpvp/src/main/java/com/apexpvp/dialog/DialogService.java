@@ -2,6 +2,7 @@ package com.apexpvp.dialog;
 
 import com.apexpvp.ApexPlayer;
 import com.apexpvp.ApexPvP;
+import com.apexpvp.PlayerState;
 import com.apexpvp.arena.Arena;
 import com.apexpvp.arena.ArenaTag;
 import com.apexpvp.config.Messages;
@@ -647,15 +648,27 @@ public final class DialogService {
     public void practiceMenu(Player p) {
         ApexPlayer ap = ap(p);
         if (ap == null) return;
+        String def = PracticeService.kitIds().contains(ap.lastKit) ? ap.lastKit : "spear-mace";
+        practiceMenu(p, def, PracticeService.Difficulty.NORMAL);
+    }
+
+    /** Practice menu with preselected kit/difficulty (also the return target after editing a layout). */
+    public void practiceMenu(Player p, String kitId, PracticeService.Difficulty difficulty) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
         var set = ap.settings();
         List<SingleOptionDialogInput.OptionEntry> diffs = new ArrayList<>();
         for (PracticeService.Difficulty df : PracticeService.Difficulty.values())
-            diffs.add(SingleOptionDialogInput.OptionEntry.create(df.name().toLowerCase(Locale.ROOT), mm("<white>" + df.label), df == PracticeService.Difficulty.NORMAL));
+            diffs.add(SingleOptionDialogInput.OptionEntry.create(df.name().toLowerCase(Locale.ROOT), mm("<white>" + df.label), df == difficulty));
         List<SingleOptionDialogInput.OptionEntry> kitOpts = new ArrayList<>();
-        String def = PracticeService.kitIds().contains(ap.lastKit) ? ap.lastKit : "spear-mace";
+        String def = PracticeService.kitIds().contains(kitId) ? kitId
+            : PracticeService.kitIds().contains(ap.lastKit) ? ap.lastKit : "spear-mace";
         for (String id : PracticeService.kitIds()) {
             Kit k = plugin.kits().get(id);
-            if (k != null) kitOpts.add(SingleOptionDialogInput.OptionEntry.create(id, mm(k.displayName), id.equals(def)));
+            if (k != null) {
+                boolean edited = ap.profile().layouts.containsKey(k.id + ":0");
+                kitOpts.add(SingleOptionDialogInput.OptionEntry.create(id, mm(k.displayName + (edited ? " <green>✎" : "")), id.equals(def)));
+            }
         }
         List<DialogInput> inputs = List.of(
             DialogInput.singleOption("kit", mm("<gray>Kit"), kitOpts).width(WIDE).build(),
@@ -665,7 +678,8 @@ public final class DialogService {
             text("<aqua><bold>Spear Lunge</bold></aqua> <gray>· best <white>" + set.practiceBestLunges + "</white> lunges in a session\n"
                 + "<gold><bold>Stun Slam</bold></gold> <gray>· best <white>" + set.practiceBestSlams + "</white> stun slams\n"
                 + "<red><bold>Free Spar</bold></red> <gray>· a bot that strafes and hits back\n"
-                + "<dark_gray>Sessions so far: <white>" + set.practiceSessions));
+                + "<dark_gray>Sessions so far: <white>" + set.practiceSessions + "</white>\n"
+                + "<dark_gray>Want your slots your way? <white>✎ Edit layout</white> <dark_gray>rearranges the selected kit (saved layouts apply in practice too)."));
         List<ActionButton> buttons = new ArrayList<>();
         for (PracticeDrill drill : PracticeDrill.values()) {
             buttons.add(d.button(p, mm("<white><bold>" + drill.label), mm(drill.blurb), W, (pl, v) -> {
@@ -673,6 +687,22 @@ public final class DialogService {
                 if (k == null) return;
                 pl.closeDialog();
                 plugin.practice().start(ap(pl), drill, k, PracticeService.Difficulty.parse(v.getText("difficulty"), PracticeService.Difficulty.NORMAL));
+            }));
+        }
+        if (!plugin.practice().isPracticing(p.getUniqueId())) {
+            buttons.add(d.button(p, mm("<white>✎ <bold>Edit layout"), mm("<gray>Rearrange the selected kit's slots, then return here to start"), W, (pl, v) -> {
+                Kit k = plugin.kits().get(v.getText("kit"));
+                if (k == null) return;
+                ApexPlayer apl = ap(pl);
+                if (apl == null || apl.inMatch() || apl.queueEntry() != null || apl.state() == PlayerState.QUEUED || apl.state() == PlayerState.EDITING) {
+                    plugin.messages().send(pl, "editor.busy");
+                    return;
+                }
+                apl.practiceEditKit = k.id;
+                apl.practiceEditDifficulty = v.getText("difficulty");
+                apl.lastKit = k.id;
+                pl.closeDialog();
+                KitEditorGui.open(plugin, pl, apl, k);
             }));
         }
         if (plugin.practice().isPracticing(p.getUniqueId()))

@@ -32,6 +32,9 @@ public final class ApexPlayer {
     public long rematchUntil;
     public boolean rematchRanked;
     public long lastMatchId;
+    /** Practice menu -> kit editor round-trip: kit/difficulty to preselect when the editor closes (null = plain lobby return). */
+    public String practiceEditKit;
+    public String practiceEditDifficulty;
     /** Display dirty flags: set by events, consumed by the scoreboard/tablist tasks (no work in the event itself). */
     public boolean hpDirty = true, sidebarDirty = true, tabDirty = true;
     public long lastActionBar, lastRightClickTick;

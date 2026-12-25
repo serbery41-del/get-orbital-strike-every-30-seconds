@@ -147,6 +147,11 @@ public final class KitEditorGui implements ApexInventory {
         if (preset == 0) saved = true;
         plugin.messages().send(p, preset == 0 ? "editor.saved" : "editor.preset-saved", Messages.p("preset", preset), Messages.mini("kitname", kit.displayName));
         sound(p, ap, Sound.ENTITY_PLAYER_LEVELUP);
+        if (preset == 0 && ap.practiceEditKit != null) {
+            // Came from the Practice menu: closing returns there with the kit/difficulty still preselected.
+            p.closeInventory();
+            return;
+        }
         drawButtons(ap);
     }
 
