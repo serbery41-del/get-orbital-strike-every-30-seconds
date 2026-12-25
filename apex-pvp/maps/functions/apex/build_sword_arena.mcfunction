@@ -1,0 +1,57 @@
+# ApexPvP v2 map: sword_arena
+# Size 48x48, border wall deepslate_bricks height 6 + glowstone cap ring.
+# Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
+# Spawn A offset: ~4 ~2 ~24   Spawn B offset: ~43 ~2 ~24
+fill ~ ~ ~ ~47 ~ ~47 bedrock
+fill ~ ~1 ~1 ~ ~1 ~46 deepslate_bricks
+fill ~47 ~1 ~1 ~47 ~1 ~46 deepslate_bricks
+fill ~1 ~1 ~22 ~1 ~1 ~26 stone_bricks
+fill ~2 ~1 ~22 ~6 ~1 ~26 glowstone
+fill ~7 ~1 ~22 ~40 ~1 ~26 stone_bricks
+fill ~41 ~1 ~22 ~45 ~1 ~26 glowstone
+fill ~46 ~1 ~22 ~46 ~1 ~26 stone_bricks
+fill ~1 ~1 ~27 ~46 ~1 ~46 stone_bricks
+fill ~ ~1 ~47 ~ ~1 ~47 glowstone
+fill ~1 ~1 ~47 ~46 ~1 ~47 deepslate_bricks
+fill ~47 ~1 ~47 ~47 ~1 ~47 glowstone
+fill ~ ~2 ~1 ~ ~2 ~46 deepslate_bricks
+fill ~47 ~2 ~1 ~47 ~2 ~46 deepslate_bricks
+fill ~19 ~2 ~19 ~30 ~2 ~30 glowstone
+fill ~ ~2 ~47 ~ ~2 ~47 glowstone
+fill ~1 ~2 ~47 ~46 ~2 ~47 deepslate_bricks
+fill ~47 ~2 ~47 ~47 ~2 ~47 glowstone
+fill ~ ~3 ~1 ~ ~3 ~46 deepslate_bricks
+fill ~47 ~3 ~1 ~47 ~3 ~46 deepslate_bricks
+fill ~ ~3 ~47 ~ ~3 ~47 glowstone
+fill ~1 ~3 ~47 ~46 ~3 ~47 deepslate_bricks
+fill ~47 ~3 ~47 ~47 ~3 ~47 glowstone
+fill ~ ~4 ~1 ~ ~4 ~46 deepslate_bricks
+fill ~47 ~4 ~1 ~47 ~4 ~46 deepslate_bricks
+fill ~ ~4 ~47 ~ ~4 ~47 glowstone
+fill ~1 ~4 ~47 ~46 ~4 ~47 deepslate_bricks
+fill ~47 ~4 ~47 ~47 ~4 ~47 glowstone
+fill ~ ~5 ~1 ~ ~5 ~46 deepslate_bricks
+fill ~47 ~5 ~1 ~47 ~5 ~46 deepslate_bricks
+fill ~ ~5 ~47 ~ ~5 ~47 glowstone
+fill ~1 ~5 ~47 ~46 ~5 ~47 deepslate_bricks
+fill ~47 ~5 ~47 ~47 ~5 ~47 glowstone
+fill ~ ~6 ~1 ~ ~6 ~46 deepslate_bricks
+fill ~47 ~6 ~1 ~47 ~6 ~46 deepslate_bricks
+fill ~ ~6 ~47 ~ ~6 ~47 glowstone
+fill ~1 ~6 ~47 ~46 ~6 ~47 deepslate_bricks
+fill ~47 ~6 ~47 ~47 ~6 ~47 glowstone
+fill ~ ~7 ~1 ~ ~7 ~46 deepslate_bricks
+fill ~47 ~7 ~1 ~47 ~7 ~46 deepslate_bricks
+fill ~ ~7 ~47 ~ ~7 ~47 glowstone
+fill ~1 ~7 ~47 ~46 ~7 ~47 deepslate_bricks
+fill ~47 ~7 ~47 ~47 ~7 ~47 glowstone
+fill ~ ~8 ~1 ~ ~8 ~46 glowstone
+fill ~47 ~8 ~1 ~47 ~8 ~46 glowstone
+fill ~ ~8 ~47 ~47 ~8 ~47 glowstone
+fill ~ ~9 ~47 ~ ~9 ~47 glowstone
+fill ~47 ~9 ~47 ~47 ~9 ~47 glowstone
+fill ~ ~10 ~47 ~ ~10 ~47 glowstone
+fill ~47 ~10 ~47 ~47 ~10 ~47 glowstone
+fill ~ ~11 ~47 ~ ~11 ~47 glowstone
+fill ~47 ~11 ~47 ~47 ~11 ~47 glowstone
+tellraw @s {"text":"[ApexPvP] sword_arena built (48x48, border 6)","color":"gold"}

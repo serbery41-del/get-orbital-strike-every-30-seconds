@@ -1,0 +1,57 @@
+# ApexPvP Release v2
+
+31 gamemodes (11 improved + 20 new), realistic rebalanced kits built from
+**`KIts.zip`** (Drive), and every map **built from scratch with a border** —
+including a fully rebuilt Crystal arena. Start with `RELEASE_NOTES.md` for the
+old→new breakdown per gamemode and the Spear/Mace kit redesign.
+
+## Layout
+
+```
+apex-pvp/
+  kits/               31 gamemode kits + hero-spear / hero-mace / hero-spear-mace
+                      (slot JSON: same format as KIts.zip — 0-8 hotbar, 9-35 inv,
+                       36-39 armor, 40 offhand)
+  kits.yml            human-readable kit totals per gamemode
+  gamemodes.yml       mode -> kit, map, border, rules (egaps: none, totem caps...)
+  maps.yml            per-map size, border, spawns, structure/function ids
+  maps/
+    MAPS.md           map table
+    structures/       <map>.nbt templates  (/place template apex:<map> ~ ~ ~)
+    functions/apex/   build_<map>.mcfunction + build_all.mcfunction
+  datapack/           drop-in datapack (world/datapacks/ApexPvPMaps) with both
+  tools/
+    rebalance_kits.py KIts.zip -> realistic kits (egap=0, totem caps, pot targets)
+    build_maps.py     generates all maps + datapack + yml configs
+    validate_release.py  checks every rule above; must print PASS
+  dist/               built release zip goes here (uploaded to Drive, git-ignored)
+```
+
+## Quick start
+
+1. Copy `kits/*.json` to your kit system's kit folder.
+2. Copy `datapack/` to `<world>/datapacks/ApexPvPMaps`, run `/reload`.
+3. Stand on flat ground and run `/function apex:build_all`
+   (builds all 31 bordered arenas in a row, 256 blocks apart),
+   or build one map: `/function apex:build_crystal_arena`.
+4. Apply `border_size` worldborder + `spawn_a`/`spawn_b` from `maps.yml`
+   (spawn offsets are also in each build function's header comments).
+
+## Regenerating
+
+```bash
+python3 apex-pvp/tools/rebalance_kits.py    # needs google_drive/KIts.zip
+python3 apex-pvp/tools/build_maps.py
+python3 apex-pvp/tools/validate_release.py  # expect: PASS
+```
+
+## Headline rules (all kits)
+
+- **Enchanted golden apples: 0** in every gamemode kit
+- **Totems:** Spear/Mace heroes = 2 total · Crystal/Anchor = 3 · Pot/UHC = 0 · vanilla duels = 0–1
+- **Spear/Mace pots:** 8× Strong Strength + 8× Strong Speed (+2 Fire Res) — splash before the fight
+- **Borders:** every map — bedrock base, wall ring (height 6–16 by mode),
+  glowstone cap, corner pillars; Crystal = obsidian walls height 10 on a flat arena
+- **Smooth inventories:** compacted + filled — 28/31 kits use all 41 slots
+  (no free slots, no holes); Sword/Axe/Diamond SMP stay minimalist but compact
+  and food-filled (23–29 slots, pot-free identity preserved)

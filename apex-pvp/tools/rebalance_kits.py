@@ -1,0 +1,823 @@
+#!/usr/bin/env python3
+"""
+ApexPvP v2 kit rebalancer.
+
+Reads the original slot-JSON kits from the user's Drive file "KIts.zip"
+(709 inventory JSONs: slots 0-8 hotbar, 9-35 main inventory, 36 boots,
+37 leggings, 38 chestplate, 39 helmet, 40 offhand) and writes realistic,
+tournament-style ApexPvP v2 kits to apex-pvp/kits/<gamemode>.json in the
+exact same slot-JSON format, so the existing kit loader can read them
+unchanged.
+
+Rebalance rules (the "make it realistic" pass):
+  * enchanted golden apples (egaps): 0 in every gamemode kit
+  * totems: capped per profile (spear/mace = 2 total incl. offhand)
+  * regular golden apples: capped (32 competitive, 16 vanilla duel modes)
+  * spear/mace kits get MORE splash Strength + Speed pots (exact targets)
+  * god enchants clamped to vanilla maxima, curses/unbreakable/use_cooldown
+    stripped, turtle-master/weaving/invis/poison clutter pots removed
+  * broken source kits fixed by templates (e.g. Pvp-Axe had no axe at all,
+    Pvp-Sword had no food/pearls/gaps, Pvp-Uhc had no food/healing)
+  * XP bottles / logs / 64x cobweb+breeze filler removed from competitive kits
+
+Run:  python3 apex-pvp/tools/rebalance_kits.py [path-to-KIts.zip]
+Default zip path: <repo>/google_drive/KIts.zip (downloaded from Drive)
+"""
+import copy
+import json
+import pathlib
+import sys
+import zipfile
+from collections import Counter
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]          # apex-pvp/
+REPO = ROOT.parent
+KITS_DIR = ROOT / "kits"
+ZIP_PATH = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "google_drive" / "KIts.zip"
+
+# ---------------------------------------------------------------- item factories
+def plain(item, count=1):
+    return {"id": item, "count": count}
+
+def ench(item, enchantments, count=1, name=None):
+    it = {"id": item, "count": count,
+          "components": {"minecraft:enchantments": dict(enchantments)}}
+    if name:
+        it["components"]["minecraft:custom_name"] = name
+    return it
+
+def pot(potion, kind="splash_potion"):
+    return {"id": f"minecraft:{kind}", "count": 1,
+            "components": {"minecraft:potion_contents": {"potion": f"minecraft:{potion}"}}}
+
+def armor_set(material):
+    """Prot IV tournament armor. material: 'netherite' or 'diamond'."""
+    p = material
+    return {
+        36: ench(f"minecraft:{p}_boots", {"minecraft:protection": 4, "minecraft:feather_falling": 4,
+                                         "minecraft:depth_strider": 3, "minecraft:unbreaking": 3,
+                                         "minecraft:mending": 1}),
+        37: ench(f"minecraft:{p}_leggings", {"minecraft:protection": 4, "minecraft:unbreaking": 3,
+                                            "minecraft:mending": 1}),
+        38: ench(f"minecraft:{p}_chestplate", {"minecraft:protection": 4, "minecraft:unbreaking": 3,
+                                               "minecraft:mending": 1}),
+        39: ench(f"minecraft:{p}_helmet", {"minecraft:protection": 4, "minecraft:respiration": 3,
+                                          "minecraft:aqua_affinity": 1, "minecraft:unbreaking": 3,
+                                          "minecraft:mending": 1}),
+    }
+
+SW_NETHERITE = lambda: ench("minecraft:netherite_sword",
+    {"minecraft:sharpness": 5, "minecraft:fire_aspect": 2, "minecraft:sweeping_edge": 3,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1})
+SW_DIAMOND = lambda: ench("minecraft:diamond_sword",
+    {"minecraft:sharpness": 5, "minecraft:fire_aspect": 2, "minecraft:sweeping_edge": 3,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1})
+AXE_NETHERITE = lambda: ench("minecraft:netherite_axe",
+    {"minecraft:sharpness": 5, "minecraft:efficiency": 5, "minecraft:unbreaking": 3,
+     "minecraft:mending": 1})
+AXE_DIAMOND = lambda: ench("minecraft:diamond_axe",
+    {"minecraft:sharpness": 5, "minecraft:efficiency": 5, "minecraft:unbreaking": 3,
+     "minecraft:mending": 1})
+SPEAR_NETHERITE = lambda: ench("minecraft:netherite_spear",
+    {"minecraft:sharpness": 5, "minecraft:lunge": 3, "minecraft:fire_aspect": 2,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1})
+MACE_DENSITY = lambda name=None: ench("minecraft:mace",
+    {"minecraft:density": 5, "minecraft:wind_burst": 1, "minecraft:fire_aspect": 2,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1}, name=name)
+MACE_BREACH = lambda name=None: ench("minecraft:mace",
+    {"minecraft:breach": 4, "minecraft:fire_aspect": 2,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1}, name=name)
+SHIELD = lambda: ench("minecraft:shield",
+    {"minecraft:unbreaking": 3, "minecraft:mending": 1})
+BOW_ITEM = lambda: ench("minecraft:bow",
+    {"minecraft:power": 5, "minecraft:punch": 2, "minecraft:flame": 1,
+     "minecraft:infinity": 1, "minecraft:unbreaking": 3, "minecraft:mending": 1})
+XBOX_ITEM = lambda: ench("minecraft:crossbow",
+    {"minecraft:piercing": 4, "minecraft:quick_charge": 3,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1})
+TRIDENT = lambda: ench("minecraft:trident",
+    {"minecraft:impaling": 5, "minecraft:loyalty": 3, "minecraft:channeling": 1,
+     "minecraft:unbreaking": 3, "minecraft:mending": 1})
+ELYTRA = lambda: ench("minecraft:elytra",
+    {"minecraft:unbreaking": 3, "minecraft:mending": 1})
+
+# ---------------------------------------------------------------- profiles
+# caps are maxima (trim only) unless listed in pots_exact / ensure_* (exact add).
+BASE_CAPS = {
+    "minecraft:enchanted_golden_apple": 0,   # no egaps anywhere
+    "minecraft:golden_apple": 32,
+    "minecraft:ender_pearl": 32,
+    "minecraft:wind_charge": 32,
+    "minecraft:cobweb": 16,
+    "minecraft:breeze_rod": 16,
+    "minecraft:experience_bottle": 0,
+    "minecraft:oak_log": 0,
+    "minecraft:golden_carrot": 32,
+    "minecraft:cooked_beef": 64,
+    "minecraft:tnt_minecart": 16,
+    "minecraft:end_crystal": 64,
+    "minecraft:obsidian": 64,
+    "minecraft:glowstone": 32,
+    "minecraft:respawn_anchor": 32,
+    "minecraft:firework_rocket": 32,
+    "minecraft:arrow": 64,
+    "minecraft:tipped_arrow": 64,
+    "minecraft:snowball": 32,
+}
+POT_CAPS_BASE = {  # splash/drink potions by suffix
+    "strong_strength": 8, "long_strength": 2,
+    "strong_swiftness": 8, "long_swiftness": 4, "swiftness": 2,
+    "long_fire_resistance": 2, "fire_resistance": 0,
+    "strong_healing": 0, "healing": 0,
+    "strong_harming": 0, "harming": 0,
+    "long_regeneration": 0, "regeneration": 0,
+    "turtle_master": 0, "strong_turtle_master": 0, "long_turtle_master": 0,
+    "weaving": 0, "invisibility": 0, "poison": 0, "weakness": 0, "slowness": 0,
+}
+
+PROFILES = {
+    # heroes are hand-built below; profiles exist for documentation/caps parity
+    # pots_exact = guaranteed minimum splash counts; smooth fill may top up.
+    "spear_mace": dict(caps={"minecraft:wind_charge": 64}, totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                       pots_exact={"strong_strength": 8, "strong_swiftness": 8, "long_fire_resistance": 2}),
+    "mace": dict(caps={"minecraft:wind_charge": 64}, totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                 pots_exact={"strong_strength": 8, "strong_swiftness": 8, "long_fire_resistance": 2}),
+    "spear_only": dict(caps={"minecraft:wind_charge": 64}, totem_cap=1, totem_exact=1, offhand="shield", armor="netherite",
+                       pots_exact={"strong_strength": 6, "strong_swiftness": 8, "long_fire_resistance": 2}),
+    "mace_only": dict(caps={"minecraft:wind_charge": 64}, totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                      pots_exact={"strong_strength": 6, "strong_swiftness": 6, "long_fire_resistance": 2}),
+    "vanilla_sword": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="diamond",
+                          remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
+                                        "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
+                          caps={"minecraft:golden_apple": 16, "minecraft:ender_pearl": 16,
+                                "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
+                                "minecraft:breeze_rod": 0},
+                          pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
+                          ensure_weapons=[SW_DIAMOND], ensure_beef=64, ensure_gap=16, ensure_pearl=16),
+    "vanilla_axe": dict(totem_cap=0, totem_exact=0, offhand="shield", armor="diamond",
+                        remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
+                                      "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
+                        caps={"minecraft:golden_apple": 16, "minecraft:ender_pearl": 16,
+                              "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
+                              "minecraft:breeze_rod": 0},
+                        pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
+                        ensure_weapons=[AXE_DIAMOND], ensure_beef=64, ensure_gap=16, ensure_pearl=16),
+    "pot": dict(totem_cap=0, totem_exact=0, offhand="beef", armor="diamond",
+                caps={"minecraft:golden_apple": 0, "minecraft:ender_pearl": 16,
+                      "minecraft:wind_charge": 0, "minecraft:cobweb": 0, "minecraft:breeze_rod": 0},
+                pots_exact={"strong_healing": 24, "strong_swiftness": 4,
+                            "strong_strength": 4, "long_regeneration": 2},
+                ensure_weapons=[SW_DIAMOND], ensure_pearl=16),
+    "uhc": dict(totem_cap=0, totem_exact=0, offhand="shield", armor="diamond", ensure_pearl=16,
+                caps={"minecraft:golden_apple": 24, "minecraft:wind_charge": 0},
+                pots_exact={"strong_healing": 4, "strong_swiftness": 2},
+                pot_caps={"strong_strength": 0, "long_fire_resistance": 1},
+                ensure_beef=32, ensure_gap=16),
+    "smp": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite",
+                pot_caps={"strong_strength": 6, "strong_swiftness": 6},
+                ensure_beef=64),
+    "diamond_smp": dict(totem_cap=1, offhand="shield", armor="diamond",
+                        caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
+                        pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0,
+                                  "long_fire_resistance": 1},
+                        ensure_beef=64),
+    "money_smp": dict(totem_cap=1, totem_min=1, offhand="shield", armor="diamond", ensure_pearl=16,
+                      pot_caps={"strong_strength": 6, "strong_healing": 4, "long_fire_resistance": 2},
+                      ensure_beef=64),
+    "nethop": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                   caps={"minecraft:ender_pearl": 32},
+                   pots_exact={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 8},
+                   ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=32,
+                   ensure_pearl=16, ensure_wind=32),
+    "cart": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
+                 pot_caps={"strong_strength": 3, "strong_swiftness": 3, "long_fire_resistance": 2},
+                 ensure_beef=64),
+    "crystal": dict(totem_cap=3, totem_exact=3, offhand="totem", armor="netherite",
+                    caps={"minecraft:experience_bottle": 16},
+                    pots_exact={"strong_strength": 4, "strong_swiftness": 4},
+                    ensure_stacks=[("minecraft:end_crystal", 64), ("minecraft:obsidian", 64),
+                                   ("minecraft:glowstone", 32), ("minecraft:respawn_anchor", 16),
+                                   ("minecraft:firework_rocket", 32)],
+                    ensure_gap=32, ensure_pearl=32),
+    "anchor": dict(totem_cap=3, totem_exact=3, offhand="totem", armor="netherite",
+                   caps={"minecraft:experience_bottle": 16, "minecraft:end_crystal": 32},
+                   pots_exact={"strong_strength": 4, "strong_swiftness": 4},
+                   ensure_stacks=[("minecraft:respawn_anchor", 32), ("minecraft:end_crystal", 32),
+                                  ("minecraft:obsidian", 64), ("minecraft:glowstone", 32)],
+                   ensure_gap=32, ensure_pearl=32),
+    "bow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
+                caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
+                harming_arrows=8,
+                pots_exact={"strong_swiftness": 4,
+                            "strong_strength": 3, "long_fire_resistance": 2},
+                ensure_weapons=[BOW_ITEM], ensure_gap=16, ensure_pearl=16,
+                ensure_stacks=[("minecraft:arrow", 64)]),
+    "crossbow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
+                     caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
+                     pots_exact={"strong_harming": 4, "strong_swiftness": 4,
+                                 "strong_strength": 3, "long_fire_resistance": 2},
+                     ensure_weapons=[XBOX_ITEM], ensure_gap=16, ensure_pearl=16,
+                     ensure_stacks=[("minecraft:arrow", 64)]),
+    "shield_mode": dict(totem_cap=1, totem_exact=1, offhand="shield", armor="netherite",
+                        caps={"minecraft:ender_pearl": 16},
+                        pots_exact={"strong_strength": 4, "strong_swiftness": 4,
+                                    "long_fire_resistance": 1},
+                        ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=32, ensure_pearl=16),
+    "elytra_mace": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                        pots_exact={"strong_strength": 4, "strong_swiftness": 4},
+                        caps={"minecraft:wind_charge": 64},
+                        pot_caps={"strong_strength": 6, "strong_swiftness": 6, "strong_healing": 4},
+                        ensure_weapons=[MACE_DENSITY], ensure_gap=32, ensure_pearl=32,
+                        ensure_wind=64, ensure_beef=64),
+    "ocean": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+                  pot_caps={"strong_strength": 4, "strong_swiftness": 6, "strong_healing": 4},
+                  ensure_weapons=[TRIDENT], ensure_beef=64),
+    "hq": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+               pot_caps={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 4},
+               ensure_beef=64),
+    "army": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+                 pot_caps={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 4},
+                 ensure_beef=64),
+    "boss": dict(totem_cap=4, offhand="totem", armor="netherite",
+                 pot_caps={"strong_strength": 6, "strong_swiftness": 6, "strong_healing": 8},
+                 ensure_beef=64),
+    "boss_spear_mace": dict(totem_cap=3, offhand="totem", armor="netherite",
+                            caps={"minecraft:wind_charge": 64},
+                            pots_exact={"strong_strength": 6, "strong_swiftness": 6,
+                                        "long_fire_resistance": 2},
+                            ensure_wind=64, ensure_gap=32, ensure_beef=64),
+    "flame": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                  caps={"minecraft:wind_charge": 64},
+                  pots_exact={"strong_strength": 6, "strong_swiftness": 6,
+                              "long_fire_resistance": 2},
+                  ensure_wind=64, ensure_gap=32, ensure_beef=64),
+    "mafia": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+                  pot_caps={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 4},
+                  ensure_beef=64),
+    "prison": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                   caps={"minecraft:wind_charge": 64},
+                   pots_exact={"strong_strength": 6, "strong_swiftness": 6,
+                               "long_fire_resistance": 2},
+                   ensure_wind=64, ensure_gap=32, ensure_beef=64),
+    "lifesteal": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+                      pot_caps={"strong_strength": 6, "strong_swiftness": 6},
+                      ensure_beef=64),
+    "forest": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
+                   pot_caps={"strong_strength": 4, "strong_swiftness": 6, "strong_healing": 4},
+                   ensure_beef=64),
+}
+
+# --- smooth fill plans: no free slots in most gamemodes -------------------
+# After rebalancing, inventory items are compacted (no interior holes) and the
+# remaining slots are filled smoothly with profile-appropriate items:
+# splash Strength/Speed rows for melee modes, crystal supplies for Crystal,
+# food rows for the minimalist vanilla/duel modes. Hero pot targets in
+# pots_exact are guaranteed minimums; the fill may top them up to fill_caps.
+def _fill(profile, cycle, caps):
+    PROFILES[profile].update(fill_cycle=cycle, fill_caps=caps)
+
+POT_S = ("pot", "strong_strength")
+POT_V = ("pot", "strong_swiftness")
+POT_H = ("pot", "strong_healing")
+BEEF64 = ("item", "minecraft:cooked_beef", 64)
+WATER = ("item", "minecraft:water_bucket", 1)
+FOOD_CYCLE = [BEEF64, ("item", "minecraft:golden_carrot", 32),
+              ("item", "minecraft:cooked_porkchop", 64), ("item", "minecraft:bread", 64),
+              ("item", "minecraft:baked_potato", 64), WATER,
+              ("item", "minecraft:cobweb", 64)]
+FOOD_CAPS = {"minecraft:cooked_beef": 192, "minecraft:golden_carrot": 64,
+             "minecraft:cooked_porkchop": 64, "minecraft:bread": 64,
+             "minecraft:baked_potato": 64, "minecraft:water_bucket": 6,
+             "minecraft:cobweb": 64}
+for _p in ("vanilla_sword", "vanilla_axe", "diamond_smp"):
+    _fill(_p, FOOD_CYCLE, FOOD_CAPS)
+_fill("uhc", [BEEF64, ("item", "minecraft:cooked_porkchop", 32), POT_H, POT_V, WATER,
+              ("item", "minecraft:golden_apple", 16)],
+      {"minecraft:cooked_beef": 160, "minecraft:cooked_porkchop": 64,
+       "pot:strong_healing": 8, "pot:strong_swiftness": 6,
+       "minecraft:water_bucket": 4, "minecraft:golden_apple": 48})
+PROFILES["uhc"].setdefault("caps", {})["minecraft:golden_apple"] = 48
+_fill("crystal", [("item", "minecraft:obsidian", 64), ("item", "minecraft:end_crystal", 64),
+                  ("item", "minecraft:glowstone", 32), POT_S, POT_V,
+                  ("item", "minecraft:firework_rocket", 32),
+                  ("item", "minecraft:experience_bottle", 16)],
+      {"minecraft:obsidian": 192, "minecraft:end_crystal": 128, "minecraft:glowstone": 64,
+       "pot:strong_strength": 8, "pot:strong_swiftness": 8,
+       "minecraft:firework_rocket": 64, "minecraft:experience_bottle": 16})
+PROFILES["crystal"]["caps"].update({"minecraft:obsidian": 128, "minecraft:end_crystal": 128,
+                                    "minecraft:glowstone": 64})
+_fill("anchor", [("item", "minecraft:respawn_anchor", 16), ("item", "minecraft:end_crystal", 32),
+                 ("item", "minecraft:obsidian", 64), ("item", "minecraft:glowstone", 32),
+                 POT_S, POT_V],
+      {"minecraft:respawn_anchor": 64, "minecraft:end_crystal": 96, "minecraft:obsidian": 256,
+       "minecraft:glowstone": 64, "pot:strong_strength": 10, "pot:strong_swiftness": 10})
+PROFILES["anchor"]["caps"].update({"minecraft:respawn_anchor": 64, "minecraft:end_crystal": 96,
+                                   "minecraft:obsidian": 128, "minecraft:glowstone": 64})
+for _bp, _extra in (("bow", None), ("crossbow", None)):
+    _fill(_bp, [("item", "minecraft:arrow", 64), POT_V, POT_S,
+                ("item", "minecraft:snowball", 16), BEEF64],
+          {"minecraft:arrow": 192, "pot:strong_swiftness": 8, "pot:strong_strength": 8,
+           "minecraft:snowball": 32, "minecraft:cooked_beef": 128})
+    PROFILES[_bp].setdefault("caps", {})["minecraft:arrow"] = 192
+_fill("pot", [POT_H, POT_S, POT_V],
+      {"pot:strong_healing": 30, "pot:strong_strength": 6, "pot:strong_swiftness": 6})
+_fill("boss", [POT_S, POT_V, POT_H, BEEF64],
+      {"pot:strong_strength": 12, "pot:strong_swiftness": 12, "pot:strong_healing": 8,
+       "minecraft:cooked_beef": 128})
+
+# id, display, source kit in KIts.zip, profile, map id, players, status
+MODES = [
+    ("spear-mace", "Spear Mace", "Pvp-Spearmace.json", "spear_mace", "spear_mace_arena", "1v1 / 2v2", "improved"),
+    ("mace", "Mace", "Pvp-Mace.json", "mace", "mace_arena", "1v1 / 2v2", "improved"),
+    ("sword", "Sword", "Pvp-Sword.json", "vanilla_sword", "sword_arena", "1v1", "improved"),
+    ("axe", "Axe", "Pvp-Axe.json", "vanilla_axe", "axe_arena", "1v1", "improved"),
+    ("pot", "Pot", "Pvp-Pot.json", "pot", "pot_arena", "1v1 / 2v2", "improved"),
+    ("uhc", "UHC", "Pvp-Uhc.json", "uhc", "uhc_arena", "1v1 / FFA", "improved"),
+    ("smp", "SMP", "Pvp-Smp.json", "smp", "smp_arena", "FFA", "improved"),
+    ("diasmp", "Diamond SMP", "Pvp-diasmp.json", "diamond_smp", "diasmp_arena", "FFA", "improved"),
+    ("moneysmp", "Money SMP", "Pvp-moneysmp.json", "money_smp", "moneysmp_arena", "FFA", "improved"),
+    ("nethop", "Netherite OP", "Pvp-Nethop.json", "nethop", "nethop_arena", "1v1 / FFA", "improved"),
+    ("cart", "Cart (TNT Minecart)", "Pvp-Cart.json", "cart", "cart_arena", "1v1 / 2v2", "improved"),
+    ("crystal", "Crystal", "Farex_x.json", "crystal", "crystal_arena", "1v1 / 2v2", "NEW"),
+    ("anchor", "Anchor", "DrDonutt.json", "anchor", "anchor_arena", "1v1", "NEW"),
+    ("bow", "Bow", "Bow.json", "bow", "bow_arena", "1v1", "NEW"),
+    ("crossbow", "Crossbow", "PeanutCrossBow.json", "crossbow", "crossbow_arena", "1v1", "NEW"),
+    ("shield", "Shield", "shield.json", "shield_mode", "shield_arena", "1v1", "NEW"),
+    ("spear", "Spear Only", "FlameSpear.json", "spear_only", "spear_arena", "1v1 / 2v2", "NEW"),
+    ("mace-only", "Mace Only", "OnlyMacePeanut.json", "mace_only", "mace_only_arena", "1v1", "NEW"),
+    ("elytra-mace", "Elytra Mace", "Elytra_Mace_Kit.json", "elytra_mace", "elytra_arena", "1v1 / FFA", "NEW"),
+    ("ocean", "Trident Ocean", "invisknightgreatsea.json", "ocean", "ocean_arena", "1v1", "NEW"),
+    ("law-hq", "LAW HQ", "lawsoliderHQ_2.json", "hq", "law_hq_arena", "2v2 / 5v5", "NEW"),
+    ("law-raid", "LAW Raid", "PrisonbreakLawHQLawmen.json", "hq", "law_raid_arena", "5v5", "NEW"),
+    ("null-army", "Null Army", "NullArmy.json", "army", "null_army_arena", "5v5 / FFA", "NEW"),
+    ("commander", "Commander", "commandernull.json", "boss", "commander_arena", "1vBoss / 2vBoss", "NEW"),
+    ("parrot-army", "Parrot Army", "ParrotArmyKit.json", "army", "parrot_army_arena", "5v5 / FFA", "NEW"),
+    ("wemmbu", "Wemmbu", "wemmbuarachnid.json", "boss_spear_mace", "wemmbu_arena", "1v1 / 2v2", "NEW"),
+    ("flame", "Flame Mace", "flamemace.json", "flame", "flame_arena", "1v1 / 2v2", "NEW"),
+    ("mafia", "Mafia", "mafia_kit_upgraded.json", "mafia", "mafia_arena", "FFA / teams", "NEW"),
+    ("prison-break", "Prison Break", "PrisonBreakFlameFragsMace.json", "prison", "prison_arena", "2v2 / 5v5", "NEW"),
+    ("lifesteal", "Lifesteal", "macelifesteal.json", "lifesteal", "lifesteal_arena", "FFA", "NEW"),
+    ("forest", "Forest Fight", "FlameForestFight.json", "forest", "forest_arena", "1v1 / FFA", "NEW"),
+]
+
+ENCH_MAX = {
+    "minecraft:sharpness": 5, "minecraft:sweeping_edge": 3, "minecraft:fire_aspect": 2,
+    "minecraft:knockback": 2, "minecraft:looting": 3, "minecraft:efficiency": 5,
+    "minecraft:unbreaking": 3, "minecraft:mending": 1, "minecraft:fortune": 3,
+    "minecraft:silk_touch": 1, "minecraft:protection": 4, "minecraft:feather_falling": 4,
+    "minecraft:depth_strider": 3, "minecraft:respiration": 3, "minecraft:aqua_affinity": 1,
+    "minecraft:soul_speed": 3, "minecraft:swift_sneak": 3, "minecraft:density": 5,
+    "minecraft:breach": 4, "minecraft:wind_burst": 3, "minecraft:lunge": 3,
+    "minecraft:power": 5, "minecraft:punch": 2, "minecraft:flame": 1, "minecraft:infinity": 1,
+    "minecraft:piercing": 4, "minecraft:quick_charge": 3, "minecraft:multishot": 1,
+    "minecraft:impaling": 5, "minecraft:loyalty": 3, "minecraft:channeling": 1,
+    "minecraft:riptide": 3, "minecraft:thorns": 3, "minecraft:blast_protection": 4,
+    "minecraft:fire_protection": 4, "minecraft:projectile_protection": 4,
+}
+REMOVE_ENCHANTS = {"minecraft:vanishing_curse", "minecraft:binding_curse"}
+REMOVE_COMPONENTS = {"minecraft:unbreakable", "minecraft:damage", "minecraft:use_cooldown",
+                     "minecraft:repair_cost"}
+REPLACEABLE = ["minecraft:experience_bottle", "minecraft:oak_log", "minecraft:cobweb",
+               "minecraft:breeze_rod", "minecraft:golden_carrot", "minecraft:snowball"]
+
+# ---------------------------------------------------------------- helpers
+def sanitize(item):
+    it = copy.deepcopy(item)
+    comps = it.get("components")
+    if isinstance(comps, dict):
+        for k in REMOVE_COMPONENTS:
+            comps.pop(k, None)
+        enchants = comps.get("minecraft:enchantments")
+        if isinstance(enchants, dict):
+            new = {}
+            for name, lvl in enchants.items():
+                if name in REMOVE_ENCHANTS:
+                    continue
+                cap = ENCH_MAX.get(name, 5)
+                try:
+                    lvl = int(lvl)
+                except Exception:
+                    continue
+                new[name] = max(1, min(lvl, cap))
+            comps["minecraft:enchantments"] = new
+        if not comps:
+            it.pop("components", None)
+    return it
+
+def potion_name(item):
+    pc = item.get("components", {}).get("minecraft:potion_contents", {})
+    p = pc.get("potion", "") if isinstance(pc, dict) else ""
+    return p.split(":")[-1] if p else None
+
+def item_total(kit, item_id):
+    return sum(v.get("count", 1) for v in kit.values() if v.get("id") == item_id)
+
+def pot_total(kit, suffix):
+    return sum(v.get("count", 1) for v in kit.values()
+               if v.get("id") in ("minecraft:splash_potion", "minecraft:potion")
+               and potion_name(v) == suffix)
+
+def trim_item(kit, item_id, cap):
+    """Reduce total count of item_id to cap, trimming from the highest slots."""
+    excess = item_total(kit, item_id) - cap
+    for slot in sorted(kit, reverse=True):
+        if excess <= 0:
+            break
+        if kit[slot].get("id") != item_id:
+            continue
+        c = kit[slot].get("count", 1)
+        if c <= excess:
+            excess -= c
+            del kit[slot]
+        else:
+            kit[slot]["count"] = c - excess
+            excess = 0
+
+def trim_pot(kit, suffix, cap):
+    excess = pot_total(kit, suffix) - cap
+    for slot in sorted(kit, reverse=True):
+        if excess <= 0:
+            break
+        v = kit[slot]
+        if v.get("id") in ("minecraft:splash_potion", "minecraft:potion") and potion_name(v) == suffix:
+            c = v.get("count", 1)
+            if c <= excess:
+                excess -= c
+                del kit[slot]
+            else:
+                v["count"] = c - excess
+                excess = 0
+
+def trim_item_potion(kit, item_id, suffix, cap):
+    """Reduce total count of item_id+potion suffix to cap (e.g. harming tipped arrows)."""
+    total = sum(v.get("count", 1) for v in kit.values()
+                if v.get("id") == item_id and potion_name(v) == suffix)
+    excess = total - cap
+    for slot in sorted(kit, reverse=True):
+        if excess <= 0:
+            break
+        v = kit[slot]
+        if v.get("id") == item_id and potion_name(v) == suffix:
+            c = v.get("count", 1)
+            if c <= excess:
+                excess -= c
+                del kit[slot]
+            else:
+                v["count"] = c - excess
+                excess = 0
+
+def placement_slot(kit, hotbar_first=True):
+    order = list(range(0, 36)) if hotbar_first else list(range(9, 36)) + list(range(0, 9))
+    for s in order:
+        if s not in kit:
+            return s
+    for rid in REPLACEABLE:
+        for s in order:
+            if kit.get(s, {}).get("id") == rid:
+                return s
+    return 35
+
+def ensure_stackable(kit, item_id, target, factory=None):
+    """Top item_id up to target total; factory(count)->item for new stacks."""
+    total = item_total(kit, item_id)
+    while total < target:
+        room = 64 - total % 64 if total % 64 else 64
+        add = min(room, target - total)
+        # top up an existing plain stack of the same id if one has room
+        topped = False
+        for s in sorted(kit):
+            v = kit[s]
+            if v.get("id") == item_id and v.get("count", 1) < 64 and "components" not in v:
+                v["count"] = v.get("count", 1) + add
+                topped = True
+                break
+        if not topped:
+            slot = placement_slot(kit)
+            kit[slot] = factory(add) if factory else plain(item_id, add)
+        total += add
+
+def ensure_weapon(kit, factory):
+    tmpl = factory()
+    if any(v.get("id") == tmpl["id"] for v in kit.values()):
+        return
+    slot = placement_slot(kit, hotbar_first=True)
+    kit[slot] = tmpl
+
+def set_offhand(kit, kind):
+    if kind == "none":
+        kit.pop(40, None)
+    elif kind == "totem":
+        kit[40] = plain("minecraft:totem_of_undying", 1)
+    elif kind == "shield":
+        kit[40] = SHIELD()
+    elif kind == "beef":
+        kit[40] = plain("minecraft:cooked_beef", 64)
+    # else: keep source offhand
+
+def fill_armor(kit, material):
+    for slot, piece in armor_set(material).items():
+        if slot not in kit:
+            kit[slot] = piece
+
+def compact(kit):
+    """Repack inventory slots 0-35 contiguously (no interior holes)."""
+    inv = [kit[s] for s in range(36) if s in kit]
+    out = {i: v for i, v in enumerate(inv)}
+    for s in range(36, 41):
+        if s in kit:
+            out[s] = kit[s]
+    return out
+
+def fill_smooth(kit, prof):
+    """Fill every empty inventory slot from the profile fill cycle (capped)."""
+    cycle = prof.get("fill_cycle") or [POT_S, POT_V, BEEF64, WATER]
+    fill_caps = prof.get("fill_caps") or {
+        "pot:strong_strength": 12, "pot:strong_swiftness": 12,
+        "minecraft:cooked_beef": 128, "minecraft:water_bucket": 3}
+    def key_of(entry):
+        return f"pot:{entry[1]}" if entry[0] == "pot" else entry[1]
+    def total_of(entry):
+        if entry[0] == "pot":
+            return pot_total(kit, entry[1])
+        return item_total(kit, entry[1])
+    def make(entry):
+        if entry[0] == "pot":
+            return pot(entry[1])
+        return plain(entry[1], entry[2])
+    idx = 0
+    for slot in range(36):
+        if slot in kit:
+            continue
+        for attempt in range(len(cycle)):
+            entry = cycle[(idx + attempt) % len(cycle)]
+            if total_of(entry) < fill_caps.get(key_of(entry), 10 ** 9):
+                kit[slot] = make(entry)
+                idx += attempt + 1
+                break
+    return kit
+
+def rebalance(source_kit, profile_name):
+    prof = PROFILES[profile_name]
+    kit = {}
+    for k, v in source_kit.items():
+        try:
+            slot = int(k)
+        except Exception:
+            continue
+        if isinstance(v, dict) and "id" in v:
+            kit[slot] = sanitize(v)
+    for junk in ("minecraft:wooden_sword", "minecraft:wooden_axe", "minecraft:wooden_pickaxe",
+                 "minecraft:golden_sword", "minecraft:golden_axe", "minecraft:golden_pickaxe",
+                 "minecraft:wooden_shovel", "minecraft:golden_shovel"):
+        trim_item(kit, junk, 0)   # junk-tier tools never belong in Apex kits
+    for rid in prof.get("remove_items", []):
+        trim_item(kit, rid, 0)
+    caps = dict(BASE_CAPS)
+    caps.update(prof.get("caps", {}))
+    for item_id, cap in caps.items():
+        trim_item(kit, item_id, cap)
+    # totems handled after offhand (offhand totem counts toward the cap)
+    set_offhand(kit, prof.get("offhand", "keep"))
+    if "totem_cap" in prof:
+        trim_item(kit, "minecraft:totem_of_undying", prof["totem_cap"])
+    # potions: trim by caps, then exact targets
+    pot_caps = dict(POT_CAPS_BASE)
+    pot_caps.update(prof.get("pot_caps", {}))
+    suffixes = set()
+    for v in kit.values():
+        n = potion_name(v)
+        if n:
+            suffixes.add(n)
+    for suf in suffixes:
+        trim_pot(kit, suf, pot_caps.get(suf, 0))
+    trim_item_potion(kit, "minecraft:tipped_arrow", "strong_harming",
+                     prof.get("harming_arrows", 0))
+    for suf, target in prof.get("pots_exact", {}).items():
+        trim_pot(kit, suf, target)
+        while pot_total(kit, suf) < target:
+            kit[placement_slot(kit)] = pot(suf)
+    if "totem_exact" in prof:
+        ensure_stackable(kit, "minecraft:totem_of_undying", prof["totem_exact"])
+    elif prof.get("totem_min"):
+        ensure_stackable(kit, "minecraft:totem_of_undying", prof["totem_min"])
+    # Reserve offhand AFTER totem caps: place the offhand item last so the
+    # high->low totem trim can never delete it, keeping totals exact.
+    _off = prof.get("offhand", "keep")
+    if _off == "totem" and "totem_cap" in prof:
+        _target = prof.get("totem_exact", prof.get("totem_min", 1))
+        trim_item(kit, "minecraft:totem_of_undying", max(0, _target - 1))
+        set_offhand(kit, "totem")
+    elif _off != "keep":
+        set_offhand(kit, _off)
+    # fills / ensures
+    fill_armor(kit, prof.get("armor", "netherite"))
+    for factory in prof.get("ensure_weapons", []):
+        ensure_weapon(kit, factory)
+    for item_id, target in prof.get("ensure_stacks", []):
+        ensure_stackable(kit, item_id, target)
+    if prof.get("ensure_beef"):
+        ensure_stackable(kit, "minecraft:cooked_beef", prof["ensure_beef"])
+    if prof.get("ensure_gap"):
+        ensure_stackable(kit, "minecraft:golden_apple", prof["ensure_gap"])
+    if prof.get("ensure_pearl"):
+        ensure_stackable(kit, "minecraft:ender_pearl", prof["ensure_pearl"])
+    if prof.get("ensure_wind"):
+        ensure_stackable(kit, "minecraft:wind_charge", prof["ensure_wind"])
+    kit = compact(kit)
+    kit = fill_smooth(kit, prof)
+    return kit
+
+# ---------------------------------------------------------------- hero kits
+def _pot_row(kit, start, potion_name_, count):
+    for i in range(count):
+        kit[start + i] = pot(potion_name_)
+
+def hero_spear_mace():
+    kit = {
+        0: SW_NETHERITE(), 1: AXE_NETHERITE(),
+        2: MACE_DENSITY(), 3: SPEAR_NETHERITE(), 4: SHIELD(),
+        5: plain("minecraft:wind_charge", 64),
+        6: plain("minecraft:ender_pearl", 16),
+        7: plain("minecraft:golden_apple", 16),
+        8: plain("minecraft:cooked_beef", 64),
+        25: pot("long_fire_resistance"), 26: pot("long_fire_resistance"),
+        27: plain("minecraft:ender_pearl", 16),          # pearls total 32
+        28: plain("minecraft:totem_of_undying", 1),      # + offhand = 2 total
+        29: plain("minecraft:cobweb", 16),
+        30: plain("minecraft:breeze_rod", 16),
+        31: plain("minecraft:golden_carrot", 32),
+        32: plain("minecraft:water_bucket", 1),
+        33: plain("minecraft:golden_apple", 16),         # gapples total 32
+    }
+    _pot_row(kit, 9, "strong_strength", 8)    # 9-16
+    _pot_row(kit, 17, "strong_swiftness", 8)  # 17-24  (more Speed pots)
+    kit.update(armor_set("netherite"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+def hero_mace():
+    kit = {
+        0: SW_NETHERITE(), 1: AXE_NETHERITE(),
+        2: MACE_DENSITY("Gambit"), 3: MACE_BREACH("Crucible"),
+        4: plain("minecraft:wind_charge", 64), 5: SHIELD(),
+        6: plain("minecraft:ender_pearl", 16),
+        7: plain("minecraft:golden_apple", 16),
+        8: plain("minecraft:cooked_beef", 64),
+        25: pot("long_fire_resistance"), 26: pot("long_fire_resistance"),
+        27: plain("minecraft:ender_pearl", 16),
+        28: plain("minecraft:totem_of_undying", 1),
+        29: plain("minecraft:cobweb", 16),
+        30: plain("minecraft:breeze_rod", 16),
+        31: plain("minecraft:golden_carrot", 32),
+        32: plain("minecraft:water_bucket", 1),
+        33: plain("minecraft:golden_apple", 16),
+        34: ELYTRA(),
+    }
+    _pot_row(kit, 9, "strong_strength", 8)
+    _pot_row(kit, 17, "strong_swiftness", 8)
+    kit.update(armor_set("netherite"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+def hero_spear():
+    kit = {
+        0: SPEAR_NETHERITE(), 1: AXE_NETHERITE(),
+        2: plain("minecraft:wind_charge", 64),
+        3: plain("minecraft:ender_pearl", 16),
+        4: plain("minecraft:golden_apple", 16),
+        5: plain("minecraft:water_bucket", 1),
+        6: plain("minecraft:cooked_beef", 64),
+        7: plain("minecraft:cobweb", 16),
+        8: plain("minecraft:breeze_rod", 16),
+        23: pot("long_fire_resistance"), 24: pot("long_fire_resistance"),
+        25: plain("minecraft:ender_pearl", 16),
+        26: plain("minecraft:totem_of_undying", 1),
+        27: plain("minecraft:golden_carrot", 32),
+        28: plain("minecraft:golden_apple", 16),
+        29: ELYTRA(),
+    }
+    _pot_row(kit, 9, "strong_strength", 6)    # 9-14
+    _pot_row(kit, 15, "strong_swiftness", 8)  # 15-22 (spear = chase-heavy)
+    kit.update(armor_set("netherite"))
+    kit[40] = SHIELD()
+    return kit
+
+def hero_mace_only():
+    kit = {
+        0: MACE_DENSITY(), 1: MACE_BREACH(), 2: AXE_NETHERITE(),
+        3: plain("minecraft:wind_charge", 64),
+        4: plain("minecraft:ender_pearl", 16),
+        5: plain("minecraft:golden_apple", 16),
+        6: plain("minecraft:cooked_beef", 64),
+        7: plain("minecraft:water_bucket", 1),
+        8: SHIELD(),
+        21: pot("long_fire_resistance"), 22: pot("long_fire_resistance"),
+        23: plain("minecraft:ender_pearl", 16),
+        24: plain("minecraft:totem_of_undying", 1),
+        25: plain("minecraft:cobweb", 16),
+        26: plain("minecraft:breeze_rod", 16),
+        27: plain("minecraft:golden_carrot", 32),
+        28: plain("minecraft:golden_apple", 16),
+        29: ELYTRA(),
+    }
+    _pot_row(kit, 9, "strong_strength", 6)    # 9-14
+    _pot_row(kit, 15, "strong_swiftness", 6)  # 15-20
+    kit.update(armor_set("netherite"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+HERO_BUILDERS = {
+    "spear-mace": hero_spear_mace,
+    "mace": hero_mace,
+    "spear": hero_spear,
+    "mace-only": hero_mace_only,
+}
+
+# ---------------------------------------------------------------- summary
+def summarize(kit):
+    tot = Counter()
+    pots = Counter()
+    for v in kit.values():
+        tot[v.get("id")] += v.get("count", 1)
+        n = potion_name(v)
+        if n:
+            pots[n] += v.get("count", 1)
+    def g(i):
+        return tot.get(f"minecraft:{i}", 0)
+    return {
+        "egap": g("enchanted_golden_apple"), "gap": g("golden_apple"),
+        "totem": g("totem_of_undying"), "pearl": g("ender_pearl"),
+        "wind": g("wind_charge"), "beef": g("cooked_beef"),
+        "carrot": g("golden_carrot"), "crystal": g("end_crystal"),
+        "anchor": g("respawn_anchor"), "obsidian": g("obsidian"),
+        "mace": g("mace"), "spear": g("netherite_spear") + g("diamond_spear"),
+        "pots": dict(sorted(pots.items())),
+        "armor": kit.get(39, {}).get("id", "none").split(":")[-1],
+        "offhand": kit.get(40, {}).get("id", "none").split(":")[-1],
+        "slots": len(kit),
+    }
+
+def write_json(path, kit):
+    ordered = {str(k): kit[k] for k in sorted(kit)}
+    path.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + "\n")
+
+def main():
+    if not ZIP_PATH.exists():
+        print(f"ERROR: kits zip not found at {ZIP_PATH}", file=sys.stderr)
+        print("Download KIts.zip from Google Drive to google_drive/KIts.zip first.", file=sys.stderr)
+        return 1
+    z = zipfile.ZipFile(ZIP_PATH)
+    KITS_DIR.mkdir(parents=True, exist_ok=True)
+    summaries = {}
+    for mode_id, display, source, profile, map_id, players, status in MODES:
+        if mode_id in HERO_BUILDERS:
+            kit = fill_smooth(compact(HERO_BUILDERS[mode_id]()), PROFILES[profile])
+        else:
+            try:
+                raw = json.loads(z.read(source))
+            except KeyError:
+                print(f"WARNING: source kit missing in zip: {source} ({mode_id})", file=sys.stderr)
+                raw = {}
+            kit = rebalance(raw, profile)
+        write_json(KITS_DIR / f"{mode_id}.json", kit)
+        summaries[mode_id] = summarize(kit)
+        s = summaries[mode_id]
+        print(f"{mode_id:14s} src={source:36s} slots={s['slots']:2d} egap={s['egap']} "
+              f"gap={s['gap']:3d} totem={s['totem']} pearl={s['pearl']:2d} wind={s['wind']:2d} "
+              f"mace={s['mace']} spear={s['spear']} pots={s['pots']}")
+    # standalone hero files (same content as the gamemode kits)
+    for hero_name, gid in [("hero-spear", "spear"), ("hero-mace", "mace"),
+                           ("hero-spear-mace", "spear-mace")]:
+        data = (KITS_DIR / f"{gid}.json").read_text()
+        (KITS_DIR / f"{hero_name}.json").write_text(data)
+    # kits.yml human-readable index
+    lines = ["# ApexPvP v2 kit index - generated by tools/rebalance_kits.py",
+             "# Slot counts below are totals across the whole inventory (incl. offhand).",
+             "kits:"]
+    for mode_id, display, source, profile, map_id, players, status in MODES:
+        s = summaries[mode_id]
+        lines.append(f"  {mode_id}:")
+        lines.append(f"    display: \"{display}\"")
+        lines.append(f"    file: kits/{mode_id}.json")
+        lines.append(f"    source_kit: \"{source}\"")
+        lines.append(f"    profile: {profile}")
+        lines.append(f"    status: {status}")
+        lines.append(f"    players: \"{players}\"")
+        lines.append("    totals:")
+        for key in ["egap", "gap", "totem", "pearl", "wind", "beef", "carrot",
+                    "crystal", "anchor", "obsidian", "mace", "spear"]:
+            lines.append(f"      {key}: {s[key]}")
+        lines.append(f"    armor: {s['armor']}")
+        lines.append(f"    offhand: {s['offhand']}")
+        lines.append("    potions:")
+        if s["pots"]:
+            for k, v in s["pots"].items():
+                lines.append(f"      {k}: {v}")
+        else:
+            lines.append("      {}")
+    (ROOT / "kits.yml").write_text("\n".join(lines) + "\n")
+    print(f"\nWrote {len(MODES)} gamemode kits + 3 hero kits to {KITS_DIR}")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
