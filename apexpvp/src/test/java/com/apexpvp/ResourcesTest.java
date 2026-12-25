@@ -118,6 +118,7 @@ class ResourcesTest {
         expected.put("leaderboard", List.of("lb", "top"));
         expected.put("kiteditor", List.of("editkit"));
         expected.put("healthindicators", List.of("hi"));
+        expected.put("practice", List.of("train"));
         assertEquals(expected.keySet(), cmds.keySet());
         for (Map.Entry<String, List<String>> e : expected.entrySet()) {
             Map<String, Object> c = (Map<String, Object>) cmds.get(e.getKey());
