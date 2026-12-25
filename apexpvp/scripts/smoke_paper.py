@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Paper 1.21.11 end-to-end test for ApexPvP, driven by two protocol-level bots.
 
-Covers: clean enable (31 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
+Covers: clean enable (32 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
 a /duel + /accept match in the arena world with the kit layout applied, lethal-hit interception ending a BO1,
 return to lobby, a ranked queue match changing Elo once, every player command running without errors,
 /apexpvp reload, a clean shutdown and the SQLite rows written by the async storage.

@@ -179,11 +179,12 @@ There are 32 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
 Mace and crystal kits are always forced to maxed netherite: Protection IV, Unbreaking III and Mending. Explosive kits
 get Blast Protection IV leggings. Mace, crystal, cart and hybrid kits get Feather Falling IV boots.
 
-There is no natural regeneration in uhc and axeuhc. Mole has a `natural-regen` rule you can change. Spear kits fall back
+There is no natural regeneration in uhc. Mole has a `build` + `block-explosions` rule set you can change. Spear kits fall back
 to a trident if the spear item is missing.
 
 To change a kit in game, lay out the inventory you want and run `/apexpvp kit save <id>`. To undo it, run
-`/apexpvp kit reset <id>`. To regenerate `kits.yml` from source, run `python3 scripts/gen_kits.py`.
+`/apexpvp kit reset <id>`. To regenerate `kits.yml`, the bundled arena templates and `BundledMaps.java` from the v2
+content tree, run `python3 scripts/gen_v2_content.py`.
 
 Players arrange their own hotbar with `/kiteditor`. The editor has Save, Reset and 3 presets. The layout is checked
 against the kit's real items, saved to the `kit_layouts` table and applied every round.

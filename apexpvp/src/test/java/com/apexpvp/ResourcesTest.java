@@ -19,11 +19,11 @@ class ResourcesTest {
     }
 
     private static final Map<String, List<String>> CATEGORIES = Map.of(
-        "CLASSIC", List.of("sword", "axe", "boxing", "sumo", "iron", "rod"),
-        "AERIAL", List.of("mace", "spearmace", "elytramace", "macepot", "spear", "windkb"),
-        "EXPLOSIVE", List.of("crystal", "flatcrystal", "anchor", "cart", "crystalcart", "creeper"),
-        "POTION_SMP", List.of("uhc", "nethpot", "diapot", "smp", "diasmp", "debuff", "mole"),
-        "HYBRID", List.of("crystalmace", "cartmace", "spearcrystal", "axeuhc", "smpcrystal", "chaos"));
+        "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield"),
+        "AERIAL", List.of("spear-mace", "mace", "spear", "mace-only", "elytra-mace", "wemmbu", "flame", "prison-break"),
+        "EXPLOSIVE", List.of("cart", "crystal", "anchor"),
+        "POTION_SMP", List.of("pot", "uhc", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole"),
+        "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia"));
     private static final Set<String> TAGS = Set.of("FLAT", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
     private static final Pattern NUM = Pattern.compile("\\d+");
 
@@ -46,13 +46,11 @@ class ResourcesTest {
                 if (k.get("offhand") != null) checkItem(id, "offhand " + k.get("offhand"), used);
             }
         }
-        for (String id : List.of("uhc", "axeuhc")) {
+        for (String id : List.of("uhc")) {
             Map<String, Object> rules = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("rules");
             assertEquals(Boolean.FALSE, rules.get("natural-regen"), id + " has no natural regen");
         }
-        Map<String, Object> boxing = (Map<String, Object>) ((Map<String, Object>) kits.get("boxing")).get("rules");
-        assertEquals(100, boxing.get("boxing-hits"));
-        for (String id : List.of("mace", "crystal", "cart", "crystalmace", "smp", "nethpot")) {
+        for (String id : List.of("mace", "crystal", "spear-mace", "elytra-mace", "spear")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals("NETHERITE", gear.get("material"), id);
             assertEquals(4, gear.get("protection"), id);

@@ -74,6 +74,7 @@ public final class ApexConfig {
         arenaWorld = c.getString("arenas.world", "apexpvp_arenas");
         gridSpacing = Math.max(128, c.getInt("arenas.grid-spacing", 256));
         autoFallback = c.getBoolean("arenas.auto-generate-fallback", true);
+        bundledArenas = c.getBoolean("arenas.bundled", true);
         fallbackCopies = Math.max(1, Math.min(8, c.getInt("arenas.fallback-copies", 2)));
         pinChunks = c.getBoolean("arenas.pin-chunks", true);
         resetBlocksPerTick = Math.max(50, c.getInt("reset.blocks-per-tick", 500));
