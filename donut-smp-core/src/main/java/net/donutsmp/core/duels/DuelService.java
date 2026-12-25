@@ -33,6 +33,7 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -672,15 +673,7 @@ public final class DuelService implements Listener {
         endDuel(s, winner, "quit");
     }
 
-    @EventHandler
-    public void onEntityRemove(EntityRemoveEvent e) {
-        if (e.isRemovedByReplaced()) return;
-        crystalCleanup(e.getEntity().getUniqueId());
-    }
-
-    private void crystalCleanup(UUID entityId) {
-        // owners map cleanup happens lazily; crystal entities are short-lived. No-op hook for future tracking.
-    }
+    // (crystal-owner tracking lives in CombatService; no removal hook needed here)
 
     public void surrender(Player p) {
         Session s = byPlayer.get(p.getUniqueId());

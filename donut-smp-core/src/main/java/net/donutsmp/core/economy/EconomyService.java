@@ -484,8 +484,8 @@ public final class EconomyService implements Listener {
         int rw = w == null ? plugin.cfg().duelDefaultElo : w.elo;
         int rl = l == null ? plugin.cfg().duelDefaultElo : l.elo;
         double ew = 1.0 / (1.0 + Math.pow(10.0, (rl - rw) / 400.0));
-        int delta = (int) Math.round(plugin.cfg().duelKFactor * (1.0 - ew));
-        delta = Math.max(0, delta);
+        int rawDelta = (int) Math.round(plugin.cfg().duelKFactor * (1.0 - ew));
+        final int delta = Math.max(0, rawDelta);
         try {
             plugin.db().tx(c -> {
                 try (PreparedStatement ps = c.prepareStatement("UPDATE players SET duel_elo = duel_elo + ? WHERE uuid = ?")) {

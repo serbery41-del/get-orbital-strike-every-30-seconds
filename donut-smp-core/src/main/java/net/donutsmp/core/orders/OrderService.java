@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.donutsmp.core.DonutSMPCore;
+import net.donutsmp.core.ah.AuctionService;
 import net.donutsmp.core.config.Messages;
 import net.donutsmp.core.dialogue.Dialogs;
 import net.donutsmp.core.economy.ClaimService;

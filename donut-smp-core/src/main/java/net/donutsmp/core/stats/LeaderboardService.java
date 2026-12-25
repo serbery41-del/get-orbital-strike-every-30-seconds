@@ -141,17 +141,17 @@ public final class LeaderboardService {
                 Dialogs d = plugin.dialogues().dialogs();
                 double kd = account.deaths == 0 ? account.kills : (double) account.kills / account.deaths;
                 StringBuilder sb = new StringBuilder();
-                sb.append("<white><bold>").append(account.username).append("</bold></white>");
+                sb.append("<white><bold>").append(account.name).append("</bold></white>");
                 if (online != null && online.isOnline()) sb.append(" <green>● online</green>");
                 sb.append("\n<gray>Balance</gray> <").append(Messages.GREEN).append(">").append(Messages.money(account.balanceCents)).append("</").append(Messages.GREEN).append(">")
                     .append(" <gray>· Shards</gray> <").append(Messages.PURPLE).append(">").append(account.shards).append("</").append(Messages.PURPLE).append(">\n")
                     .append("<gray>Kills</gray> <white>").append(account.kills).append("</white> <gray>· Deaths</gray> <white>").append(account.deaths).append("</white>")
                     .append(" <gray>· K/D</gray> <white>").append(String.format("%.2f", kd)).append("</white>\n")
-                    .append("<gray>Streak</gray> <white>").append(account.killstreak).append("</white> <gray>(best ").append(account.bestStreak).append(")</gray>")
+                    .append("<gray>Streak</gray> <white>").append(account.streak).append("</white> <gray>(best ").append(account.bestStreak).append(")</gray>")
                     .append(" <gray>· Crystal kills</gray> <white>").append(account.crystalKills).append("</white>\n")
                     .append("<gray>ELO</gray> <white>").append(account.elo).append("</white> <gray>· Team</gray> <white>").append(teamName).append("</white>");
                 if (target.equals(viewer.getUniqueId())) {
-                    sb.append("\n<gray>Playtime</gray> <white>").append(format(Board.PLAYTIME, account.totalPlaySeconds)).append("</white>");
+                    sb.append("\n<gray>Playtime</gray> <white>").append(format(Board.PLAYTIME, account.playtimeSeconds)).append("</white>");
                 }
                 List<DialogBody> body = List.of(Dialogs.text(sb.toString()));
                 List<ActionButton> buttons = new ArrayList<>();
