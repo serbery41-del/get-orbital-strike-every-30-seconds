@@ -28,8 +28,13 @@ jobs:
               msg=$(echo "$line" | sed -E 's|.*: error: ||' | sed 's/"/'"'"'/g')
               echo "::error file=$file,line=$ln::$msg"
             done
+            echo "--- test failures as annotations ---"
+            grep -E "FAILED|AssertionFailedError|expected:|Caused by:|Exception in thread|error:" /tmp/build.log | head -60 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+              echo "::error::$clean"
+            done
             echo "--- tail of build log ---"
-            tail -40 /tmp/build.log
+            tail -60 /tmp/build.log
             exit 1
           }
           tail -5 /tmp/build.log
