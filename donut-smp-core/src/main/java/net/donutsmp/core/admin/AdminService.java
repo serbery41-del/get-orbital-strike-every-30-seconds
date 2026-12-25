@@ -1,5 +1,6 @@
 package net.donutsmp.core.admin;
 
+import io.papermc.paper.dialog.DialogResponseView;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
@@ -86,21 +87,14 @@ public final class AdminService implements Listener {
         plugin.dialogues().open(p, dialog);
     }
 
-    private void adjust(Player admin, Object view, int sign) {
-        io.papermc.paper.registry.data.dialog.input.DialogInput input = null;
-        java.util.function.Function<String, String> get = key -> {
-            if (view instanceof io.papermc.paper.registry.data.dialog.input.DialogInput) return null;
-            try {
-                java.lang.reflect.Method m = view.getClass().getMethod("getText", String.class);
-                Object r = m.invoke(view, key);
-                return r == null ? "" : r.toString();
-            } catch (ReflectiveOperationException e) {
-                return "";
-            }
-        };
-        String name = get.apply("player").trim();
+    private void adjust(Player admin, DialogResponseView view, int sign) {
+        String name = view.getText("player") == null ? "" : view.getText("player").trim();
         long amount;
-        try { amount = Math.abs(Messages.parseMoney(get.apply("amount"))); if (amount <= 0) throw new IllegalArgumentException("Amount must be positive."); }
+        try {
+            String raw = view.getText("amount");
+            amount = Math.abs(Messages.parseMoney(raw == null ? "" : raw));
+            if (amount <= 0) throw new IllegalArgumentException("Amount must be positive.");
+        }
         catch (IllegalArgumentException e) { plugin.dialogues().error(admin, e.getMessage()); return; }
         plugin.async(() -> {
             UUID target = plugin.economy().findUuidByName(name);
@@ -122,14 +116,16 @@ public final class AdminService implements Listener {
                 lines = plugin.db().tx(c -> {
                     List<String> out = new ArrayList<>();
                     try (PreparedStatement ps = c.prepareStatement(
-                        "SELECT created_at, actor_uuid, type, amount, balance_after, reference/note FROM economy_ledger ORDER BY id DESC LIMIT 25 OFFSET ?")) {
+                        "SELECT created_at, uuid, currency, delta, balance_after, reason, ref_id FROM economy_ledger ORDER BY id DESC LIMIT 25 OFFSET ?")) {
                         ps.setInt(1, page * 25);
                         try (ResultSet rs = ps.executeQuery()) {
                             while (rs.next()) {
-                                out.add("<gray>[" + rs.getLong(1) + "]</gray> <white>" + rs.getString(3) + "</white> "
-                                    + (rs.getLong(4) >= 0 ? "<" + Messages.GREEN + ">" : "<" + Messages.RED + ">") + Messages.moneyCompact(Math.abs(rs.getLong(4)))
+                                long delta = rs.getLong(4);
+                                out.add("<gray>[" + rs.getLong(1) + "]</gray> <white>" + rs.getString(6) + "</white> "
+                                    + (delta >= 0 ? "<" + Messages.GREEN + ">+" : "<" + Messages.RED + ">-") + Messages.moneyCompact(Math.abs(delta))
                                     + "</" + Messages.GREEN + "> <gray>bal →</gray> <white>" + Messages.moneyCompact(rs.getLong(5)) + "</white>"
-                                    + (rs.getString(2) != null ? " <gray>by</gray> <white>" + plugin.economy().uuidName(UUID.fromString(rs.getString(2))) + "</white>" : ""));
+                                    + " <gray>(</gray><white>" + plugin.economy().uuidName(UUID.fromString(rs.getString(2))) + "</white><gray>)</gray>"
+                                    + (rs.getString(7) != null ? " <gray>ref:</gray> <white>" + rs.getString(7) + "</white>" : ""));
                             }
                         }
                     }
