@@ -13,7 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUN = Path('/tmp/apex-runtime')
 PORT = 25593
-JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.5.0.jar'
+_jars = sorted(p for p in (ROOT / 'build' / 'libs').glob('ApexPvP-*.jar') if not p.name.endswith('-plain.jar'))
+JAR = _jars[0] if _jars else ROOT / 'build' / 'libs' / 'ApexPvP-2.5.0.jar'
 results = {}
 
 
