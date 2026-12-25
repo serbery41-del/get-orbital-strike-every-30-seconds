@@ -46,7 +46,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.registry.RegistryKey;
+import io.papermc.paper.registry.RegistryKey;
 import org.bukkit.NamespacedKey;
 import io.papermc.paper.registry.RegistryAccess;
 import org.bukkit.scheduler.BukkitTask;

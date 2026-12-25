@@ -57,6 +57,8 @@ public final class TeamService implements Listener {
 
     private final DonutSMPCore plugin;
     private final Map<UUID, Long> memberTeam = new ConcurrentHashMap<>();
+    private final Map<Long, String> teamNames = new ConcurrentHashMap<>();
+    private final Map<Long, Boolean> friendlyFireCache = new ConcurrentHashMap<>();
     private final Map<UUID, List<Invite>> invites = new ConcurrentHashMap<>();
 
     public TeamService(DonutSMPCore plugin) {

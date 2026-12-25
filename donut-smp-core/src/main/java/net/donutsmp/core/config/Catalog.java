@@ -28,7 +28,9 @@ public final class Catalog {
         Map<String, List<ShopItem>> cats = new LinkedHashMap<>();
         Map<Material, ShopItem> byMat = new LinkedHashMap<>();
         YamlConfiguration shopYml = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "shop.yml"));
-        for (Map<?, ?> raw : shopYml.getMapList("items")) {
+        for (Object entry : shopYml.getMapList("items")) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> raw = (Map<String, Object>) entry;
             String matName = String.valueOf(raw.getOrDefault("material", "")).toUpperCase();
             Material m = Material.matchMaterial(matName);
             if (m == null || !m.isItem()) {
@@ -49,7 +51,9 @@ public final class Catalog {
 
         List<ShardItem> shards = new ArrayList<>();
         YamlConfiguration shardYml = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "shard-shop.yml"));
-        for (Map<?, ?> raw : shardYml.getMapList("items")) {
+        for (Object entry : shardYml.getMapList("items")) {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> raw = (Map<String, Object>) entry;
             String matName = String.valueOf(raw.getOrDefault("material", "")).toUpperCase();
             Material m = Material.matchMaterial(matName);
             if (m == null || !m.isItem()) {
