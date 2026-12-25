@@ -162,7 +162,10 @@ public final class AdminService implements Listener {
             plugin.onPlayer(admin, () -> {
                 if (target == null) { plugin.dialogues().error(admin, "Player not found."); return; }
                 boolean nowFrozen;
-                synchronized (frozen) { nowFrozen = frozen.contains(target) ? (frozen.remove(target), false) : (frozen.add(target), true); }
+                synchronized (frozen) {
+                    if (frozen.contains(target)) { frozen.remove(target); nowFrozen = false; }
+                    else { frozen.add(target); nowFrozen = true; }
+                }
                 Player tp = Bukkit.getPlayer(target);
                 if (tp != null && tp.isOnline()) {
                     Messages.send(tp, nowFrozen ? "<" + Messages.RED + "><bold>You have been frozen by staff.</bold></" + Messages.RED + ">" : "<" + Messages.GREEN + ">You have been unfrozen.</" + Messages.GREEN + ">");
