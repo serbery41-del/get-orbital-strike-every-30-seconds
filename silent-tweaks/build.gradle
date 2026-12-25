@@ -31,9 +31,8 @@ dependencies {
 }
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+    // No toolchain pin: Loom 1.20+ needs a modern daemon JVM (21+ bytecode target is kept via
+    // options.release below, so the mod jar still runs on any Java 21+ server).
     withSourcesJar()
 }
 
