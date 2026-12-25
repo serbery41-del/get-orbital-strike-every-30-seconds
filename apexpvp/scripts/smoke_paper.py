@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Paper 1.21.11 end-to-end test for ApexPvP, driven by two protocol-level bots.
 
-Covers: clean enable (32 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
+Covers: clean enable (40 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
 a /duel + /accept match in the arena world with the kit layout applied, lethal-hit interception ending a BO1,
 return to lobby, a ranked queue match changing Elo once, every player command running without errors,
 /apexpvp reload, a clean shutdown and the SQLite rows written by the async storage.
@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUN = Path('/tmp/apex-runtime')
 PORT = 25593
-JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.0.0.jar'
+JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.1.0.jar'
 results = {}
 
 
@@ -208,9 +208,9 @@ def main():
     m = server.wait(r'ApexPvP enabled: (\d+) kits, (\d+) arenas', 300)
     server.wait(r'Done \(', 300)
     kits, arenas = int(m.group(1)), int(m.group(2))
-    check('enabled_32_kits', kits == 32, m.group(0))
+    check('enabled_40_kits', kits == 40, m.group(0))
     check('sqlite_storage', 'Storage: SQLite' in server.since(0))
-    pretty = ['Flat', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']  # no v2 kit uses the SUMO tag
+    pretty = ['Flat', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']
     listing = ''
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
@@ -263,6 +263,19 @@ def main():
     check('back_in_lobby', wait_until(lambda: not in_arena(server, 'Alpha') and server.test('execute if items entity Alpha hotbar.0 minecraft:compass'), 20))
     check('no_errors_casual', not errors(server.since(mark)), str(errors(server.since(mark))[:5]))
 
+    # ---- elytra duel: the elytra is worn (not overwritten by a chestplate)
+    mark = len(server.lines)
+    alpha.send('/duel Bravo elytra-mace bo1')
+    bravo.wait(r'BOT_CHAT.*challenged you', 20)
+    bravo.send('/accept Alpha')
+    check('elytra_duel_started', wait_until(lambda: in_arena(server, 'Alpha') and in_arena(server, 'Bravo'), 20))
+    check('kit_elytra_worn', server.test('execute if items entity Alpha armor.chest minecraft:elytra'))
+    alpha.wait(r'BOT_TITLE.*FIGHT', 20)
+    time.sleep(1)
+    server.cmd('kill Bravo')
+    check('elytra_match_finished', wait_until(lambda: 'No matches running' in server.ask('apexpvp match list', r'(No matches running|#\d+)', 10).group(0), 30))
+    check('no_errors_elytra', not errors(server.since(mark)), str(errors(server.since(mark))[:5]))
+
     # ---- ranked queue, BO1 sword
     mark = len(server.lines)
     alpha.send('/queue ranked sword')
@@ -311,8 +324,8 @@ def main():
     ratings = dict(db.execute("select (select name from apex_players p where p.uuid=r.uuid), elo from apex_ratings r where kit_id='sword'").fetchall())
     results.update(players=players, matches=matches, ratings=ratings)
     check('two_profiles', len(players) == 2, str(players))
-    check('two_matches_recorded', len(matches) == 2 and matches[0][1] == 0 and matches[1][1] == 1, str(matches))
-    check('stats_flushed', dict((p[0], p[3]) for p in players) == {'Alpha': 2, 'Bravo': 2}, str(players))
+    check('three_matches_recorded', len(matches) == 3 and [m[1] for m in matches] == [0, 0, 1], str(matches))
+    check('stats_flushed', dict((p[0], p[3]) for p in players) == {'Alpha': 3, 'Bravo': 3}, str(players))
     check('elo_changed_once', ratings.get('Bravo', 0) > 1000 > ratings.get('Alpha', 9999) and ratings['Bravo'] - 1000 == 1000 - ratings['Alpha'], str(ratings))
     (RUN / 'verification.json').write_text(json.dumps(results, indent=1, default=str))
     print('ALL CHECKS PASSED', flush=True)

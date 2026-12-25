@@ -9,6 +9,7 @@ on:
   push:
     tags:
       - "apexpvp-v*"
+      - "!apexpvp-v*-paper-*"
 
 permissions:
   contents: write

@@ -849,3 +849,213 @@ kits:
     potions:
       strong_strength: 4
       strong_swiftness: 4
+  sumo:
+    display: "Sumo"
+    file: kits/sumo.json
+    source_kit: "(template - new gamemode)"
+    profile: sumo
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 0
+      pearl: 0
+      wind: 64
+      beef: 256
+      carrot: 128
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: leather_helmet
+    offhand: golden_carrot
+    potions:
+      strong_swiftness: 8
+  boxing:
+    display: "Boxing"
+    file: kits/boxing.json
+    source_kit: "(template - new gamemode)"
+    profile: boxing
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 1
+      pearl: 16
+      wind: 32
+      beef: 128
+      carrot: 64
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: diamond_helmet
+    offhand: totem_of_undying
+    potions:
+      long_regeneration: 2
+      strong_healing: 4
+      strong_strength: 6
+      strong_swiftness: 6
+  iron:
+    display: "Iron"
+    file: kits/iron.json
+    source_kit: "(template - new gamemode)"
+    profile: iron
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 1
+      pearl: 16
+      wind: 0
+      beef: 192
+      carrot: 128
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: iron_helmet
+    offhand: totem_of_undying
+    potions:
+      strong_strength: 4
+      strong_swiftness: 8
+  debuff:
+    display: "Debuff"
+    file: kits/debuff.json
+    source_kit: "(template - new gamemode)"
+    profile: debuff
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 2
+      pearl: 16
+      wind: 0
+      beef: 64
+      carrot: 32
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: diamond_helmet
+    offhand: totem_of_undying
+    potions:
+      long_weakness: 6
+      strong_harming: 4
+      strong_healing: 2
+      strong_poison: 4
+      strong_slowness: 6
+      strong_strength: 2
+      strong_swiftness: 4
+  elytra-pot:
+    display: "Elytra Pot"
+    file: kits/elytra-pot.json
+    source_kit: "(template - new gamemode)"
+    profile: elytra_pot
+    status: NEW
+    players: "1v1 / FFA"
+    totals:
+      egap: 0
+      gap: 0
+      totem: 1
+      pearl: 16
+      wind: 0
+      beef: 64
+      carrot: 32
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: diamond_helmet
+    offhand: totem_of_undying
+    potions:
+      long_regeneration: 2
+      strong_healing: 16
+      strong_strength: 2
+      strong_swiftness: 6
+  crystal-mace:
+    display: "Crystal Mace"
+    file: kits/crystal-mace.json
+    source_kit: "(template - crystal kit + mace)"
+    profile: crystal
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 15
+      pearl: 32
+      wind: 32
+      beef: 0
+      carrot: 0
+      crystal: 128
+      anchor: 64
+      obsidian: 128
+      mace: 1
+      spear: 0
+    armor: netherite_helmet
+    offhand: totem_of_undying
+    potions:
+      strong_strength: 3
+      strong_swiftness: 3
+  cart-mace:
+    display: "Cart Mace"
+    file: kits/cart-mace.json
+    source_kit: "(template - cart kit + mace)"
+    profile: cart_mace
+    status: NEW
+    players: "1v1"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 2
+      pearl: 32
+      wind: 64
+      beef: 128
+      carrot: 0
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 1
+      spear: 0
+    armor: netherite_helmet
+    offhand: totem_of_undying
+    potions:
+      long_fire_resistance: 2
+      strong_strength: 5
+      strong_swiftness: 4
+  chaos:
+    display: "Chaos"
+    file: kits/chaos.json
+    source_kit: "(template - new gamemode)"
+    profile: chaos
+    status: NEW
+    players: "1v1 / FFA"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 5
+      pearl: 32
+      wind: 64
+      beef: 64
+      carrot: 0
+      crystal: 64
+      anchor: 32
+      obsidian: 64
+      mace: 1
+      spear: 1
+    armor: netherite_helmet
+    offhand: totem_of_undying
+    potions:
+      strong_healing: 4
+      strong_strength: 6
+      strong_swiftness: 6

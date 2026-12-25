@@ -137,7 +137,7 @@ public final class QueueManager {
                     plugin.lobby().send(p, q.player);
                 }
             }
-            i = -1; // restart scan on the shrunken list
+            i--; // the next entry slid into index i; earlier entries already had their turn against a superset pool
             if (list.size() < 2) return;
         }
     }

@@ -418,3 +418,107 @@ maps:
     spawn_b: "~59 ~2 ~32"
     structure: apex:mole_arena
     build_function: apex:build_mole_arena
+  sumo_arena:
+    gamemode: sumo
+    display: "Sumo"
+    size: "48x48"
+    border_size: 48
+    border_height: 6
+    border_wall: deepslate_bricks
+    floor: polished_deepslate
+    center_feature: sumo_ring
+    spawn_a: "~18 ~2 ~24"
+    spawn_b: "~30 ~2 ~24"
+    structure: apex:sumo_arena
+    build_function: apex:build_sumo_arena
+  boxing_arena:
+    gamemode: boxing
+    display: "Boxing"
+    size: "48x48"
+    border_size: 48
+    border_height: 6
+    border_wall: cobblestone
+    floor: oak_planks
+    center_feature: boxing_ring
+    spawn_a: "~4 ~2 ~24"
+    spawn_b: "~43 ~2 ~24"
+    structure: apex:boxing_arena
+    build_function: apex:build_boxing_arena
+  iron_arena:
+    gamemode: iron
+    display: "Iron"
+    size: "48x48"
+    border_size: 48
+    border_height: 6
+    border_wall: stone_bricks
+    floor: iron_block
+    center_feature: plaza
+    spawn_a: "~4 ~2 ~24"
+    spawn_b: "~43 ~2 ~24"
+    structure: apex:iron_arena
+    build_function: apex:build_iron_arena
+  debuff_arena:
+    gamemode: debuff
+    display: "Debuff"
+    size: "64x64"
+    border_size: 64
+    border_height: 7
+    border_wall: mossy_stone_bricks
+    floor: mossy_cobblestone
+    center_feature: cover
+    spawn_a: "~4 ~2 ~32"
+    spawn_b: "~59 ~2 ~32"
+    structure: apex:debuff_arena
+    build_function: apex:build_debuff_arena
+  elytra_pot_arena:
+    gamemode: elytra-pot
+    display: "Elytra Pot"
+    size: "96x96"
+    border_size: 96
+    border_height: 16
+    border_wall: deepslate_bricks
+    floor: smooth_stone
+    center_feature: platforms
+    spawn_a: "~4 ~2 ~48"
+    spawn_b: "~91 ~2 ~48"
+    structure: apex:elytra_pot_arena
+    build_function: apex:build_elytra_pot_arena
+  crystal_mace_arena:
+    gamemode: crystal-mace
+    display: "Crystal Mace"
+    size: "64x64"
+    border_size: 64
+    border_height: 10
+    border_wall: obsidian
+    floor: obsidian
+    center_feature: flat
+    spawn_a: "~4 ~2 ~32"
+    spawn_b: "~59 ~2 ~32"
+    structure: apex:crystal_mace_arena
+    build_function: apex:build_crystal_mace_arena
+  cart_mace_arena:
+    gamemode: cart-mace
+    display: "Cart Mace"
+    size: "80x80"
+    border_size: 80
+    border_height: 8
+    border_wall: deepslate_bricks
+    floor: deepslate_tiles
+    center_feature: cart_cross
+    spawn_a: "~4 ~2 ~40"
+    spawn_b: "~75 ~2 ~40"
+    structure: apex:cart_mace_arena
+    build_function: apex:build_cart_mace_arena
+  chaos_arena:
+    gamemode: chaos
+    display: "Chaos"
+    size: "80x80"
+    border_size: 80
+    border_height: 9
+    border_wall: blackstone
+    floor: blackstone
+    center_feature: boss
+    spawn_a: "~4 ~2 ~40"
+    spawn_b: "~75 ~2 ~40"
+    structure: apex:chaos_arena
+    build_function: apex:build_chaos_arena

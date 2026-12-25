@@ -28,7 +28,9 @@ import org.bukkit.scheduler.BukkitTask;
 public final class DisplayService {
     private final ApexPvP plugin;
     private final Component[] hpCache = new Component[400];
-    private final ArrayDeque<TextDisplay> damageNumbers = new ArrayDeque<>();
+    private record DamageMark(TextDisplay display, long expiresAt) {}
+    private final ArrayDeque<DamageMark> damageNumbers = new ArrayDeque<>();
+    private long tickClock;
     private BukkitTask boardTask, tabTask;
     private final List<String> lines = new ArrayList<>(15);
     private final Set<String> keep = new HashSet<>();
@@ -100,6 +102,11 @@ public final class DisplayService {
     // ------------------------------------------------------------------ periodic
 
     private void boardTick() {
+        tickClock += Math.max(2, plugin.cfg().scoreboardTicks);
+        while (!damageNumbers.isEmpty() && damageNumbers.peekFirst().expiresAt() <= tickClock) {
+            TextDisplay d = damageNumbers.pollFirst().display();
+            if (d.isValid()) d.remove();
+        }
         Collection<ApexPlayer> all = plugin.profiles().online();
         for (ApexPlayer ap : all) {
             Player p = ap.player();
@@ -276,10 +283,10 @@ public final class DisplayService {
     private void spawnDamageNumber(Player viewer, Player victim, double amount, int combo) {
         int max = plugin.cfg().maxDamageNumbers;
         while (damageNumbers.size() >= max) {
-            TextDisplay old = damageNumbers.pollFirst();
-            if (old != null && old.isValid()) old.remove();
+            DamageMark old = damageNumbers.pollFirst();
+            if (old != null && old.display().isValid()) old.display().remove();
         }
-        Location at = victim.getLocation().add((Math.random() - 0.5) * 0.8, victim.getHeight() + 0.25, (Math.random() - 0.5) * 0.8);
+        Location at = victim.getLocation().add((Math.random() - 0.5) * 0.8, victim.getHeight() + 0.85, (Math.random() - 0.5) * 0.8);
         String text = String.format(Locale.ROOT, "%.1f", amount / 2.0);
         Component c = plugin.messages().get(combo >= 3 ? "display.damage-combo" : "display.damage", Messages.p("damage", text), Messages.p("combo", combo));
         TextDisplay d = victim.getWorld().spawn(at, TextDisplay.class, t -> {
@@ -294,9 +301,8 @@ public final class DisplayService {
             t.setTeleportDuration(10);
         });
         viewer.showEntity(plugin, d);
-        damageNumbers.addLast(d);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> { if (d.isValid()) d.teleport(d.getLocation().add(0, 0.6, 0)); }, 2L);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> { d.remove(); damageNumbers.remove(d); }, Math.max(5, plugin.cfg().damageNumberTicks));
+        // No per-hit tasks: numbers spawn at their risen height and boardTick sweeps expiries.
+        damageNumbers.addLast(new DamageMark(d, tickClock + Math.max(5, plugin.cfg().damageNumberTicks)));
     }
 
     public void killEffect(Player viewer, Location where) {
@@ -308,7 +314,7 @@ public final class DisplayService {
     public void shutdown() {
         if (boardTask != null) boardTask.cancel();
         if (tabTask != null) tabTask.cancel();
-        for (TextDisplay d : damageNumbers) if (d.isValid()) d.remove();
+        for (DamageMark m : damageNumbers) if (m.display().isValid()) m.display().remove();
         damageNumbers.clear();
         for (ApexPlayer ap : plugin.profiles().online()) {
             Player p = ap.player();

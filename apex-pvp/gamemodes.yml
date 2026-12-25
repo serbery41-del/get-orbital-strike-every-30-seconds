@@ -515,3 +515,131 @@ gamemodes:
       ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "strong_strengthx4, strong_swiftnessx4"
+  sumo:
+    display: "Sumo"
+    status: NEW
+    players: "1v1"
+    kit: kits/sumo.json
+    source_kit: "(template - new gamemode)"
+    map: sumo_arena
+    border_size: 48
+    border_height: 6
+    rules:
+      egaps: none
+      totem_cap: 0
+      golden_apple_cap: 64
+      ender_pearl_cap: 0
+      wind_charge_cap: 64
+      splash_pots: "strong_swiftnessx8"
+  boxing:
+    display: "Boxing"
+    status: NEW
+    players: "1v1"
+    kit: kits/boxing.json
+    source_kit: "(template - new gamemode)"
+    map: boxing_arena
+    border_size: 48
+    border_height: 6
+    rules:
+      egaps: none
+      totem_cap: 1
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 32
+      splash_pots: "strong_healingx4, strong_strengthx6, strong_swiftnessx6"
+  iron:
+    display: "Iron"
+    status: NEW
+    players: "1v1"
+    kit: kits/iron.json
+    source_kit: "(template - new gamemode)"
+    map: iron_arena
+    border_size: 48
+    border_height: 6
+    rules:
+      egaps: none
+      totem_cap: 1
+      golden_apple_cap: 64
+      ender_pearl_cap: 16
+      wind_charge_cap: 0
+      splash_pots: "strong_strengthx2, strong_swiftnessx4"
+  debuff:
+    display: "Debuff"
+    status: NEW
+    players: "1v1"
+    kit: kits/debuff.json
+    source_kit: "(template - new gamemode)"
+    map: debuff_arena
+    border_size: 64
+    border_height: 7
+    rules:
+      egaps: none
+      totem_cap: 2
+      golden_apple_cap: 64
+      ender_pearl_cap: 16
+      wind_charge_cap: 0
+      splash_pots: "long_weaknessx6, strong_slownessx6, strong_swiftnessx4"
+  elytra-pot:
+    display: "Elytra Pot"
+    status: NEW
+    players: "1v1 / FFA"
+    kit: kits/elytra-pot.json
+    source_kit: "(template - new gamemode)"
+    map: elytra_pot_arena
+    border_size: 96
+    border_height: 16
+    rules:
+      egaps: none
+      totem_cap: 1
+      golden_apple_cap: 0
+      ender_pearl_cap: 16
+      wind_charge_cap: 32
+      splash_pots: "strong_healingx16, strong_strengthx2, strong_swiftnessx6"
+  crystal-mace:
+    display: "Crystal Mace"
+    status: NEW
+    players: "1v1"
+    kit: kits/crystal-mace.json
+    source_kit: "(template - crystal kit + mace)"
+    map: crystal_mace_arena
+    border_size: 64
+    border_height: 10
+    rules:
+      egaps: none
+      totem_cap: 15
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 32
+      splash_pots: "strong_strengthx2, strong_swiftnessx2"
+  cart-mace:
+    display: "Cart Mace"
+    status: NEW
+    players: "1v1"
+    kit: kits/cart-mace.json
+    source_kit: "(template - cart kit + mace)"
+    map: cart_mace_arena
+    border_size: 80
+    border_height: 8
+    rules:
+      egaps: none
+      totem_cap: 2
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 64
+      splash_pots: "long_fire_resistancex1, strong_strengthx3, strong_swiftnessx3"
+  chaos:
+    display: "Chaos"
+    status: NEW
+    players: "1v1 / FFA"
+    kit: kits/chaos.json
+    source_kit: "(template - new gamemode)"
+    map: chaos_arena
+    border_size: 80
+    border_height: 9
+    rules:
+      egaps: none
+      totem_cap: 5
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 64
+      splash_pots: "strong_healingx4, strong_strengthx6, strong_swiftnessx6"

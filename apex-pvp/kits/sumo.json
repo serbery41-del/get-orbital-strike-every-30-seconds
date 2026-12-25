@@ -1,0 +1,212 @@
+{
+  "0": {
+    "id": "minecraft:stick",
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:knockback": 2,
+        "minecraft:unbreaking": 3
+      }
+    }
+  },
+  "1": {
+    "id": "minecraft:golden_apple",
+    "count": 64
+  },
+  "2": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "3": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "4": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "5": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "6": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "7": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "8": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "9": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "10": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "11": {
+    "id": "minecraft:wind_charge",
+    "count": 32
+  },
+  "12": {
+    "id": "minecraft:breeze_rod",
+    "count": 16
+  },
+  "13": {
+    "id": "minecraft:cobweb",
+    "count": 16
+  },
+  "14": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "15": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "16": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "17": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "18": {
+    "id": "minecraft:water_bucket",
+    "count": 1
+  },
+  "19": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "20": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "21": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "22": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "23": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "24": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "25": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "26": {
+    "id": "minecraft:water_bucket",
+    "count": 1
+  },
+  "27": {
+    "id": "minecraft:cobweb",
+    "count": 16
+  },
+  "28": {
+    "id": "minecraft:breeze_rod",
+    "count": 16
+  },
+  "29": {
+    "id": "minecraft:wind_charge",
+    "count": 32
+  },
+  "30": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "31": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "32": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "33": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "34": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "35": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "36": {
+    "id": "minecraft:leather_boots",
+    "count": 1
+  },
+  "37": {
+    "id": "minecraft:leather_leggings",
+    "count": 1
+  },
+  "38": {
+    "id": "minecraft:leather_chestplate",
+    "count": 1
+  },
+  "39": {
+    "id": "minecraft:leather_helmet",
+    "count": 1
+  },
+  "40": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  }
+}

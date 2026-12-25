@@ -268,6 +268,32 @@ PROFILES = {
     "mole": dict(caps={"minecraft:wind_charge": 0}, totem_cap=2, totem_exact=2, offhand="totem",
                  armor="diamond",
                  pots_exact={"strong_strength": 4, "strong_swiftness": 4}),
+    "sumo": dict(totem_cap=0, totem_exact=0, offhand="beef", armor="leather",
+                 caps={"minecraft:ender_pearl": 0, "minecraft:wind_charge": 64},
+                 pots_exact={"strong_swiftness": 8}),
+    "boxing": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="diamond",
+                   caps={"minecraft:wind_charge": 32},
+                   pots_exact={"strong_strength": 6, "strong_swiftness": 6, "strong_healing": 4}),
+    "iron": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="iron",
+                 caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
+                 pots_exact={"strong_swiftness": 4, "strong_strength": 2}),
+    "debuff": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="diamond",
+                   caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
+                   pot_caps={"strong_slowness": 12, "long_slowness": 12, "long_weakness": 8,
+                             "strong_weakness": 8, "strong_harming": 6, "strong_poison": 6,
+                             "strong_healing": 6, "strong_strength": 4, "strong_swiftness": 8},
+                   pots_exact={"strong_slowness": 6, "long_weakness": 6, "strong_swiftness": 4}),
+    "elytra_pot": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="diamond",
+                       caps={"minecraft:golden_apple": 0, "minecraft:ender_pearl": 16},
+                       pots_exact={"strong_healing": 16, "strong_swiftness": 6, "strong_strength": 2}),
+    "cart_mace": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
+                      caps={"minecraft:wind_charge": 64},
+                      pots_exact={"strong_strength": 3, "strong_swiftness": 3, "long_fire_resistance": 1}),
+    "chaos": dict(totem_cap=5, totem_exact=5, offhand="totem", armor="netherite",
+                  caps={"minecraft:end_crystal": 64, "minecraft:obsidian": 128,
+                        "minecraft:respawn_anchor": 64, "minecraft:tnt_minecart": 16,
+                        "minecraft:wind_charge": 64},
+                  pots_exact={"strong_strength": 6, "strong_swiftness": 6, "strong_healing": 4}),
 }
 
 # --- smooth fill plans: no free slots in most gamemodes -------------------
@@ -327,6 +353,20 @@ _fill("pot", [POT_H, POT_S, POT_V],
 _fill("boss", [POT_S, POT_V, POT_H, BEEF64],
       {"pot:strong_strength": 12, "pot:strong_swiftness": 12, "pot:strong_healing": 8,
        "minecraft:cooked_beef": 128})
+_fill("sumo", [POT_V, BEEF64, ("item", "minecraft:golden_apple", 64), ("item", "minecraft:wind_charge", 32)],
+      {"pot:strong_swiftness": 16, "minecraft:cooked_beef": 256, "minecraft:golden_apple": 128, "minecraft:wind_charge": 64})
+_fill("boxing", [POT_S, POT_V, POT_H, BEEF64],
+      {"pot:strong_strength": 8, "pot:strong_swiftness": 8, "pot:strong_healing": 8, "minecraft:cooked_beef": 128})
+_fill("iron", [BEEF64, ("item", "minecraft:golden_carrot", 32), POT_V, POT_S],
+      {"minecraft:cooked_beef": 192, "minecraft:golden_carrot": 64, "pot:strong_swiftness": 8, "pot:strong_strength": 6})
+_fill("debuff", [("pot", "strong_slowness"), ("pot", "long_weakness"), POT_V, BEEF64],
+      {"pot:strong_slowness": 12, "pot:long_weakness": 8, "pot:strong_swiftness": 8, "minecraft:cooked_beef": 128})
+_fill("elytra_pot", [POT_H, POT_V, ("item", "minecraft:firework_rocket", 32), BEEF64],
+      {"pot:strong_healing": 24, "pot:strong_swiftness": 8, "minecraft:firework_rocket": 64, "minecraft:cooked_beef": 128})
+_fill("cart_mace", [POT_S, POT_V, BEEF64, ("item", "minecraft:tnt_minecart", 16)],
+      {"pot:strong_strength": 6, "pot:strong_swiftness": 6, "minecraft:cooked_beef": 128, "minecraft:tnt_minecart": 32})
+_fill("chaos", [POT_S, POT_V, POT_H, BEEF64],
+      {"pot:strong_strength": 8, "pot:strong_swiftness": 8, "pot:strong_healing": 8, "minecraft:cooked_beef": 128})
 
 # id, display, source kit in KIts.zip, profile, map id, players, status
 MODES = [
@@ -362,6 +402,14 @@ MODES = [
     ("lifesteal", "Lifesteal", "macelifesteal.json", "lifesteal", "lifesteal_arena", "FFA", "NEW"),
     ("forest", "Forest Fight", "FlameForestFight.json", "forest", "forest_arena", "1v1 / FFA", "NEW"),
     ("mole", "Mole PvP", "(template - no mole kit in KIts.zip)", "mole", "mole_arena", "1v1 / 2v2", "NEW"),
+    ("sumo", "Sumo", "(template - new gamemode)", "sumo", "sumo_arena", "1v1", "NEW"),
+    ("boxing", "Boxing", "(template - new gamemode)", "boxing", "boxing_arena", "1v1", "NEW"),
+    ("iron", "Iron", "(template - new gamemode)", "iron", "iron_arena", "1v1", "NEW"),
+    ("debuff", "Debuff", "(template - new gamemode)", "debuff", "debuff_arena", "1v1", "NEW"),
+    ("elytra-pot", "Elytra Pot", "(template - new gamemode)", "elytra_pot", "elytra_pot_arena", "1v1 / FFA", "NEW"),
+    ("crystal-mace", "Crystal Mace", "(template - crystal kit + mace)", "crystal", "crystal_mace_arena", "1v1", "NEW"),
+    ("cart-mace", "Cart Mace", "(template - cart kit + mace)", "cart_mace", "cart_mace_arena", "1v1", "NEW"),
+    ("chaos", "Chaos", "(template - new gamemode)", "chaos", "chaos_arena", "1v1 / FFA", "NEW"),
 ]
 
 ENCH_MAX = {
@@ -777,12 +825,237 @@ def build_mole():
     kit[40] = plain("minecraft:totem_of_undying", 1)
     return kit
 
+def _armor(material, prot=4, ff=4, unb=3):
+    return {
+        36: ench(f"minecraft:{material}_boots", {"minecraft:protection": prot, "minecraft:feather_falling": ff, "minecraft:unbreaking": unb}),
+        37: ench(f"minecraft:{material}_leggings", {"minecraft:protection": prot, "minecraft:unbreaking": unb}),
+        38: ench(f"minecraft:{material}_chestplate", {"minecraft:protection": prot, "minecraft:unbreaking": unb}),
+        39: ench(f"minecraft:{material}_helmet", {"minecraft:protection": prot, "minecraft:unbreaking": unb}),
+    }
+
+
+def build_sumo():
+    """Sumo: leather armour, Knockback II stick, speed rows, food - no damage,
+    ring-outs only (plugin sumo/void-death rules).""" 
+    kit = {
+        0: ench("minecraft:stick", {"minecraft:knockback": 2, "minecraft:unbreaking": 3}),
+        1: plain("minecraft:golden_apple", 64),
+        2: plain("minecraft:cooked_beef", 64),
+        11: plain("minecraft:wind_charge", 32),
+        12: plain("minecraft:breeze_rod", 16),
+        13: plain("minecraft:cobweb", 16),
+        14: plain("minecraft:golden_carrot", 32),
+        15: plain("minecraft:cooked_porkchop", 64),
+        16: plain("minecraft:bread", 64),
+        17: plain("minecraft:baked_potato", 64),
+        18: plain("minecraft:water_bucket", 1),
+        19: plain("minecraft:cooked_porkchop", 64),
+        20: plain("minecraft:cooked_beef", 64),
+    }
+    _pot_row(kit, 3, "strong_swiftness", 8)   # 3-10
+    tail = [plain("minecraft:golden_carrot", 32), plain("minecraft:cooked_porkchop", 64),
+            plain("minecraft:cooked_beef", 64), plain("minecraft:bread", 64),
+            plain("minecraft:baked_potato", 64), plain("minecraft:water_bucket", 1),
+            plain("minecraft:cobweb", 16), plain("minecraft:breeze_rod", 16),
+            plain("minecraft:wind_charge", 32), plain("minecraft:cooked_porkchop", 64),
+            plain("minecraft:cooked_beef", 64), plain("minecraft:golden_carrot", 32),
+            plain("minecraft:cooked_porkchop", 64), plain("minecraft:baked_potato", 64),
+            plain("minecraft:bread", 64)]
+    for i, it in enumerate(tail):
+        kit[21 + i] = it
+    kit.update({36: plain("minecraft:leather_boots"), 37: plain("minecraft:leather_leggings"),
+                38: plain("minecraft:leather_chestplate"), 39: plain("minecraft:leather_helmet")})
+    kit[40] = plain("minecraft:golden_carrot", 32)
+    return kit
+
+
+def build_boxing():
+    """Boxing: diamond armour, fists only (plugin boxing-hits rule), pots/food."""
+    kit = {
+        0: plain("minecraft:golden_apple", 64),
+        1: plain("minecraft:cooked_beef", 64),
+        2: plain("minecraft:ender_pearl", 16),
+        21: plain("minecraft:wind_charge", 32),
+        22: plain("minecraft:golden_carrot", 32),
+        23: plain("minecraft:cooked_porkchop", 64),
+        24: plain("minecraft:bread", 64),
+        25: plain("minecraft:baked_potato", 64),
+        26: plain("minecraft:water_bucket", 1),
+        27: plain("minecraft:cobweb", 16),
+        28: plain("minecraft:breeze_rod", 16),
+        29: plain("minecraft:cooked_porkchop", 64),
+        30: plain("minecraft:cooked_beef", 64),
+        31: plain("minecraft:golden_carrot", 32),
+        32: plain("minecraft:cooked_porkchop", 64),
+        33: plain("minecraft:bread", 64),
+        34: plain("minecraft:baked_potato", 64),
+        35: plain("minecraft:water_bucket", 1),
+    }
+    _pot_row(kit, 3, "strong_strength", 6)     # 3-8
+    _pot_row(kit, 9, "strong_swiftness", 6)    # 9-14
+    _pot_row(kit, 15, "strong_healing", 4)     # 15-18
+    _pot_row(kit, 19, "long_regeneration", 2)  # 19-20
+    kit.update(armor_set("diamond"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+
+def build_iron():
+    """Iron: full iron tier (Protection II), iron sword/axe Sharpness III."""
+    kit = {
+        0: ench("minecraft:iron_sword", {"minecraft:sharpness": 3, "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        1: ench("minecraft:iron_axe", {"minecraft:sharpness": 3, "minecraft:efficiency": 3, "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        2: SHIELD(),
+        3: plain("minecraft:golden_apple", 64),
+        4: plain("minecraft:cooked_beef", 64),
+        11: plain("minecraft:ender_pearl", 16),
+        12: plain("minecraft:golden_carrot", 32),
+        13: plain("minecraft:cooked_porkchop", 64),
+        14: plain("minecraft:bread", 64),
+        15: plain("minecraft:baked_potato", 64),
+        16: plain("minecraft:water_bucket", 1),
+        17: plain("minecraft:cobweb", 16),
+        18: plain("minecraft:golden_carrot", 32),
+        19: plain("minecraft:cooked_beef", 64),
+        20: plain("minecraft:cooked_porkchop", 64),
+    }
+    _pot_row(kit, 5, "strong_swiftness", 4)   # 5-8
+    _pot_row(kit, 9, "strong_strength", 2)    # 9-10
+    _pot_row(kit, 21, "strong_swiftness", 4)  # 21-24
+    _pot_row(kit, 25, "strong_strength", 2)   # 25-26
+    tail = [plain("minecraft:golden_carrot", 32), plain("minecraft:cooked_porkchop", 64),
+            plain("minecraft:cooked_beef", 64), plain("minecraft:bread", 64),
+            plain("minecraft:baked_potato", 64), plain("minecraft:water_bucket", 1),
+            plain("minecraft:golden_carrot", 32), plain("minecraft:cooked_porkchop", 64),
+            plain("minecraft:bread", 64)]
+    for i, it in enumerate(tail):
+        kit[27 + i] = it
+    kit.update(_armor("iron", prot=2, ff=2, unb=2))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+
+def build_debuff():
+    """Debuff: diamond kit whose splash rows are Slowness/Weakness/Harming/Poison
+    against the enemy, with a small Strength/Speed/Healing set for yourself."""
+    kit = {
+        0: SW_DIAMOND(), 1: AXE_DIAMOND(), 2: SHIELD(),
+        3: plain("minecraft:golden_apple", 64),
+        4: plain("minecraft:cooked_beef", 64),
+        33: plain("minecraft:ender_pearl", 16),
+        34: plain("minecraft:golden_carrot", 32),
+        35: plain("minecraft:totem_of_undying", 1),
+    }
+    _pot_row(kit, 5, "strong_slowness", 6)    # 5-10
+    _pot_row(kit, 11, "long_weakness", 6)     # 11-16
+    _pot_row(kit, 17, "strong_harming", 4)    # 17-20
+    _pot_row(kit, 21, "strong_poison", 4)     # 21-24
+    _pot_row(kit, 25, "strong_swiftness", 4)  # 25-28
+    _pot_row(kit, 29, "strong_strength", 2)   # 29-30
+    _pot_row(kit, 31, "strong_healing", 2)    # 31-32
+    kit.update(armor_set("diamond"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+
+def build_elytra_pot():
+    """Elytra Pot: elytra + fireworks duels with a big healing-pot row (no gapples)."""
+    kit = {
+        0: SW_DIAMOND(),
+        1: ELYTRA(),
+        2: SHIELD(),
+        3: plain("minecraft:cooked_beef", 64),
+        4: plain("minecraft:ender_pearl", 16),
+        5: plain("minecraft:firework_rocket", 32),
+        6: plain("minecraft:firework_rocket", 32),
+        33: plain("minecraft:golden_carrot", 32),
+        34: plain("minecraft:water_bucket", 1),
+        35: plain("minecraft:cobweb", 16),
+    }
+    _pot_row(kit, 7, "strong_healing", 16)     # 7-22
+    _pot_row(kit, 23, "strong_swiftness", 6)   # 23-28
+    _pot_row(kit, 29, "strong_strength", 2)    # 29-30
+    _pot_row(kit, 31, "long_regeneration", 2)  # 31-32
+    kit.update(armor_set("diamond"))
+    kit[38] = ELYTRA()
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+
+def _load_kit(name):
+    raw = json.loads((KITS_DIR / f"{name}.json").read_text())
+    return {int(k): v for k, v in raw.items()}
+
+
+def build_crystal_mace():
+    """Crystal Mace: the DrDonutt crystal kit with a Density/Wind Burst II mace
+    in hotbar slot 0 and a wind-charge stack where one obsidian stack was."""
+    kit = _load_kit("crystal")
+    kit[0] = MACE_DENSITY()
+    for slot in sorted(kit):
+        if slot < 36 and kit[slot].get("id") == "minecraft:obsidian":
+            kit[slot] = plain("minecraft:wind_charge", 32)
+            break
+    return kit
+
+
+def build_cart_mace():
+    """Cart Mace: the cart kit with a Density/Wind Burst II mace in slot 0 and
+    wind charges where one rail stack was."""
+    kit = _load_kit("cart")
+    kit[0] = MACE_DENSITY()
+    for slot in sorted(kit):
+        if slot < 36 and kit[slot].get("id") == "minecraft:rail":
+            kit[slot] = plain("minecraft:wind_charge", 64)
+            break
+    for slot in sorted(kit):  # second totem (offhand already holds one)
+        if slot < 36 and kit[slot].get("id") in ("minecraft:water_bucket", "minecraft:golden_carrot"):
+            kit[slot] = plain("minecraft:totem_of_undying", 1)
+            break
+    return kit
+
+
+def build_chaos():
+    """Chaos: a bit of everything - sword, mace, spear, axe, bow, crystals,
+    anchors, carts, full pot rows and a stack of totems."""
+    kit = {
+        0: SW_NETHERITE(), 1: MACE_DENSITY(), 2: SPEAR_NETHERITE(), 3: AXE_NETHERITE(),
+        4: BOW_ITEM(), 5: SHIELD(),
+        6: plain("minecraft:arrow", 64),
+        7: plain("minecraft:golden_apple", 64),
+        8: plain("minecraft:cooked_beef", 64),
+        9: plain("minecraft:end_crystal", 64),
+        10: plain("minecraft:obsidian", 64),
+        11: plain("minecraft:respawn_anchor", 32),
+        12: plain("minecraft:tnt_minecart", 16),
+        13: plain("minecraft:wind_charge", 64),
+        14: plain("minecraft:ender_pearl", 32),
+        15: plain("minecraft:firework_rocket", 32),
+    }
+    _pot_row(kit, 16, "strong_strength", 6)   # 16-21
+    _pot_row(kit, 22, "strong_swiftness", 6)  # 22-27
+    _pot_row(kit, 28, "strong_healing", 4)    # 28-31
+    for i in range(4):                        # 32-35: four totems (+ offhand = 5)
+        kit[32 + i] = plain("minecraft:totem_of_undying", 1)
+    kit.update(armor_set("netherite"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
+
 HERO_BUILDERS = {
     "spear-mace": hero_spear_mace,
     "mace": hero_mace,
     "spear": hero_spear,
     "mace-only": hero_mace_only,
     "mole": build_mole,
+    "sumo": build_sumo,
+    "boxing": build_boxing,
+    "iron": build_iron,
+    "debuff": build_debuff,
+    "elytra-pot": build_elytra_pot,
+    "crystal-mace": build_crystal_mace,
+    "cart-mace": build_cart_mace,
+    "chaos": build_chaos,
 }
 
 # ---------------------------------------------------------------- summary

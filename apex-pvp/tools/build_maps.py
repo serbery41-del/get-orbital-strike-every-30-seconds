@@ -91,6 +91,22 @@ MAP_SPECS = {
                              wall="oak_log", center="forest", trees=14),
     "mole_arena":       spec(border_h=12, floor="deepslate", accent="glowstone",
                              wall="deepslate_bricks", center="underground"),
+    "sumo_arena":       spec(size=(48, 48), border_h=6, floor="polished_deepslate", accent="glowstone",
+                             wall="deepslate_bricks", center="sumo_ring"),
+    "boxing_arena":     spec(size=(48, 48), border_h=6, floor="oak_planks", accent="spruce_planks",
+                             wall="cobblestone", center="boxing_ring"),
+    "iron_arena":       spec(size=(48, 48), border_h=6, floor="iron_block", accent="smooth_stone",
+                             wall="stone_bricks", center="plaza"),
+    "debuff_arena":     spec(border_h=7, floor="mossy_cobblestone", accent="lime_concrete",
+                             wall="mossy_stone_bricks", center="cover"),
+    "elytra_pot_arena": spec(size=(96, 96), border_h=16, floor="smooth_stone", accent="sea_lantern",
+                             wall="deepslate_bricks", center="platforms"),
+    "crystal_mace_arena": spec(border_h=10, floor="obsidian", accent="sea_lantern",
+                               wall="obsidian", center="flat"),
+    "cart_mace_arena":  spec(size=(80, 80), floor="deepslate_tiles", accent="redstone_block",
+                             wall="deepslate_bricks", center="cart_cross"),
+    "chaos_arena":      spec(size=(80, 80), border_h=9, floor="blackstone", accent="crying_obsidian",
+                             wall="blackstone", center="boss"),
 }
 DEFAULT_SPEC = spec()
 
@@ -128,7 +144,7 @@ def build_voxels(map_id, s):
 
     # --- base + floor -----------------------------------------------------
     v.box(0, 0, 0, sx - 1, 0, sz - 1, "bedrock")
-    if not platforms:
+    if not platforms and center != "sumo_ring":
         v.box(1, 1, 1, sx - 2, 1, sz - 2, s["floor"])
         if center == "mixed":  # UHC: four terrain quadrants
             quads = ["grass_block", "dirt", "stone", "gravel"]
@@ -161,7 +177,9 @@ def build_voxels(map_id, s):
         v.set(x, wall_top + 4, z, "glowstone")
 
     # --- spawn pads (flat 5x5 accent pads, glowstone marker) -------------
-    if s["long_axis"]:
+    if center == "sumo_ring":
+        spawns = [(cx - 6, cz), (cx + 6, cz)]
+    elif s["long_axis"]:
         spawns = [(4, cz), (sx - 5, cz)]
     else:
         spawns = [(4, cz), (sx - 5, cz)]
@@ -216,6 +234,30 @@ def build_voxels(map_id, s):
             ox, oz = rng.randint(2, sx - 3), rng.randint(2, sz - 3)
             if abs(ox - cx) > 1:
                 v.set(ox, 1, oz, rng.choice(["coal_ore", "iron_ore", "stone"]))
+    elif center == "sumo_ring":
+        # Floating disc over the void: no floor, and the bedrock base is cleared
+        # away outside the disc + border rim, so falling off the ring is a
+        # genuine ring-out (plugin sumo/void-death rules end the round).
+        R = 9
+        for x in range(cx - R, cx + R + 1):
+            for z in range(cz - R, cz + R + 1):
+                d2 = (x - cx) ** 2 + (z - cz) ** 2
+                if d2 <= R * R:
+                    v.set(x, 1, z, s["accent"] if d2 > (R - 1) * (R - 1) else s["floor"])
+        v.set(cx - 6, 1, cz, "glowstone")
+        v.set(cx + 6, 1, cz, "glowstone")
+        for x in range(sx):
+            for z in range(sz):
+                rim = x < 2 or z < 2 or x > sx - 3 or z > sz - 3
+                if not rim and (x - cx) ** 2 + (z - cz) ** 2 > (R + 1) ** 2:
+                    v.set(x, 0, z, None)
+    elif center == "boxing_ring":
+        # Raised square canvas with an accent trim ring and corner posts.
+        v.box(cx - 10, 2, cz - 10, cx + 10, 2, cz + 10, s["accent"])
+        v.box(cx - 9, 2, cz - 9, cx + 9, 2, cz + 9, s["floor"])
+        for (px, pz) in [(cx - 10, cz - 10), (cx + 10, cz - 10), (cx - 10, cz + 10), (cx + 10, cz + 10)]:
+            v.column(px, pz, 3, 5, s["accent"])
+            v.set(px, 6, pz, "glowstone")
     elif center == "nether":
         v.box(cx - 5, 2, cz - 5, cx + 5, 2, cz + 5, "netherrack")
         for (dx, dz) in [(-5, -5), (5, -5), (-5, 5), (5, 5)]:
@@ -547,7 +589,7 @@ def main():
     ]
     (DPACK / "function" / "load.mcfunction").write_text("\n".join(load_lines) + "\n")
     (ROOT / "datapack" / "pack.mcmeta").write_text(
-        '{"pack":{"pack_format":48,"description":"ApexPvP v2 maps (31 bordered arenas, crystal rebuilt)"}}\n')
+        '{"pack":{"pack_format":48,"description":"ApexPvP v2 maps (%d bordered arenas, crystal rebuilt)"}}' % len(MODES) + "\n")
     (ROOT / "maps.yml").write_text("\n".join(maps_yaml) + "\n")
     (ROOT / "gamemodes.yml").write_text("\n".join(gamemodes_yaml) + "\n")
     print(f"\nWrote {len(MODES)} maps (structures + functions + datapack), maps.yml, gamemodes.yml")

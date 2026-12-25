@@ -42,7 +42,11 @@ public final class GearFactory {
         if ("NONE".equals(g.material())) return;
         String prefix = g.material().toLowerCase(Locale.ROOT);
         contents[Kit.HELMET] = piece(prefix + "_helmet", g, false, false);
-        contents[Kit.CHEST] = piece(prefix + "_chestplate", g, false, false);
+        // Elytra kits (elytra-mace, elytra-pot) declare the elytra on their chestplate item
+        // line; preserve it instead of overwriting with the gear chestplate.
+        if (contents[Kit.CHEST] == null || contents[Kit.CHEST].getType() != Material.ELYTRA) {
+            contents[Kit.CHEST] = piece(prefix + "_chestplate", g, false, false);
+        }
         contents[Kit.LEGS] = piece(prefix + "_leggings", g, g.blastLeggings(), false);
         contents[Kit.BOOTS] = piece(prefix + "_boots", g, false, true);
     }

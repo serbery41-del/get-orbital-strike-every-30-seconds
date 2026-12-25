@@ -32,3 +32,11 @@ execute positioned ~7168 ~ ~ run function apex:build_prison_arena
 execute positioned ~7424 ~ ~ run function apex:build_lifesteal_arena
 execute positioned ~7680 ~ ~ run function apex:build_forest_arena
 execute positioned ~7936 ~ ~ run function apex:build_mole_arena
+execute positioned ~8192 ~ ~ run function apex:build_sumo_arena
+execute positioned ~8448 ~ ~ run function apex:build_boxing_arena
+execute positioned ~8704 ~ ~ run function apex:build_iron_arena
+execute positioned ~8960 ~ ~ run function apex:build_debuff_arena
+execute positioned ~9216 ~ ~ run function apex:build_elytra_pot_arena
+execute positioned ~9472 ~ ~ run function apex:build_crystal_mace_arena
+execute positioned ~9728 ~ ~ run function apex:build_cart_mace_arena
+execute positioned ~9984 ~ ~ run function apex:build_chaos_arena

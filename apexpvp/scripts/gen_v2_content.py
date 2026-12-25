@@ -67,11 +67,22 @@ MODES = [
     ("forest",       "POTION_SMP",  "SMP",      "OAK_SAPLING",       "Forest fight with cover and crossbows.", {}),
     ("mole",         "POTION_SMP",  "MOLE",     "DIAMOND_PICKAXE",   "Underground mole PvP: tunnel, trap with levers and TNT.",
      {"build": "true", "block-explosions": "true", "max-build-height": "30"}),
+    ("sumo",         "CLASSIC",     "SUMO",     "SLIME_BLOCK",       "Sumo ring-outs: knockback stick and speed, no damage - knock them off the disc.",
+     {"sumo": "true", "void-death": "true"}),
+    ("boxing",       "CLASSIC",     "FLAT",     "BRICKS",            "Boxing: fists only, first to land 100 hits wins.",
+     {"boxing-hits": "100"}),
+    ("iron",         "CLASSIC",     "FLAT",     "IRON_SWORD",        "Iron tier duels: iron gear and sharpness III blades.", {}),
+    ("debuff",       "POTION_SMP",  "FLAT",     "FERMENTED_SPIDER_EYE", "Debuff wars: slowness, weakness, harming and poison splash rows.", {}),
+    ("elytra-pot",   "AERIAL",      "MACE_SKY", "ELYTRA",            "Elytra flight duels with a full row of healing pots.", {}),
+    ("crystal-mace", "HYBRID",      "MACE",     "MACE",              "Crystal kit meets mace: crystals and anchors plus Density wind bursts.",
+     {"fast-crystal": "true"}),
+    ("cart-mace",    "EXPLOSIVE",   "FLAT",     "TNT_MINECART",      "TNT minecarts with a Density mace and wind charges.", {}),
+    ("chaos",        "HYBRID",      "FLAT",     "NETHER_STAR",       "Everything at once: sword, mace, spear, bow, crystals, anchors and carts.", {}),
 ]
 
 CAT_COLOUR = {"CLASSIC": "yellow", "AERIAL": "aqua", "EXPLOSIVE": "light_purple",
               "POTION_SMP": "red", "HYBRID": "gold"}
-TAG_PRIORITY = {"FLAT": 0, "MACE": 1, "MACE_SKY": 2, "UHC": 3, "SMP": 4, "CRYSTAL": 5, "MOLE": 6}
+TAG_PRIORITY = {"FLAT": 0, "SUMO": 1, "MACE": 2, "MACE_SKY": 3, "UHC": 4, "SMP": 5, "CRYSTAL": 6, "MOLE": 7}
 
 warnings = []
 
@@ -215,10 +226,17 @@ def gen_kits_yml(gamemodes):
         out.append("    gear:")
         out += gear_block(kit)
         out.append("    items:")
-        for slot in sorted((int(s) for s in kit.keys())):
-            if slot >= 36:
-                continue
-            out.append(f"      - {yq(str(slot) + ' ' + item_spec(kit[str(slot)]))}")
+        specs = [(slot, item_spec(kit[str(slot)]))
+                 for slot in sorted((int(s) for s in kit.keys())) if slot < 36]
+        if tag == "MACE_SKY":
+            # Sky modes wear the elytra: move it from the inventory into the chestplate slot
+            # (GearFactory then preserves it instead of overwriting with a chestplate).
+            for i, (slot, spec) in enumerate(specs):
+                if kit[str(slot)]["id"].endswith(":elytra"):
+                    specs[i] = ("chestplate", spec)
+                    break
+        for slot, spec in specs:
+            out.append(f"      - {yq(str(slot) + ' ' + spec)}")
         if "40" in kit:
             out.append(f"    offhand: {yq(item_spec(kit['40']))}")
     return "\n".join(out) + "\n"
