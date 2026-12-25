@@ -210,7 +210,7 @@ def main():
     kits, arenas = int(m.group(1)), int(m.group(2))
     check('enabled_32_kits', kits == 32, m.group(0))
     check('sqlite_storage', 'Storage: SQLite' in server.since(0))
-    pretty = ['Flat', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']
+    pretty = ['Flat', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']  # no v2 kit uses the SUMO tag
     listing = ''
     deadline = time.monotonic() + 180
     while time.monotonic() < deadline:
