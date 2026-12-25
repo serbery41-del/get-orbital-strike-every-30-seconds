@@ -1,6 +1,5 @@
 package com.apexpvp.schematic;
 
-import com.apexpvp.util.Packed;
 import java.util.*;
 
 /** Guesses which arena tags a schematic suits, from its shape and palette. Pure and unit tested. */
@@ -27,9 +26,10 @@ public final class TagSuggester {
         double coverage = standable / (double) (g.sizeX * g.sizeZ);
         int longSide = Math.max(g.sizeX, g.sizeZ);
         // Flat-bedrock shape: bedrock sheet along the bottom, dirt-dominant fill, flat standable top.
+        // BlockGrid.pos holds dense linear indices (see BlockGrid.pack/y).
         int bottomBedrock = 0, bottomTotal = 0;
         for (int i = 0; i < g.pos.length; i++) {
-            if (Packed.y(g.pos[i]) != 0) continue;
+            if (g.y(g.pos[i]) != 0) continue;
             bottomTotal++;
             if (g.blockName(g.pal[i]).equals("minecraft:bedrock")) bottomBedrock++;
         }
