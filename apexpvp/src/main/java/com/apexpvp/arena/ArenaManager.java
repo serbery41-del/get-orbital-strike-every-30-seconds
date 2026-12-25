@@ -3,6 +3,7 @@ package com.apexpvp.arena;
 import com.apexpvp.ApexPvP;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.schematic.BlockGrid;
+import com.apexpvp.schematic.BundledMaps;
 import com.apexpvp.schematic.FallbackArenaGenerator;
 import com.apexpvp.schematic.SchematicPaster;
 import com.apexpvp.schematic.SpawnFinder;
