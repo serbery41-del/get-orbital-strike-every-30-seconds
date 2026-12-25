@@ -181,12 +181,22 @@ def main():
         out.append(f"    ranked: {'true' if k['ranked'] else 'false'}")
         out.append(f"    arena-tags: [{', '.join(k['tags'])}]")
         if k["gear"]:
-            g = k["gear"]
+            g = dict(k["gear"])
+            mats = " ".join(it.split()[1] for it in k["items"]) + " " + (k["offhand"] or "")
+            mace, crystal, cart, anchor = "mace" in mats.split(), "end_crystal" in mats, "tnt_minecart" in mats, "respawn_anchor" in mats
+            if mace or crystal:  # mirrors GearFactory.enforce so the file says exactly what players get
+                g.update(material="NETHERITE", protection=4, unbreaking=3, mending=True)
+            explosive = k["cat"] == "EXPLOSIVE" or crystal or cart or anchor
+            feather = mace or crystal or cart or k["cat"] == "HYBRID"
             out.append("    gear:")
             out.append(f"      material: {g['material']}")
             out.append(f"      protection: {g['protection']}")
             out.append(f"      unbreaking: {g['unbreaking']}")
             out.append(f"      mending: {'true' if g['mending'] else 'false'}")
+            if explosive:
+                out.append("      blast-leggings: true")
+            if feather:
+                out.append("      feather-falling: 4")
         if k["rules"]:
             out.append("    rules:")
             for rk, rv in k["rules"].items():

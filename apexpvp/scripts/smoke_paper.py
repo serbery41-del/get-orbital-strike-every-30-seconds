@@ -161,10 +161,10 @@ def check(name, ok, detail=''):
     print(f'CHECK {name}: {"OK" if ok else "FAIL"} {detail}', flush=True)
     if not ok and SERVER:
         log = SERVER[0].since(0).splitlines()
-        hits = [i for i, l in enumerate(log) if ('ApexPvP' in l and re.search(r'WARN|ERROR|SEVERE|Exception', l)) or 'com.apexpvp' in l or 'Exception' in l]
+        hits = [i for i, l in enumerate(log) if re.search(r'WARN\]|ERROR\]|SEVERE|Exception|Caused by|^\s*at com\.apexpvp', l)]
         shown = set()
-        for i in hits[:12]:
-            for j in range(max(0, i - 1), min(len(log), i + 4)):
+        for i in hits[:25]:
+            for j in range(i, min(len(log), i + 3)):
                 if j not in shown:
                     shown.add(j)
                     print('DIAG ' + log[j][:260], flush=True)

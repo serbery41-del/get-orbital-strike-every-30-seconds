@@ -111,6 +111,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      feather-falling: 4
     items:
       - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
       - '1 mace density:5 wind_burst:3 unbreaking:3 mending:1'
@@ -143,6 +144,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      feather-falling: 4
     items:
       - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
       - '1 mace density:5 wind_burst:3 unbreaking:3 mending:1'
@@ -176,6 +178,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      feather-falling: 4
     items:
       - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
       - '1 mace density:5 wind_burst:3 unbreaking:3 mending:1'
@@ -211,6 +214,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      feather-falling: 4
     items:
       - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
       - '1 mace density:5 wind_burst:3 unbreaking:3 mending:1'
@@ -301,6 +305,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -346,6 +352,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -391,6 +399,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
     rules:
       build: true
       block-explosions: true
@@ -430,6 +439,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -476,6 +487,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -526,6 +539,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
     rules:
       build: true
       block-explosions: true
@@ -867,6 +881,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -910,6 +926,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -959,6 +977,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -1000,6 +1020,7 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      feather-falling: 4
     rules:
       build: true
       natural-regen: false
@@ -1033,6 +1054,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
@@ -1083,6 +1106,8 @@ kits:
       protection: 4
       unbreaking: 3
       mending: true
+      blast-leggings: true
+      feather-falling: 4
     rules:
       build: true
       block-explosions: true
