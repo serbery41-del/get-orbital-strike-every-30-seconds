@@ -4,6 +4,8 @@ on:
     inputs:
       run_id: {description: 'Verified apexpvp.yml run id', required: true}
       tag: {description: 'Existing release tag', required: true}
+  push:
+    tags: ['apexpvp-v*-paper-*']
 permissions:
   contents: write
   actions: read
@@ -14,10 +16,20 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Resolve the verified CI run
+        run: |
+          RUN_ID="${{ inputs.run_id }}"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh api "repos/${{ github.repository }}/actions/workflows/apexpvp.yml/runs?status=success&head_sha=${{ github.sha }}" --jq '.workflow_runs[0].id')
+          fi
+          test -n "$RUN_ID" && test "$RUN_ID" != "null" || { echo "::error::no successful apexpvp.yml run for ${{ github.sha }}"; exit 1; }
+          echo "RUN_ID=$RUN_ID" >> "$GITHUB_ENV"
+          echo "Using verified run $RUN_ID for tag $TAG"
       - name: Download the verified CI artifact
         run: |
-          gh run download "${{ inputs.run_id }}" -n apexpvp-build -D /tmp/art
+          gh run download "$RUN_ID" -n apexpvp-build -D /tmp/art
           find /tmp/art -type f | head -50
       - name: Check and upload
         run: |
@@ -36,7 +48,8 @@ jobs:
           (rel/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(rel.iterdir()) if p.name!='SHA256SUMS.txt'))
           print((rel/'SHA256SUMS.txt').read_text())
           PY
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "ApexPvP $TAG" --generate-notes
           for a in /tmp/rel/*; do
-            for attempt in 1 2 3; do gh release upload "${{ inputs.tag }}" "$a" --clobber && break; sleep $((attempt*10)); done
+            for attempt in 1 2 3; do gh release upload "$TAG" "$a" --clobber && break; sleep $((attempt*10)); done
           done
-          gh release view "${{ inputs.tag }}" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'

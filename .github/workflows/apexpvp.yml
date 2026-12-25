@@ -1,7 +1,7 @@
 name: ApexPvP build and tests
 on:
   push:
-    paths: ['apexpvp/**', '.github/workflows/apexpvp.yml']
+    paths: ['apexpvp/**', '.github/workflows/apexpvp.yml', '.github/workflows/apexpvp-publish.yml']
   workflow_dispatch:
 permissions:
   contents: write
