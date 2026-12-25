@@ -40,7 +40,11 @@ public final class ArenaListener implements Listener {
         if (b.getWorld() != arenaWorld()) return null;
         Arena a = plugin.arenas().at(b.getWorld(), b.getX(), b.getY(), b.getZ());
         Match m = a == null ? null : a.match();
-        if (m == null || m.state != MatchState.FIGHTING) { e.setCancelled(true); return null; }
+        if (m == null || m.state != MatchState.FIGHTING) {
+            if (plugin.practice().canBuildIn(b)) return null; // practice arena: let it change, nothing to snapshot
+            e.setCancelled(true);
+            return null;
+        }
         return m;
     }
 
@@ -52,6 +56,8 @@ public final class ArenaListener implements Listener {
         ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
         if (ap != null && ap.buildMode && p.hasPermission("apexpvp.admin")) return null;
         if (b.getWorld() != arenaWorld()) return null;
+        // Practice sessions have no Match/snapshot: allow building inside the practice arena, nothing to capture.
+        if (ap != null && plugin.practice().canBuild(p.getUniqueId(), b)) return null;
         if (ap == null || !ap.inMatch() || ap.match().state != MatchState.FIGHTING || !ap.participant().alive) { e.setCancelled(true); return null; }
         Match m = ap.match();
         Arena a = m.arena;

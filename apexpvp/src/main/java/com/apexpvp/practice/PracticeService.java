@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
@@ -112,6 +113,24 @@ public final class PracticeService implements Listener {
     public PracticeDrill drillOf(UUID u) {
         Session s = sessions.get(u);
         return s == null ? null : s.drill;
+    }
+
+    /** True when the block is inside this player's practice arena and the practice kit allows building there. */
+    public boolean canBuild(UUID u, Block b) {
+        Session s = sessions.get(u);
+        return s != null && canBuildIn(s, b);
+    }
+
+    /** True when the block is inside any live practice arena (world-driven changes: fluids, pistons, ...). */
+    public boolean canBuildIn(Block b) {
+        for (Session s : sessions.values()) if (canBuildIn(s, b)) return true;
+        return false;
+    }
+
+    private boolean canBuildIn(Session s, Block b) {
+        return s.world == b.getWorld() && s.kit.rules.build()
+            && s.arena.contains(b.getX(), b.getY(), b.getZ())
+            && b.getY() <= s.arena.maxY(s.kit.rules.maxBuildHeight());
     }
 
     // ------------------------------------------------------------------ lifecycle
