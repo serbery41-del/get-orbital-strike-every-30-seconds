@@ -41,7 +41,22 @@ jobs:
         run: |
           mkdir -p run
           printf 'eula=true\n' > run/eula.txt
-          timeout 420 ./gradlew runServer --no-daemon < /dev/null > /tmp/smoke.log 2>&1 || true
+          setsid ./gradlew runServer --no-daemon < /dev/null > /tmp/smoke.log 2>&1 &
+          SRV_PID=$!
+          for i in $(seq 1 36); do
+            sleep 10
+            if [ -f run/logs/latest.log ] && grep -q "Done (" run/logs/latest.log; then
+              echo "server reached Done after ~$((i * 10))s"
+              break
+            fi
+            if ! kill -0 $SRV_PID 2>/dev/null; then
+              echo "server process exited early"
+              break
+            fi
+          done
+          kill -TERM -$SRV_PID 2>/dev/null || true
+          sleep 3
+          kill -KILL -$SRV_PID 2>/dev/null || true
           LOG=run/logs/latest.log
           if [ ! -f "$LOG" ]; then LOG=/tmp/smoke.log; fi
           grep -E "Mixin apply failed|InvalidInjection|Critical injection failure|InjectionError" "$LOG" | head -20 | while IFS= read -r line; do
