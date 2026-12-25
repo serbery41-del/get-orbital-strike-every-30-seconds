@@ -33,6 +33,10 @@ jobs:
               clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
               echo "::error::$clean"
             done
+            grep -h "<failure" build/test-results/test/*.xml 2>/dev/null | head -20 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed -E 's/.*message="([^"]*)".*/\1/; s/%/%25/g')
+              echo "::error::$clean"
+            done
             echo "--- tail of build log ---"
             tail -60 /tmp/build.log
             exit 1
