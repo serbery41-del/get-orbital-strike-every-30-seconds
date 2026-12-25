@@ -323,7 +323,7 @@ public final class PracticeService implements Listener {
                 if (now >= s.anchorUntilTick || anchorDx * anchorDx + anchorDz * anchorDz < 1.0) {
                     double a = rng.nextDouble() * Math.PI * 2;
                     double r = 3.2 + rng.nextDouble() * 1.8;
-                    s.anchor.set(pl.getX() + Math.cos(a) * r, bl.getY(), pl.getZ() + Math.sin(a) * r);
+                    s.anchor.setX(pl.getX() + Math.cos(a) * r).setY(bl.getY()).setZ(pl.getZ() + Math.sin(a) * r);
                     s.anchorUntilTick = now + 60 + rng.nextInt(50);
                 }
                 double ax = s.anchor.getX() - bl.getX(), az = s.anchor.getZ() - bl.getZ();
