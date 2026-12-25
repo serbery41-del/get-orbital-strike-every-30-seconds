@@ -44,7 +44,8 @@ class SchematicTest {
     @Test
     void tagSuggesterRecognisesFallbackShapes() {
         assertTrue(TagSuggester.suggest(FallbackArenaGenerator.generate("SUMO")).contains("SUMO"));
-        assertTrue(TagSuggester.suggest(FallbackArenaGenerator.generate("CRYSTAL")).contains("CRYSTAL"));
+        assertTrue(TagSuggester.suggest(FallbackArenaGenerator.generate("CRYSTAL")).contains("FLAT_BEDROCK"));
+        assertTrue(TagSuggester.suggest(FallbackArenaGenerator.generate("FLAT_BEDROCK")).contains("FLAT_BEDROCK"));
         assertTrue(TagSuggester.suggest(FallbackArenaGenerator.generate("MOLE")).contains("MOLE"));
         for (String tag : FallbackArenaGenerator.TAGS) assertFalse(TagSuggester.suggest(FallbackArenaGenerator.generate(tag)).isEmpty(), tag);
         assertTrue(TagSuggester.suggest(new BlockGrid.Builder(8, 8, 8).build("empty", "t", "t")).isEmpty());

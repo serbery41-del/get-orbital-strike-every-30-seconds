@@ -1,5 +1,6 @@
 package com.apexpvp.schematic;
 
+import com.apexpvp.util.Packed;
 import java.util.*;
 
 /** Guesses which arena tags a schematic suits, from its shape and palette. Pure and unit tested. */
@@ -25,12 +26,22 @@ public final class TagSuggester {
         for (int z = 0; z < g.sizeZ; z++) for (int x = 0; x < g.sizeX; x++) if (SpawnFinder.standableY(g, solid, x, z) > 0) standable++;
         double coverage = standable / (double) (g.sizeX * g.sizeZ);
         int longSide = Math.max(g.sizeX, g.sizeZ);
+        // Flat-bedrock shape: bedrock sheet along the bottom, dirt-dominant fill, flat standable top.
+        int bottomBedrock = 0, bottomTotal = 0;
+        for (int i = 0; i < g.pos.length; i++) {
+            if (Packed.y(g.pos[i]) != 0) continue;
+            bottomTotal++;
+            if (g.blockName(g.pal[i]).equals("minecraft:bedrock")) bottomBedrock++;
+        }
+        boolean flatBedrock = bottomTotal > 0 && bottomBedrock > bottomTotal * 0.5
+            && counts.getOrDefault("dirt", 0) / n > 0.5 && coverage > 0.8;
         if (longSide <= 31) out.add("SUMO");
-        if (fill > 0.55 && g.sizeY >= 10) out.add("MOLE");
+        if (fill > 0.55 && g.sizeY >= 10 && !flatBedrock) out.add("MOLE");
         if (coverage < 0.45 && g.sizeY >= 16) out.add("MACE_SKY");
-        else if (g.sizeY >= 24 && longSide >= 40) out.add("MACE");
+        else if (g.sizeY >= 24 && longSide >= 40 && !flatBedrock) out.add("MACE");
         if (crystalish / n > 0.1) out.add("CRYSTAL");
-        if (terrain / n > 0.2) out.add(built / n > 0.04 ? "SMP" : "UHC");
+        if (flatBedrock) out.add("FLAT_BEDROCK");
+        else if (terrain / n > 0.2) out.add(built / n > 0.04 ? "SMP" : "UHC");
         if (out.isEmpty() || (out.size() == 1 && out.contains("CRYSTAL"))) out.add("FLAT");
         return out;
     }

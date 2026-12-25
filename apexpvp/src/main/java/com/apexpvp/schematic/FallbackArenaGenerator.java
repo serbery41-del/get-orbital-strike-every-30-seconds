@@ -10,7 +10,7 @@ import java.util.Locale;
 public final class FallbackArenaGenerator {
     private FallbackArenaGenerator() {}
 
-    public static final String[] TAGS = {"FLAT", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE"};
+    public static final String[] TAGS = {"FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE"};
 
     public static BlockGrid generate(String tag) {
         return switch (tag.toUpperCase(Locale.ROOT)) {
