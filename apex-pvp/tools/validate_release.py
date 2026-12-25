@@ -11,7 +11,7 @@ Fails (exit 1) if any release rule is broken:
   * god enchants / curses / unbreakable / use_cooldown stripped
   * mode-defining items present (axe in Axe mode!, crystal in Crystal, ...)
   * every map .nbt parses, has the right size, a full border wall ring with
-    glowstone cap, spawn pads; crystal map has obsidian plaza + pillars
+    glowstone cap, spawn pads; crystal map is a deep flat world (100 dirt layers over bedrock)
   * mcfunctions + datapack copies identical to the generated maps
 
 Run: python3 apex-pvp/tools/validate_release.py
@@ -278,15 +278,22 @@ def validate_maps():
                   f"{tag}: datapack function copy differs")
         if map_id == "crystal_arena":
             cx, cz = sx // 2, sz // 2
-            check("obsidian" in palette, f"{tag}: no obsidian in palette")
-            check(blocks.get((cx, 1, cz)) == "obsidian", f"{tag}: crystal flat-world floor missing at centre")
+            # Deep flat world: surface dirt over ~100 explodable dirt layers, bedrock far below.
+            dirt_layers = 0
+            y = 1
+            while blocks.get((cx, y, cz)) == "dirt":
+                dirt_layers += 1
+                y += 1
+            surface_y = y - 1
+            check(blocks.get((cx, 0, cz)) == "bedrock", f"{tag}: bedrock base missing under the dirt")
+            check(dirt_layers >= 100, f"{tag}: only {dirt_layers} dirt layers under the flat world (need >= 100)")
             pads = {(px + dx, pz + dz) for (px, pz) in [(4, cz), (sx - 5, cz)]
                     for dx in range(-2, 3) for dz in range(-2, 3)}
             bad = [(x, z) for x in range(1, sx - 1) for z in range(1, sz - 1)
-                   if (x, z) not in pads and blocks.get((x, 1, z)) != "obsidian"]
-            check(not bad, f"{tag}: crystal interior not one flat obsidian layer ({len(bad)} cells)")
+                   if (x, z) not in pads and blocks.get((x, surface_y, z)) != "dirt"]
+            check(not bad, f"{tag}: crystal interior surface not one flat dirt layer ({len(bad)} cells)")
             raised = [(x, z) for x in range(1, sx - 1) for z in range(1, sz - 1)
-                      if (x, 2, z) in blocks]
+                      if any((x, yy, z) in blocks for yy in range(surface_y + 1, sy))]
             check(not raised, f"{tag}: flat world has raised blocks inside border ({len(raised)} cells)")
         check(f"  {map_id}:" in maps_yml, f"{tag}: missing from maps.yml")
     # build_all + load + pack.mcmeta

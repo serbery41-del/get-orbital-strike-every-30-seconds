@@ -24,7 +24,7 @@ class ResourcesTest {
         "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor", "tnt"),
         "POTION_SMP", List.of("pot", "uhc", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff"),
         "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
-    private static final Set<String> TAGS = Set.of("FLAT", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
+    private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
     private static final Pattern NUM = Pattern.compile("\\d+");
 
     @Test

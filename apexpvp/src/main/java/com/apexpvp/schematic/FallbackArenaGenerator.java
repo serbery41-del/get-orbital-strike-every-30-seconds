@@ -252,33 +252,21 @@ public final class FallbackArenaGenerator {
     }
 
     private static BlockGrid crystal() {
+        // Flat-bedrock fallback: flat dirt surface over 100 explodable dirt layers with bedrock
+        // far below at the bottom — no obsidian surface. Border walls + glowstone cap only.
         int n = 55, c = 27;
-        BlockGrid.Builder b = new BlockGrid.Builder(n, 12, n);
+        BlockGrid.Builder b = new BlockGrid.Builder(n, 112, n);
         for (int dx = 0; dx <= c; dx++)
             for (int dz = 0; dz <= c; dz++) {
                 int d = Math.max(dx, dz);
-                double r = Math.sqrt(dx * dx + dz * dz);
                 sym(b, c, dx, 0, dz, "bedrock");
-                sym(b, c, dx, 1, dz, hash(dx, dz, 1, 41) < 0.3 ? "deepslate" : "cobbled_deepslate");
-                String top;
-                if (r <= 2.2) top = "crying_obsidian";
-                else if (r >= 7 && r < 8) top = "obsidian";
-                else if (r >= 15 && r < 16) top = "polished_blackstone_bricks";
-                else {
-                    double h = hash(dx, dz, 2, 43);
-                    top = h < 0.08 ? "gilded_blackstone" : h < 0.45 ? "blackstone" : "polished_blackstone";
-                }
-                sym(b, c, dx, 2, dz, top);
+                for (int y = 1; y <= 100; y++) sym(b, c, dx, y, dz, "dirt");
                 if (d == c) {
-                    for (int y = 3; y <= 7; y++) sym(b, c, dx, y, dz, (dx % 6 == 3 || dz % 6 == 3) && y == 5 ? "crying_obsidian" : "obsidian");
-                    sym(b, c, dx, 8, dz, "polished_blackstone_brick_wall");
+                    for (int y = 101; y <= 108; y++) sym(b, c, dx, y, dz, "obsidian");
+                    sym(b, c, dx, 109, dz, "glowstone");
                 }
             }
-        symBox(b, c, 22, 3, 22, 24, 9, 24, "polished_blackstone_bricks");
-        sym(b, c, 23, 10, 23, "soul_lantern");
-        symBox(b, c, 10, 3, 10, 11, 3, 11, "blackstone");
-        symBox(b, c, 10, 4, 10, 10, 4, 10, "blackstone_slab");
-        return b.spawns(new int[][]{{c - 21, 3, c}, {c + 21, 3, c}}).build("fallback_crystal", "ApexPvP", "generated");
+        return b.spawns(new int[][]{{c - 21, 101, c}, {c + 21, 101, c}}).build("fallback_crystal", "ApexPvP", "generated");
     }
 
     private static BlockGrid mole() {

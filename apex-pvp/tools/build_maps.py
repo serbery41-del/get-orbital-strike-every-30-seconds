@@ -14,10 +14,11 @@ The mcfunction and the .nbt are generated from the same voxel model, so
 they always build identical arenas.
 
 Crystal, anchor and crystal-mace get flat-world rebuilds (crystal_arena,
-anchor_arena, crystal_mace_arena): superflat-style - one flat surface layer
-inside the border (bedrock base far below), no plaza, no pillars, no terrain,
-no raised blocks anywhere. Flat spawn pads, border walls at least 12 high
-with glowstone cap ring. These kits always spawn on FLAT_BEDROCK arenas.
+anchor_arena, crystal_mace_arena): superflat-style - a flat DIRT surface
+inside the border over 100 explodable dirt layers with bedrock far below at
+the very bottom (no obsidian surface), no plaza, no pillars, no terrain, no
+raised blocks anywhere. Flat spawn pads, border walls at least 12 high with
+glowstone cap ring. These kits always spawn on FLAT_BEDROCK arenas.
 
 Run (after rebalance_kits.py):  python3 apex-pvp/tools/build_maps.py
 """
@@ -39,9 +40,11 @@ DPACK = ROOT / "datapack" / "data" / "apex"
 # ---------------------------------------------------------------- map specs
 # size=(x,z) blocks, border_h = wall height above the floor surface block row.
 def spec(size=(64, 64), border_h=8, floor="stone_bricks", accent="glowstone",
-         wall="deepslate_bricks", center="plaza", trees=0, long_axis=False):
+         wall="deepslate_bricks", center="plaza", trees=0, long_axis=False, depth=0):
+    # depth = extra dirt layers buried under the surface (flat-bedrock maps:
+    # surface dirt + depth below it = 100 dirt layers over the bedrock base).
     return dict(size=size, border_h=border_h, floor=floor, accent=accent,
-                wall=wall, center=center, trees=trees, long_axis=long_axis)
+                wall=wall, center=center, trees=trees, long_axis=long_axis, depth=depth)
 
 MAP_SPECS = {
     "spear_mace_arena": spec(floor="deepslate_tiles", accent="polished_deepslate", center="wind_pillars"),
@@ -56,10 +59,10 @@ MAP_SPECS = {
     "nethop_arena":     spec(border_h=9, floor="nether_bricks", accent="glowstone",
                              wall="nether_bricks", center="plaza"),
     "cart_arena":       spec(size=(80, 80), center="cart_cross"),
-    "crystal_arena":    spec(border_h=10, floor="obsidian", accent="glowstone",
-                             wall="obsidian", center="flat"),
-    "anchor_arena":     spec(border_h=10, floor="netherrack", accent="glowstone",
-                             wall="nether_bricks", center="flat"),
+    "crystal_arena":    spec(border_h=10, floor="dirt", accent="glowstone",
+                             wall="obsidian", center="flat", depth=99),
+    "anchor_arena":     spec(border_h=10, floor="dirt", accent="glowstone",
+                             wall="nether_bricks", center="flat", depth=99),
     "bow_arena":        spec(size=(96, 32), border_h=7, floor="sandstone", center="end_platforms", long_axis=True),
     "crossbow_arena":   spec(size=(96, 32), border_h=7, floor="deepslate_tiles", center="end_platforms", long_axis=True),
     "shield_arena":     spec(size=(48, 48), border_h=7, floor="cobblestone", accent="oak_planks",
@@ -102,8 +105,8 @@ MAP_SPECS = {
                              wall="mossy_stone_bricks", center="cover"),
     "elytra_pot_arena": spec(size=(96, 96), border_h=16, floor="smooth_stone", accent="sea_lantern",
                              wall="deepslate_bricks", center="platforms"),
-    "crystal_mace_arena": spec(border_h=10, floor="obsidian", accent="sea_lantern",
-                               wall="obsidian", center="flat"),
+    "crystal_mace_arena": spec(border_h=10, floor="dirt", accent="sea_lantern",
+                               wall="obsidian", center="flat", depth=99),
     "cart_mace_arena":  spec(size=(80, 80), floor="deepslate_tiles", accent="redstone_block",
                              wall="deepslate_bricks", center="cart_cross"),
     "chaos_arena":      spec(size=(80, 80), border_h=9, floor="blackstone", accent="crying_obsidian",
@@ -432,6 +435,13 @@ def build_voxels(map_id, s):
                 v.set(tx + dx, 2 + h, tz + dz, "oak_leaves")
         v.set(tx, 3 + h, tz, "oak_leaves")
         placed += 1
+    depth = s.get("depth", 0)
+    if depth:
+        # Lift everything above the bedrock base by `depth` and fill the gap
+        # with dirt: surface dirt row + `depth` buried rows = depth+1 dirt layers.
+        v.blocks = {(x, y + depth if y >= 1 else y, z): block
+                    for (x, y, z), block in v.blocks.items()}
+        v.box(0, 1, 0, sx - 1, depth, sz - 1, "dirt")
     return v, spawns
 
 # ---------------------------------------------------------------- .nbt writer
@@ -509,11 +519,12 @@ def write_structure(path, voxels, sx, sz):
 # ---------------------------------------------------------------- mcfunction
 def mcfunction_lines(voxels, map_id, s, spawns):
     sx, sz = s["size"]
+    spawn_y = 2 + s.get("depth", 0)
     lines = [
         f"# ApexPvP v2 map: {map_id}",
         f"# Size {sx}x{sz}, border wall {s['wall']} height {s['border_h']} + glowstone cap ring.",
         f"# Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).",
-        f"# Spawn A offset: ~{spawns[0][0]} ~2 ~{spawns[0][1]}   Spawn B offset: ~{spawns[1][0]} ~2 ~{spawns[1][1]}",
+        f"# Spawn A offset: ~{spawns[0][0]} ~{spawn_y} ~{spawns[0][1]}   Spawn B offset: ~{spawns[1][0]} ~{spawn_y} ~{spawns[1][1]}",
     ]
     by_y_block = {}
     for (x, y, z), block in voxels.items():
@@ -564,7 +575,7 @@ def main():
     (DPACK / "structure").mkdir(parents=True, exist_ok=True)
     maps_yaml = ["# ApexPvP v2 maps - generated by tools/build_maps.py",
                  "# Coordinates are offsets from the map origin corner (the corner you stand on",
-                 "# when running the build function). Floor surface is y=1, spawns at y=2.",
+                 "# when running the build function). Spawn offsets are per-map (flat-bedrock maps bury 100 dirt layers over bedrock).",
                  "maps:"]
     gamemodes_yaml = ["# ApexPvP v2 gamemodes - generated by tools/build_maps.py",
                       "# kit = slot-JSON file from kits/ (same format as KIts.zip).",
@@ -588,6 +599,7 @@ def main():
         (DPACK / "function" / f"build_{map_id}.mcfunction").write_text(text)
         build_all.append(f"execute positioned ~{idx * 256} ~ ~ run function apex:build_{map_id}")
         # maps.yml entry
+        spawn_y = 2 + s.get("depth", 0)
         maps_yaml += [
             f"  {map_id}:",
             f"    gamemode: {mode_id}",
@@ -598,8 +610,8 @@ def main():
             f"    border_wall: {s['wall']}",
             f"    floor: {s['floor']}",
             f"    center_feature: {s['center']}",
-            f"    spawn_a: \"~{spawns[0][0]} ~2 ~{spawns[0][1]}\"",
-            f"    spawn_b: \"~{spawns[1][0]} ~2 ~{spawns[1][1]}\"",
+            f"    spawn_a: \"~{spawns[0][0]} ~{spawn_y} ~{spawns[0][1]}\"",
+            f"    spawn_b: \"~{spawns[1][0]} ~{spawn_y} ~{spawns[1][1]}\"",
             f"    structure: apex:{map_id}",
             f"    build_function: apex:build_{map_id}",
         ]
