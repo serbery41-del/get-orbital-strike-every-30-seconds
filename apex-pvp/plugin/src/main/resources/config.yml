@@ -1,0 +1,12 @@
+# ApexPvP v2 plugin config
+
+# Extract the bundled maps datapack (apex:build_<map> functions) into the
+# primary world folder on first enable. Restart the server (or /reload)
+# afterwards so the datapack loads.
+extract-datapack: true
+
+# Player custom kits: max saved kits per player.
+max-custom-kits-per-player: 10
+
+# Gamemode used as the base when /apexkit create is run without one.
+default-base-mode: spear-mace
