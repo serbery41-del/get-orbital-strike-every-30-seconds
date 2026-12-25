@@ -13,6 +13,9 @@ import org.bukkit.block.data.BlockData;
  * is how an arena is re-pasted over an older copy; otherwise only the non-air blocks are placed.
  */
 public final class SchematicPaster implements TickJobs.Job {
+    /** Soft per-step time cap: a step stops early (and resumes next tick) past this, so mass startup
+     *  pastes can't starve logins, matches and other tasks on slow hardware. */
+    private static final long STEP_BUDGET_NANOS = 4_000_000L;
     private final World world;
     private final BlockGrid grid;
     private final int ox, oy, oz, perTick;
@@ -55,7 +58,8 @@ public final class SchematicPaster implements TickJobs.Job {
     @Override
     public boolean step() {
         if (clear) {
-            int volume = dense.length, work = 0;
+            int volume = dense.length, work = 0, n = 0;
+            long deadline = System.nanoTime() + STEP_BUDGET_NANOS;
             while (index < volume && work < perTick * 4) {
                 int i = index++;
                 int x = i % grid.sizeX, z = (i / grid.sizeX) % grid.sizeZ, y = i / (grid.sizeX * grid.sizeZ);
@@ -70,16 +74,20 @@ public final class SchematicPaster implements TickJobs.Job {
                     placed++;
                     work += 3;
                 }
+                if ((++n & 255) == 255 && System.nanoTime() > deadline) break;
             }
             return index >= volume;
         }
         int end = Math.min(grid.pos.length, index + perTick);
-        for (; index < end; index++) {
+        long deadline = System.nanoTime() + STEP_BUDGET_NANOS;
+        for (int n = 0; index < end; index++, n++) {
             int p = grid.pos[index];
             BlockData d = palette[grid.pal[index]];
-            if (d == null) continue;
-            world.getBlockAt(ox + grid.x(p), oy + grid.y(p), oz + grid.z(p)).setBlockData(d, false);
-            placed++;
+            if (d != null) {
+                world.getBlockAt(ox + grid.x(p), oy + grid.y(p), oz + grid.z(p)).setBlockData(d, false);
+                placed++;
+            }
+            if ((n & 255) == 255 && System.nanoTime() > deadline) break;
         }
         return index >= grid.pos.length;
     }

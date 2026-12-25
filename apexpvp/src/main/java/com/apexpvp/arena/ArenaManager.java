@@ -258,6 +258,9 @@ public final class ArenaManager {
     public void generateMissingFallbacks(Consumer<String> feedback) {
         for (ArenaTag tag : plugin.kits().usedTags()) {
             if (count(tag) > 0) continue;
+            // Bundled templates cover every kit tag and paste on first boot; generating procedural
+            // fallbacks too would just double the startup paste load. (Disable arenas.bundled to fall back.)
+            if (plugin.cfg().bundledArenas && BundledMaps.MAPS.stream().anyMatch(e -> e.tag().equals(tag.name()))) continue;
             generateFallback(tag, plugin.cfg().fallbackCopies, feedback);
         }
     }
