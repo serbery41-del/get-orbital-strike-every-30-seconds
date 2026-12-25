@@ -416,7 +416,8 @@
       "minecraft:enchantments": {
         "minecraft:blast_protection": 4,
         "minecraft:mending": 1,
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:protection": 4
       }
     }
   },

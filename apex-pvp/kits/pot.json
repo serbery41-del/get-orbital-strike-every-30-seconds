@@ -326,7 +326,8 @@
       "minecraft:enchantments": {
         "minecraft:mending": 1,
         "minecraft:protection": 4,
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
       }
     }
   },

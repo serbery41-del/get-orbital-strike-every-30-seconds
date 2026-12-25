@@ -4,7 +4,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:sharpness": 3
+        "minecraft:sharpness": 5
       }
     }
   },
@@ -13,7 +13,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:efficiency": 3
+        "minecraft:efficiency": 3,
+        "minecraft:sharpness": 5
       }
     }
   },
@@ -65,7 +66,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:piercing": 1
+        "minecraft:piercing": 1,
+        "minecraft:quick_charge": 3
       },
       "minecraft:charged_projectiles": [
         {
@@ -141,7 +143,7 @@
   },
   "17": {
     "id": "minecraft:arrow",
-    "count": 10
+    "count": 32
   },
   "18": {
     "id": "minecraft:splash_potion",
@@ -169,7 +171,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:power": 1
+        "minecraft:power": 5
       }
     }
   },
@@ -178,7 +180,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:efficiency": 3
+        "minecraft:efficiency": 5
       }
     }
   },
@@ -270,7 +272,9 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
       }
     }
   },
@@ -279,7 +283,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },
@@ -288,7 +293,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },
@@ -297,7 +303,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },

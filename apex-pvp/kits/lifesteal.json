@@ -130,7 +130,7 @@
   },
   "18": {
     "id": "minecraft:ender_pearl",
-    "count": 16
+    "count": 32
   },
   "19": {
     "id": "minecraft:splash_potion",
@@ -265,7 +265,9 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
       }
     }
   },
@@ -274,7 +276,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },
@@ -283,7 +286,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },
@@ -292,7 +296,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 3
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
       }
     }
   },

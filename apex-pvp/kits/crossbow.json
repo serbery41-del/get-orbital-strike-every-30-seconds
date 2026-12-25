@@ -129,7 +129,8 @@
       ],
       "minecraft:enchantments": {
         "minecraft:power": 5,
-        "minecraft:piercing": 3
+        "minecraft:piercing": 3,
+        "minecraft:quick_charge": 3
       }
     }
   },
@@ -249,13 +250,8 @@
     }
   },
   "20": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:ender_pearl",
+    "count": 16
   },
   "21": {
     "id": "minecraft:splash_potion",
@@ -294,10 +290,6 @@
     }
   },
   "25": {
-    "id": "minecraft:arrow",
-    "count": 64
-  },
-  "26": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -305,62 +297,66 @@
         "potion": "minecraft:strong_swiftness"
       }
     }
+  },
+  "26": {
+    "id": "minecraft:arrow",
+    "count": 64
   },
   "27": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
+        "potion": "minecraft:strong_swiftness"
       }
     }
   },
   "28": {
-    "id": "minecraft:snowball",
-    "count": 16
-  },
-  "29": {
-    "id": "minecraft:cooked_beef",
-    "count": 64
-  },
-  "30": {
-    "id": "minecraft:arrow",
-    "count": 64
-  },
-  "31": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
+  },
+  "29": {
+    "id": "minecraft:snowball",
+    "count": 16
+  },
+  "30": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "31": {
+    "id": "minecraft:arrow",
+    "count": 64
   },
   "32": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
+        "potion": "minecraft:strong_swiftness"
       }
     }
   },
   "33": {
-    "id": "minecraft:snowball",
-    "count": 16
-  },
-  "34": {
-    "id": "minecraft:cooked_beef",
-    "count": 64
-  },
-  "35": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
+  },
+  "34": {
+    "id": "minecraft:snowball",
+    "count": 16
+  },
+  "35": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
   },
   "36": {
     "id": "minecraft:netherite_boots",

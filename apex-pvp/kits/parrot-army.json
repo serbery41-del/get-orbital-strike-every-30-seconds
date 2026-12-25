@@ -48,7 +48,7 @@
   },
   "7": {
     "id": "minecraft:ender_pearl",
-    "count": 16
+    "count": 32
   },
   "8": {
     "id": "minecraft:splash_potion",
@@ -294,7 +294,8 @@
       "minecraft:enchantments": {
         "minecraft:protection": 4,
         "minecraft:frost_walker": 2,
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
       }
     }
   },

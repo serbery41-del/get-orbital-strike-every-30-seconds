@@ -16,7 +16,8 @@
               "function": "minecraft:set_components",
               "components": {
                 "minecraft:enchantments": {
-                  "minecraft:knockback": 1
+                  "minecraft:knockback": 1,
+                  "minecraft:sharpness": 5
                 }
               }
             }
@@ -663,7 +664,8 @@
                 "minecraft:enchantments": {
                   "minecraft:unbreaking": 3,
                   "minecraft:mending": 1,
-                  "minecraft:blast_protection": 4
+                  "minecraft:blast_protection": 4,
+                  "minecraft:protection": 4
                 }
               }
             }

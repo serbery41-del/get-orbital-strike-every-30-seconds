@@ -187,9 +187,12 @@ def build_voxels(map_id, s):
                     v.set(x, 2 + h, z, cap)
 
     if center == "plaza":
-        v.box(cx - 5, 2, cz - 5, cx + 6, 2, cz + 6, s["accent"])
+        v.box(cx - 5, 2, cz - 5, cx + 6, 2, cz + 6, s["accent"])       # outer tier
+        v.box(cx - 3, 3, cz - 3, cx + 3, 3, cz + 3, s["accent"])       # raised inner tier
+        v.set(cx, 4, cz, "glowstone")                                  # centre marker
         for (dx, dz) in [(-5, -5), (6, -5), (-5, 6), (6, 6)]:
             v.set(cx + dx, 2, cz + dz, "glowstone")
+        pillars([(-9, -9), (9, -9), (-9, 9), (9, 9)], 5, size=1)       # corner braziers
     elif center == "flat":
         # Flat-world arena (Crystal): superflat-style single layer - the floor
         # box above IS the whole arena. No plaza, no pillars, no terrain, no
@@ -261,6 +264,12 @@ def build_voxels(map_id, s):
             v.box(px, 2, 3, px + 9, 4, sz - 4, s["floor"])
             v.box(px, 5, 3, px + 9, 5, sz - 4, s["accent"])
         pillars([(0, -8), (0, 8)], 4)
+        for mx in (sx // 3, 2 * sx // 3):                              # mid-lane cover walls
+            for z in range(3, sz - 3):
+                if abs(z - cz) <= 2:
+                    continue                                           # centre gap to shoot through
+                for y in range(2, 4):
+                    v.set(mx, y, z, s["wall"])
     elif center == "fortress":
         inset = 10
         x1, x2, z1, z2 = inset, sx - 1 - inset, inset, sz - 1 - inset
@@ -321,6 +330,7 @@ def build_voxels(map_id, s):
         island(cx, 8, 4, 3); island(cx, sz - 9, 4, 3)
         island(cx - 16, cz - 16, 3, 5); island(cx + 16, cz - 16, 3, 5)
         island(cx - 16, cz + 16, 3, 5); island(cx + 16, cz + 16, 3, 5)
+        island(cx - 16, cz, 2, 3); island(cx + 16, cz, 2, 3)
         v.box(cx - 1, 2, cz - 1, cx + 1, 6, cz + 1, s["accent"])         # centre tower stub
     elif center == "forest":
         v.box(cx - 3, 1, cz - 3, cx + 3, 1, cz + 3, "sand")              # pond bed
@@ -330,6 +340,36 @@ def build_voxels(map_id, s):
             hx, hz = rng.randint(10, sx - 12), rng.randint(10, sz - 12)
             v.box(hx, 2, hz, hx + 3, 2, hz + 3, "stone")
             v.set(hx + 1, 3, hz + 1, "stone")
+    # terrain scatter: seeded stepped mounds + ruin wall segments on open maps
+    # (kept clear of the centre feature, spawn pads and the border ring)
+    if center in ("plaza", "nether", "wind_pillars", "wind_tall", "pillars",
+                  "towers", "boss", "cover", "town", "forest", "mixed"):
+        nfeat = max(5, (sx * sz) // 700)
+        placed_f = tries_f = 0
+        while placed_f < nfeat and tries_f < 200:
+            tries_f += 1
+            fx, fz = rng.randint(5, sx - 6), rng.randint(5, sz - 6)
+            if abs(fx - cx) < 13 and abs(fz - cz) < 13:
+                continue
+            if any(abs(fx - px) < 8 and abs(fz - pz) < 8 for (px, pz) in spawns):
+                continue
+            if (fx, 2, fz) in v.blocks:
+                continue
+            if rng.random() < 0.5:                                     # stepped mound
+                blk = rng.choice([s["floor"], s["accent"], "stone_bricks"])
+                v.box(fx, 2, fz, fx + 3, 2, fz + 3, blk)
+                v.box(fx + 1, 3, fz + 1, fx + 2, 3, fz + 2, blk)
+                v.set(fx + 1, 4, fz + 1, "glowstone")
+            else:                                                      # ruin wall segment
+                horiz = rng.random() < 0.5
+                length, height = rng.randint(4, 6), rng.randint(2, 3)
+                for i in range(length):
+                    wx, wz = (fx + i, fz) if horiz else (fx, fz + i)
+                    if wx > sx - 3 or wz > sz - 3:
+                        break
+                    for y in range(2, 2 + height):
+                        v.set(wx, y, wz, s["wall"])
+            placed_f += 1
     # trees (all maps with trees>0)
     placed = 0
     tries = 0

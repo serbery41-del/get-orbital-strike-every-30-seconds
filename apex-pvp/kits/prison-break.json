@@ -75,7 +75,8 @@
         "minecraft:mending": 1,
         "minecraft:silk_touch": 1,
         "minecraft:unbreaking": 3,
-        "minecraft:efficiency": 5
+        "minecraft:efficiency": 5,
+        "minecraft:sharpness": 5
       },
       "minecraft:custom_name": "Inferno"
     }

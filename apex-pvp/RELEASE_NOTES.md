@@ -60,7 +60,13 @@ That's the realistic tournament shape: buffs you actually splash before a fight
 (Strength + Speed up from the old kits), one spare totem instead of a stack,
 and food that isn't just 128 gapples.
 
-**Smooth inventories:** hero kits are compacted and filled to a full 41 slots
+**Smooth inventories:** every kit is compacted and filled to a full 41 slots — no free
+slots anywhere, including Sword/Axe/Diamond SMP (food/block fill). Enchant polish pass:
+Sharpness V swords/axes, Protection IV armor, Feather Falling IV boots, Power V bows,
+Quick Charge III crossbows, Efficiency V pickaxes; splash-only potions; pearls 32 in all
+modes except Pot/UHC (16). Map polish pass: plaza arenas gained stepped centre podiums
+with corner braziers, open maps gained seeded terrain (stepped mounds + ruin walls),
+bow/crossbow lanes gained mid-lane cover walls, elytra sky arena gained extra islands.
 (no free slots, no holes) — guaranteed pot minimums are Strength/Speed 8/8
 (Spear 6/8) and the smooth fill tops the rows up to the final counts above.
 
@@ -188,9 +194,10 @@ python3 apex-pvp/tools/validate_release.py  # rules check (egaps, totems, border
 ```
 
 `validate_release.py` currently passes: 0 egaps in all 31 kits, totem caps exact
-for spear/mace heroes, hero Strength/Speed minimums met, **29 of 32 kits completely
-full (41/41 slots, no free slots, no interior holes)** — the 3 minimalist duel kits
-(Sword, Axe, Diamond SMP) are compacted and food-filled with no holes — all 31 NBT
+for spear/mace heroes, hero Strength/Speed minimums met, **all 32 kits completely
+full (41/41 slots, no free slots, no interior holes)**, splash-only potions, enchant
+baselines enforced (Sharp V / Prot IV / FF IV / Power V / QC III), pearls standardized
+(32, Pot/UHC 16) — all 32 NBT
 structures parse and have closed border rings, crystal arena is flat (one obsidian layer),
 every mace carries Wind Burst I/II, custom-kit examples obey all caps,
 datapack copies identical.

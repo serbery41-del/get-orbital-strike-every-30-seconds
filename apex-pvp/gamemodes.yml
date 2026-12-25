@@ -48,7 +48,7 @@ gamemodes:
       egaps: none
       totem_cap: 1
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "source-capped"
   axe:
@@ -64,7 +64,7 @@ gamemodes:
       egaps: none
       totem_cap: 0
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "source-capped"
   pot:
@@ -128,7 +128,7 @@ gamemodes:
       egaps: none
       totem_cap: 1
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "source-capped"
   moneysmp:
@@ -224,7 +224,7 @@ gamemodes:
       egaps: none
       totem_cap: 1
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "long_fire_resistancex2, strong_strengthx3, strong_swiftnessx4"
   crossbow:
@@ -240,7 +240,7 @@ gamemodes:
       egaps: none
       totem_cap: 1
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "long_fire_resistancex2, strong_harmingx4, strong_strengthx3, strong_swiftnessx4"
   shield:
@@ -256,7 +256,7 @@ gamemodes:
       egaps: none
       totem_cap: 1
       golden_apple_cap: 64
-      ender_pearl_cap: 16
+      ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "long_fire_resistancex1, strong_strengthx4, strong_swiftnessx4"
   spear:

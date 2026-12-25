@@ -1,11 +1,21 @@
 {
   "0": {
     "id": "minecraft:diamond_sword",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:sharpness": 5
+      }
+    }
   },
   "1": {
     "id": "minecraft:diamond_axe",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:sharpness": 5
+      }
+    }
   },
   "2": {
     "id": "minecraft:cooked_beef",
@@ -17,79 +27,172 @@
   },
   "4": {
     "id": "minecraft:ender_pearl",
-    "count": 16
+    "count": 32
   },
   "5": {
     "id": "minecraft:cooked_beef",
     "count": 64
   },
   "6": {
-    "id": "minecraft:golden_carrot",
-    "count": 32
+    "id": "minecraft:cobblestone",
+    "count": 64
   },
   "7": {
-    "id": "minecraft:cooked_porkchop",
+    "id": "minecraft:oak_planks",
     "count": 64
   },
   "8": {
-    "id": "minecraft:bread",
+    "id": "minecraft:cooked_porkchop",
     "count": 64
   },
   "9": {
-    "id": "minecraft:baked_potato",
-    "count": 64
-  },
-  "10": {
-    "id": "minecraft:water_bucket",
-    "count": 1
-  },
-  "11": {
-    "id": "minecraft:cobweb",
-    "count": 64
-  },
-  "12": {
-    "id": "minecraft:cooked_beef",
-    "count": 64
-  },
-  "13": {
     "id": "minecraft:golden_carrot",
     "count": 32
   },
-  "14": {
+  "10": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "11": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "12": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "13": {
     "id": "minecraft:water_bucket",
     "count": 1
+  },
+  "14": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
   },
   "15": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+    "id": "minecraft:cobblestone",
+    "count": 64
   },
   "16": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+    "id": "minecraft:oak_planks",
+    "count": 64
   },
   "17": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "18": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "19": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "20": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "21": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "22": {
     "id": "minecraft:water_bucket",
     "count": 1
   },
-  "18": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+  "23": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "24": {
+    "id": "minecraft:cobblestone",
+    "count": 64
+  },
+  "25": {
+    "id": "minecraft:oak_planks",
+    "count": 64
+  },
+  "26": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "27": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "28": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "29": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "30": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "31": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "32": {
+    "id": "minecraft:cobblestone",
+    "count": 64
+  },
+  "33": {
+    "id": "minecraft:oak_planks",
+    "count": 64
+  },
+  "34": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "35": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
   },
   "36": {
     "id": "minecraft:diamond_boots",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
+      }
+    }
   },
   "37": {
     "id": "minecraft:diamond_leggings",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
+      }
+    }
   },
   "38": {
     "id": "minecraft:diamond_chestplate",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
+      }
+    }
   },
   "39": {
     "id": "minecraft:diamond_helmet",
-    "count": 1
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:protection": 4,
+        "minecraft:unbreaking": 3
+      }
+    }
   },
   "40": {
     "id": "minecraft:shield",

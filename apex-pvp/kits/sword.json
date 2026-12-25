@@ -4,7 +4,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:sharpness": 5
       }
     }
   },
@@ -18,63 +19,135 @@
   },
   "3": {
     "id": "minecraft:ender_pearl",
-    "count": 16
+    "count": 32
   },
   "4": {
     "id": "minecraft:cooked_beef",
     "count": 64
   },
   "5": {
-    "id": "minecraft:golden_carrot",
-    "count": 32
+    "id": "minecraft:cobblestone",
+    "count": 64
   },
   "6": {
-    "id": "minecraft:cooked_porkchop",
+    "id": "minecraft:oak_planks",
     "count": 64
   },
   "7": {
-    "id": "minecraft:bread",
+    "id": "minecraft:cooked_porkchop",
     "count": 64
   },
   "8": {
-    "id": "minecraft:baked_potato",
-    "count": 64
-  },
-  "9": {
-    "id": "minecraft:water_bucket",
-    "count": 1
-  },
-  "10": {
-    "id": "minecraft:cobweb",
-    "count": 64
-  },
-  "11": {
-    "id": "minecraft:cooked_beef",
-    "count": 64
-  },
-  "12": {
     "id": "minecraft:golden_carrot",
     "count": 32
   },
-  "13": {
+  "9": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "10": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "11": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "12": {
     "id": "minecraft:water_bucket",
     "count": 1
+  },
+  "13": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
   },
   "14": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+    "id": "minecraft:cobblestone",
+    "count": 64
   },
   "15": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+    "id": "minecraft:oak_planks",
+    "count": 64
   },
   "16": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "17": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "18": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "19": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "20": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "21": {
     "id": "minecraft:water_bucket",
     "count": 1
   },
-  "17": {
-    "id": "minecraft:water_bucket",
-    "count": 1
+  "22": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "23": {
+    "id": "minecraft:cobblestone",
+    "count": 64
+  },
+  "24": {
+    "id": "minecraft:oak_planks",
+    "count": 64
+  },
+  "25": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "26": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "27": {
+    "id": "minecraft:bread",
+    "count": 64
+  },
+  "28": {
+    "id": "minecraft:baked_potato",
+    "count": 64
+  },
+  "29": {
+    "id": "minecraft:carrot",
+    "count": 64
+  },
+  "30": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
+  },
+  "31": {
+    "id": "minecraft:cobblestone",
+    "count": 64
+  },
+  "32": {
+    "id": "minecraft:oak_planks",
+    "count": 64
+  },
+  "33": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 64
+  },
+  "34": {
+    "id": "minecraft:golden_carrot",
+    "count": 32
+  },
+  "35": {
+    "id": "minecraft:cooked_beef",
+    "count": 64
   },
   "36": {
     "id": "minecraft:diamond_boots",
@@ -83,7 +156,8 @@
       "minecraft:enchantments": {
         "minecraft:protection": 4,
         "minecraft:mending": 1,
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:feather_falling": 4
       }
     }
   },

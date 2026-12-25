@@ -90,6 +90,8 @@ def validate_kits():
         check(max(kit) <= 40, f"{tag}: slot >40 present")
         # stripped junk
         for slot, v in kit.items():
+            check(v.get("id") != "minecraft:potion",
+                  f"{tag} slot {slot}: drinkable potion present (all pots must be splash)")
             if v.get("id") == "minecraft:mace":
                 wb = v.get("components", {}).get("minecraft:enchantments", {}).get("minecraft:wind_burst")
                 check(wb in (1, 2), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
@@ -101,6 +103,23 @@ def validate_kits():
                       f"{tag} slot {slot}: curse {ename} still present")
                 check(int(lvl) <= ENCH_MAX.get(ename, 5),
                       f"{tag} slot {slot}: {ename} lvl {lvl} over vanilla max")
+            ench = comps.get("minecraft:enchantments", {})
+            iid = v.get("id", "")
+            def _elvl(name):
+                return int(ench.get(name, 0))
+            if iid.endswith(("_sword", "_axe")) and ("diamond" in iid or "netherite" in iid):
+                check(_elvl("minecraft:sharpness") >= 5, f"{tag} slot {slot}: {iid} Sharpness < 5")
+            if iid.endswith(("_boots", "_leggings", "_chestplate", "_helmet")) and \
+                    ("diamond" in iid or "netherite" in iid):
+                check(_elvl("minecraft:protection") >= 4, f"{tag} slot {slot}: {iid} Protection < 4")
+                if iid.endswith("_boots"):
+                    check(_elvl("minecraft:feather_falling") >= 4,
+                          f"{tag} slot {slot}: boots Feather Falling < 4")
+            if iid == "minecraft:bow":
+                check(_elvl("minecraft:power") >= 5, f"{tag} slot {slot}: bow Power < 5")
+            if iid == "minecraft:crossbow":
+                check(_elvl("minecraft:quick_charge") >= 3,
+                      f"{tag} slot {slot}: crossbow Quick Charge < 3")
         for bad_pot in ("strong_turtle_master", "turtle_master", "weaving", "invisibility",
                         "poison", "weakness", "slowness"):
             check(pots[bad_pot] == 0, f"{tag}: clutter pot {bad_pot} present")
@@ -112,10 +131,11 @@ def validate_kits():
         inv_slots = sorted(s_ for s_ in kit if s_ < 36)
         check(inv_slots == list(range(max(inv_slots) + 1)) if inv_slots else False,
               f"{tag}: interior free slots in inventory (not compact)")
-        minimalist = {"sword", "axe", "diasmp", "uhc"}
-        if mode_id not in minimalist:
-            check(set(kit) == set(range(41)),
-                  f"{tag}: free slots remain ({41 - len(kit)} empty of 41)")
+        check(set(kit) == set(range(41)),
+              f"{tag}: free slots remain ({41 - len(kit)} empty of 41)")
+        pearl_expect = 16 if profile in ("pot", "uhc") else 32
+        check(tot["minecraft:ender_pearl"] == pearl_expect,
+              f"{tag}: pearls {tot['minecraft:ender_pearl']} != {pearl_expect}")
         # mode-defining items
         must = {
             "axe": [("minecraft:diamond_axe", "minecraft:netherite_axe")],
@@ -346,7 +366,8 @@ def main():
     print("PASS: ApexPvP v2 release validated")
     print(f"  gamemodes: {len(MODES)} (11 improved + {len(MODES) - 11} new)")
     print("  kits: egap=0 everywhere, totem caps respected, hero pot targets met")
-    print(f"  smooth: {len(MODES) - 3}/{len(MODES)} kits full 41 slots; sword/axe/diasmp compact minimalist kits (no holes)")
+    print(f"  smooth: all {len(MODES)} kits full 41 slots, no free slots, no interior holes")
+    print("  polish: splash-only pots, Sharp V blades, Prot IV + Feather Falling IV armor, Power V / Quick Charge III")
     print(f"  maps: {len(MODES)} structures parse OK, every border ring closed with glowstone cap")
     print("  crystal/anchor: 15 totems (burst meta - low caps apply to other modes); mole: underground arena")
     print("  maces: every mace carries Wind Burst I or II")
