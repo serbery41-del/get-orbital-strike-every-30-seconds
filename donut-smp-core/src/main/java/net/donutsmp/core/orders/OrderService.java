@@ -488,9 +488,10 @@ public final class OrderService {
                 ok = false;
             }
             if (ok && refund[0] > 0) plugin.economy().credit(p.getUniqueId(), refund[0], "order_cancel_refund", String.valueOf(orderId));
+            final boolean success = ok;
             plugin.onPlayer(p, () -> {
                 if (!p.isOnline()) return;
-                if (ok) Messages.send(p, "<gray>Order cancelled — escrow refunded: <white>" + Messages.money(refund[0]) + "</white>.</gray>");
+                if (success) Messages.send(p, "<gray>Order cancelled — escrow refunded: <white>" + Messages.money(refund[0]) + "</white>.</gray>");
                 after.run();
             });
         });
