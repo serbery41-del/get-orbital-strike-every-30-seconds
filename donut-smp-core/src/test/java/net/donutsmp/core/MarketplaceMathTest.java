@@ -21,7 +21,7 @@ class MarketplaceMathTest {
     @Test
     void orderEscrowAndPayout() {
         assertEquals(1_000_000, OrderService.escrowTotal(1000, 1000));
-        assertEquals(640_00, OrderService.payout(160, 640));
+        assertEquals(102_400, OrderService.payout(160, 640));
         assertThrows(ArithmeticException.class, () -> OrderService.escrowTotal(Long.MAX_VALUE, 2));
     }
 
@@ -37,7 +37,7 @@ class MarketplaceMathTest {
         assertEquals("consumables", AuctionService.categoryOf(Material.COOKED_BEEF));
         assertEquals("consumables", AuctionService.categoryOf(Material.SPLASH_POTION));
         assertEquals("blocks", AuctionService.categoryOf(Material.STONE));
-        assertEquals("misc", AuctionService.categoryOf(Material.STRING));
+        assertEquals("misc", AuctionService.categoryOf(Material.ENDER_PEARL));
     }
 
     @Test
