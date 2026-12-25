@@ -28,7 +28,7 @@ class MarketplaceMathTest {
     @Test
     void auctionCategories() {
         assertEquals("shulker", AuctionService.categoryOf(Material.SHULKER_BOX));
-        assertEquals("spawners", AuctionService.categoryOf(Material.PIG_SPAWNER));
+        assertEquals("spawners", AuctionService.categoryOf(Material.SPAWNER));
         assertEquals("armor", AuctionService.categoryOf(Material.NETHERITE_HELMET));
         assertEquals("armor", AuctionService.categoryOf(Material.ELYTRA));
         assertEquals("weapons", AuctionService.categoryOf(Material.NETHERITE_SWORD));

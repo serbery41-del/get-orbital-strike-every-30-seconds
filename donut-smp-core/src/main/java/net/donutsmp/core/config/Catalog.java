@@ -7,13 +7,36 @@ import java.util.List;
 import java.util.Map;
 import net.donutsmp.core.DonutSMPCore;
 import org.bukkit.Material;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.CreatureSpawner;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.EntityType;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.ItemMeta;
 
 /** Server Shop and Shard Shop catalogs parsed from shop.yml / shard-shop.yml (prices converted to exact cents). */
 public final class Catalog {
-    public record ShopItem(Material material, String category, long buyCents, long sellCents) {}
-    public record ShardItem(Material material, String displayName, long shards, int amount) {}
+    public record ShopItem(Material material, String category, long buyCents, long sellCents, EntityType spawnerType) {}
+    public record ShardItem(Material material, String displayName, long shards, int amount, EntityType spawnerType) {}
+
+    /** Builds an item stack, stamping mob-spawner entity data when {@code spawnerType} is set. */
+    public static ItemStack buildStack(Material material, EntityType spawnerType, int amount) {
+        ItemStack stack = new ItemStack(material, amount);
+        if (spawnerType != null && material == Material.SPAWNER) {
+            ItemMeta meta = stack.getItemMeta();
+            if (meta instanceof BlockStateMeta bsm) {
+                BlockState state = bsm.getBlockState();
+                if (state instanceof CreatureSpawner cs) {
+                    cs.setSpawnedType(spawnerType);
+                    bsm.setBlockState(cs);
+                    stack.setItemMeta(bsm);
+                }
+            }
+        }
+        return stack;
+    }
 
     private final List<ShopItem> shopItems;
     private final Map<String, List<ShopItem>> byCategory;
@@ -33,6 +56,14 @@ public final class Catalog {
             Map<String, Object> raw = (Map<String, Object>) entry;
             String matName = String.valueOf(raw.getOrDefault("material", "")).toUpperCase();
             Material m = Material.matchMaterial(matName);
+            EntityType spawnerType = null;
+            if (m == null && matName.endsWith("_SPAWNER")) {
+                // Vanilla has no per-mob spawner items: PIG_SPAWNER -> SPAWNER block + entity meta.
+                try {
+                    spawnerType = EntityType.valueOf(matName.substring(0, matName.length() - "_SPAWNER".length()));
+                    m = Material.SPAWNER;
+                } catch (IllegalArgumentException ignored) {}
+            }
             if (m == null || !m.isItem()) {
                 plugin.getLogger().warning("shop.yml: unknown material '" + matName + "', skipped");
                 continue;
@@ -40,7 +71,7 @@ public final class Catalog {
             long buy = Messages.dollarsToCents(asDouble(raw.get("buy")));
             long sell = Messages.dollarsToCents(asDouble(raw.get("sell")));
             String cat = String.valueOf(raw.getOrDefault("category", "misc")).toLowerCase();
-            ShopItem item = new ShopItem(m, cat, buy, sell);
+            ShopItem item = new ShopItem(m, cat, buy, sell, spawnerType);
             shop.add(item);
             cats.computeIfAbsent(cat, k -> new ArrayList<>()).add(item);
             byMat.putIfAbsent(m, item);
@@ -56,6 +87,13 @@ public final class Catalog {
             Map<String, Object> raw = (Map<String, Object>) entry;
             String matName = String.valueOf(raw.getOrDefault("material", "")).toUpperCase();
             Material m = Material.matchMaterial(matName);
+            EntityType spawnerType = null;
+            if (m == null && matName.endsWith("_SPAWNER")) {
+                try {
+                    spawnerType = EntityType.valueOf(matName.substring(0, matName.length() - "_SPAWNER".length()));
+                    m = Material.SPAWNER;
+                } catch (IllegalArgumentException ignored) {}
+            }
             if (m == null || !m.isItem()) {
                 plugin.getLogger().warning("shard-shop.yml: unknown material '" + matName + "', skipped");
                 continue;
@@ -63,7 +101,7 @@ public final class Catalog {
             long price = Math.max(0, asLong(raw.get("shards")));
             String name = String.valueOf(raw.getOrDefault("name", m.name()));
             int amount = (int) Math.max(1, Math.min(64, asLong(raw.getOrDefault("amount", 1))));
-            shards.add(new ShardItem(m, name, price, amount));
+            shards.add(new ShardItem(m, name, price, amount, spawnerType));
         }
         this.shardItems = List.copyOf(shards);
         plugin.getLogger().info("Catalog loaded: " + shop.size() + " shop items, " + shards.size() + " shard items");

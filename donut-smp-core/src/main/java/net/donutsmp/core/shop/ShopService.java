@@ -178,7 +178,7 @@ public final class ShopService {
                 while (remaining > 0) {
                     int amount = (int) Math.min(maxStack, remaining);
                     remaining -= amount;
-                    ClaimService.giveOrVault(plugin, p, new ItemStack(item.material(), amount));
+                    ClaimService.giveOrVault(plugin, p, Catalog.buildStack(item.material(), item.spawnerType(), amount));
                 }
                 p.closeDialog();
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);

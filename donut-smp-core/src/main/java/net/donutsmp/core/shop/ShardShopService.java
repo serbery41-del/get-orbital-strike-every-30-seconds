@@ -58,7 +58,7 @@ public final class ShardShopService {
                 });
                 return;
             }
-            ItemStack stack = new ItemStack(item.material(), item.amount());
+            ItemStack stack = Catalog.buildStack(item.material(), item.spawnerType(), item.amount());
             plugin.onPlayer(p, () -> {
                 ClaimService.giveOrVault(plugin, p, stack);
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.7f, 1.3f);
