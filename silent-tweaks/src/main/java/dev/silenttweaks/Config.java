@@ -27,6 +27,7 @@ public final class Config {
     // 3) Stuck projectile clearing (arrows/tridents stuck in the ground)
     public boolean projectileSweeper = true;
     public int projectileSweepIntervalSeconds = 120;
+    public int projectileMaxAgeSeconds = 60;
 
     // 4) Falling-block entity cap per chunk (sand/gravel/TNT spam)
     public boolean fallingBlockCap = true;

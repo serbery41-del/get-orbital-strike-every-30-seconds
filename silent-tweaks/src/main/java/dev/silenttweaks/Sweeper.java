@@ -12,11 +12,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ExperienceOrb;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 
 /**
  * Tick-driven maintenance engine: scheduled entity clearing, per-chunk soft caps,
@@ -25,6 +24,9 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 final class Sweeper {
     private static final Map<UUID, Long> ITEM_SEEN = new HashMap<>();
     private static final Map<UUID, Long> XP_SEEN = new HashMap<>();
+    private static final Map<UUID, Long> PROJECTILE_SEEN = new HashMap<>();
+    private static final Set<EntityType<?>> PROJECTILE_TYPES = Set.of(
+        EntityType.ARROW, EntityType.SPECTRAL_ARROW, EntityType.TRIDENT);
 
     private static long tickStartNanos;
     private static boolean tickStartSet;
@@ -122,12 +124,12 @@ final class Sweeper {
         int removed = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof ExperienceOrb orb)) continue;
-                UUID id = orb.getUUID();
+                if (entity.getType() != EntityType.EXPERIENCE_ORB) continue;
+                UUID id = entity.getUUID();
                 present.add(id);
                 Long firstSeen = XP_SEEN.putIfAbsent(id, now);
                 if (firstSeen != null && now - firstSeen > maxAgeMs) {
-                    orb.discard();
+                    entity.discard();
                     removed++;
                 }
             }
@@ -139,15 +141,25 @@ final class Sweeper {
     }
 
     private static void sweepProjectiles(MinecraftServer server, Config cfg) {
+        // Flying projectiles vanish on their own within seconds; anything still present
+        // after the max age is a stuck arrow/trident (in the ground, or in an inactive chunk).
+        long now = System.currentTimeMillis();
+        long maxAgeMs = cfg.projectileMaxAgeSeconds * 1000L;
+        Set<UUID> present = new HashSet<>();
         int removed = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof AbstractArrow arrow && arrow.isInGround()) {
-                    arrow.discard();
+                if (!PROJECTILE_TYPES.contains(entity.getType())) continue;
+                UUID id = entity.getUUID();
+                present.add(id);
+                Long firstSeen = PROJECTILE_SEEN.putIfAbsent(id, now);
+                if (firstSeen != null && now - firstSeen > maxAgeMs) {
+                    entity.discard();
                     removed++;
                 }
             }
         }
+        PROJECTILE_SEEN.keySet().retainAll(present);
         if (removed > 0 && cfg.logSweeps) {
             SilentTweaks.LOGGER.info("SilentTweaks: cleared {} stuck projectile(s)", removed);
         }
@@ -181,8 +193,8 @@ final class Sweeper {
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
                 boolean junk = entity instanceof ItemEntity
-                    || entity instanceof AbstractArrow
-                    || entity instanceof FallingBlockEntity;
+                    || entity instanceof FallingBlockEntity
+                    || PROJECTILE_TYPES.contains(entity.getType());
                 if (!junk) continue;
                 long key = entity.chunkPosition().toLong();
                 counts.merge(key, 1, Integer::sum);
