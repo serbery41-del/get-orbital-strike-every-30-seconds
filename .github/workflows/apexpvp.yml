@@ -47,6 +47,29 @@ jobs:
         run: |
           unzip -l build/libs/ApexPvP-1.0.0.jar | grep -E "plugin.yml|kits.yml|config.yml|messages.yml|libs/hikari/HikariDataSource" 
           if unzip -l build/libs/ApexPvP-1.0.0.jar | grep -q "com/zaxxer/"; then echo "::error::HikariCP not relocated"; exit 1; fi
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install protocol bot
+        working-directory: scripts
+        run: npm ci
+      - name: Real Paper 1.21.11 end-to-end test with two bots
+        run: |
+          set -o pipefail
+          python3 scripts/smoke_paper.py 2>&1 | tee /tmp/apex-smoke.log || {
+            grep -E "^CHECK.*FAIL|Traceback|Error|Exception|at com\.apexpvp|BOT_KICKED|BOT_ERROR|failed" /tmp/apex-smoke.log | grep -v "^CHECK.*OK" | tail -60 > /tmp/apex-fail.txt || true
+            python3 -c 'import pathlib; s=pathlib.Path("/tmp/apex-fail.txt").read_text(); [print("::error::"+s[k:k+3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")) for k in range(0, min(len(s), 17500), 3500)]'
+            exit 1
+          }
+          grep "^CHECK" /tmp/apex-smoke.log | wc -l | xargs -I{} echo "::notice::APEX_RUNTIME_CHECKS={}"
+          python3 -c 'import pathlib; print("::notice::APEX_RUNTIME="+pathlib.Path("/tmp/apex-runtime/verification.json").read_text().replace("\n"," ")[:3000])'
+      - name: Bundle
+        run: |
+          mkdir -p /tmp/apex-bundle
+          cp build/libs/ApexPvP-1.0.0.jar README.md /tmp/apex-bundle/
+          cp /tmp/apex-runtime/verification.json /tmp/apex-bundle/
+          grep "^CHECK" /tmp/apex-smoke.log > /tmp/apex-bundle/checks.txt
+          cd /tmp/apex-bundle && zip -r /tmp/ApexPvP-1.0.0-Paper-1.21.11.zip .
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -55,4 +78,8 @@ jobs:
             apexpvp/build/libs/ApexPvP-1.0.0.jar
             apexpvp/build/reports/tests/
             /tmp/apex-build.log
+            /tmp/apex-smoke.log
+            /tmp/apex-runtime/verification.json
+            /tmp/apex-runtime/logs/latest.log
+            /tmp/ApexPvP-1.0.0-Paper-1.21.11.zip
           if-no-files-found: warn

@@ -46,17 +46,17 @@ public final class ArenaManager {
         }
         if (w == null) throw new IllegalStateException("Could not create arena world " + name);
         world = w;
-        rule(GameRule.DO_DAYLIGHT_CYCLE, false);
-        rule(GameRule.DO_WEATHER_CYCLE, false);
-        rule(GameRule.DO_MOB_SPAWNING, false);
-        rule(GameRule.DO_FIRE_TICK, false);
-        rule(GameRule.ANNOUNCE_ADVANCEMENTS, false);
-        rule(GameRule.DO_IMMEDIATE_RESPAWN, true);
-        rule(GameRule.KEEP_INVENTORY, true);
-        rule(GameRule.DO_INSOMNIA, false);
-        rule(GameRule.DO_TRADER_SPAWNING, false);
-        rule(GameRule.DO_PATROL_SPAWNING, false);
-        rule(GameRule.SHOW_DEATH_MESSAGES, false);
+        rule(GameRules.ADVANCE_TIME, false);
+        rule(GameRules.ADVANCE_WEATHER, false);
+        rule(GameRules.SPAWN_MOBS, false);
+        rule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
+        rule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
+        rule(GameRules.IMMEDIATE_RESPAWN, true);
+        rule(GameRules.KEEP_INVENTORY, true);
+        rule(GameRules.SPAWN_PHANTOMS, false);
+        rule(GameRules.SPAWN_WANDERING_TRADERS, false);
+        rule(GameRules.SPAWN_PATROLS, false);
+        rule(GameRules.SHOW_DEATH_MESSAGES, false);
         w.setTime(6000);
         w.setStorm(false);
         w.setThundering(false);
