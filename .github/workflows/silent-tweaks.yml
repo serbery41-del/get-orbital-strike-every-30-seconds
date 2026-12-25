@@ -1,0 +1,68 @@
+name: SilentTweaks CI
+
+on:
+  push:
+    paths:
+      - 'silent-tweaks/**'
+      - '.github/workflows/silent-tweaks.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build SilentTweaks
+        working-directory: silent-tweaks
+        run: |
+          ./gradlew --no-daemon build > /tmp/build.log 2>&1 || {
+            echo "--- compiler errors as annotations ---"
+            grep -E "\.java:[0-9]+: error:" /tmp/build.log | head -100 | while IFS= read -r line; do
+              file=$(echo "$line" | sed -E 's|.*/silent-tweaks/||; s|:[0-9]+: error:.*||')
+              ln=$(echo "$line" | sed -E 's|.*\.java:([0-9]+): error:.*|\1|')
+              msg=$(echo "$line" | sed -E 's|.*: error: ||' | sed 's/"/'"'"'/g')
+              echo "::error file=$file,line=$ln::$msg"
+            done
+            echo "--- tail of build log ---"
+            tail -40 /tmp/build.log
+            exit 1
+          }
+          tail -5 /tmp/build.log
+      - name: Smoke-run dedicated server (verify mixins apply)
+        working-directory: silent-tweaks
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          timeout 420 ./gradlew runServer --no-daemon < /dev/null > /tmp/smoke.log 2>&1 || true
+          LOG=run/logs/latest.log
+          if [ ! -f "$LOG" ]; then LOG=/tmp/smoke.log; fi
+          grep -E "Mixin apply failed|InvalidInjection|Critical injection failure|InjectionError" "$LOG" | head -20 | while IFS= read -r line; do
+            clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+            echo "::error::$clean"
+          done
+          if grep -q "Mixin apply failed\|InvalidInjection\|Critical injection failure" "$LOG"; then
+            echo "SMOKE_FAIL: mixin errors found"
+            exit 1
+          fi
+          if ! grep -q "SilentTweaks loaded" "$LOG"; then
+            echo "SMOKE_FAIL: SilentTweaks did not initialise"
+            tail -60 "$LOG"
+            exit 1
+          fi
+          if ! grep -q "Done (" "$LOG"; then
+            echo "SMOKE_FAIL: server did not reach Done"
+            tail -60 "$LOG"
+            exit 1
+          fi
+          echo "SMOKE_OK: mixins applied, mod loaded, server reached Done"
+      - name: Upload mod jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SilentTweaks
+          path: silent-tweaks/build/libs/*.jar
+          if-no-files-found: error
