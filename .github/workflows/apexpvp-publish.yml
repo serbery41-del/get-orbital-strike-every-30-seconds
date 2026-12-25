@@ -1,5 +1,7 @@
 name: Publish ApexPvP release assets
 on:
+  push:
+    paths: ['.github/workflows/apexpvp-publish.yml']
   workflow_dispatch:
     inputs:
       run_id: {description: 'Verified apexpvp.yml run id', required: true}
@@ -9,6 +11,7 @@ permissions:
   actions: read
 jobs:
   publish:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
