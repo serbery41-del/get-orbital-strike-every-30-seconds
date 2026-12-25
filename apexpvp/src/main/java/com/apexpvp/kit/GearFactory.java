@@ -1,0 +1,62 @@
+package com.apexpvp.kit;
+
+import java.util.Locale;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * Builds armour from a kit's {@code gear:} block and enforces the gear rule (spec section 6): every kit that carries a
+ * mace or end crystals wears maxed netherite (Protection IV, Unbreaking III, Mending); explosive kits swap the
+ * leggings to Blast Protection IV; mace, crystal, cart and hybrid kits get Feather Falling IV boots.
+ */
+public final class GearFactory {
+    private GearFactory() {}
+
+    public record Gear(String material, int protection, int unbreaking, boolean mending, boolean blastLeggings, int featherFalling) {
+        public static Gear none() { return new Gear("NONE", 0, 0, false, false, 0); }
+    }
+
+    public static Gear read(ConfigurationSection s) {
+        if (s == null) return Gear.none();
+        return new Gear(s.getString("material", "NONE").toUpperCase(Locale.ROOT), s.getInt("protection", 0), s.getInt("unbreaking", 0),
+            s.getBoolean("mending", false), s.getBoolean("blast-leggings", false), s.getInt("feather-falling", 0));
+    }
+
+    /** Returns the gear after applying section 6, so a mistyped kits.yml cannot ship under-geared mace/crystal kits. */
+    public static Gear enforce(Gear g, KitCategory category, boolean hasMace, boolean hasCrystal, boolean hasCart, boolean hasAnchor) {
+        boolean maxed = hasMace || hasCrystal;
+        boolean explosive = category == KitCategory.EXPLOSIVE || hasCrystal || hasCart || hasAnchor;
+        boolean feather = hasMace || hasCrystal || hasCart || category == KitCategory.HYBRID;
+        String material = maxed ? "NETHERITE" : g.material();
+        int prot = maxed ? 4 : g.protection();
+        int unb = maxed ? 3 : g.unbreaking();
+        boolean mend = maxed || g.mending();
+        boolean blast = g.blastLeggings() || (explosive && !"NONE".equals(material));
+        int ff = feather && !"NONE".equals(material) ? 4 : g.featherFalling();
+        return new Gear(material, prot, unb, mend, blast, ff);
+    }
+
+    public static void apply(Gear g, ItemStack[] contents) {
+        if ("NONE".equals(g.material())) return;
+        String prefix = g.material().toLowerCase(Locale.ROOT);
+        contents[Kit.HELMET] = piece(prefix + "_helmet", g, false, false);
+        contents[Kit.CHEST] = piece(prefix + "_chestplate", g, false, false);
+        contents[Kit.LEGS] = piece(prefix + "_leggings", g, g.blastLeggings(), false);
+        contents[Kit.BOOTS] = piece(prefix + "_boots", g, false, true);
+    }
+
+    private static ItemStack piece(String name, Gear g, boolean blast, boolean boots) {
+        Material m = Material.matchMaterial(name);
+        if (m == null) throw new IllegalArgumentException("unknown armour material " + name);
+        ItemStack i = ItemStack.of(m);
+        Enchantment protection = KitItemParser.enchantment(blast ? "blast_protection" : "protection");
+        int prot = blast ? Math.max(4, g.protection()) : g.protection();
+        if (prot > 0 && protection != null) i.addUnsafeEnchantment(protection, prot);
+        if (g.unbreaking() > 0) i.addUnsafeEnchantment(KitItemParser.enchantment("unbreaking"), g.unbreaking());
+        if (g.mending()) i.addUnsafeEnchantment(KitItemParser.enchantment("mending"), 1);
+        if (boots && g.featherFalling() > 0) i.addUnsafeEnchantment(KitItemParser.enchantment("feather_falling"), g.featherFalling());
+        return i;
+    }
+}

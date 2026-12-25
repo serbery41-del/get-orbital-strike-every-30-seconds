@@ -1,0 +1,140 @@
+package com.apexpvp;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.InputStream;
+import java.util.*;
+import java.util.regex.Pattern;
+import org.bukkit.Material;
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+class ResourcesTest {
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> yaml(String name) throws Exception {
+        try (InputStream in = ResourcesTest.class.getClassLoader().getResourceAsStream(name)) {
+            assertNotNull(in, name + " is bundled");
+            return (Map<String, Object>) new Yaml().load(in);
+        }
+    }
+
+    private static final Map<String, List<String>> CATEGORIES = Map.of(
+        "CLASSIC", List.of("sword", "axe", "boxing", "sumo", "iron", "rod"),
+        "AERIAL", List.of("mace", "spearmace", "elytramace", "macepot", "spear", "windkb"),
+        "EXPLOSIVE", List.of("crystal", "flatcrystal", "anchor", "cart", "crystalcart", "creeper"),
+        "POTION_SMP", List.of("uhc", "nethpot", "diapot", "smp", "diasmp", "debuff", "mole"),
+        "HYBRID", List.of("crystalmace", "cartmace", "spearcrystal", "axeuhc", "smpcrystal", "chaos"));
+    private static final Set<String> TAGS = Set.of("FLAT", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
+    private static final Pattern NUM = Pattern.compile("\\d+");
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void kitsYmlDefinesAllThirtyOneKits() throws Exception {
+        Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
+        assertEquals(31, kits.size());
+        for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
+            for (String id : cat.getValue()) {
+                Map<String, Object> k = (Map<String, Object>) kits.get(id);
+                assertNotNull(k, "kit " + id);
+                assertEquals(cat.getKey(), k.get("category"), id);
+                assertNotNull(Material.matchMaterial((String) k.get("icon")), id + " icon");
+                List<String> tags = (List<String>) k.get("arena-tags");
+                assertFalse(tags.isEmpty(), id);
+                for (String t : tags) assertTrue(TAGS.contains(t), id + " tag " + t);
+                Set<Integer> used = new HashSet<>();
+                for (String line : (List<String>) k.getOrDefault("items", List.of())) checkItem(id, line, used);
+                if (k.get("offhand") != null) checkItem(id, "offhand " + k.get("offhand"), used);
+            }
+        }
+        for (String id : List.of("uhc", "axeuhc")) {
+            Map<String, Object> rules = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("rules");
+            assertEquals(Boolean.FALSE, rules.get("natural-regen"), id + " has no natural regen");
+        }
+        Map<String, Object> boxing = (Map<String, Object>) ((Map<String, Object>) kits.get("boxing")).get("rules");
+        assertEquals(100, boxing.get("boxing-hits"));
+        for (String id : List.of("mace", "crystal", "cart", "crystalmace", "smp", "nethpot")) {
+            Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
+            assertEquals("NETHERITE", gear.get("material"), id);
+            assertEquals(4, gear.get("protection"), id);
+        }
+    }
+
+    @Test
+    void bundledTemplatesParse() throws Exception {
+        assertEquals(32, com.apexpvp.schematic.BundledMaps.MAPS.size());
+        for (var e : com.apexpvp.schematic.BundledMaps.MAPS) {
+            try (InputStream in = ResourcesTest.class.getClassLoader().getResourceAsStream("templates/" + e.mapId() + ".litematic")) {
+                assertNotNull(in, e.mapId() + " template is bundled");
+                byte[] data = in.readAllBytes();
+                assertTrue(data.length > 64, e.mapId() + " template size");
+                var grid = com.apexpvp.schematic.SchematicParser.read(e.mapId() + ".litematic", data);
+                assertTrue(grid.blocks() > 100, e.mapId() + " has non-air blocks");
+                assertTrue(grid.sizeX >= 32 && grid.sizeZ >= 32, e.mapId() + " footprint");
+            }
+        }
+    }
+
+    private static void checkItem(String kit, String line, Set<Integer> used) {
+        String[] t = line.trim().split("\\s+");
+        assertTrue(t.length >= 2, kit + ": " + line);
+        if (NUM.matcher(t[0]).matches()) {
+            int slot = Integer.parseInt(t[0]);
+            assertTrue(slot >= 0 && slot <= 35, kit + ": " + line);
+            assertTrue(used.add(slot), kit + ": duplicate slot " + slot);
+        } else {
+            assertTrue(Set.of("helmet", "chestplate", "leggings", "boots", "offhand").contains(t[0]), kit + ": " + line);
+        }
+        boolean any = false;
+        for (String alt : t[1].split("\\|")) any |= Material.matchMaterial(alt) != null;
+        assertTrue(any, kit + ": unknown material in " + line);
+        for (int i = 2; i < t.length; i++) {
+            String tok = t[i];
+            assertTrue(tok.matches("x\\d+") || tok.equals("unbreakable") || tok.matches("[a-z_]+:\\S+"), kit + ": bad token " + tok);
+            if (tok.matches("x\\d+")) assertTrue(Integer.parseInt(tok.substring(1)) <= 64, kit + ": " + tok);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void pluginYmlRegistersEveryCommand() throws Exception {
+        Map<String, Object> p = yaml("plugin.yml");
+        assertEquals("com.apexpvp.ApexPvP", p.get("main"));
+        assertEquals("1.21.11", p.get("api-version"));
+        assertTrue(((List<String>) p.get("softdepend")).contains("PlaceholderAPI"));
+        Map<String, Object> cmds = (Map<String, Object>) p.get("commands");
+        Map<String, List<String>> expected = new LinkedHashMap<>();
+        for (String c : List.of("duel", "accept", "decline", "leave", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "apexpvp")) expected.put(c, List.of());
+        expected.put("party", List.of("p"));
+        expected.put("spectate", List.of("spec"));
+        expected.put("hub", List.of("lobby"));
+        expected.put("profile", List.of("stats", "tier"));
+        expected.put("leaderboard", List.of("lb", "top"));
+        expected.put("kiteditor", List.of("editkit"));
+        expected.put("healthindicators", List.of("hi"));
+        assertEquals(expected.keySet(), cmds.keySet());
+        for (Map.Entry<String, List<String>> e : expected.entrySet()) {
+            Map<String, Object> c = (Map<String, Object>) cmds.get(e.getKey());
+            List<String> aliases = (List<String>) c.getOrDefault("aliases", List.of());
+            assertEquals(e.getValue(), aliases, e.getKey());
+            assertNotNull(c.get("description"), e.getKey());
+        }
+        assertEquals("apexpvp.admin", ((Map<String, Object>) cmds.get("apexpvp")).get("permission"));
+        assertNotNull(((Map<String, Object>) p.get("permissions")).get("apexpvp.admin"));
+        Class.forName("com.apexpvp.ApexPvP", false, getClass().getClassLoader());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void configsParseAndHaveCoreKeys() throws Exception {
+        Map<String, Object> cfg = yaml("config.yml");
+        Map<String, Object> fc = (Map<String, Object>) cfg.get("fast-crystal");
+        for (String k : List.of("enabled", "player-toggleable", "min-break-ticks", "instant-obsidian-place", "clear-phantom-crystals")) assertTrue(fc.containsKey(k), k);
+        assertEquals(0, fc.get("min-break-ticks"));
+        assertEquals(500, ((Map<String, Object>) cfg.get("reset")).get("blocks-per-tick"));
+        assertEquals(70, ((Map<String, Object>) cfg.get("schematics")).get("min-quality-score"));
+        assertEquals("SQLITE", ((Map<String, Object>) cfg.get("storage")).get("type"));
+        assertNotNull(yaml("messages.yml").get("prefix"));
+        assertNotNull(yaml("arena-quality.yml").get("performance"));
+        assertNotNull(yaml("schematic-sources.yml").get("sources"));
+    }
+}
