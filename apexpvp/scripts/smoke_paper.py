@@ -210,7 +210,7 @@ def main():
     kits, arenas = int(m.group(1)), int(m.group(2))
     check('enabled_42_kits', kits == 42, m.group(0))
     check('sqlite_storage', 'Storage: SQLite' in server.since(0))
-    pretty = ['Flat', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']
+    pretty = ['Flat', 'Flat Bedrock', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Mole']
     listing = ''
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
@@ -224,7 +224,7 @@ def main():
     for t in pretty:
         check(f'fallback_arena_{t.replace(" ", "_")}', re.search(rf'{t}: ', listing), '')
     scores = {}
-    for tag in ['FLAT', 'CRYSTAL', 'SUMO']:
+    for tag in ['FLAT', 'FLAT_BEDROCK', 'SUMO']:
         mm = server.ask(f'apexpvp schem score builtin:{tag}', r'(\d+)/100', 60)
         scores[tag] = int(mm.group(1))
     results['builtin_scores'] = scores
