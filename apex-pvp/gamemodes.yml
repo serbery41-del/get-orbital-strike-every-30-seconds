@@ -190,11 +190,11 @@ gamemodes:
     border_height: 10
     rules:
       egaps: none
-      totem_cap: 3
+      totem_cap: 15
       golden_apple_cap: 32
       ender_pearl_cap: 32
       wind_charge_cap: 32
-      splash_pots: "strong_strengthx4, strong_swiftnessx4"
+      splash_pots: "strong_strengthx2, strong_swiftnessx2"
   anchor:
     display: "Anchor"
     status: NEW

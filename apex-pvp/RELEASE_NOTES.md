@@ -94,7 +94,7 @@ LAW HQ soldier kits from the zip are used as the PvP-HQ-style modes.
 
 | # | Gamemode | Source kit in KIts.zip | Map | Kit identity |
 |---|---|---|---|---|
-| 12 | **Crystal** | `DrDonutt.json` | crystal_arena (flat world, §4) | DrDonutt kit: crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, totems 15→**3**, gap 128→32, Str/Speed filled to 8/8 |
+| 12 | **Crystal** | `DrDonutt.json` | crystal_arena (flat world, §4) | DrDonutt kit: **totems 15 kept (normal for crystal meta** — the low totem caps apply to the other gamemodes), crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, gap 128→32, Str/Speed 3/3 |
 | 13 | **Anchor** | `Farex_x.json` | anchor_arena | respawn-anchor PvP from the Farex kit: anchors/crystals filled to caps, totems 3 |
 | 14 | **Bow** | `Bow.json` | bow_arena (96×32) | Power V bow + **8 harming tipped arrows (was 448)**, Speed/Strength 4/3 |
 | 15 | **Crossbow** | `PeanutCrossBow.json` | crossbow_arena (96×32) | Piercing IV/QC III crossbow, harming splash 4, arrows 64 |

@@ -31,7 +31,7 @@ permissions:
 # Balance rules enforced on every save/load - customization is free WITHIN these:
 rules:
   egaps: none                        # enchanted golden apples are banned everywhere
-  totem_cap: "base gamemode cap"     # e.g. Spear/Mace = 2, Crystal = 3, Pot/UHC = 0
+  totem_cap: "base gamemode cap"     # e.g. Spear/Mace = 2, Crystal = 15 (meta normal), Pot/UHC = 0
   golden_apple_cap: 32
   ender_pearl_cap: 32                # 64 in elytra/wind modes is handled by gamemode cap
   wind_charge_cap: "base gamemode cap"

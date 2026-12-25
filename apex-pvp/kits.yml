@@ -293,21 +293,21 @@ kits:
     totals:
       egap: 0
       gap: 32
-      totem: 3
+      totem: 15
       pearl: 32
       wind: 0
       beef: 0
       carrot: 0
       crystal: 128
       anchor: 32
-      obsidian: 256
+      obsidian: 192
       mace: 0
       spear: 0
     armor: netherite_helmet
     offhand: totem_of_undying
     potions:
-      strong_strength: 8
-      strong_swiftness: 8
+      strong_strength: 3
+      strong_swiftness: 3
   anchor:
     display: "Anchor"
     file: kits/anchor.json

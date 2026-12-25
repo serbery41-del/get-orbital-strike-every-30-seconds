@@ -52,7 +52,7 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
 ## Headline rules (all kits)
 
 - **Enchanted golden apples: 0** in every gamemode kit
-- **Totems:** Spear/Mace heroes = 2 total · Crystal/Anchor = 3 · Pot/UHC = 0 · vanilla duels = 0–1
+- **Totems:** Spear/Mace heroes = 2 total · **Crystal = 15 (meta normal)** · Anchor = 3 · Pot/UHC = 0 · vanilla duels = 0–1
 - **Spear/Mace pots:** 8× Strong Strength + 8× Strong Speed (+2 Fire Res) — splash before the fight
 - **Borders:** every map — bedrock base, wall ring (height 6–16 by mode),
   glowstone cap, corner pillars; Crystal arena is a flat world (one flat obsidian

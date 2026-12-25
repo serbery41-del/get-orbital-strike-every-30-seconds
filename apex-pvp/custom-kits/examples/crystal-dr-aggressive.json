@@ -55,37 +55,18 @@
     "count": 1
   },
   "11": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "12": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "13": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "14": {
-    "id": "minecraft:respawn_anchor",
-    "count": 16
-  },
-  "15": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -93,13 +74,17 @@
         "potion": "minecraft:strong_strength"
       }
     }
+  },
+  "15": {
+    "id": "minecraft:respawn_anchor",
+    "count": 16
   },
   "16": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
   },
@@ -113,40 +98,58 @@
     }
   },
   "18": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "19": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "20": {
-    "id": "minecraft:obsidian",
-    "count": 64
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "21": {
-    "id": "minecraft:end_crystal",
-    "count": 64
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "22": {
-    "id": "minecraft:ender_pearl",
-    "count": 16
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "23": {
     "id": "minecraft:obsidian",
     "count": 64
   },
   "24": {
+    "id": "minecraft:end_crystal",
+    "count": 64
+  },
+  "25": {
+    "id": "minecraft:ender_pearl",
+    "count": 16
+  },
+  "26": {
+    "id": "minecraft:obsidian",
+    "count": 64
+  },
+  "27": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "28": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "29": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "30": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "31": {
     "id": "minecraft:netherite_axe",
     "count": 1,
     "components": {
@@ -158,71 +161,18 @@
       }
     }
   },
-  "25": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "26": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
-  "27": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
-  },
-  "28": {
-    "id": "minecraft:firework_rocket",
-    "count": 32
-  },
-  "29": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "30": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
-  "31": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
-  },
   "32": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
+        "potion": "minecraft:strong_swiftness"
       }
     }
   },
   "33": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:obsidian",
+    "count": 64
   },
   "34": {
     "id": "minecraft:splash_potion",

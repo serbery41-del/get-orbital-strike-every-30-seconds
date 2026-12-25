@@ -192,9 +192,9 @@ PROFILES = {
     "cart": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
                  pot_caps={"strong_strength": 3, "strong_swiftness": 3, "long_fire_resistance": 2},
                  ensure_beef=64),
-    "crystal": dict(totem_cap=3, totem_exact=3, offhand="totem", armor="netherite",
+    "crystal": dict(totem_cap=15, totem_exact=15, offhand="totem", armor="netherite",
                     caps={"minecraft:experience_bottle": 16},
-                    pots_exact={"strong_strength": 4, "strong_swiftness": 4},
+                    pots_exact={"strong_strength": 2, "strong_swiftness": 2},
                     ensure_stacks=[("minecraft:end_crystal", 64), ("minecraft:obsidian", 64),
                                    ("minecraft:glowstone", 32), ("minecraft:respawn_anchor", 16),
                                    ("minecraft:firework_rocket", 32)],
@@ -302,7 +302,7 @@ _fill("crystal", [("item", "minecraft:obsidian", 64), ("item", "minecraft:end_cr
                   ("item", "minecraft:firework_rocket", 32),
                   ("item", "minecraft:experience_bottle", 16)],
       {"minecraft:obsidian": 256, "minecraft:end_crystal": 128, "minecraft:glowstone": 64,
-       "pot:strong_strength": 8, "pot:strong_swiftness": 8,
+       "pot:strong_strength": 4, "pot:strong_swiftness": 4,
        "minecraft:firework_rocket": 64, "minecraft:experience_bottle": 16})
 PROFILES["crystal"]["caps"].update({"minecraft:obsidian": 128, "minecraft:end_crystal": 128,
                                     "minecraft:glowstone": 64})

@@ -296,7 +296,7 @@ def validate_custom_kits():
     """Player custom-kit examples must obey the same balance rules."""
     examples = {  # name -> totem cap (from its base gamemode)
         "mace-aggressive": 2, "mace-defensive": 2,
-        "spear-utility": 1, "crystal-dr-aggressive": 3,
+        "spear-utility": 1, "crystal-dr-aggressive": 15,
     }
     for name, totem_cap in examples.items():
         path = ROOT / "custom-kits" / "examples" / f"{name}.json"
@@ -346,7 +346,7 @@ def main():
     print("  kits: egap=0 everywhere, totem caps respected, hero pot targets met")
     print("  smooth: 28/31 kits full 41 slots; sword/axe/diasmp compact minimalist kits (no holes)")
     print("  maps: 31 structures parse OK, every border ring closed with glowstone cap")
-    print("  crystal: flat-world arena (one flat obsidian layer, no raised blocks)")
+    print("  crystal: flat-world arena, 15 totems (crystal meta - cap applies to other modes)")
     print("  maces: every mace carries Wind Burst I or II")
     print("  custom kits: 4 examples obey caps (egap=0, totem/pot caps, WB 1-2, full 41)")
     print("  datapack copies identical to generated maps/functions")
