@@ -22,11 +22,9 @@ jobs:
         run: |
           ./gradlew --no-daemon build > /tmp/build.log 2>&1 || {
             echo "--- compiler errors as annotations ---"
-            grep -E "\.java:[0-9]+: error:" /tmp/build.log | head -100 | while IFS= read -r line; do
-              file=$(echo "$line" | sed -E 's|.*/silent-tweaks/||; s|:[0-9]+: error:.*||')
-              ln=$(echo "$line" | sed -E 's|.*\.java:([0-9]+): error:.*|\1|')
-              msg=$(echo "$line" | sed -E 's|.*: error: ||' | sed 's/"/'"'"'/g')
-              echo "::error file=$file,line=$ln::$msg"
+            grep -E "\.java:[0-9]+: error:" -A2 /tmp/build.log | grep -v '^--$' | head -150 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s|.*/silent-tweaks/||; s/'/\"/g; s/%/%25/g; s/^ *//")
+              echo "::error::$clean"
             done
             echo "--- failure evidence from build log ---"
             { grep -nE "FAILURE|What went wrong|Could not|not found|error:|requires|Unsupported|Caused by|Where:|Line:|already exists|Duplicate" /tmp/build.log | head -50;

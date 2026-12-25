@@ -23,7 +23,7 @@ public abstract class EntityActivationMixin {
         Config cfg = SilentTweaks.CONFIG;
         if (cfg == null || !cfg.entityActivation) return;
         if (!(entity instanceof Mob)) return;
-        if (entity.isPassenger() || entity.hasPassengers()) return;
+        if (entity.isPassenger() || !entity.getPassengers().isEmpty()) return;
 
         ServerLevel level = (ServerLevel) (Object) this;
         double rangeSq = cfg.activationRangeBlocks * cfg.activationRangeBlocks;

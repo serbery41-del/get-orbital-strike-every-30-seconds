@@ -19,7 +19,6 @@ public abstract class ItemDespawnMixin {
         Config cfg = SilentTweaks.CONFIG;
         if (cfg == null || !cfg.itemDespawnEnabled) return;
         ItemEntity self = (ItemEntity) (Object) this;
-        if (self.hasInfiniteMaterials()) return;
         int limit = cfg.itemDespawnTicks;
         if (SilentTweaks.governorActive) {
             limit = (int) (limit * cfg.governorClearAgeFactor);
