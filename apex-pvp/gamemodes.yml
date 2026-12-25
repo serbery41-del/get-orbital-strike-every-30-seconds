@@ -206,11 +206,11 @@ gamemodes:
     border_height: 9
     rules:
       egaps: none
-      totem_cap: 3
+      totem_cap: 15
       golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
-      splash_pots: "strong_strengthx4, strong_swiftnessx4"
+      splash_pots: "strong_strengthx2, strong_swiftnessx2"
   bow:
     display: "Bow"
     status: NEW
@@ -499,3 +499,19 @@ gamemodes:
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
+  mole:
+    display: "Mole PvP"
+    status: NEW
+    players: "1v1 / 2v2"
+    kit: kits/mole.json
+    source_kit: "(template - no mole kit in KIts.zip)"
+    map: mole_arena
+    border_size: 64
+    border_height: 12
+    rules:
+      egaps: none
+      totem_cap: 2
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 0
+      splash_pots: "strong_strengthx4, strong_swiftnessx4"

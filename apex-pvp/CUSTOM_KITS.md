@@ -50,7 +50,7 @@ generator after `rebalance_kits.py`.
 ## Balance rules (enforced on save — customization is free *within* these)
 
 - **No egaps** — enchanted golden apples are banned in every kit, custom or shipped
-- **Totem cap = your base gamemode's cap** (Spear/Mace 2, Crystal **15** — normal for crystal meta, Pot/UHC 0)
+- **Totem cap = your base gamemode's cap** (Spear/Mace 2, Crystal/Anchor **15** — normal for burst meta, Pot/UHC 0)
 - Golden apples = **one stack of 64** (Pot-mode customs: none) · Ender pearls ≤ 32 · Wind charges ≤ base gamemode cap
 - Splash pots ≤ **12 per type** (Strength / Speed / Healing / Harming)
 - **Every mace must carry Wind Burst I or II** (Density maces = II, Breach = I)

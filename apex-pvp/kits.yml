@@ -318,21 +318,21 @@ kits:
     totals:
       egap: 0
       gap: 64
-      totem: 3
+      totem: 15
       pearl: 32
       wind: 0
       beef: 0
       carrot: 0
       crystal: 96
       anchor: 64
-      obsidian: 256
+      obsidian: 192
       mace: 0
       spear: 0
     armor: netherite_helmet
     offhand: totem_of_undying
     potions:
-      strong_strength: 8
-      strong_swiftness: 8
+      strong_strength: 3
+      strong_swiftness: 2
   bow:
     display: "Bow"
     file: kits/bow.json
@@ -824,3 +824,28 @@ kits:
       long_strength: 2
       strong_strength: 2
       strong_swiftness: 3
+  mole:
+    display: "Mole PvP"
+    file: kits/mole.json
+    source_kit: "(template - no mole kit in KIts.zip)"
+    profile: mole
+    status: NEW
+    players: "1v1 / 2v2"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 2
+      pearl: 32
+      wind: 0
+      beef: 64
+      carrot: 32
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: diamond_helmet
+    offhand: totem_of_undying
+    potions:
+      strong_strength: 4
+      strong_swiftness: 4

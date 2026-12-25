@@ -31,3 +31,4 @@ execute positioned ~6912 ~ ~ run function apex:build_mafia_arena
 execute positioned ~7168 ~ ~ run function apex:build_prison_arena
 execute positioned ~7424 ~ ~ run function apex:build_lifesteal_arena
 execute positioned ~7680 ~ ~ run function apex:build_forest_arena
+execute positioned ~7936 ~ ~ run function apex:build_mole_arena

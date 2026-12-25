@@ -89,6 +89,8 @@ MAP_SPECS = {
     "lifesteal_arena":  spec(floor="grass_block", wall="oak_log", center="plaza", trees=6),
     "forest_arena":     spec(size=(80, 80), border_h=8, floor="grass_block", accent="oak_log",
                              wall="oak_log", center="forest", trees=14),
+    "mole_arena":       spec(border_h=12, floor="deepslate", accent="glowstone",
+                             wall="deepslate_bricks", center="underground"),
 }
 DEFAULT_SPEC = spec()
 
@@ -194,6 +196,26 @@ def build_voxels(map_id, s):
         # raised blocks anywhere inside the border. Flat obsidian is the
         # crystal-PvP surface (players place their own obsidian/crystals).
         pass
+    elif center == "underground":
+        # Sealed underground arena: ceiling slab (glowstone lanterns embedded),
+        # a diggable centre partition wall (stone/dirt/gravel - players tunnel
+        # through it with pickaxes), ore speckles in the wall and floor.
+        ceil_y = 1 + bh + 2
+        v.box(1, ceil_y, 1, sx - 2, ceil_y, sz - 2, "deepslate_tiles")
+        for gx in range(5, sx - 4, 8):
+            for gz in range(5, sz - 4, 8):
+                v.set(gx, ceil_y, gz, "glowstone")
+        for gz in range(1, sz - 1):
+            for gy in range(2, ceil_y):
+                r = (gz * 7 + gy * 3) % 17
+                v.set(cx, gy, gz, "stone" if r < 11 else ("dirt" if r < 14 else "gravel"))
+        for _ in range(46):
+            v.set(cx, rng.randint(2, ceil_y - 1), rng.randint(2, sz - 3),
+                  rng.choice(["coal_ore", "iron_ore", "iron_ore", "diamond_ore", "redstone_ore"]))
+        for _ in range(30):
+            ox, oz = rng.randint(2, sx - 3), rng.randint(2, sz - 3)
+            if abs(ox - cx) > 1:
+                v.set(ox, 1, oz, rng.choice(["coal_ore", "iron_ore", "stone"]))
     elif center == "nether":
         v.box(cx - 5, 2, cz - 5, cx + 5, 2, cz + 5, "netherrack")
         for (dx, dz) in [(-5, -5), (5, -5), (-5, 5), (5, 5)]:

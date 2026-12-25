@@ -3,7 +3,7 @@
 ApexPvP v2 release validator.
 
 Fails (exit 1) if any release rule is broken:
-  * 31 gamemode kits + 3 hero kits, all referenced by gamemodes.yml/maps.yml
+  * every gamemode kit + hero kits, all referenced by gamemodes.yml/maps.yml
   * NO enchanted golden apples in any kit
   * totem caps (and exact counts for spear/mace heroes) respected
   * spear/mace hero splash Strength/Speed pot targets exact
@@ -60,7 +60,7 @@ def totals(kit):
     return tot, pots
 
 def validate_kits():
-    hero_ids = {"spear-mace", "mace", "spear", "mace-only"}
+    hero_ids = {"spear-mace", "mace", "spear", "mace-only", "mole"}
     for mode_id, display, source, profile, map_id, players, status in MODES:
         kit = load_kit(mode_id)
         if not kit:
@@ -132,6 +132,8 @@ def validate_kits():
             "mace": ["minecraft:mace"],
             "mace-only": ["minecraft:mace"],
             "shield": ["minecraft:shield"],
+            "mole": ["minecraft:diamond_pickaxe", "minecraft:white_wool", "minecraft:lever",
+                     "minecraft:torch", ("minecraft:diamond_axe", "minecraft:netherite_axe")],
         }.get(mode_id)
         if must:
             for item in must:
@@ -223,7 +225,7 @@ def validate_maps():
     maps_yml = (ROOT / "maps.yml").read_text() if (ROOT / "maps.yml").exists() else ""
     mode_ids = {m[0] for m in MODES}
     map_ids = [m[4] for m in MODES]
-    check(len(map_ids) == 31 and len(set(map_ids)) == 31, "map ids must be 31 unique")
+    check(len(map_ids) == len(MODES) and len(set(map_ids)) == len(MODES), "map ids must be unique per gamemode")
     for mode_id, display, source, profile, map_id, players, status in MODES:
         path = ROOT / "maps" / "structures" / f"{map_id}.nbt"
         if not check(path.exists(), f"map[{map_id}]: .nbt missing"):
@@ -282,7 +284,7 @@ def validate_maps():
     # build_all + load + pack.mcmeta
     ba = ROOT / "datapack" / "data" / "apex" / "function" / "build_all.mcfunction"
     if check(ba.exists(), "datapack build_all.mcfunction missing"):
-        check(ba.read_text().count("execute positioned") == 31, "build_all must build 31 maps")
+        check(ba.read_text().count("execute positioned") == len(MODES), "build_all must build every map")
     check((ROOT / "datapack" / "data" / "apex" / "function" / "load.mcfunction").exists(), "load.mcfunction missing")
     check((ROOT / "datapack" / "pack.mcmeta").exists(), "pack.mcmeta missing")
     # gamemodes.yml covers every mode + maps.yml covers mode record
@@ -342,11 +344,11 @@ def main():
             print(f"  ... and {len(FAILURES) - 60} more")
         return 1
     print("PASS: ApexPvP v2 release validated")
-    print(f"  gamemodes: {len(MODES)} (11 improved + 20 new)")
+    print(f"  gamemodes: {len(MODES)} (11 improved + {len(MODES) - 11} new)")
     print("  kits: egap=0 everywhere, totem caps respected, hero pot targets met")
-    print("  smooth: 28/31 kits full 41 slots; sword/axe/diasmp compact minimalist kits (no holes)")
-    print("  maps: 31 structures parse OK, every border ring closed with glowstone cap")
-    print("  crystal: flat-world arena, 15 totems (crystal meta - cap applies to other modes)")
+    print(f"  smooth: {len(MODES) - 3}/{len(MODES)} kits full 41 slots; sword/axe/diasmp compact minimalist kits (no holes)")
+    print(f"  maps: {len(MODES)} structures parse OK, every border ring closed with glowstone cap")
+    print("  crystal/anchor: 15 totems (burst meta - low caps apply to other modes); mole: underground arena")
     print("  maces: every mace carries Wind Burst I or II")
     print("  custom kits: 4 examples obey caps (egap=0, totem/pot caps, WB 1-2, full 41)")
     print("  datapack copies identical to generated maps/functions")

@@ -199,9 +199,9 @@ PROFILES = {
                                    ("minecraft:glowstone", 32), ("minecraft:respawn_anchor", 64),
                                    ("minecraft:firework_rocket", 32)],
                     ensure_gap=64, ensure_pearl=32),
-    "anchor": dict(totem_cap=3, totem_exact=3, offhand="totem", armor="netherite",
+    "anchor": dict(totem_cap=15, totem_exact=15, offhand="totem", armor="netherite",
                    caps={"minecraft:experience_bottle": 16, "minecraft:end_crystal": 32},
-                   pots_exact={"strong_strength": 4, "strong_swiftness": 4},
+                   pots_exact={"strong_strength": 2, "strong_swiftness": 2},
                    ensure_stacks=[("minecraft:respawn_anchor", 32), ("minecraft:end_crystal", 32),
                                   ("minecraft:obsidian", 64), ("minecraft:glowstone", 32)],
                    ensure_gap=64, ensure_pearl=32),
@@ -265,6 +265,9 @@ PROFILES = {
     "forest": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
                    pot_caps={"strong_strength": 4, "strong_swiftness": 6, "strong_healing": 4},
                    ensure_beef=64),
+    "mole": dict(caps={"minecraft:wind_charge": 0}, totem_cap=2, totem_exact=2, offhand="totem",
+                 armor="diamond",
+                 pots_exact={"strong_strength": 4, "strong_swiftness": 4}),
 }
 
 # --- smooth fill plans: no free slots in most gamemodes -------------------
@@ -310,7 +313,7 @@ _fill("anchor", [("item", "minecraft:respawn_anchor", 16), ("item", "minecraft:e
                  ("item", "minecraft:obsidian", 64), ("item", "minecraft:glowstone", 32),
                  POT_S, POT_V],
       {"minecraft:respawn_anchor": 64, "minecraft:end_crystal": 96, "minecraft:obsidian": 256,
-       "minecraft:glowstone": 64, "pot:strong_strength": 10, "pot:strong_swiftness": 10})
+       "minecraft:glowstone": 64, "pot:strong_strength": 4, "pot:strong_swiftness": 4})
 PROFILES["anchor"]["caps"].update({"minecraft:respawn_anchor": 64, "minecraft:end_crystal": 96,
                                    "minecraft:obsidian": 128, "minecraft:glowstone": 64})
 for _bp, _extra in (("bow", None), ("crossbow", None)):
@@ -358,6 +361,7 @@ MODES = [
     ("prison-break", "Prison Break", "PrisonBreakFlameFragsMace.json", "prison", "prison_arena", "2v2 / 5v5", "NEW"),
     ("lifesteal", "Lifesteal", "macelifesteal.json", "lifesteal", "lifesteal_arena", "FFA", "NEW"),
     ("forest", "Forest Fight", "FlameForestFight.json", "forest", "forest_arena", "1v1 / FFA", "NEW"),
+    ("mole", "Mole PvP", "(template - no mole kit in KIts.zip)", "mole", "mole_arena", "1v1 / 2v2", "NEW"),
 ]
 
 ENCH_MAX = {
@@ -604,7 +608,8 @@ def rebalance(source_kit, profile_name):
         while pot_total(kit, suf) < target:
             kit[placement_slot(kit)] = pot(suf)
     if "totem_exact" in prof:
-        ensure_stackable(kit, "minecraft:totem_of_undying", prof["totem_exact"])
+        while item_total(kit, "minecraft:totem_of_undying") < prof["totem_exact"]:
+            kit[placement_slot(kit)] = plain("minecraft:totem_of_undying", 1)
     elif prof.get("totem_min"):
         ensure_stackable(kit, "minecraft:totem_of_undying", prof["totem_min"])
     # Reserve offhand AFTER totem caps: place the offhand item last so the
@@ -734,11 +739,50 @@ def hero_mace_only():
     kit[40] = plain("minecraft:totem_of_undying", 1)
     return kit
 
+def build_mole():
+    """Mole PvP: underground digger kit - pickaxe/axe, wool marking, levers,
+    torches, TNT/redstone traps, full 41-slot inventory, diamond tier."""
+    pickaxe = ench("minecraft:diamond_pickaxe",
+                   {"minecraft:efficiency": 5, "minecraft:unbreaking": 3, "minecraft:mending": 1})
+    kit = {
+        0: SW_DIAMOND(), 1: AXE_DIAMOND(), 2: pickaxe, 3: SHIELD(),
+        4: plain("minecraft:white_wool", 64),
+        5: plain("minecraft:lever", 16),
+        6: plain("minecraft:golden_apple", 64),
+        7: plain("minecraft:cooked_beef", 64),
+        8: plain("minecraft:ender_pearl", 16),
+        9: plain("minecraft:white_wool", 64),
+        10: plain("minecraft:red_wool", 64),
+        11: plain("minecraft:white_wool", 64),
+        12: plain("minecraft:lever", 16),
+        13: plain("minecraft:torch", 64),
+        14: plain("minecraft:cobblestone", 64),
+        15: plain("minecraft:oak_planks", 64),
+        16: plain("minecraft:tnt", 32),
+        17: plain("minecraft:redstone", 32),
+        18: plain("minecraft:water_bucket", 1),
+        19: plain("minecraft:lava_bucket", 1),
+        28: plain("minecraft:ender_pearl", 16),
+        29: plain("minecraft:totem_of_undying", 1),
+        30: plain("minecraft:red_wool", 64),
+        31: plain("minecraft:cobblestone", 64),
+        32: plain("minecraft:golden_carrot", 32),
+        33: plain("minecraft:flint_and_steel", 1),
+        34: plain("minecraft:oak_log", 32),
+        35: plain("minecraft:white_wool", 64),
+    }
+    _pot_row(kit, 20, "strong_strength", 4)   # 20-23
+    _pot_row(kit, 24, "strong_swiftness", 4)  # 24-27
+    kit.update(armor_set("diamond"))
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
 HERO_BUILDERS = {
     "spear-mace": hero_spear_mace,
     "mace": hero_mace,
     "spear": hero_spear,
     "mace-only": hero_mace_only,
+    "mole": build_mole,
 }
 
 # ---------------------------------------------------------------- summary

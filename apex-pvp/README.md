@@ -1,6 +1,6 @@
 # ApexPvP Release v2
 
-31 gamemodes (11 improved + 20 new), realistic rebalanced kits built from
+32 gamemodes (11 improved + 21 new), realistic rebalanced kits built from
 **`KIts.zip`** (Drive), and every map **built from scratch with a border** —
 including a flat-world Crystal arena and player custom kits. Start with `RELEASE_NOTES.md` for the
 old→new breakdown per gamemode and the Spear/Mace kit redesign.
@@ -9,7 +9,7 @@ old→new breakdown per gamemode and the Spear/Mace kit redesign.
 
 ```
 apex-pvp/
-  kits/               31 gamemode kits + hero-spear / hero-mace / hero-spear-mace
+  kits/               32 gamemode kits + hero-spear / hero-mace / hero-spear-mace
                       (slot JSON: same format as KIts.zip — 0-8 hotbar, 9-35 inv,
                        36-39 armor, 40 offhand)
   kits.yml            human-readable kit totals per gamemode
@@ -52,14 +52,15 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
 ## Headline rules (all kits)
 
 - **Enchanted golden apples: 0** in every gamemode kit
-- **Totems:** Spear/Mace heroes = 2 total · **Crystal = 15 (meta normal)** · Anchor = 3 · Pot/UHC = 0 · vanilla duels = 0–1
+- **Totems:** Spear/Mace heroes = 2 total · **Crystal/Anchor = 15 (burst meta normal)** · Pot/UHC = 0 · vanilla duels = 0–1
 - **Spear/Mace pots:** 8× Strong Strength + 8× Strong Speed (+2 Fire Res) — splash before the fight
 - **Borders:** every map — bedrock base, wall ring (height 6–16 by mode),
   glowstone cap, corner pillars; Crystal arena is a flat world (one flat obsidian
   superflat layer inside height-10 obsidian border walls)
 - **Maces:** every mace carries Wind Burst II (Density) or I (Breach)
+- **Mole PvP:** sealed underground arena you tunnel through; wool/levers/pickaxe/axe kit, full inventory
 - **Custom kits:** players create/save/edit their own variants within caps —
   `CUSTOM_KITS.md`, `custom_kits.yml`, examples in `custom-kits/examples/`
-- **Smooth inventories:** compacted + filled — 28/31 kits use all 41 slots
+- **Smooth inventories:** compacted + filled — 29/32 kits use all 41 slots
   (no free slots, no holes); Sword/Axe/Diamond SMP stay minimalist but compact
   and food-filled (23–29 slots, pot-free identity preserved)

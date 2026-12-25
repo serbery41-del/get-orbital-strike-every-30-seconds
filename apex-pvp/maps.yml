@@ -405,3 +405,16 @@ maps:
     spawn_b: "~75 ~2 ~40"
     structure: apex:forest_arena
     build_function: apex:build_forest_arena
+  mole_arena:
+    gamemode: mole
+    display: "Mole PvP"
+    size: "64x64"
+    border_size: 64
+    border_height: 12
+    border_wall: deepslate_bricks
+    floor: deepslate
+    center_feature: underground
+    spawn_a: "~4 ~2 ~32"
+    spawn_b: "~59 ~2 ~32"
+    structure: apex:mole_arena
+    build_function: apex:build_mole_arena

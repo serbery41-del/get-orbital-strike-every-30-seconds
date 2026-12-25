@@ -2,6 +2,7 @@
 
 Every map: bedrock base -> border wall ring -> glowstone cap ring -> corner pillars.
 Crystal arena is a flat world: one flat obsidian layer inside the border, nothing built on it.
+Mole arena is underground: sealed ceiling, lanterns, diggable centre wall, ore speckles.
 
 | Map | Gamemode | Size | Border height | Wall | Floor | Centre feature |
 |---|---|---|---|---|---|---|
@@ -36,8 +37,9 @@ Crystal arena is a flat world: one flat obsidian layer inside the border, nothin
 | `prison_arena` | Prison Break | 72x72 | 8 | iron_bars | stone_bricks | cells |
 | `lifesteal_arena` | Lifesteal | 64x64 | 8 | oak_log | grass_block | plaza |
 | `forest_arena` | Forest Fight | 80x80 | 8 | oak_log | grass_block | forest |
+| `mole_arena` | Mole PvP | 64x64 | 12 | deepslate_bricks | deepslate | underground |
 
 Build any map with `/function apex:build_<map>` (datapack) or place its
 structure template: `/place template apex:<map> ~ ~ ~`.
-`apex:build_all` builds all 31 in a row, 256 blocks apart.
+`apex:build_all` builds all maps in a row, 256 blocks apart.
 Spawn offsets, worldborder sizes: see `../maps.yml`.

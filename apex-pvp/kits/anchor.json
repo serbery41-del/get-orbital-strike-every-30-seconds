@@ -57,33 +57,22 @@
     "count": 1
   },
   "10": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "11": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "12": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "13": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "14": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -92,25 +81,16 @@
       }
     }
   },
-  "14": {
+  "15": {
     "id": "minecraft:firework_rocket",
     "count": 32
-  },
-  "15": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
   },
   "16": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
   },
@@ -124,15 +104,22 @@
     }
   },
   "18": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "19": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "20": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "21": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "22": {
     "id": "minecraft:netherite_axe",
     "count": 1,
     "components": {
@@ -144,19 +131,40 @@
       }
     }
   },
-  "20": {
+  "23": {
     "id": "minecraft:end_crystal",
     "count": 32
   },
-  "21": {
+  "24": {
     "id": "minecraft:ender_pearl",
     "count": 16
   },
-  "22": {
+  "25": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "26": {
     "id": "minecraft:experience_bottle",
     "count": 16
   },
-  "23": {
+  "27": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "28": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "29": {
+    "id": "minecraft:totem_of_undying",
+    "count": 1
+  },
+  "30": {
     "id": "minecraft:black_shulker_box",
     "count": 1,
     "components": {
@@ -361,91 +369,28 @@
       ]
     }
   },
-  "24": {
+  "31": {
     "id": "minecraft:obsidian",
     "count": 64
   },
-  "25": {
+  "32": {
     "id": "minecraft:elytra",
     "count": 1
   },
-  "26": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "27": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
-  "28": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
-  },
-  "29": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "30": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
-  "31": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
-  },
-  "32": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
   "33": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "34": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:obsidian",
+    "count": 64
   },
   "35": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
   },
