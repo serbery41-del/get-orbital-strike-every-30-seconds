@@ -307,7 +307,7 @@
     }
   },
   "34": {
-    "id": "minecraft:cooked_beef",
+    "id": "minecraft:cobblestone",
     "count": 64
   },
   "35": {
@@ -359,7 +359,7 @@
     }
   },
   "40": {
-    "id": "minecraft:cobblestone",
+    "id": "minecraft:cooked_beef",
     "count": 64
   }
 }

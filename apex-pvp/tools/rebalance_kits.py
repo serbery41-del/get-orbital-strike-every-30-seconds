@@ -1098,7 +1098,9 @@ def ensure_build_blocks(kit):
     if blocks >= 64:
         return
     food = sum(it.get("count", 1) for it in kit.values() if _mid(it) in FOOD_ITEMS)
+    # Main-inventory slots first: cobblestone belongs in hand reach, not the offhand/armour range.
     slots = sorted(kit, key=lambda s: int(s))
+    slots = [s for s in slots if int(s) < 36] + [s for s in slots if int(s) >= 36]
     for want in FILLER_ORDER:
         for slot in slots:
             it = kit[slot]
@@ -1110,16 +1112,17 @@ def ensure_build_blocks(kit):
             if _mid(kit[slot]) == want:
                 kit[slot] = {"id": "minecraft:cobblestone", "count": 64}
                 return
-    # Last resort (pot/wemmbu: the only food stack must stay): back-most expendable slot becomes the food,
-    # then the food slot becomes cobblestone.
+    # Last resort (pot/wemmbu: the only food stack must stay untouched): the back-most expendable
+    # main-inventory slot becomes cobblestone instead (one pot / one water bucket / some rockets).
     for want in ("water_bucket", "firework_rocket", "splash_potion"):
-        cands = [s for s in slots if _mid(kit[s]) == want]
-        if cands:
-            kit[max(cands)] = {"id": "minecraft:cooked_beef", "count": 64}
-            for slot in slots:
-                if _mid(kit[slot]) == "cooked_beef" and slot != max(cands):
-                    kit[slot] = {"id": "minecraft:cobblestone", "count": 64}
-                    return
+        main = [s for s in slots if int(s) < 36 and _mid(kit[s]) == want]
+        if main:
+            kit[max(main)] = {"id": "minecraft:cobblestone", "count": 64}
+            return
+        rest = [s for s in slots if _mid(kit[s]) == want]
+        if rest:
+            kit[rest[0]] = {"id": "minecraft:cobblestone", "count": 64}
+            return
     raise SystemExit(f"kit has no building blocks and no safe stack to swap (slots={len(kit)})")
 
 def write_json(path, kit):

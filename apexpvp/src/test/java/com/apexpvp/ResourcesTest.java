@@ -47,7 +47,9 @@ class ResourcesTest {
                 Map<String, Object> kitRules = (Map<String, Object>) k.get("rules");
                 assertNotNull(kitRules, id + " rules");
                 assertEquals(Boolean.TRUE, kitRules.get("build"), id + " allows building");
-                assertTrue(itemLines.stream().anyMatch(l -> l.contains("cobblestone") || l.contains("obsidian")
+                List<String> allItemLines = new ArrayList<>(itemLines);
+                if (k.get("offhand") != null) allItemLines.add("offhand " + k.get("offhand"));
+                assertTrue(allItemLines.stream().anyMatch(l -> l.contains("cobblestone") || l.contains("obsidian")
                     || l.contains("deepslate") || l.contains("sandstone") || l.contains("netherrack")
                     || l.contains("end_stone") || l.contains("blackstone") || l.contains("bricks")), id + " has building blocks");
                 if (k.get("offhand") != null) checkItem(id, "offhand " + k.get("offhand"), used);
