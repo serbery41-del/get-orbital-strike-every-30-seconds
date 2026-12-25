@@ -10,3 +10,4 @@ __pycache__/
 
 # Built jars are delivered via Google Drive only
 prestige/dist/
+google_drive/

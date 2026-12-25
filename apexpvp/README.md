@@ -1,4 +1,4 @@
-# ApexPvP 1.0.0
+# ApexPvP 2.0.0
 
 Competitive PvP practice for **Paper 1.21.11** (Java 21): 31 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
@@ -7,8 +7,8 @@ background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-1.0.0.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-1.0.0.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.0.0.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.0.0.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings

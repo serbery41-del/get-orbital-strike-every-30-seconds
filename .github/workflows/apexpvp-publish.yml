@@ -24,15 +24,15 @@ jobs:
           set -e
           mkdir -p /tmp/rel
           cp $(find /tmp/art -name 'ApexPvP-*-Paper-1.21.11.zip' | head -1) /tmp/rel/
-          cp $(find /tmp/art -path '*libs*' -name 'ApexPvP-1.0.0.jar' | head -1) /tmp/rel/
+          cp $(find /tmp/art -path '*libs*' -name 'ApexPvP-2.0.0.jar' | head -1) /tmp/rel/
           cp $(find /tmp/art -name verification.json | head -1) /tmp/rel/
           python3 - <<'PY'
           import hashlib,pathlib,zipfile
           rel=pathlib.Path('/tmp/rel')
-          jar=rel/'ApexPvP-1.0.0.jar'; zipf=next(rel.glob('*.zip'))
+          jar=rel/'ApexPvP-2.0.0.jar'; zipf=next(rel.glob('*.zip'))
           with zipfile.ZipFile(zipf) as z:
               assert z.testzip() is None
-              assert hashlib.sha256(z.read('ApexPvP-1.0.0.jar')).hexdigest()==hashlib.sha256(jar.read_bytes()).hexdigest(), 'bundle holds the tested jar'
+              assert hashlib.sha256(z.read('ApexPvP-2.0.0.jar')).hexdigest()==hashlib.sha256(jar.read_bytes()).hexdigest(), 'bundle holds the tested jar'
           (rel/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(rel.iterdir()) if p.name!='SHA256SUMS.txt'))
           print((rel/'SHA256SUMS.txt').read_text())
           PY
