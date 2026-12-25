@@ -29,9 +29,9 @@ class ResourcesTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void kitsYmlDefinesAllThirtyOneKits() throws Exception {
+    void kitsYmlDefinesAllThirtyTwoKits() throws Exception {
         Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
-        assertEquals(31, kits.size());
+        assertEquals(32, kits.size());
         for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
             for (String id : cat.getValue()) {
                 Map<String, Object> k = (Map<String, Object>) kits.get(id);
