@@ -44,13 +44,30 @@ jobs:
           print(f"zip files={count} bytes={out.stat().st_size}")
           PY
 
-      - name: Create GitHub release with asset
+      - name: Build Paper plugin jar (bundles kits/maps/datapack)
+        run: |
+          mvn -B -f apex-pvp/plugin/pom.xml package -DskipTests
+          cp apex-pvp/plugin/target/ApexPvP-*.jar ./ApexPvP-plugin-paper-1.21.11.jar
+          ls -la ApexPvP-plugin-paper-1.21.11.jar
+
+      - name: Create GitHub release with assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
+          cp apex-pvp/RELEASE_NOTES.md release-notes.md
+          cat >> release-notes.md <<'EOF'
+
+          ## Paper plugin jar (also attached)
+
+          `ApexPvP-plugin-paper-1.21.11.jar` - drop into `plugins/`, restart once (it extracts the
+          maps datapack + editable kit copies on first enable). Commands: `/apexpvp kit|map|list`
+          for the 32 gamemode kits and bordered maps, `/apexkit create|edit|save|load|...` for
+          player custom kits within balance caps. See `apex-pvp/plugin/README.md` in the repo.
+          EOF
           gh release create "${{ github.ref_name }}" \
-            --title "ApexPvP v2 — kits rebuilt, 21 new gamemodes, maps from scratch" \
-            --notes-file apex-pvp/RELEASE_NOTES.md \
+            --title "ApexPvP ${{ github.ref_name }} — kits, maps & Paper plugin jar" \
+            --notes-file release-notes.md \
             --target "${{ github.sha }}" \
-            ApexPvP-Release-v2.zip
+            ApexPvP-Release-v2.zip \
+            ApexPvP-plugin-paper-1.21.11.jar
