@@ -404,11 +404,10 @@ public final class TeamService implements Listener {
     private void openTeamHome(Player p, Team t, String error) {
         plugin.async(() -> {
             List<Member> members = members(t.id);
+            int myLevel = roleLevel(roleOf(t.id, p.getUniqueId()));
             plugin.onPlayer(p, () -> {
                 if (!p.isOnline()) return;
                 Dialogs d = plugin.dialogues().dialogs();
-                String myRole = roleOf(t.id, p.getUniqueId());
-                int myLevel = roleLevel(myRole);
                 List<DialogBody> body = new ArrayList<>();
                 if (error != null) body.add(Dialogs.text("<" + Messages.RED + "><bold>" + error + "</bold></" + Messages.RED + ">"));
                 StringBuilder sb = new StringBuilder();

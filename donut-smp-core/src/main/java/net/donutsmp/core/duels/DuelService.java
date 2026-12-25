@@ -509,20 +509,7 @@ public final class DuelService implements Listener {
                 return;
             }
             plugin.onPlayer(target, () -> startDuel(challenger, target, req));
-            plugin.onPlayer(challenger, () -> { if (challenger.isOnline()) startDuelOnce(challenger, target, req); });
         });
-    }
-
-    private boolean startOnceGuard;
-    private synchronized boolean claimStart() {
-        if (startOnceGuard) return false;
-        startOnceGuard = true;
-        return true;
-    }
-
-    private void startDuelOnce(Player challenger, Player target, DuelRequest req) {
-        if (!claimStart()) return;
-        startDuel(challenger, target, req);
     }
 
     private void startDuel(Player challenger, Player target, DuelRequest req) {
