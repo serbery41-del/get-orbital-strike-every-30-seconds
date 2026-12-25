@@ -27,6 +27,11 @@ import com.apexpvp.schematic.SchematicService;
 import com.apexpvp.storage.*;
 import com.apexpvp.util.TickJobs;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.List;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
@@ -65,10 +70,32 @@ public final class ApexPvP extends JavaPlugin {
     private PracticeService practice;
     private boolean ready;
 
+    /**
+     * kits.yml is generated content (admin tweaks belong in kit-overrides.yml, applied on top), so a copy left in
+     * the data folder by an older jar must not shadow the bundled one — that silently kept ancient kits (e.g. the
+     * v1 sword kit with nothing but the sword, and no build rules). Back up the stale file and write the bundled one.
+     */
+    private void refreshBundledKits() {
+        File file = new File(getDataFolder(), "kits.yml");
+        try (InputStream in = getResource("kits.yml")) {
+            if (in == null) return;
+            byte[] bundled = in.readAllBytes();
+            if (file.exists() && Arrays.equals(Files.readAllBytes(file.toPath()), bundled)) return;
+            if (file.exists()) {
+                Files.copy(file.toPath(), new File(getDataFolder(), "kits.yml.bak").toPath(), StandardCopyOption.REPLACE_EXISTING);
+                getLogger().warning("Replaced outdated kits.yml with the bundled one (previous copy saved as kits.yml.bak)");
+            }
+            Files.write(file.toPath(), bundled);
+        } catch (IOException e) {
+            getLogger().warning("Could not refresh kits.yml: " + e.getMessage());
+        }
+    }
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
         for (String r : RESOURCES) if (!new File(getDataFolder(), r).exists()) saveResource(r, false);
+        refreshBundledKits();
         cfg = new ApexConfig(getConfig());
         messages.load(this);
 
