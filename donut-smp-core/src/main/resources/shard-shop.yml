@@ -1,0 +1,11 @@
+# Shard Shop catalog. Prices are in SHARDS (whole numbers). Items go to the inventory, overflow to /claim.
+items:
+  - { material: TRIPWIRE_HOOK, name: "Crate Key", shards: 5 }
+  - { material: BLAZE_ROD, name: "Sell Wand", shards: 25 }
+  - { material: ENDER_CHEST, name: "Ender Chest", shards: 15 }
+  - { material: SHULKER_BOX, name: "Shulker Box", shards: 20 }
+  - { material: PIG_SPAWNER, name: "Pig Spawner", shards: 100 }
+  - { material: COW_SPAWNER, name: "Cow Spawner", shards: 120 }
+  - { material: LODESTONE, name: "Chunk Loader", shards: 75 }
+  - { material: NAME_TAG, name: "Cosmetic Tag", shards: 10 }
+  - { material: EXPERIENCE_BOTTLE, name: "XP Bottle x16", shards: 8, amount: 16 }

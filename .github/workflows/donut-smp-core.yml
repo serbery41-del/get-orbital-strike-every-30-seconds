@@ -1,0 +1,28 @@
+name: DonutSMP-Core CI
+
+on:
+  push:
+    paths:
+      - 'donut-smp-core/**'
+      - '.github/workflows/donut-smp-core.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build DonutSMP-Core (tests + shadow jar)
+        working-directory: donut-smp-core
+        run: ./gradlew --no-daemon build
+      - name: Upload jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DonutSMP-Core
+          path: donut-smp-core/build/libs/*.jar
+          if-no-files-found: error
