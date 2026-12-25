@@ -13,8 +13,27 @@ client.on('position', p => {
   console.log('BOT_POS', p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2));
   client.write('position_look', {x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, flags: {onGround: true, hasHorizontalCollision: false}});
 });
-client.on('system_chat', p => console.log('BOT_CHAT', JSON.stringify(p.content)));
-client.on('set_title_text', p => console.log('BOT_TITLE', JSON.stringify(p.text)));
+// Flattens a chat component (JSON string, plain object or prismarine NBT) into its visible text.
+function plain(c) {
+  if (c == null) return '';
+  if (typeof c === 'string') { try { return plain(JSON.parse(c)); } catch { return c; } }
+  if (typeof c !== 'object') return String(c);
+  if (c.type && 'value' in c) {
+    if (c.type === 'compound') return plain(c.value);
+    if (c.type === 'list') return (c.value.value || []).map(plain).join('');
+    if (c.type === 'string') return c.value;
+    return '';
+  }
+  if (Array.isArray(c)) return c.map(plain).join('');
+  let out = '';
+  if (c.text !== undefined) out += plain(c.text);
+  if (c[''] !== undefined) out += plain(c['']);
+  if (c.translate !== undefined) out += '{' + plain(c.translate) + '}' + plain(c.with);
+  if (c.extra !== undefined) out += plain(c.extra);
+  return out;
+}
+client.on('system_chat', p => console.log('BOT_CHAT', plain(p.content)));
+client.on('set_title_text', p => console.log('BOT_TITLE', plain(p.text)));
 client.on('show_dialog', p => console.log('BOT_DIALOG', JSON.stringify(p).slice(0, 300)));
 client.on('open_window', p => console.log('BOT_WINDOW', JSON.stringify(p).slice(0, 300)));
 client.on('disconnect', p => console.log('BOT_DISCONNECT', JSON.stringify(p)));

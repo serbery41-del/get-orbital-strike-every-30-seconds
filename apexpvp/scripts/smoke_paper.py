@@ -154,11 +154,16 @@ class Bot:
 
 
 SERVER = []
+BOTS = []
 
 
 def check(name, ok, detail=''):
     results[name] = bool(ok)
     print(f'CHECK {name}: {"OK" if ok else "FAIL"} {detail}', flush=True)
+    if not ok:
+        for b in BOTS:
+            for l in b.lines[-15:]:
+                print(f'DIAG [{b.name}] ' + l.rstrip()[:240], flush=True)
     if not ok and SERVER:
         log = SERVER[0].since(0).splitlines()
         hits = [i for i, l in enumerate(log) if re.search(r'(WARN\]|ERROR\]).*(ApexPvP|apexpvp)|ERROR\]: (Could not|Error occurred)|Exception|Caused by|^\s*at com\.apexpvp', l)]
@@ -227,6 +232,7 @@ def main():
 
     mark = len(server.lines)
     alpha, bravo = Bot('Alpha'), Bot('Bravo')
+    BOTS.extend([alpha, bravo])
     server.wait_log(r'Alpha\[/[\d.:]+\] logged in', mark, 60)
     server.wait_log(r'Bravo\[/[\d.:]+\] logged in', mark, 60)
     alpha.wait('BOT_POS', 60)
@@ -239,7 +245,7 @@ def main():
     # ---- casual duel, BO1 sword
     mark = len(server.lines)
     alpha.send('/duel Bravo sword bo1')
-    bravo.wait(r'BOT_CHAT.*Alpha', 20)
+    bravo.wait(r'BOT_CHAT.*challenged you', 20)
     bravo.send('/accept Alpha')
     check('duel_started_in_arena', wait_until(lambda: in_arena(server, 'Alpha') and in_arena(server, 'Bravo'), 20))
     lst = server.ask('apexpvp match list', r'#\d+ .*', 15).group(0)
