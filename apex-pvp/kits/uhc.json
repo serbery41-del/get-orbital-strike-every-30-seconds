@@ -4,7 +4,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:sharpness": 5
+        "minecraft:sharpness": 3
       }
     }
   },
@@ -13,8 +13,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:efficiency": 3,
-        "minecraft:sharpness": 5
+        "minecraft:efficiency": 3
       }
     }
   },
@@ -66,8 +65,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:piercing": 1,
-        "minecraft:quick_charge": 3
+        "minecraft:piercing": 1
       },
       "minecraft:charged_projectiles": [
         {
@@ -143,7 +141,7 @@
   },
   "17": {
     "id": "minecraft:arrow",
-    "count": 32
+    "count": 10
   },
   "18": {
     "id": "minecraft:splash_potion",
@@ -171,7 +169,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:power": 5
+        "minecraft:power": 1
       }
     }
   },
@@ -180,7 +178,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:efficiency": 5
+        "minecraft:efficiency": 3
       }
     }
   },
@@ -272,9 +270,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4,
-        "minecraft:unbreaking": 3,
-        "minecraft:feather_falling": 4
+        "minecraft:protection": 4
       }
     }
   },
@@ -283,8 +279,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4,
-        "minecraft:unbreaking": 3
+        "minecraft:protection": 3
       }
     }
   },
@@ -293,8 +288,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4,
-        "minecraft:unbreaking": 3
+        "minecraft:protection": 3
       }
     }
   },
@@ -303,8 +297,7 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:protection": 4,
-        "minecraft:unbreaking": 3
+        "minecraft:protection": 4
       }
     }
   },

@@ -59,12 +59,8 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
   superflat layer inside height-10 obsidian border walls)
 - **Maces:** every mace carries Wind Burst II (Density) or I (Breach)
 - **Mole PvP:** sealed underground arena you tunnel through; wool/levers/pickaxe/axe kit, full inventory
-- **Lobby:** buildable 41x41 pavilion (`apex:build_lobby`); plugin `/apexpvp lobby` builds/remembers it at spawn, `/apexpvp menu` picks a gamemode (kit + arena south of the lobby)
 - **Custom kits:** players create/save/edit their own variants within caps —
   `CUSTOM_KITS.md`, `custom_kits.yml`, examples in `custom-kits/examples/`
-- **Smooth inventories:** compacted + filled — **all 32 kits use all 41 slots**
-  (no free slots, no holes), including Sword/Axe/Diamond SMP
-- **Enchant polish:** every diamond/netherite sword & axe Sharpness V, armor Protection IV
-  (+ Unbreaking III), boots Feather Falling IV, bows Power V, crossbows Quick Charge III,
-  pickaxes Efficiency V; all potions are splash; pearls standardized to 32 (Pot/UHC keep 16)
+- **Smooth inventories:** compacted + filled — 29/32 kits use all 41 slots
+  (no free slots, no holes); Sword/Axe/Diamond SMP stay minimalist but compact
   and food-filled (23–29 slots, pot-free identity preserved)

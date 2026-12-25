@@ -505,8 +505,7 @@
         "minecraft:unbreaking": 3,
         "minecraft:mending": 1,
         "minecraft:swift_sneak": 3,
-        "minecraft:blast_protection": 4,
-        "minecraft:protection": 4
+        "minecraft:blast_protection": 4
       }
     }
   },

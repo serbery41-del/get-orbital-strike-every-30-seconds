@@ -3,7 +3,6 @@
 Every map: bedrock base -> border wall ring -> glowstone cap ring -> corner pillars.
 Crystal arena is a flat world: one flat obsidian layer inside the border, nothing built on it.
 Mole arena is underground: sealed ceiling, lanterns, diggable centre wall, ore speckles.
-Open maps also carry seeded terrain scatter (stepped mounds, ruin walls), plaza arenas a stepped centre podium.
 
 | Map | Gamemode | Size | Border height | Wall | Floor | Centre feature |
 |---|---|---|---|---|---|---|

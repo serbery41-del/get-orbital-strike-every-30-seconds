@@ -149,7 +149,7 @@ PROFILES = {
     "vanilla_sword": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="diamond",
                           remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
                                         "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
-                          caps={"minecraft:ender_pearl": 32,
+                          caps={"minecraft:ender_pearl": 16,
                                 "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
                                 "minecraft:breeze_rod": 0},
                           pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
@@ -157,7 +157,7 @@ PROFILES = {
     "vanilla_axe": dict(totem_cap=0, totem_exact=0, offhand="shield", armor="diamond",
                         remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
                                       "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
-                        caps={"minecraft:ender_pearl": 32,
+                        caps={"minecraft:ender_pearl": 16,
                               "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
                               "minecraft:breeze_rod": 0},
                         pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
@@ -177,7 +177,7 @@ PROFILES = {
                 pot_caps={"strong_strength": 6, "strong_swiftness": 6},
                 ensure_beef=64),
     "diamond_smp": dict(totem_cap=1, offhand="shield", armor="diamond",
-                        caps={"minecraft:ender_pearl": 32, "minecraft:wind_charge": 0},
+                        caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
                         pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0,
                                   "long_fire_resistance": 1},
                         ensure_beef=64),
@@ -206,20 +206,20 @@ PROFILES = {
                                   ("minecraft:obsidian", 64), ("minecraft:glowstone", 32)],
                    ensure_gap=64, ensure_pearl=32),
     "bow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
-                caps={"minecraft:ender_pearl": 32, "minecraft:wind_charge": 0},
+                caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
                 harming_arrows=8,
                 pots_exact={"strong_swiftness": 4,
                             "strong_strength": 3, "long_fire_resistance": 2},
                 ensure_weapons=[BOW_ITEM], ensure_gap=64, ensure_pearl=16,
                 ensure_stacks=[("minecraft:arrow", 64)]),
     "crossbow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
-                     caps={"minecraft:ender_pearl": 32, "minecraft:wind_charge": 0},
+                     caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
                      pots_exact={"strong_harming": 4, "strong_swiftness": 4,
                                  "strong_strength": 3, "long_fire_resistance": 2},
                      ensure_weapons=[XBOX_ITEM], ensure_gap=64, ensure_pearl=16,
                      ensure_stacks=[("minecraft:arrow", 64)]),
     "shield_mode": dict(totem_cap=1, totem_exact=1, offhand="shield", armor="netherite",
-                        caps={"minecraft:ender_pearl": 32},
+                        caps={"minecraft:ender_pearl": 16},
                         pots_exact={"strong_strength": 4, "strong_swiftness": 4,
                                     "long_fire_resistance": 1},
                         ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=64, ensure_pearl=16),
@@ -284,20 +284,16 @@ POT_V = ("pot", "strong_swiftness")
 POT_H = ("pot", "strong_healing")
 BEEF64 = ("item", "minecraft:cooked_beef", 64)
 WATER = ("item", "minecraft:water_bucket", 1)
-FOOD_CYCLE = [BEEF64, ("item", "minecraft:cobblestone", 64),
-              ("item", "minecraft:oak_planks", 64),
-              ("item", "minecraft:cooked_porkchop", 64),
-              ("item", "minecraft:golden_carrot", 32), ("item", "minecraft:bread", 64),
-              ("item", "minecraft:baked_potato", 64), ("item", "minecraft:carrot", 64),
-              WATER]
-FOOD_CAPS = {"minecraft:cooked_beef": 384, "minecraft:cobblestone": 384,
-             "minecraft:oak_planks": 320, "minecraft:cooked_porkchop": 256,
-             "minecraft:golden_carrot": 128, "minecraft:bread": 192,
-             "minecraft:baked_potato": 192, "minecraft:carrot": 192,
-             "minecraft:water_bucket": 2}
+FOOD_CYCLE = [BEEF64, ("item", "minecraft:golden_carrot", 32),
+              ("item", "minecraft:cooked_porkchop", 64), ("item", "minecraft:bread", 64),
+              ("item", "minecraft:baked_potato", 64), WATER,
+              ("item", "minecraft:cobweb", 64)]
+FOOD_CAPS = {"minecraft:cooked_beef": 192, "minecraft:golden_carrot": 64,
+             "minecraft:cooked_porkchop": 64, "minecraft:bread": 64,
+             "minecraft:baked_potato": 64, "minecraft:water_bucket": 6,
+             "minecraft:cobweb": 64}
 for _p in ("vanilla_sword", "vanilla_axe", "diamond_smp"):
     _fill(_p, FOOD_CYCLE, FOOD_CAPS)
-    PROFILES[_p].setdefault("caps", {})["minecraft:water_bucket"] = 2  # 2 buckets, not 6
 _fill("uhc", [BEEF64, ("item", "minecraft:cooked_porkchop", 32), POT_H, POT_V, WATER,
               ("item", "minecraft:golden_apple", 16)],
       {"minecraft:cooked_beef": 160, "minecraft:cooked_porkchop": 64,
@@ -417,9 +413,6 @@ def sanitize(item):
                 enchants["minecraft:wind_burst"] = 2
         if not comps:
             it.pop("components", None)
-    # every Apex gamemode is a splash-pot mode: drinkable potions become splash
-    if it.get("id") == "minecraft:potion":
-        it["id"] = "minecraft:splash_potion"
     return it
 
 def potion_name(item):
@@ -574,47 +567,6 @@ def fill_smooth(kit, prof):
                 break
     return kit
 
-def polish_enchants(kit):
-    """Guaranteed baseline enchants on every weapon/armor piece (fixes source
-    kits that shipped unenchanted swords, Power 0 bows, Prot 0 armor...)."""
-    for v in kit.values():
-        iid = v.get("id", "")
-        if not iid:
-            continue
-        comps = v.setdefault("components", {})
-        e = comps.setdefault("minecraft:enchantments", {})
-        def bump(name, lvl):
-            if int(e.get(name, 0)) < lvl:
-                e[name] = lvl
-        if iid.endswith(("_sword", "_axe")) and ("diamond" in iid or "netherite" in iid):
-            bump("minecraft:sharpness", 5)
-        if iid.endswith(("_boots", "_leggings", "_chestplate", "_helmet")) and \
-                ("diamond" in iid or "netherite" in iid):
-            bump("minecraft:protection", 4)
-            bump("minecraft:unbreaking", 3)
-            if iid.endswith("_boots"):
-                bump("minecraft:feather_falling", 4)
-        if iid == "minecraft:bow":
-            bump("minecraft:power", 5)
-        if iid == "minecraft:crossbow":
-            bump("minecraft:quick_charge", 3)
-        if iid.endswith("_pickaxe") and ("diamond" in iid or "netherite" in iid):
-            bump("minecraft:efficiency", 5)
-        if iid == "minecraft:trident":
-            bump("minecraft:impaling", 5)
-        if not comps.get("minecraft:enchantments"):
-            comps.pop("minecraft:enchantments", None)
-        if not comps:
-            v.pop("components", None)
-
-def polish_kit(kit, profile_name):
-    polish_enchants(kit)
-    # standardized pearl count: 32 everywhere except Pot/UHC (16 by identity)
-    if profile_name not in ("pot", "uhc"):
-        ensure_stackable(kit, "minecraft:ender_pearl", 32)
-    if profile_name == "uhc":   # bow/crossbow need more than a handful of arrows
-        ensure_stackable(kit, "minecraft:arrow", 32)
-
 def rebalance(source_kit, profile_name):
     prof = PROFILES[profile_name]
     kit = {}
@@ -684,7 +636,6 @@ def rebalance(source_kit, profile_name):
         ensure_stackable(kit, "minecraft:ender_pearl", prof["ensure_pearl"])
     if prof.get("ensure_wind"):
         ensure_stackable(kit, "minecraft:wind_charge", prof["ensure_wind"])
-    polish_kit(kit, profile_name)
     kit = compact(kit)
     kit = fill_smooth(kit, prof)
     return kit
@@ -872,9 +823,7 @@ def main():
     summaries = {}
     for mode_id, display, source, profile, map_id, players, status in MODES:
         if mode_id in HERO_BUILDERS:
-            kit = HERO_BUILDERS[mode_id]()
-            polish_enchants(kit)
-            kit = fill_smooth(compact(kit), PROFILES[profile])
+            kit = fill_smooth(compact(HERO_BUILDERS[mode_id]()), PROFILES[profile])
         else:
             try:
                 raw = json.loads(z.read(source))

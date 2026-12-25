@@ -19,12 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-          cache: maven
-
       - name: Build release zip (same tree/packaging as local dist build)
         run: |
           python3 - <<'PY'
@@ -44,37 +38,13 @@ jobs:
           print(f"zip files={count} bytes={out.stat().st_size}")
           PY
 
-      - name: Build Paper plugin jar (bundles kits/maps/datapack)
-        run: |
-          mvn -B -f apex-pvp/plugin/pom.xml package -DskipTests 2>&1 | tee /tmp/mvn.log
-          test_status=${PIPESTATUS[0]}
-          cp apex-pvp/plugin/target/ApexPvP-*.jar ./ApexPvP-plugin-paper-1.21.11.jar
-          ls -la ApexPvP-plugin-paper-1.21.11.jar
-          exit $test_status
-
-      - name: Report Maven errors as annotations
-        if: failure()
-        run: |
-          grep -E "ERROR|error:" /tmp/mvn.log 2>/dev/null | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
-
-      - name: Create GitHub release with assets
+      - name: Create GitHub release with asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cp apex-pvp/RELEASE_NOTES.md release-notes.md
-          cat >> release-notes.md <<'EOF'
-
-          ## Paper plugin jar (also attached)
-
-          `ApexPvP-plugin-paper-1.21.11.jar` - drop into `plugins/`, restart once (it extracts the
-          maps datapack + editable kit copies on first enable). Commands: `/apexpvp kit|map|list`
-          for the 32 gamemode kits and bordered maps, `/apexkit create|edit|save|load|...` for
-          player custom kits within balance caps. See `apex-pvp/plugin/README.md` in the repo.
-          EOF
           gh release create "${{ github.ref_name }}" \
-            --title "ApexPvP ${{ github.ref_name }} — kits, maps & Paper plugin jar" \
-            --notes-file release-notes.md \
+            --title "ApexPvP v2 — kits rebuilt, 21 new gamemodes, maps from scratch" \
+            --notes-file apex-pvp/RELEASE_NOTES.md \
             --target "${{ github.sha }}" \
-            ApexPvP-Release-v2.zip \
-            ApexPvP-plugin-paper-1.21.11.jar
+            ApexPvP-Release-v2.zip

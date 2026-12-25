@@ -23,8 +23,6 @@ fill ~1 ~2 ~95 ~94 ~2 ~95 deepslate_bricks
 fill ~95 ~2 ~95 ~95 ~2 ~95 glowstone
 fill ~ ~3 ~1 ~ ~3 ~94 deepslate_bricks
 fill ~95 ~3 ~1 ~95 ~3 ~94 deepslate_bricks
-fill ~30 ~3 ~46 ~34 ~3 ~50 polished_deepslate
-fill ~62 ~3 ~46 ~66 ~3 ~50 polished_deepslate
 fill ~47 ~3 ~47 ~49 ~3 ~49 glowstone
 fill ~44 ~3 ~83 ~52 ~3 ~91 polished_deepslate
 fill ~ ~3 ~95 ~ ~3 ~95 glowstone
@@ -33,8 +31,6 @@ fill ~95 ~3 ~95 ~95 ~3 ~95 glowstone
 fill ~ ~4 ~1 ~ ~4 ~94 deepslate_bricks
 fill ~95 ~4 ~1 ~95 ~4 ~94 deepslate_bricks
 fill ~47 ~4 ~47 ~49 ~4 ~49 glowstone
-fill ~32 ~4 ~48 ~32 ~4 ~48 glowstone
-fill ~64 ~4 ~48 ~64 ~4 ~48 glowstone
 fill ~48 ~4 ~87 ~48 ~4 ~87 glowstone
 fill ~ ~4 ~95 ~ ~4 ~95 glowstone
 fill ~1 ~4 ~95 ~94 ~4 ~95 deepslate_bricks

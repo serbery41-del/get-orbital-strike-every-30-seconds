@@ -153,7 +153,7 @@
   },
   "18": {
     "id": "minecraft:ender_pearl",
-    "count": 32
+    "count": 16
   },
   "19": {
     "id": "minecraft:wind_charge",
@@ -290,8 +290,7 @@
       "minecraft:enchantments": {
         "minecraft:protection": 4,
         "minecraft:unbreaking": 3,
-        "minecraft:mending": 1,
-        "minecraft:feather_falling": 4
+        "minecraft:mending": 1
       }
     }
   },

@@ -22,12 +22,7 @@ fill ~1 ~1 ~63 ~62 ~1 ~63 deepslate_bricks
 fill ~63 ~1 ~63 ~63 ~1 ~63 polished_deepslate
 fill ~ ~2 ~1 ~ ~2 ~62 deepslate_bricks
 fill ~63 ~2 ~1 ~63 ~2 ~62 deepslate_bricks
-fill ~23 ~2 ~10 ~27 ~2 ~10 deepslate_bricks
-fill ~42 ~2 ~10 ~46 ~2 ~10 deepslate_bricks
-fill ~42 ~2 ~14 ~45 ~2 ~14 deepslate_bricks
-fill ~51 ~2 ~17 ~54 ~2 ~20 stone_bricks
 fill ~31 ~2 ~31 ~33 ~2 ~33 polished_deepslate
-fill ~50 ~2 ~37 ~53 ~2 ~40 deepslate_tiles
 fill ~16 ~2 ~48 ~16 ~2 ~48 polished_deepslate
 fill ~32 ~2 ~48 ~32 ~2 ~48 polished_deepslate
 fill ~48 ~2 ~48 ~48 ~2 ~48 polished_deepslate
@@ -36,12 +31,7 @@ fill ~1 ~2 ~63 ~62 ~2 ~63 deepslate_bricks
 fill ~63 ~2 ~63 ~63 ~2 ~63 polished_deepslate
 fill ~ ~3 ~1 ~ ~3 ~62 deepslate_bricks
 fill ~63 ~3 ~1 ~63 ~3 ~62 deepslate_bricks
-fill ~23 ~3 ~10 ~27 ~3 ~10 deepslate_bricks
-fill ~42 ~3 ~10 ~46 ~3 ~10 deepslate_bricks
-fill ~42 ~3 ~14 ~45 ~3 ~14 deepslate_bricks
-fill ~52 ~3 ~18 ~53 ~3 ~19 stone_bricks
 fill ~31 ~3 ~31 ~33 ~3 ~33 polished_deepslate
-fill ~51 ~3 ~38 ~52 ~3 ~39 deepslate_tiles
 fill ~16 ~3 ~48 ~16 ~3 ~48 polished_deepslate
 fill ~32 ~3 ~48 ~32 ~3 ~48 polished_deepslate
 fill ~48 ~3 ~48 ~48 ~3 ~48 polished_deepslate
@@ -50,10 +40,7 @@ fill ~1 ~3 ~63 ~62 ~3 ~63 deepslate_bricks
 fill ~63 ~3 ~63 ~63 ~3 ~63 polished_deepslate
 fill ~ ~4 ~1 ~ ~4 ~62 deepslate_bricks
 fill ~63 ~4 ~1 ~63 ~4 ~62 deepslate_bricks
-fill ~23 ~4 ~10 ~27 ~4 ~10 deepslate_bricks
-fill ~52 ~4 ~18 ~52 ~4 ~18 glowstone
 fill ~31 ~4 ~31 ~33 ~4 ~33 polished_deepslate
-fill ~51 ~4 ~38 ~51 ~4 ~38 glowstone
 fill ~16 ~4 ~48 ~16 ~4 ~48 polished_deepslate
 fill ~32 ~4 ~48 ~32 ~4 ~48 polished_deepslate
 fill ~48 ~4 ~48 ~48 ~4 ~48 polished_deepslate

@@ -32,7 +32,7 @@
   },
   "4": {
     "id": "minecraft:ender_pearl",
-    "count": 32
+    "count": 16
   },
   "5": {
     "id": "minecraft:totem_of_undying",
@@ -287,8 +287,7 @@
     "components": {
       "minecraft:enchantments": {
         "minecraft:protection": 4,
-        "minecraft:unbreaking": 3,
-        "minecraft:feather_falling": 4
+        "minecraft:unbreaking": 3
       },
       "minecraft:trim": {
         "material": "minecraft:netherite",
