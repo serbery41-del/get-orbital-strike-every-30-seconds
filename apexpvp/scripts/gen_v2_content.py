@@ -428,8 +428,9 @@ def gen_bundled_java(gamemodes):
         "",
         "    public static final List<Entry> MAPS = List.of(",
     ]
-    for _prio, _mode, map_id, display, tag in entries:
-        lines.append(f'            new Entry("{map_id}", "{display}", "{tag}"),')
+    for idx, (_prio, _mode, map_id, display, tag) in enumerate(entries):
+        comma = "," if idx < len(entries) - 1 else ""
+        lines.append(f'            new Entry("{map_id}", "{display}", "{tag}"){comma}')
     lines += ["    );", "", "    private BundledMaps() {}", "}", ""]
     return "\n".join(lines), entries
 

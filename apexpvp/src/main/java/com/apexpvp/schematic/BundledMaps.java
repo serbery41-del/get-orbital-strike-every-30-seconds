@@ -39,7 +39,7 @@ public final class BundledMaps {
             new Entry("moneysmp_arena", "Money SMP", "SMP"),
             new Entry("smp_arena", "SMP", "SMP"),
             new Entry("crystal_arena", "Crystal", "CRYSTAL"),
-            new Entry("mole_arena", "Mole PvP", "MOLE"),
+            new Entry("mole_arena", "Mole PvP", "MOLE")
     );
 
     private BundledMaps() {}
