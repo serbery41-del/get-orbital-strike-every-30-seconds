@@ -307,13 +307,8 @@
     }
   },
   "34": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:cooked_beef",
+    "count": 64
   },
   "35": {
     "id": "minecraft:ender_pearl",
@@ -364,7 +359,7 @@
     }
   },
   "40": {
-    "id": "minecraft:cooked_beef",
+    "id": "minecraft:cobblestone",
     "count": 64
   }
 }

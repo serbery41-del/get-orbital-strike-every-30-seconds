@@ -1082,6 +1082,46 @@ def summarize(kit):
         "slots": len(kit),
     }
 
+BUILD_BLOCKS = {"cobblestone", "cobbled_deepslate", "deepslate_tiles", "deepslate_bricks", "obsidian",
+                "sandstone", "netherrack", "dirt", "stone", "bricks", "end_stone", "blackstone"}
+FOOD_ITEMS = {"cooked_beef", "golden_carrot", "cooked_porkchop", "bread", "baked_potato", "carrot", "beef", "porkchop"}
+FILLER_ORDER = ["cooked_beef", "cooked_porkchop", "bread", "baked_potato", "golden_carrot", "carrot", "beef", "porkchop"]
+EXPENDABLE_ORDER = ["arrow", "snowball", "egg"]
+
+def _mid(it):
+    return it.get("id", "").removeprefix("minecraft:") if isinstance(it, dict) else ""
+
+def ensure_build_blocks(kit):
+    """Every kit carries at least one stack of real building blocks (the plugin enables build for all kits).
+    Prefers swapping a surplus food stack; never drops total food below the validator's 16 floor."""
+    blocks = sum(it.get("count", 1) for it in kit.values() if _mid(it) in BUILD_BLOCKS)
+    if blocks >= 64:
+        return
+    food = sum(it.get("count", 1) for it in kit.values() if _mid(it) in FOOD_ITEMS)
+    slots = sorted(kit, key=lambda s: int(s))
+    for want in FILLER_ORDER:
+        for slot in slots:
+            it = kit[slot]
+            if _mid(it) == want and food - it.get("count", 1) >= 16:
+                kit[slot] = {"id": "minecraft:cobblestone", "count": 64}
+                return
+    for want in EXPENDABLE_ORDER:
+        for slot in slots:
+            if _mid(kit[slot]) == want:
+                kit[slot] = {"id": "minecraft:cobblestone", "count": 64}
+                return
+    # Last resort (pot/wemmbu: the only food stack must stay): back-most expendable slot becomes the food,
+    # then the food slot becomes cobblestone.
+    for want in ("water_bucket", "firework_rocket", "splash_potion"):
+        cands = [s for s in slots if _mid(kit[s]) == want]
+        if cands:
+            kit[max(cands)] = {"id": "minecraft:cooked_beef", "count": 64}
+            for slot in slots:
+                if _mid(kit[slot]) == "cooked_beef" and slot != max(cands):
+                    kit[slot] = {"id": "minecraft:cobblestone", "count": 64}
+                    return
+    raise SystemExit(f"kit has no building blocks and no safe stack to swap (slots={len(kit)})")
+
 def write_json(path, kit):
     ordered = {str(k): kit[k] for k in sorted(kit)}
     path.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + "\n")
@@ -1104,6 +1144,7 @@ def main():
                 print(f"WARNING: source kit missing in zip: {source} ({mode_id})", file=sys.stderr)
                 raw = {}
             kit = rebalance(raw, profile)
+        ensure_build_blocks(kit)
         write_json(KITS_DIR / f"{mode_id}.json", kit)
         summaries[mode_id] = summarize(kit)
         s = summaries[mode_id]

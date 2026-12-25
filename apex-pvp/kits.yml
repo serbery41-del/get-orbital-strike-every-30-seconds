@@ -14,7 +14,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 64
+      beef: 0
       carrot: 32
       crystal: 0
       anchor: 0
@@ -40,7 +40,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 64
+      beef: 0
       carrot: 32
       crystal: 0
       anchor: 0
@@ -66,7 +66,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 192
+      beef: 128
       carrot: 64
       crystal: 0
       anchor: 0
@@ -90,7 +90,7 @@ kits:
       totem: 0
       pearl: 16
       wind: 0
-      beef: 192
+      beef: 128
       carrot: 64
       crystal: 0
       anchor: 0
@@ -122,11 +122,11 @@ kits:
       mace: 0
       spear: 0
     armor: diamond_helmet
-    offhand: cooked_beef
+    offhand: cobblestone
     potions:
       long_regeneration: 2
       strong_healing: 24
-      strong_strength: 4
+      strong_strength: 3
       strong_swiftness: 4
   uhc:
     display: "UHC"
@@ -141,7 +141,7 @@ kits:
       totem: 0
       pearl: 16
       wind: 0
-      beef: 160
+      beef: 128
       carrot: 0
       crystal: 0
       anchor: 0
@@ -166,7 +166,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -192,7 +192,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 192
+      beef: 128
       carrot: 64
       crystal: 0
       anchor: 0
@@ -216,7 +216,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -244,7 +244,7 @@ kits:
       totem: 2
       pearl: 16
       wind: 32
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -270,7 +270,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -346,7 +346,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -374,7 +374,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -402,7 +402,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -429,7 +429,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 64
-      beef: 128
+      beef: 64
       carrot: 32
       crystal: 0
       anchor: 0
@@ -455,7 +455,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 128
+      beef: 64
       carrot: 32
       crystal: 0
       anchor: 0
@@ -481,7 +481,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -509,7 +509,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -537,7 +537,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -564,7 +564,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 32
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -618,7 +618,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -646,7 +646,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 32
       crystal: 0
       anchor: 0
@@ -702,7 +702,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -728,7 +728,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 32
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -784,7 +784,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 32
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -810,7 +810,7 @@ kits:
       totem: 1
       pearl: 32
       wind: 0
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0
@@ -862,7 +862,7 @@ kits:
       totem: 0
       pearl: 0
       wind: 64
-      beef: 256
+      beef: 192
       carrot: 128
       crystal: 0
       anchor: 0
@@ -886,7 +886,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 32
-      beef: 128
+      beef: 64
       carrot: 64
       crystal: 0
       anchor: 0
@@ -913,7 +913,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 192
+      beef: 128
       carrot: 128
       crystal: 0
       anchor: 0
@@ -938,7 +938,7 @@ kits:
       totem: 2
       pearl: 16
       wind: 0
-      beef: 64
+      beef: 0
       carrot: 32
       crystal: 0
       anchor: 0
@@ -968,7 +968,7 @@ kits:
       totem: 1
       pearl: 16
       wind: 0
-      beef: 64
+      beef: 0
       carrot: 32
       crystal: 0
       anchor: 0
@@ -1020,7 +1020,7 @@ kits:
       totem: 2
       pearl: 32
       wind: 64
-      beef: 128
+      beef: 64
       carrot: 0
       crystal: 0
       anchor: 0

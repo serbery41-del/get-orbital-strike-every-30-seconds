@@ -42,7 +42,14 @@ class ResourcesTest {
                 assertFalse(tags.isEmpty(), id);
                 for (String t : tags) assertTrue(TAGS.contains(t), id + " tag " + t);
                 Set<Integer> used = new HashSet<>();
-                for (String line : (List<String>) k.getOrDefault("items", List.of())) checkItem(id, line, used);
+                List<String> itemLines = (List<String>) k.getOrDefault("items", List.of());
+                for (String line : itemLines) checkItem(id, line, used);
+                Map<String, Object> kitRules = (Map<String, Object>) k.get("rules");
+                assertNotNull(kitRules, id + " rules");
+                assertEquals(Boolean.TRUE, kitRules.get("build"), id + " allows building");
+                assertTrue(itemLines.stream().anyMatch(l -> l.contains("cobblestone") || l.contains("obsidian")
+                    || l.contains("deepslate") || l.contains("sandstone") || l.contains("netherrack")
+                    || l.contains("end_stone") || l.contains("blackstone") || l.contains("bricks")), id + " has building blocks");
                 if (k.get("offhand") != null) checkItem(id, "offhand " + k.get("offhand"), used);
             }
         }

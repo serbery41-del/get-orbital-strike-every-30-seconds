@@ -6,6 +6,7 @@ Fails (exit 1) if any release rule is broken:
   * every gamemode kit + hero kits, all referenced by gamemodes.yml/maps.yml
   * NO enchanted golden apples in any kit
   * totem caps (and exact counts for spear/mace heroes) respected
+  * at least one stack (64) of building blocks in every kit
   * spear/mace hero splash Strength/Speed pot targets exact
   * god enchants / curses / unbreakable / use_cooldown stripped
   * mode-defining items present (axe in Axe mode!, crystal in Crystal, ...)
@@ -82,6 +83,10 @@ def validate_kits():
         food = (tot["minecraft:cooked_beef"] + tot["minecraft:golden_carrot"]
                 + tot["minecraft:golden_apple"])
         check(food >= 16, f"{tag}: almost no food ({food})")
+        blocks = sum(tot.get(f"minecraft:{b}", 0) for b in
+                     ("cobblestone", "cobbled_deepslate", "deepslate_tiles", "deepslate_bricks", "obsidian",
+                      "sandstone", "netherrack", "dirt", "stone", "bricks", "end_stone", "blackstone"))
+        check(blocks >= 64, f"{tag}: only {blocks} building blocks (<64)")
         if mode_id in ("sword", "axe"):
             check(tot["minecraft:bow"] == 0 and tot["minecraft:crossbow"] == 0,
                   f"{tag}: bow/crossbow leftover in vanilla duel kit")

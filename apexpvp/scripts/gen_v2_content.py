@@ -219,10 +219,12 @@ def gen_kits_yml(gamemodes):
             "    ranked: true",
             f"    arena-tags: [{tag}]",
         ]
-        if rules:
-            out.append("    rules:")
-            for k, v in rules.items():
-                out.append(f"      {k}: {v}")
+        # Building is on in every kit now; explosions stay whatever the entry set (KitRules defaults
+        # block-explosions to the build value, so pin it explicitly to preserve prior behaviour).
+        effective = {"build": "true", "block-explosions": "false", **rules}
+        out.append("    rules:")
+        for k, v in effective.items():
+            out.append(f"      {k}: {v}")
         out.append("    gear:")
         out += gear_block(kit)
         out.append("    items:")

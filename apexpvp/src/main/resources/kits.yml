@@ -10,6 +10,9 @@ kits:
     icon: MACE
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -25,7 +28,7 @@ kits:
       - '5 wind_charge x64'
       - '6 ender_pearl x16'
       - '7 golden_apple x64'
-      - '8 cooked_beef x64'
+      - '8 cobblestone x64'
       - '9 splash_potion potion:strong_strength'
       - '10 splash_potion potion:strong_strength'
       - '11 splash_potion potion:strong_strength'
@@ -61,6 +64,9 @@ kits:
     icon: MACE
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -76,7 +82,7 @@ kits:
       - '5 shield unbreaking:3 mending:1'
       - '6 ender_pearl x16'
       - '7 golden_apple x64'
-      - '8 cooked_beef x64'
+      - '8 cobblestone x64'
       - '9 splash_potion potion:strong_strength'
       - '10 splash_potion potion:strong_strength'
       - '11 splash_potion potion:strong_strength'
@@ -112,6 +118,9 @@ kits:
     icon: DIAMOND_SWORD
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -119,7 +128,7 @@ kits:
       mending: true
     items:
       - '0 diamond_sword unbreaking:3 sharpness:5'
-      - '1 cooked_beef x64'
+      - '1 cobblestone x64'
       - '2 golden_apple x64'
       - '3 ender_pearl x16'
       - '4 cooked_beef x64'
@@ -144,6 +153,9 @@ kits:
     icon: DIAMOND_AXE
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 0
@@ -152,7 +164,7 @@ kits:
     items:
       - '0 diamond_sword sharpness:5'
       - '1 diamond_axe sharpness:5'
-      - '2 cooked_beef x64'
+      - '2 cobblestone x64'
       - '3 golden_apple x64'
       - '4 ender_pearl x16'
       - '5 cooked_beef x64'
@@ -177,6 +189,9 @@ kits:
     icon: SPLASH_POTION
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -217,9 +232,9 @@ kits:
       - '31 splash_potion potion:long_regeneration'
       - '32 splash_potion potion:long_regeneration'
       - '33 splash_potion potion:strong_swiftness'
-      - '34 splash_potion potion:strong_strength'
+      - '34 cooked_beef x64'
       - '35 ender_pearl x16'
-    offhand: 'cooked_beef x64'
+    offhand: 'cobblestone x64'
   uhc:
     name: '<red>UHC'
     description: 'Ultra hardcore: no natural regeneration, limited healing.'
@@ -228,6 +243,8 @@ kits:
     ranked: true
     arena-tags: [UHC]
     rules:
+      build: true
+      block-explosions: false
       natural-regen: false
       hunger: true
     gear:
@@ -255,7 +272,7 @@ kits:
       - '16 splash_potion potion:strong_swiftness'
       - '17 arrow x10'
       - '18 splash_potion potion:strong_swiftness'
-      - '19 cooked_beef x32'
+      - '19 cobblestone x64'
       - '20 ender_pearl x16'
       - '21 lava_bucket'
       - '22 bow power:1'
@@ -280,6 +297,9 @@ kits:
     icon: GRASS_BLOCK
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -287,7 +307,7 @@ kits:
       mending: true
     items:
       - '0 netherite_sword knockback:1 fire_aspect:2 unbreaking:3 sharpness:5 mending:1 sweeping_edge:3'
-      - '1 cooked_beef x64'
+      - '1 cobblestone x64'
       - '2 netherite_axe sharpness:5 unbreaking:3 efficiency:5 mending:1'
       - '3 ender_pearl x16'
       - '4 golden_apple x64'
@@ -330,6 +350,9 @@ kits:
     icon: DIAMOND_CHESTPLATE
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -337,7 +360,7 @@ kits:
       mending: true
     items:
       - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1 sweeping_edge:3'
-      - '1 cooked_beef x64'
+      - '1 cobblestone x64'
       - '2 diamond_axe sharpness:5 unbreaking:3 efficiency:5 mending:1'
       - '3 ender_pearl x16'
       - '4 golden_apple x64'
@@ -368,6 +391,9 @@ kits:
     icon: GOLD_BLOCK
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -391,7 +417,7 @@ kits:
       - '14 splash_potion potion:strong_strength'
       - '15 splash_potion potion:strong_strength'
       - '16 totem_of_undying'
-      - '17 cooked_beef x64'
+      - '17 cobblestone x64'
       - '18 ender_pearl x16'
       - '19 splash_potion potion:long_swiftness'
       - '20 netherite_pickaxe silk_touch:1 unbreaking:3 efficiency:5 mending:1'
@@ -418,6 +444,9 @@ kits:
     icon: NETHERRACK
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -437,7 +466,7 @@ kits:
       - '10 splash_potion potion:strong_healing'
       - '11 splash_potion potion:strong_healing'
       - '12 netherite_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
-      - '13 cooked_beef x64'
+      - '13 cobblestone x64'
       - '14 splash_potion potion:strong_strength'
       - '15 splash_potion potion:strong_strength'
       - '16 splash_potion potion:strong_strength'
@@ -468,6 +497,9 @@ kits:
     icon: TNT_MINECART
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -491,7 +523,7 @@ kits:
       - '13 tnt_minecart'
       - '14 splash_potion potion:long_fire_resistance'
       - '15 splash_potion potion:long_fire_resistance'
-      - '16 cooked_beef x64'
+      - '16 cobblestone x64'
       - '17 tnt_minecart'
       - '18 tnt_minecart'
       - '19 tnt_minecart'
@@ -520,6 +552,8 @@ kits:
     ranked: true
     arena-tags: [CRYSTAL]
     rules:
+      build: true
+      block-explosions: false
       fast-crystal: true
     gear:
       material: NETHERITE
@@ -573,6 +607,8 @@ kits:
     ranked: true
     arena-tags: [FLAT]
     rules:
+      build: true
+      block-explosions: false
       fast-crystal: true
     gear:
       material: NETHERITE
@@ -625,6 +661,9 @@ kits:
     icon: BOW
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -657,7 +696,7 @@ kits:
       - '22 splash_potion potion:strong_swiftness'
       - '23 splash_potion potion:strong_strength'
       - '24 snowball x16'
-      - '25 cooked_beef x64'
+      - '25 cobblestone x64'
       - '26 arrow x64'
       - '27 splash_potion potion:strong_swiftness'
       - '28 splash_potion potion:strong_strength'
@@ -676,6 +715,9 @@ kits:
     icon: CROSSBOW
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -712,7 +754,7 @@ kits:
       - '26 splash_potion potion:strong_swiftness'
       - '27 splash_potion potion:strong_strength'
       - '28 snowball x16'
-      - '29 cooked_beef x64'
+      - '29 cobblestone x64'
       - '30 arrow x64'
       - '31 splash_potion potion:strong_swiftness'
       - '32 splash_potion potion:strong_strength'
@@ -727,6 +769,9 @@ kits:
     icon: SHIELD
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -748,7 +793,7 @@ kits:
       - '11 splash_potion potion:strong_swiftness'
       - '12 splash_potion potion:strong_swiftness'
       - '13 netherite_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
-      - '14 cooked_beef x64'
+      - '14 cobblestone x64'
       - '15 splash_potion potion:strong_strength'
       - '16 splash_potion potion:long_swiftness'
       - '17 splash_potion potion:strong_strength'
@@ -778,6 +823,9 @@ kits:
     icon: TRIDENT
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -791,7 +839,7 @@ kits:
       - '3 ender_pearl x16'
       - '4 golden_apple x64'
       - '5 water_bucket'
-      - '6 cooked_beef x64'
+      - '6 cobblestone x64'
       - '7 cobweb x16'
       - '8 breeze_rod x16'
       - '9 splash_potion potion:strong_strength'
@@ -829,6 +877,9 @@ kits:
     icon: MACE
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -842,7 +893,7 @@ kits:
       - '3 wind_charge x64'
       - '4 ender_pearl x16'
       - '5 golden_apple x64'
-      - '6 cooked_beef x64'
+      - '6 cobblestone x64'
       - '7 water_bucket'
       - '8 shield unbreaking:3 mending:1'
       - '9 splash_potion potion:strong_strength'
@@ -880,6 +931,9 @@ kits:
     icon: ELYTRA
     ranked: true
     arena-tags: [MACE_SKY]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -899,7 +953,7 @@ kits:
       - '9 ender_chest x14'
       - '10 splash_potion potion:strong_strength'
       - '11 ender_pearl x16'
-      - '12 cooked_beef x64'
+      - '12 cobblestone x64'
       - '13 splash_potion potion:strong_strength'
       - '14 splash_potion potion:long_strength'
       - '15 splash_potion potion:long_strength'
@@ -931,6 +985,9 @@ kits:
     icon: TRIDENT
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -948,7 +1005,7 @@ kits:
       - '7 breeze_rod x16'
       - '8 shield unbreaking:3 mending:1'
       - '9 trident impaling:5 loyalty:3 channeling:1 unbreaking:3 mending:1'
-      - '10 cooked_beef x64'
+      - '10 cobblestone x64'
       - '11 lime_shulker_box'
       - '12 splash_potion potion:strong_strength'
       - '13 oak_planks x64'
@@ -982,6 +1039,9 @@ kits:
     icon: IRON_BARS
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -995,7 +1055,7 @@ kits:
       - '3 golden_apple x64'
       - '4 netherite_axe sharpness:5'
       - '5 water_bucket'
-      - '6 cooked_beef x64'
+      - '6 cobblestone x64'
       - '7 splash_potion potion:long_fire_resistance'
       - '8 splash_potion potion:long_swiftness'
       - '9 splash_potion potion:strong_strength'
@@ -1033,6 +1093,9 @@ kits:
     icon: IRON_DOOR
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1041,7 +1104,7 @@ kits:
       feather-falling: 4
     items:
       - '0 netherite_pickaxe mending:1 silk_touch:1 unbreaking:3 efficiency:5 name:LAWHQBOT'
-      - '1 cooked_beef x64'
+      - '1 cobblestone x64'
       - '2 netherite_sword sharpness:5 unbreaking:3'
       - '3 golden_apple x64'
       - '4 ender_pearl x16'
@@ -1084,6 +1147,9 @@ kits:
     icon: WITHER_SKELETON_SKULL
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1134,6 +1200,9 @@ kits:
     icon: BEACON
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1141,7 +1210,7 @@ kits:
       mending: true
       feather-falling: 4
     items:
-      - '0 cooked_beef x64'
+      - '0 cobblestone x64'
       - '1 netherite_sword sharpness:5 fire_aspect:2'
       - '2 ender_pearl x16'
       - '3 golden_apple x64'
@@ -1185,6 +1254,9 @@ kits:
     icon: FEATHER
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -1197,7 +1269,7 @@ kits:
       - '3 golden_carrot x32'
       - '4 totem_of_undying'
       - '5 water_bucket'
-      - '6 cooked_beef x64'
+      - '6 cobblestone x64'
       - '7 ender_pearl x16'
       - '8 splash_potion potion:long_fire_resistance'
       - '9 splash_potion potion:long_fire_resistance'
@@ -1235,6 +1307,9 @@ kits:
     icon: MACE
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1266,7 +1341,7 @@ kits:
       - '22 splash_potion potion:strong_swiftness'
       - '23 ender_pearl x16'
       - '24 splash_potion potion:strong_swiftness'
-      - '25 cooked_beef x64'
+      - '25 cobblestone x64'
       - '26 water_bucket'
       - '27 splash_potion potion:long_fire_resistance'
       - '28 splash_potion potion:long_fire_resistance'
@@ -1274,7 +1349,7 @@ kits:
       - '30 splash_potion potion:strong_swiftness'
       - '31 splash_potion potion:strong_swiftness'
       - '32 splash_potion potion:strong_swiftness'
-      - '33 water_bucket'
+      - '33 cooked_beef x64'
       - '34 splash_potion potion:strong_strength'
       - '35 splash_potion potion:strong_swiftness'
     offhand: 'totem_of_undying'
@@ -1285,6 +1360,9 @@ kits:
     icon: FIRE_CHARGE
     ranked: true
     arena-tags: [MACE]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1297,7 +1375,7 @@ kits:
       - '2 wind_charge x64'
       - '3 ender_pearl x16'
       - '4 golden_apple x64'
-      - '5 cooked_beef x64'
+      - '5 cobblestone x64'
       - '6 shield unbreaking:3 mending:1'
       - '7 mace mending:1 density:5 wind_burst:1 unbreaking:3 name:Incinerator'
       - '8 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 name:Carbonizer'
@@ -1336,6 +1414,9 @@ kits:
     icon: SPYGLASS
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1364,7 +1445,7 @@ kits:
       - '18 splash_potion potion:long_swiftness'
       - '19 splash_potion potion:long_swiftness'
       - '20 netherite_sword sharpness:5 looting:3 fire_aspect:2 mending:1 sweeping_edge:3 unbreaking:3 knockback:1'
-      - '21 cooked_beef x64'
+      - '21 cobblestone x64'
       - '22 breeze_rod x16'
       - '23 splash_potion potion:long_fire_resistance'
       - '24 splash_potion potion:long_fire_resistance'
@@ -1387,6 +1468,9 @@ kits:
     icon: IRON_BARS
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1403,7 +1487,7 @@ kits:
       - '6 breeze_rod x16'
       - '7 netherite_pickaxe mending:1 silk_touch:1 unbreaking:3 efficiency:5 name:🔥'
       - '8 netherite_axe mending:1 silk_touch:1 unbreaking:3 efficiency:5 sharpness:5 name:Inferno'
-      - '9 arrow x64'
+      - '9 cobblestone x64'
       - '10 splash_potion potion:strong_strength'
       - '11 red_shulker_box name:TNT_Minecart'
       - '12 ender_chest x6'
@@ -1438,6 +1522,9 @@ kits:
     icon: GLISTERING_MELON_SLICE
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 3
@@ -1461,7 +1548,7 @@ kits:
       - '14 splash_potion potion:strong_strength'
       - '15 splash_potion potion:strong_strength'
       - '16 splash_potion potion:strong_strength'
-      - '17 cooked_beef x64'
+      - '17 cobblestone x64'
       - '18 ender_pearl x16'
       - '19 splash_potion potion:strong_swiftness'
       - '20 splash_potion potion:strong_swiftness'
@@ -1488,6 +1575,9 @@ kits:
     icon: OAK_SAPLING
     ranked: true
     arena-tags: [SMP]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1523,7 +1613,7 @@ kits:
       - '25 netherite_pickaxe silk_touch:1 mending:1 unbreaking:3 efficiency:5 name:🔥'
       - '26 tnt_minecart'
       - '27 tnt_minecart'
-      - '28 cooked_beef x64'
+      - '28 cobblestone x64'
       - '29 rail x64'
       - '30 flint_and_steel mending:1 unbreaking:3 name:🔥'
       - '31 splash_potion potion:strong_strength'
@@ -1595,6 +1685,8 @@ kits:
     ranked: true
     arena-tags: [SUMO]
     rules:
+      build: true
+      block-explosions: false
       sumo: true
       void-death: true
     gear:
@@ -1605,7 +1697,7 @@ kits:
     items:
       - '0 stick knockback:2 unbreaking:3'
       - '1 golden_apple x64'
-      - '2 cooked_beef x64'
+      - '2 cobblestone x64'
       - '3 splash_potion potion:strong_swiftness'
       - '4 splash_potion potion:strong_swiftness'
       - '5 splash_potion potion:strong_swiftness'
@@ -1648,6 +1740,8 @@ kits:
     ranked: true
     arena-tags: [FLAT]
     rules:
+      build: true
+      block-explosions: false
       boxing-hits: 100
     gear:
       material: DIAMOND
@@ -1657,7 +1751,7 @@ kits:
       feather-falling: 4
     items:
       - '0 golden_apple x64'
-      - '1 cooked_beef x64'
+      - '1 cobblestone x64'
       - '2 ender_pearl x16'
       - '3 splash_potion potion:strong_strength'
       - '4 splash_potion potion:strong_strength'
@@ -1700,6 +1794,9 @@ kits:
     icon: IRON_SWORD
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: IRON
       protection: 2
@@ -1711,7 +1808,7 @@ kits:
       - '1 iron_axe sharpness:3 efficiency:3 unbreaking:3 mending:1'
       - '2 shield unbreaking:3 mending:1'
       - '3 golden_apple x64'
-      - '4 cooked_beef x64'
+      - '4 cobblestone x64'
       - '5 splash_potion potion:strong_swiftness'
       - '6 splash_potion potion:strong_swiftness'
       - '7 splash_potion potion:strong_swiftness'
@@ -1751,6 +1848,9 @@ kits:
     icon: FERMENTED_SPIDER_EYE
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -1762,7 +1862,7 @@ kits:
       - '1 diamond_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
       - '2 shield unbreaking:3 mending:1'
       - '3 golden_apple x64'
-      - '4 cooked_beef x64'
+      - '4 cobblestone x64'
       - '5 splash_potion potion:strong_slowness'
       - '6 splash_potion potion:strong_slowness'
       - '7 splash_potion potion:strong_slowness'
@@ -1802,6 +1902,9 @@ kits:
     icon: ELYTRA
     ranked: true
     arena-tags: [MACE_SKY]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: DIAMOND
       protection: 4
@@ -1812,7 +1915,7 @@ kits:
       - '0 diamond_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - 'chestplate elytra unbreaking:3 mending:1'
       - '2 shield unbreaking:3 mending:1'
-      - '3 cooked_beef x64'
+      - '3 cobblestone x64'
       - '4 ender_pearl x16'
       - '5 firework_rocket x32'
       - '6 firework_rocket x32'
@@ -1854,6 +1957,8 @@ kits:
     ranked: true
     arena-tags: [MACE]
     rules:
+      build: true
+      block-explosions: false
       fast-crystal: true
     gear:
       material: NETHERITE
@@ -1906,6 +2011,9 @@ kits:
     icon: TNT_MINECART
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
@@ -1929,7 +2037,7 @@ kits:
       - '13 tnt_minecart'
       - '14 splash_potion potion:long_fire_resistance'
       - '15 splash_potion potion:long_fire_resistance'
-      - '16 cooked_beef x64'
+      - '16 cobblestone x64'
       - '17 tnt_minecart'
       - '18 tnt_minecart'
       - '19 tnt_minecart'
@@ -1957,6 +2065,9 @@ kits:
     icon: NETHER_STAR
     ranked: true
     arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
     gear:
       material: NETHERITE
       protection: 4
