@@ -86,7 +86,7 @@ public final class LobbyMenu implements InventoryHolder {
             case "nethop" -> Material.NETHERRACK;
             case "null-army" -> Material.WITHER_SKELETON_SKULL;
             case "parrot-army" -> Material.FEATHER;
-            case "prison-break" -> Material.CHAIN;
+            case "prison-break" -> Material.IRON_BARS;
             case "moneysmp" -> Material.GOLD_BLOCK;
             case "smp" -> Material.GRASS_BLOCK;
             default -> Material.IRON_SWORD;
