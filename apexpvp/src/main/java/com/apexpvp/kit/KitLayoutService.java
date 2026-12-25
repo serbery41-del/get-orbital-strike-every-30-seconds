@@ -8,6 +8,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ArmorTrim;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
 
@@ -91,7 +92,10 @@ public final class KitLayoutService {
         ItemStack[] storage = new ItemStack[36];
         System.arraycopy(layout, 0, storage, 0, 36);
         inv.setStorageContents(storage);
-        inv.setArmorContents(new ItemStack[]{full[Kit.BOOTS], full[Kit.LEGS], full[Kit.CHEST], full[Kit.HELMET]});
+        ItemStack[] armor = {full[Kit.BOOTS], full[Kit.LEGS], full[Kit.CHEST], full[Kit.HELMET]};
+        ArmorTrim trim = ArmorTrims.resolve(ap.settings().trimMaterial, ap.settings().trimPattern);
+        if (trim != null) for (int i = 0; i < armor.length; i++) armor[i] = ArmorTrims.apply(armor[i], trim);
+        inv.setArmorContents(armor);
         inv.setItemInOffHand(layout[36]);
         inv.setHeldItemSlot(0);
         p.setItemOnCursor(null);

@@ -40,13 +40,13 @@ jobs:
             exit 1
           }
           ls -la build/libs
-          sha256sum build/libs/ApexPvP-2.1.0.jar | tee /tmp/apex-sha.txt
+          sha256sum build/libs/ApexPvP-2.2.0.jar | tee /tmp/apex-sha.txt
           echo "::notice::APEX_JAR_SHA256=$(cut -d' ' -f1 /tmp/apex-sha.txt)"
           grep -E "PASSED|FAILED|SKIPPED" /tmp/apex-build.log | wc -l | xargs -I{} echo "::notice::APEX_TESTS={}"
       - name: Inspect shaded jar
         run: |
-          unzip -l build/libs/ApexPvP-2.1.0.jar | grep -E "plugin.yml|kits.yml|config.yml|messages.yml|libs/hikari/HikariDataSource" 
-          if unzip -l build/libs/ApexPvP-2.1.0.jar | grep -q "com/zaxxer/"; then echo "::error::HikariCP not relocated"; exit 1; fi
+          unzip -l build/libs/ApexPvP-2.2.0.jar | grep -E "plugin.yml|kits.yml|config.yml|messages.yml|libs/hikari/HikariDataSource" 
+          if unzip -l build/libs/ApexPvP-2.2.0.jar | grep -q "com/zaxxer/"; then echo "::error::HikariCP not relocated"; exit 1; fi
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -67,20 +67,20 @@ jobs:
       - name: Bundle
         run: |
           mkdir -p /tmp/apex-bundle
-          cp build/libs/ApexPvP-2.1.0.jar README.md /tmp/apex-bundle/
+          cp build/libs/ApexPvP-2.2.0.jar README.md /tmp/apex-bundle/
           cp /tmp/apex-runtime/verification.json /tmp/apex-bundle/
           grep "^CHECK" /tmp/apex-smoke.log > /tmp/apex-bundle/checks.txt
-          cd /tmp/apex-bundle && zip -r /tmp/ApexPvP-2.1.0-Paper-1.21.11.zip .
+          cd /tmp/apex-bundle && zip -r /tmp/ApexPvP-2.2.0-Paper-1.21.11.zip .
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: apexpvp-build
           path: |
-            apexpvp/build/libs/ApexPvP-2.1.0.jar
+            apexpvp/build/libs/ApexPvP-2.2.0.jar
             apexpvp/build/reports/tests/
             /tmp/apex-build.log
             /tmp/apex-smoke.log
             /tmp/apex-runtime/verification.json
             /tmp/apex-runtime/logs/latest.log
-            /tmp/ApexPvP-2.1.0-Paper-1.21.11.zip
+            /tmp/ApexPvP-2.2.0-Paper-1.21.11.zip
           if-no-files-found: warn

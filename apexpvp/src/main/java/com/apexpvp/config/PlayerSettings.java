@@ -12,6 +12,8 @@ public final class PlayerSettings {
     public Visibility lobbyVisibility;
     /** Maximum opponent ping in ms for matchmaking, 0 = unlimited. */
     public int maxPing;
+    /** Cosmetic armor trim key paths (e.g. "diamond", "sentry"); null = no trim. Stamped on kit armor every round. */
+    public String trimMaterial, trimPattern;
     private boolean dirty;
 
     public PlayerSettings(PlayerSettings defaults) {
@@ -30,6 +32,7 @@ public final class PlayerSettings {
         fastCrystal = o.fastCrystal; sidebar = o.sidebar; duelRequests = o.duelRequests; partyInvites = o.partyInvites;
         privateMessages = o.privateMessages; sounds = o.sounds; killEffects = o.killEffects; autoRematchPrompt = o.autoRematchPrompt;
         lobbyVisibility = o.lobbyVisibility; maxPing = o.maxPing;
+        trimMaterial = o.trimMaterial; trimPattern = o.trimPattern;
     }
 
     public boolean isDirty() { return dirty; }
@@ -46,6 +49,8 @@ public final class PlayerSettings {
         j.add("hi=" + healthIndicators).add("ab=" + actionBar).add("dn=" + damageNumbers).add("th=" + tablistHp).add("fc=" + fastCrystal)
             .add("sb=" + sidebar).add("dr=" + duelRequests).add("pi=" + partyInvites).add("pm=" + privateMessages).add("so=" + sounds)
             .add("ke=" + killEffects).add("ar=" + autoRematchPrompt).add("lv=" + lobbyVisibility.name()).add("mp=" + maxPing);
+        if (trimMaterial != null && !trimMaterial.isBlank()) j.add("tm=" + trimMaterial);
+        if (trimPattern != null && !trimPattern.isBlank()) j.add("tp=" + trimPattern);
         return j.toString();
     }
 
@@ -72,10 +77,20 @@ public final class PlayerSettings {
                 case "ar" -> s.autoRematchPrompt = b;
                 case "lv" -> s.lobbyVisibility = Visibility.parse(v, defaults.lobbyVisibility);
                 case "mp" -> { try { s.maxPing = clampPing(Integer.parseInt(v)); } catch (NumberFormatException ignored) {} }
+                case "tm" -> s.trimMaterial = cleanTrimKey(v);
+                case "tp" -> s.trimPattern = cleanTrimKey(v);
                 default -> {}
             }
         }
         return s;
+    }
+
+    private static String cleanTrimKey(String v) {
+        if (v == null) return null;
+        String k = v.trim().toLowerCase(java.util.Locale.ROOT);
+        int colon = k.indexOf(':');
+        if (colon >= 0) k = k.substring(colon + 1);
+        return k.isBlank() ? null : k;
     }
 
     public String pingLabel() { return maxPing == 0 ? "Unlimited" : maxPing + " ms"; }

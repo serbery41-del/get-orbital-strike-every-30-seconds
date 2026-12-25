@@ -11,6 +11,7 @@ import com.apexpvp.duel.DuelRequest;
 import com.apexpvp.duel.Party;
 import com.apexpvp.gui.KitEditorGui;
 import com.apexpvp.gui.MatchEndInventoryGui;
+import com.apexpvp.kit.ArmorTrims;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.kit.KitCategory;
 import com.apexpvp.match.*;
@@ -30,6 +31,8 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.TrimMaterial;
+import org.bukkit.TrimPattern;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -373,9 +376,11 @@ public final class DialogService {
         float ping = s.maxPing == 0 ? 325f : s.maxPing;
         inputs.add(DialogInput.numberRange("mp", mm("<gray>Max opponent ping (325 = Unlimited)"), 50f, 325f).width(WIDE).step(25f).initial(ping)
             .labelFormat("%s: %s ms").build());
-        List<ActionButton> buttons = List.of(
-            d.button(p, mm("<green><bold>Save"), null, W, (pl, v) -> saveSettings(pl, v)),
-            d.button(p, mm("<gold>Server defaults"), mm("<gray>Reset every toggle to the server default"), W, (pl, v) -> {
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(d.button(p, mm("<green><bold>Save"), null, W, (pl, v) -> saveSettings(pl, v)));
+        buttons.add(d.button(p, mm("<aqua>Armor Trims"), mm("<gray>Current: <white>" + ArmorTrims.describe(s.trimMaterial, s.trimPattern)
+            + "\n<gray>Trim material + pattern stamped on your kit armor before every game"), W, (pl, v) -> armorTrims(pl)));
+        buttons.add(d.button(p, mm("<gold>Server defaults"), mm("<gray>Reset every toggle to the server default"), W, (pl, v) -> {
                 ApexPlayer a = ap(pl);
                 a.settings().copyFrom(plugin.cfg().defaults);
                 plugin.profiles().saveSettings(a);
@@ -422,6 +427,100 @@ public final class DialogService {
     private static boolean b(DialogResponseView v, String key, boolean def) {
         Boolean x = v.getBoolean(key);
         return x == null ? def : x;
+    }
+
+    // =================================================================== armor trims
+
+    public void armorTrims(Player p) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        PlayerSettings s = ap.settings();
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(d.button(p, mm("<white>Trim material"), mm("<gray>Current: <white>" + orNone(s.trimMaterial)), W, (pl, v) -> trimMaterials(pl)));
+        buttons.add(d.button(p, mm("<white>Trim pattern"), mm("<gray>Current: <white>" + orNone(s.trimPattern)), W, (pl, v) -> trimPatterns(pl)));
+        buttons.add(d.button(p, mm("<gold>Randomize trim"), mm("<gray>A random material + pattern combo"), W, (pl, v) -> {
+            setTrim(pl, ArmorTrims.keyOf(ArmorTrims.randomMaterial()), ArmorTrims.keyOf(ArmorTrims.randomPattern()));
+            armorTrims(pl);
+        }));
+        buttons.add(d.button(p, mm("<red>Clear trim"), mm("<gray>Back to plain, untrimmed kit armor"), W, (pl, v) -> {
+            setTrim(pl, null, null);
+            armorTrims(pl);
+        }));
+        buttons.add(d.button(p, mm("<gray>← Back"), null, W, (pl, v) -> settings(pl)));
+        List<DialogBody> body = List.of(
+            text("<gray>Your current trim: <white><bold>" + ArmorTrims.describe(s.trimMaterial, s.trimPattern)),
+            text("<gray>Pick a material and a pattern — the trim is stamped on your kit armor automatically "
+                + "before every game (duels, ranked, parties). Cosmetic only; armor stats never change."));
+        p.showDialog(d.multi(mm("<aqua><bold>Armor Trims"), body, List.of(), buttons, 2, close(p)));
+    }
+
+    public void trimMaterials(Player p) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        String current = ArmorTrims.clean(ap.settings().trimMaterial);
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(d.button(p, mm(current == null ? "<green>None <dark_gray>(current)" : "<white>None"),
+            mm("<gray>No trim material (plain armor)"), W, (pl, v) -> {
+                setTrim(pl, null, ap.settings().trimPattern);
+                trimPatterns(pl);
+            }));
+        for (TrimMaterial m : ArmorTrims.materials()) {
+            String key = ArmorTrims.keyOf(m);
+            boolean sel = key.equals(current);
+            buttons.add(d.button(p, mm((sel ? "<green>" : "<white>") + ArmorTrims.pretty(key) + (sel ? " <dark_gray>(current)" : "")),
+                mm("<gray>Trim material"), W, (pl, v) -> {
+                    setTrim(pl, key, ap.settings().trimPattern);
+                    trimPatterns(pl);
+                }));
+        }
+        buttons.add(d.button(p, mm("<gray>← Back"), null, W, (pl, v) -> armorTrims(pl)));
+        p.showDialog(d.multi(mm("<aqua><bold>Trim Material"),
+            List.of(text("<gray>Choose a trim material, then pick a pattern.")), List.of(), buttons, 2, close(p)));
+    }
+
+    public void trimPatterns(Player p) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        String current = ArmorTrims.clean(ap.settings().trimPattern);
+        List<ActionButton> buttons = new ArrayList<>();
+        buttons.add(d.button(p, mm(current == null ? "<green>None <dark_gray>(current)" : "<white>None"),
+            mm("<gray>No trim pattern (plain armor)"), W, (pl, v) -> {
+                setTrim(pl, ap.settings().trimMaterial, null);
+                armorTrims(pl);
+            }));
+        for (TrimPattern t : ArmorTrims.patterns()) {
+            String key = ArmorTrims.keyOf(t);
+            boolean sel = key.equals(current);
+            buttons.add(d.button(p, mm((sel ? "<green>" : "<white>") + ArmorTrims.pretty(key) + (sel ? " <dark_gray>(current)" : "")),
+                mm("<gray>Trim pattern"), W, (pl, v) -> {
+                    setTrim(pl, ap.settings().trimMaterial, key);
+                    armorTrims(pl);
+                }));
+        }
+        buttons.add(d.button(p, mm("<gray>← Back"), null, W, (pl, v) -> armorTrims(pl)));
+        p.showDialog(d.multi(mm("<aqua><bold>Trim Pattern"),
+            List.of(text("<gray>Choose a trim pattern.")), List.of(), buttons, 2, close(p)));
+    }
+
+    private void setTrim(Player p, String materialKey, String patternKey) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        PlayerSettings s = ap.settings();
+        s.trimMaterial = ArmorTrims.clean(materialKey);
+        s.trimPattern = ArmorTrims.clean(patternKey);
+        s.markDirty();
+        plugin.profiles().saveSettings(ap);
+        if (s.trimMaterial != null && s.trimPattern != null) {
+            plugin.messages().send(p, "trim.updated",
+                Messages.p("material", ArmorTrims.pretty(s.trimMaterial)), Messages.p("pattern", ArmorTrims.pretty(s.trimPattern)));
+        } else if (s.trimMaterial == null && s.trimPattern == null) {
+            plugin.messages().send(p, "trim.cleared");
+        }
+    }
+
+    private static String orNone(String key) {
+        String k = ArmorTrims.clean(key);
+        return k == null ? "None" : ArmorTrims.pretty(k);
     }
 
     // =================================================================== match end

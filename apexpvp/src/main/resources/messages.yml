@@ -150,6 +150,10 @@ spectate:
 settings:
   saved: '<prefix><green>Settings saved.'
   reset: '<prefix><gold>Settings reset to the server defaults.'
+
+trim:
+  updated: '<prefix><green>Armor trim set to <white><material> · <pattern></white><gray> — stamped on your armor before every game.'
+  cleared: '<prefix><gray>Armor trim cleared — plain kit armor.'
   not-toggleable: '<prefix><red>The server does not allow toggling this.'
   fast-crystal-on: '<prefix><green>Fast Crystal enabled.'
   fast-crystal-off: '<prefix><gray>Fast Crystal disabled.'

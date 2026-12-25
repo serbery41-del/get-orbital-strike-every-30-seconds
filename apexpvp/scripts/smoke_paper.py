@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUN = Path('/tmp/apex-runtime')
 PORT = 25593
-JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.1.0.jar'
+JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.2.0.jar'
 results = {}
 
 

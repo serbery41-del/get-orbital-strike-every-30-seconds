@@ -43,6 +43,25 @@ class PureLogicTest {
     }
 
     @Test
+    void trimSettingsRoundTrip() {
+        PlayerSettings defaults = new PlayerSettings();
+        PlayerSettings s = new PlayerSettings(defaults);
+        s.trimMaterial = "diamond";
+        s.trimPattern = "sentry";
+        PlayerSettings back = PlayerSettings.parse(s.serialize(), defaults);
+        assertEquals("diamond", back.trimMaterial);
+        assertEquals("sentry", back.trimPattern);
+        // unset materials stay unset; namespaced keys are normalised to their path
+        assertNull(PlayerSettings.parse("tm=;tp=minecraft:bolt", defaults).trimMaterial);
+        assertEquals("bolt", PlayerSettings.parse("tp=minecraft:bolt", defaults).trimPattern);
+        // the "Server defaults" button (copyFrom) clears trims along with every other setting
+        PlayerSettings reset = new PlayerSettings(defaults);
+        reset.trimMaterial = "gold";
+        reset.copyFrom(defaults);
+        assertNull(reset.trimMaterial);
+    }
+
+    @Test
     void settingsFallBackToServerDefaults() {
         PlayerSettings defaults = new PlayerSettings();
         defaults.sidebar = false;
