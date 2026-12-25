@@ -185,7 +185,10 @@ public final class TeamService implements Listener {
         UUID id = e.getPlayer().getUniqueId();
         plugin.async(() -> {
             Team t = fetchByMember(id);
-            if (t != null) memberTeam.put(id, t.id);
+            if (t != null) {
+                memberTeam.put(id, t.id);
+                friendlyFireCache.put(t.id, t.friendlyFire);
+            }
         });
     }
 
