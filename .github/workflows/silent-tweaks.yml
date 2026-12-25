@@ -30,6 +30,10 @@ jobs:
             done
             echo "--- tail of build log ---"
             tail -40 /tmp/build.log
+            tail -30 /tmp/build.log | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+              echo "::error::$clean"
+            done
             exit 1
           }
           tail -5 /tmp/build.log
@@ -49,14 +53,16 @@ jobs:
             echo "SMOKE_FAIL: mixin errors found"
             exit 1
           fi
+          tail -25 "$LOG" | while IFS= read -r line; do
+            clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+            echo "::error::$clean"
+          done
           if ! grep -q "SilentTweaks loaded" "$LOG"; then
             echo "SMOKE_FAIL: SilentTweaks did not initialise"
-            tail -60 "$LOG"
             exit 1
           fi
           if ! grep -q "Done (" "$LOG"; then
             echo "SMOKE_FAIL: server did not reach Done"
-            tail -60 "$LOG"
             exit 1
           fi
           echo "SMOKE_OK: mixins applied, mod loaded, server reached Done"
