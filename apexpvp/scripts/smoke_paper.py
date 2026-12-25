@@ -85,6 +85,17 @@ class Server:
                 return m
         raise RuntimeError('timed out waiting for ' + pattern)
 
+    def wait_log(self, pattern, mark=0, seconds=60):
+        rx = re.compile(pattern)
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            for line in self.lines[mark:]:
+                m = rx.search(line)
+                if m:
+                    return m
+            time.sleep(0.5)
+        raise RuntimeError('timed out waiting for ' + pattern)
+
     def cmd(self, text):
         self.p.stdin.write(text + '\n')
         self.p.stdin.flush()
@@ -201,9 +212,10 @@ def main():
     results['builtin_scores'] = scores
     check('builtin_scores_at_least_70', all(v >= 70 for v in scores.values()), str(scores))
 
+    mark = len(server.lines)
     alpha, bravo = Bot('Alpha'), Bot('Bravo')
-    server.wait(r'Alpha joined the game', 60)
-    server.wait(r'Bravo joined the game', 60)
+    server.wait_log(r'Alpha\[/[\d.:]+\] logged in', mark, 60)
+    server.wait_log(r'Bravo\[/[\d.:]+\] logged in', mark, 60)
     alpha.wait('BOT_POS', 60)
     bravo.wait('BOT_POS', 60)
     time.sleep(3)
