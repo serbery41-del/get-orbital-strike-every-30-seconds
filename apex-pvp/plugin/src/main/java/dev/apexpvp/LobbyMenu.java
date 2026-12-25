@@ -1,7 +1,6 @@
 package dev.apexpvp;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -37,11 +36,11 @@ public final class LobbyMenu implements InventoryHolder {
             ItemStack icon = new ItemStack(iconFor(mode.id()));
             ItemMeta meta = icon.getItemMeta();
             if (meta != null) {
-                meta.displayName(Component.text(mode.display(), NamedColor.GOLD));
+                meta.displayName(Component.text(mode.display()));
                 meta.lore(List.of(
-                        Component.text("Map: " + mode.mapId(), NamedColor.GRAY),
-                        Component.text("Totems: " + mode.totemCap() + " · Pearls: " + mode.pearlCap(), NamedColor.GRAY),
-                        Component.text("Click to play", NamedColor.GREEN)));
+                        Component.text("Map: " + mode.mapId()),
+                        Component.text("Totems: " + mode.totemCap() + " · Pearls: " + mode.pearlCap()),
+                        Component.text("Click to play")));
                 icon.setItemMeta(meta);
             }
             inventory.setItem(slot, icon);
