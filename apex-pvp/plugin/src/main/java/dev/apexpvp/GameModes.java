@@ -24,6 +24,7 @@ public final class GameModes {
 
     private final Map<String, Mode> modes = new LinkedHashMap<>();
     private final Map<String, int[]> spawns = new LinkedHashMap<>(); // mapId -> spawn_a [x,y,z]
+    private final Map<String, int[]> spawnsB = new LinkedHashMap<>(); // mapId -> spawn_b [x,y,z]
 
     public static GameModes load(InputStream gamemodesYml, InputStream mapsYml) {
         GameModes gm = new GameModes();
@@ -85,12 +86,13 @@ public final class GameModes {
                 if (line.startsWith("  ") && !line.startsWith("    ") && trimmed.endsWith(":")
                         && !trimmed.contains(" ")) {
                     mapId = trimmed.substring(0, trimmed.length() - 1);
-                } else if (mapId != null && trimmed.startsWith("spawn_a:")) {
+                } else if (mapId != null && (trimmed.startsWith("spawn_a:") || trimmed.startsWith("spawn_b:"))) {
+                    boolean isB = trimmed.startsWith("spawn_b:");
                     String v = unquote(trimmed.substring("spawn_a:".length()).trim());
                     String[] parts = v.replace("~", "").trim().split("\\s+");
                     if (parts.length == 3) {
                         try {
-                            spawns.put(mapId, new int[]{
+                            (isB ? spawnsB : spawns).put(mapId, new int[]{
                                     Integer.parseInt(parts[0]),
                                     Integer.parseInt(parts[1]),
                                     Integer.parseInt(parts[2])});
@@ -154,6 +156,10 @@ public final class GameModes {
 
     public int[] spawnA(String mapId) {
         return mapId == null ? null : spawns.get(mapId);
+    }
+
+    public int[] spawnB(String mapId) {
+        return mapId == null ? null : spawnsB.get(mapId);
     }
 
     private static String unquote(String v) {

@@ -15,3 +15,7 @@ default-base-mode: spear-mace
 # use (remembered in lobby-location.txt) and opens the gamemode menu.
 # Set false to only teleport players to the lobby spawn pad.
 lobby-open-menu: true
+
+# When the lobby is first built, also set it as the world spawn point
+# (players respawn back at the lobby instead of the vanilla spawn).
+lobby-set-world-spawn: true

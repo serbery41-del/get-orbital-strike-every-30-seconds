@@ -129,6 +129,10 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
                 return;
             }
             plugin.rememberLobby(origin);
+            if (plugin.getConfig().getBoolean("lobby-set-world-spawn", true)) {
+                origin.getWorld().setSpawnLocation(
+                        origin.getBlockX() + 20, origin.getBlockY() + 2, origin.getBlockZ() + 24);
+            }
             sender.sendMessage("§aLobby pavilion built at §f" + origin.getBlockX() + ", " + origin.getBlockY()
                     + ", " + origin.getBlockZ() + " §a(remembered in plugins/ApexPvP/lobby-location.txt - "
                     + "delete that file to relocate). Arenas from the menu build 120 blocks south.");

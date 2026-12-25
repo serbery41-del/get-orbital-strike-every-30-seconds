@@ -1,5 +1,5 @@
 name: ApexPvP
-version: 2.1.1
+version: 2.1.2
 main: dev.apexpvp.ApexPvPPlugin
 api-version: '1.21'
 description: ApexPvP v2 - 32 gamemode kits, bordered map datapack, player custom kits.

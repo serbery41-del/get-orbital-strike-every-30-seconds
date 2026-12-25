@@ -28,8 +28,7 @@ public final class LobbyMenu implements InventoryHolder {
     private final Map<Integer, String> slotModes = new HashMap<>();
 
     public LobbyMenu(ApexPvPPlugin plugin) {
-        this.inventory = Bukkit.createInventory(this, 45,
-                Component.text("ApexPvP v2 - pick a gamemode", NamedColor.GOLD));
+        this.inventory = Bukkit.createInventory(this, 45, "ApexPvP v2 - pick a gamemode");
         int slot = 0;
         for (GameModes.Mode mode : plugin.gameModes().modesInOrder()) {
             if (slot >= 45) {
@@ -70,7 +69,7 @@ public final class LobbyMenu implements InventoryHolder {
             case "mole" -> Material.DIAMOND_PICKAXE;
             case "elytra-mace" -> Material.ELYTRA;
             case "mace", "mace-only", "spear-mace" -> Material.MACE;
-            case "spear" -> Material.NETHERITE_SPEAR;
+            case "spear" -> Material.TRIDENT;
             case "pot" -> Material.SPLASH_POTION;
             case "uhc" -> Material.GOLDEN_APPLE;
             case "ocean" -> Material.TRIDENT;

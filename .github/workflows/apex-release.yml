@@ -46,9 +46,16 @@ jobs:
 
       - name: Build Paper plugin jar (bundles kits/maps/datapack)
         run: |
-          mvn -B -f apex-pvp/plugin/pom.xml package -DskipTests
+          mvn -B -f apex-pvp/plugin/pom.xml package -DskipTests 2>&1 | tee /tmp/mvn.log
+          test_status=${PIPESTATUS[0]}
           cp apex-pvp/plugin/target/ApexPvP-*.jar ./ApexPvP-plugin-paper-1.21.11.jar
           ls -la ApexPvP-plugin-paper-1.21.11.jar
+          exit $test_status
+
+      - name: Report Maven errors as annotations
+        if: failure()
+        run: |
+          grep -E "ERROR|error:" /tmp/mvn.log 2>/dev/null | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
 
       - name: Create GitHub release with assets
         env:

@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -32,6 +33,9 @@ import java.util.jar.JarFile;
 public final class ApexPvPPlugin extends JavaPlugin {
 
     private GameModes gameModes = GameModes.load(null, null);
+
+    // Per-map spawn alternation so the 1st player lands on spawn A, the 2nd on spawn B, ...
+    private final Map<String, Integer> spawnToggle = new HashMap<>();
 
     // Lobby/arena marker (dataFolder/lobby-location.txt):
     //   lobby=<world>;<x>;<y>;<z>   arena=<world>;<x>;<y>;<z>   (origin-corner feet positions)
@@ -180,6 +184,13 @@ public final class ApexPvPPlugin extends JavaPlugin {
             return;
         }
         int[] spawn = gameModes.spawnA(mapId);
+        int[] spawnB = gameModes.spawnB(mapId);
+        if (spawnB != null) {
+            int pick = spawnToggle.merge(mapId, 1, Integer::sum);
+            if (pick % 2 == 0) {
+                spawn = spawnB;
+            }
+        }
         if (spawn != null) {
             player.teleport(new Location(arena.getWorld(),
                     arena.getBlockX() + spawn[0] + 0.5,
