@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ServerLevel.class)
 public abstract class EntityActivationMixin {
-    @Inject(method = "tickEntity", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "tickNonPassenger", at = @At("HEAD"), cancellable = true)
     private void silenttweaks$activation(Entity entity, CallbackInfo ci) {
         Config cfg = SilentTweaks.CONFIG;
         if (cfg == null || !cfg.entityActivation) return;
