@@ -31,7 +31,7 @@ public final class TickJobs implements Runnable {
 
     public void start() { if (task == null) task = plugin.getServer().getScheduler().runTaskTimer(plugin, this, 1L, 1L); }
 
-    public void add(Job job) { jobs.add(job); if (task == null) start(); }
+    public void add(Job job) { jobs.add(job); }
 
     public int size() { return jobs.size(); }
 
@@ -62,7 +62,6 @@ public final class TickJobs implements Runnable {
             }
             if (System.nanoTime() - start > tickBudgetNanos) break;
         }
-        if (jobs.isEmpty() && task != null) { task.cancel(); task = null; }
     }
 
     public void shutdown() {
