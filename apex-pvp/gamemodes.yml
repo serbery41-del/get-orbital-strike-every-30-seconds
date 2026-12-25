@@ -15,7 +15,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx8, strong_swiftnessx8"
@@ -31,7 +31,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx8, strong_swiftnessx8"
@@ -47,7 +47,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 16
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 0
       splash_pots: "source-capped"
@@ -63,7 +63,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 0
-      golden_apple_cap: 16
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 0
       splash_pots: "source-capped"
@@ -95,7 +95,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 0
-      golden_apple_cap: 48
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 0
       splash_pots: "strong_healingx4, strong_swiftnessx2"
@@ -111,7 +111,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -127,7 +127,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 0
       splash_pots: "source-capped"
@@ -143,7 +143,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -159,7 +159,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "strong_healingx8, strong_strengthx4, strong_swiftnessx4"
@@ -175,7 +175,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -191,7 +191,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 15
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "strong_strengthx2, strong_swiftnessx2"
@@ -207,7 +207,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 3
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "strong_strengthx4, strong_swiftnessx4"
@@ -223,7 +223,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 0
       splash_pots: "long_fire_resistancex2, strong_strengthx3, strong_swiftnessx4"
@@ -239,7 +239,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 0
       splash_pots: "long_fire_resistancex2, strong_harmingx4, strong_strengthx3, strong_swiftnessx4"
@@ -255,7 +255,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 16
       wind_charge_cap: 32
       splash_pots: "long_fire_resistancex1, strong_strengthx4, strong_swiftnessx4"
@@ -271,7 +271,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 1
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx6, strong_swiftnessx8"
@@ -287,7 +287,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx6, strong_swiftnessx6"
@@ -303,7 +303,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "strong_strengthx4, strong_swiftnessx4"
@@ -319,7 +319,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -335,7 +335,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -351,7 +351,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -367,7 +367,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -383,7 +383,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 4
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -399,7 +399,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -415,7 +415,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 3
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx6, strong_swiftnessx6"
@@ -431,7 +431,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx6, strong_swiftnessx6"
@@ -447,7 +447,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -463,7 +463,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "long_fire_resistancex2, strong_strengthx6, strong_swiftnessx6"
@@ -479,7 +479,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"
@@ -495,7 +495,7 @@ gamemodes:
     rules:
       egaps: none
       totem_cap: 2
-      golden_apple_cap: 32
+      golden_apple_cap: 64
       ender_pearl_cap: 32
       wind_charge_cap: 32
       splash_pots: "source-capped"

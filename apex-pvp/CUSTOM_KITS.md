@@ -38,7 +38,7 @@ loads a shipped example in vanilla:
 
 | Example | Base | Customization |
 |---|---|---|
-| `mace-aggressive` | hero Mace | carrot/water/cobweb → 2× Strength + 1× Speed pots (Str 11 / Speed 9) |
+| `mace-aggressive` | hero Mace | carrot/water/cobweb → 2× Strength + 1× Speed pots (Str 12 / Speed 9) |
 | `mace-defensive` | hero Mace | Elytra+breeze → second shield + water; one Strength pot → water |
 | `spear-utility` | hero Spear | 1 Strength + 1 Speed pot + carrots → breeze rods, cobweb, water |
 | `crystal-dr-aggressive` | Crystal (DrDonutt kit) | fireworks/XP bottles → extra anchor + obsidian stacks |
@@ -51,7 +51,7 @@ generator after `rebalance_kits.py`.
 
 - **No egaps** — enchanted golden apples are banned in every kit, custom or shipped
 - **Totem cap = your base gamemode's cap** (Spear/Mace 2, Crystal **15** — normal for crystal meta, Pot/UHC 0)
-- Golden apples ≤ 32 · Ender pearls ≤ 32 · Wind charges ≤ base gamemode cap
+- Golden apples = **one stack of 64** (Pot-mode customs: none) · Ender pearls ≤ 32 · Wind charges ≤ base gamemode cap
 - Splash pots ≤ **12 per type** (Strength / Speed / Healing / Harming)
 - **Every mace must carry Wind Burst I or II** (Density maces = II, Breach = I)
 - Enchantments clamped to vanilla maxima; Unbreakable / oversized cooldowns /

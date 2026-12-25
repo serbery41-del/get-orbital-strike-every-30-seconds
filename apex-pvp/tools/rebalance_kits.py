@@ -105,7 +105,7 @@ ELYTRA = lambda: ench("minecraft:elytra",
 # caps are maxima (trim only) unless listed in pots_exact / ensure_* (exact add).
 BASE_CAPS = {
     "minecraft:enchanted_golden_apple": 0,   # no egaps anywhere
-    "minecraft:golden_apple": 32,
+    "minecraft:golden_apple": 64,   # one full stack
     "minecraft:ender_pearl": 32,
     "minecraft:wind_charge": 32,
     "minecraft:cobweb": 16,
@@ -149,19 +149,19 @@ PROFILES = {
     "vanilla_sword": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="diamond",
                           remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
                                         "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
-                          caps={"minecraft:golden_apple": 16, "minecraft:ender_pearl": 16,
+                          caps={"minecraft:ender_pearl": 16,
                                 "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
                                 "minecraft:breeze_rod": 0},
                           pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
-                          ensure_weapons=[SW_DIAMOND], ensure_beef=64, ensure_gap=16, ensure_pearl=16),
+                          ensure_weapons=[SW_DIAMOND], ensure_beef=64, ensure_gap=64, ensure_pearl=16),
     "vanilla_axe": dict(totem_cap=0, totem_exact=0, offhand="shield", armor="diamond",
                         remove_items=["minecraft:bow", "minecraft:crossbow", "minecraft:arrow",
                                       "minecraft:spectral_arrow", "minecraft:tipped_arrow"],
-                        caps={"minecraft:golden_apple": 16, "minecraft:ender_pearl": 16,
+                        caps={"minecraft:ender_pearl": 16,
                               "minecraft:wind_charge": 0, "minecraft:cobweb": 0,
                               "minecraft:breeze_rod": 0},
                         pot_caps={"strong_strength": 0, "strong_swiftness": 0, "long_strength": 0, "long_swiftness": 0, "long_fire_resistance": 0},
-                        ensure_weapons=[AXE_DIAMOND], ensure_beef=64, ensure_gap=16, ensure_pearl=16),
+                        ensure_weapons=[AXE_DIAMOND], ensure_beef=64, ensure_gap=64, ensure_pearl=16),
     "pot": dict(totem_cap=0, totem_exact=0, offhand="beef", armor="diamond",
                 caps={"minecraft:golden_apple": 0, "minecraft:ender_pearl": 16,
                       "minecraft:wind_charge": 0, "minecraft:cobweb": 0, "minecraft:breeze_rod": 0},
@@ -169,10 +169,10 @@ PROFILES = {
                             "strong_strength": 4, "long_regeneration": 2},
                 ensure_weapons=[SW_DIAMOND], ensure_pearl=16),
     "uhc": dict(totem_cap=0, totem_exact=0, offhand="shield", armor="diamond", ensure_pearl=16,
-                caps={"minecraft:golden_apple": 24, "minecraft:wind_charge": 0},
+                caps={"minecraft:golden_apple": 64, "minecraft:wind_charge": 0},
                 pots_exact={"strong_healing": 4, "strong_swiftness": 2},
                 pot_caps={"strong_strength": 0, "long_fire_resistance": 1},
-                ensure_beef=32, ensure_gap=16),
+                ensure_beef=32, ensure_gap=64),
     "smp": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite",
                 pot_caps={"strong_strength": 6, "strong_swiftness": 6},
                 ensure_beef=64),
@@ -187,7 +187,7 @@ PROFILES = {
     "nethop": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
                    caps={"minecraft:ender_pearl": 32},
                    pots_exact={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 8},
-                   ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=32,
+                   ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=64,
                    ensure_pearl=16, ensure_wind=32),
     "cart": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
                  pot_caps={"strong_strength": 3, "strong_swiftness": 3, "long_fire_resistance": 2},
@@ -196,38 +196,38 @@ PROFILES = {
                     caps={"minecraft:experience_bottle": 16},
                     pots_exact={"strong_strength": 2, "strong_swiftness": 2},
                     ensure_stacks=[("minecraft:end_crystal", 64), ("minecraft:obsidian", 64),
-                                   ("minecraft:glowstone", 32), ("minecraft:respawn_anchor", 16),
+                                   ("minecraft:glowstone", 32), ("minecraft:respawn_anchor", 64),
                                    ("minecraft:firework_rocket", 32)],
-                    ensure_gap=32, ensure_pearl=32),
+                    ensure_gap=64, ensure_pearl=32),
     "anchor": dict(totem_cap=3, totem_exact=3, offhand="totem", armor="netherite",
                    caps={"minecraft:experience_bottle": 16, "minecraft:end_crystal": 32},
                    pots_exact={"strong_strength": 4, "strong_swiftness": 4},
                    ensure_stacks=[("minecraft:respawn_anchor", 32), ("minecraft:end_crystal", 32),
                                   ("minecraft:obsidian", 64), ("minecraft:glowstone", 32)],
-                   ensure_gap=32, ensure_pearl=32),
+                   ensure_gap=64, ensure_pearl=32),
     "bow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
                 caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
                 harming_arrows=8,
                 pots_exact={"strong_swiftness": 4,
                             "strong_strength": 3, "long_fire_resistance": 2},
-                ensure_weapons=[BOW_ITEM], ensure_gap=16, ensure_pearl=16,
+                ensure_weapons=[BOW_ITEM], ensure_gap=64, ensure_pearl=16,
                 ensure_stacks=[("minecraft:arrow", 64)]),
     "crossbow": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
                      caps={"minecraft:ender_pearl": 16, "minecraft:wind_charge": 0},
                      pots_exact={"strong_harming": 4, "strong_swiftness": 4,
                                  "strong_strength": 3, "long_fire_resistance": 2},
-                     ensure_weapons=[XBOX_ITEM], ensure_gap=16, ensure_pearl=16,
+                     ensure_weapons=[XBOX_ITEM], ensure_gap=64, ensure_pearl=16,
                      ensure_stacks=[("minecraft:arrow", 64)]),
     "shield_mode": dict(totem_cap=1, totem_exact=1, offhand="shield", armor="netherite",
                         caps={"minecraft:ender_pearl": 16},
                         pots_exact={"strong_strength": 4, "strong_swiftness": 4,
                                     "long_fire_resistance": 1},
-                        ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=32, ensure_pearl=16),
+                        ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=64, ensure_pearl=16),
     "elytra_mace": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
                         pots_exact={"strong_strength": 4, "strong_swiftness": 4},
                         caps={"minecraft:wind_charge": 64},
                         pot_caps={"strong_strength": 6, "strong_swiftness": 6, "strong_healing": 4},
-                        ensure_weapons=[MACE_DENSITY], ensure_gap=32, ensure_pearl=32,
+                        ensure_weapons=[MACE_DENSITY], ensure_gap=64, ensure_pearl=32,
                         ensure_wind=64, ensure_beef=64),
     "ocean": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
                   pot_caps={"strong_strength": 4, "strong_swiftness": 6, "strong_healing": 4},
@@ -245,12 +245,12 @@ PROFILES = {
                             caps={"minecraft:wind_charge": 64},
                             pots_exact={"strong_strength": 6, "strong_swiftness": 6,
                                         "long_fire_resistance": 2},
-                            ensure_wind=64, ensure_gap=32, ensure_beef=64),
+                            ensure_wind=64, ensure_gap=64, ensure_beef=64),
     "flame": dict(totem_cap=2, totem_exact=2, offhand="totem", armor="netherite",
                   caps={"minecraft:wind_charge": 64},
                   pots_exact={"strong_strength": 6, "strong_swiftness": 6,
                               "long_fire_resistance": 2},
-                  ensure_wind=64, ensure_gap=32, ensure_beef=64),
+                  ensure_wind=64, ensure_gap=64, ensure_beef=64),
     "mafia": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
                   pot_caps={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 4},
                   ensure_beef=64),
@@ -258,7 +258,7 @@ PROFILES = {
                    caps={"minecraft:wind_charge": 64},
                    pots_exact={"strong_strength": 6, "strong_swiftness": 6,
                                "long_fire_resistance": 2},
-                   ensure_wind=64, ensure_gap=32, ensure_beef=64),
+                   ensure_wind=64, ensure_gap=64, ensure_beef=64),
     "lifesteal": dict(totem_cap=2, totem_min=1, offhand="shield", armor="netherite", ensure_pearl=16,
                       pot_caps={"strong_strength": 6, "strong_swiftness": 6},
                       ensure_beef=64),
@@ -295,8 +295,8 @@ _fill("uhc", [BEEF64, ("item", "minecraft:cooked_porkchop", 32), POT_H, POT_V, W
               ("item", "minecraft:golden_apple", 16)],
       {"minecraft:cooked_beef": 160, "minecraft:cooked_porkchop": 64,
        "pot:strong_healing": 8, "pot:strong_swiftness": 6,
-       "minecraft:water_bucket": 4, "minecraft:golden_apple": 48})
-PROFILES["uhc"].setdefault("caps", {})["minecraft:golden_apple"] = 48
+       "minecraft:water_bucket": 4, "minecraft:golden_apple": 64})
+PROFILES["uhc"].setdefault("caps", {})["minecraft:golden_apple"] = 64
 _fill("crystal", [("item", "minecraft:obsidian", 64), ("item", "minecraft:end_crystal", 64),
                   ("item", "minecraft:glowstone", 32), POT_S, POT_V,
                   ("item", "minecraft:firework_rocket", 32),
@@ -304,7 +304,7 @@ _fill("crystal", [("item", "minecraft:obsidian", 64), ("item", "minecraft:end_cr
       {"minecraft:obsidian": 256, "minecraft:end_crystal": 128, "minecraft:glowstone": 64,
        "pot:strong_strength": 4, "pot:strong_swiftness": 4,
        "minecraft:firework_rocket": 64, "minecraft:experience_bottle": 16})
-PROFILES["crystal"]["caps"].update({"minecraft:obsidian": 128, "minecraft:end_crystal": 128,
+PROFILES["crystal"]["caps"].update({"minecraft:obsidian": 128, "minecraft:end_crystal": 128, "minecraft:respawn_anchor": 64,
                                     "minecraft:glowstone": 64})
 _fill("anchor", [("item", "minecraft:respawn_anchor", 16), ("item", "minecraft:end_crystal", 32),
                  ("item", "minecraft:obsidian", 64), ("item", "minecraft:glowstone", 32),
@@ -624,8 +624,9 @@ def rebalance(source_kit, profile_name):
         ensure_stackable(kit, item_id, target)
     if prof.get("ensure_beef"):
         ensure_stackable(kit, "minecraft:cooked_beef", prof["ensure_beef"])
-    if prof.get("ensure_gap"):
-        ensure_stackable(kit, "minecraft:golden_apple", prof["ensure_gap"])
+    _ensure_gap = prof.get("ensure_gap", 0 if profile_name == "pot" else 64)
+    if _ensure_gap:
+        ensure_stackable(kit, "minecraft:golden_apple", _ensure_gap)
     if prof.get("ensure_pearl"):
         ensure_stackable(kit, "minecraft:ender_pearl", prof["ensure_pearl"])
     if prof.get("ensure_wind"):
@@ -645,7 +646,7 @@ def hero_spear_mace():
         2: MACE_DENSITY(), 3: SPEAR_NETHERITE(), 4: SHIELD(),
         5: plain("minecraft:wind_charge", 64),
         6: plain("minecraft:ender_pearl", 16),
-        7: plain("minecraft:golden_apple", 16),
+        7: plain("minecraft:golden_apple", 64),         # one full stack
         8: plain("minecraft:cooked_beef", 64),
         25: pot("long_fire_resistance"), 26: pot("long_fire_resistance"),
         27: plain("minecraft:ender_pearl", 16),          # pearls total 32
@@ -654,7 +655,7 @@ def hero_spear_mace():
         30: plain("minecraft:breeze_rod", 16),
         31: plain("minecraft:golden_carrot", 32),
         32: plain("minecraft:water_bucket", 1),
-        33: plain("minecraft:golden_apple", 16),         # gapples total 32
+        33: pot("strong_strength"),
     }
     _pot_row(kit, 9, "strong_strength", 8)    # 9-16
     _pot_row(kit, 17, "strong_swiftness", 8)  # 17-24  (more Speed pots)
@@ -668,7 +669,7 @@ def hero_mace():
         2: MACE_DENSITY("Gambit"), 3: MACE_BREACH("Crucible"),
         4: plain("minecraft:wind_charge", 64), 5: SHIELD(),
         6: plain("minecraft:ender_pearl", 16),
-        7: plain("minecraft:golden_apple", 16),
+        7: plain("minecraft:golden_apple", 64),         # one full stack
         8: plain("minecraft:cooked_beef", 64),
         25: pot("long_fire_resistance"), 26: pot("long_fire_resistance"),
         27: plain("minecraft:ender_pearl", 16),
@@ -677,7 +678,7 @@ def hero_mace():
         30: plain("minecraft:breeze_rod", 16),
         31: plain("minecraft:golden_carrot", 32),
         32: plain("minecraft:water_bucket", 1),
-        33: plain("minecraft:golden_apple", 16),
+        33: pot("strong_strength"),
         34: ELYTRA(),
     }
     _pot_row(kit, 9, "strong_strength", 8)
@@ -691,7 +692,7 @@ def hero_spear():
         0: SPEAR_NETHERITE(), 1: AXE_NETHERITE(),
         2: plain("minecraft:wind_charge", 64),
         3: plain("minecraft:ender_pearl", 16),
-        4: plain("minecraft:golden_apple", 16),
+        4: plain("minecraft:golden_apple", 64),         # one full stack
         5: plain("minecraft:water_bucket", 1),
         6: plain("minecraft:cooked_beef", 64),
         7: plain("minecraft:cobweb", 16),
@@ -700,7 +701,7 @@ def hero_spear():
         25: plain("minecraft:ender_pearl", 16),
         26: plain("minecraft:totem_of_undying", 1),
         27: plain("minecraft:golden_carrot", 32),
-        28: plain("minecraft:golden_apple", 16),
+        28: pot("strong_strength"),
         29: ELYTRA(),
     }
     _pot_row(kit, 9, "strong_strength", 6)    # 9-14
@@ -714,7 +715,7 @@ def hero_mace_only():
         0: MACE_DENSITY(), 1: MACE_BREACH(), 2: AXE_NETHERITE(),
         3: plain("minecraft:wind_charge", 64),
         4: plain("minecraft:ender_pearl", 16),
-        5: plain("minecraft:golden_apple", 16),
+        5: plain("minecraft:golden_apple", 64),         # one full stack
         6: plain("minecraft:cooked_beef", 64),
         7: plain("minecraft:water_bucket", 1),
         8: SHIELD(),
@@ -724,7 +725,7 @@ def hero_mace_only():
         25: plain("minecraft:cobweb", 16),
         26: plain("minecraft:breeze_rod", 16),
         27: plain("minecraft:golden_carrot", 32),
-        28: plain("minecraft:golden_apple", 16),
+        28: pot("strong_strength"),
         29: ELYTRA(),
     }
     _pot_row(kit, 9, "strong_strength", 6)    # 9-14

@@ -19,7 +19,7 @@
   },
   "2": {
     "id": "minecraft:golden_apple",
-    "count": 14
+    "count": 62
   },
   "3": {
     "id": "minecraft:golden_apple",
@@ -213,18 +213,14 @@
     }
   },
   "29": {
-    "id": "minecraft:golden_apple",
-    "count": 16
-  },
-  "30": {
     "id": "minecraft:cooked_beef",
     "count": 64
   },
-  "31": {
+  "30": {
     "id": "minecraft:cooked_porkchop",
     "count": 32
   },
-  "32": {
+  "31": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -233,7 +229,7 @@
       }
     }
   },
-  "33": {
+  "32": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -242,9 +238,23 @@
       }
     }
   },
+  "33": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_healing"
+      }
+    }
+  },
   "34": {
-    "id": "minecraft:golden_apple",
-    "count": 16
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
   },
   "35": {
     "id": "minecraft:splash_potion",

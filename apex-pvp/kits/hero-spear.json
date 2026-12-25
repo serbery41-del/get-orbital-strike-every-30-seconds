@@ -34,7 +34,7 @@
   },
   "4": {
     "id": "minecraft:golden_apple",
-    "count": 16
+    "count": 64
   },
   "5": {
     "id": "minecraft:water_bucket",
@@ -209,8 +209,13 @@
     "count": 32
   },
   "28": {
-    "id": "minecraft:golden_apple",
-    "count": 16
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_strength"
+      }
+    }
   },
   "29": {
     "id": "minecraft:elytra",

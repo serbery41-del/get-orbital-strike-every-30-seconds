@@ -308,7 +308,7 @@ def validate_custom_kits():
         check(tot["minecraft:enchanted_golden_apple"] == 0, f"{tag}: egaps present")
         check(tot["minecraft:totem_of_undying"] <= totem_cap,
               f"{tag}: totems {tot['minecraft:totem_of_undying']} > cap {totem_cap}")
-        check(tot["minecraft:golden_apple"] <= 32, f"{tag}: gapples over 32")
+        check(tot["minecraft:golden_apple"] <= 64, f"{tag}: gapples over one stack (64)")
         check(tot["minecraft:ender_pearl"] <= 32, f"{tag}: pearls over 32")
         check(tot["minecraft:wind_charge"] <= 64, f"{tag}: wind charges over 64")
         for suf in ("strong_strength", "strong_swiftness", "strong_healing", "strong_harming"):

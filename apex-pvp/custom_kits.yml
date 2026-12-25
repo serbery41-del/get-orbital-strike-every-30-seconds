@@ -32,7 +32,7 @@ permissions:
 rules:
   egaps: none                        # enchanted golden apples are banned everywhere
   totem_cap: "base gamemode cap"     # e.g. Spear/Mace = 2, Crystal = 15 (meta normal), Pot/UHC = 0
-  golden_apple_cap: 32
+  golden_apple_cap: 64   # one full stack (Pot base kits: 0)
   ender_pearl_cap: 32                # 64 in elytra/wind modes is handled by gamemode cap
   wind_charge_cap: "base gamemode cap"
   splash_pot_cap_per_type: 12        # Strong Strength / Speed / Healing / Harming each
@@ -50,7 +50,7 @@ editor:
   fill_suggestion: true              # editor highlights empty slots with the gamemode fill cycle
 
 examples:                            # shipped, ready to load (custom-kits/examples/)
-  mace-aggressive: "hero Mace, food/utility traded for Strength/Speed pots (11/9)"
+  mace-aggressive: "hero Mace, food/utility traded for Strength/Speed pots (12/9)"
   mace-defensive: "hero Mace, second shield + extra water, one Strength pot traded away"
   spear-utility: "hero Spear, pots traded for cobweb/breeze/water utility"
   crystal-dr-aggressive: "Crystal (DrDonutt kit), extra anchor + obsidian stacks"

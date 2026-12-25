@@ -93,7 +93,7 @@
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": 16
+              "count": 64
             }
           ]
         }
@@ -561,11 +561,19 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "minecraft:golden_apple",
+          "name": "minecraft:splash_potion",
           "functions": [
             {
               "function": "minecraft:set_count",
-              "count": 16
+              "count": 1
+            },
+            {
+              "function": "minecraft:set_components",
+              "components": {
+                "minecraft:potion_contents": {
+                  "potion": "minecraft:strong_strength"
+                }
+              }
             }
           ]
         }

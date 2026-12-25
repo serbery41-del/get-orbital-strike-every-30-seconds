@@ -40,20 +40,20 @@ then empty slots are filled with mode-appropriate items (splash potion rows for
 melee modes, crystal supplies for Crystal, food rows for vanilla duels).
 
 Rules applied to all three (and every other v2 kit):
-**0 egaps · totems capped at 2 total (1 offhand + 1 spare) · gapples 32 · pearls 32 ·
+**0 egaps · totems capped at 2 total (1 offhand + 1 spare) · gapples one stack (64) · pearls 32 ·
 **every mace carries Wind Burst I or II** (Density = II, Breach = I - III+
 clamped down, missing added) · Density/Breach/Lunge clamped to vanilla maxima · no Unbreakable,
 no 100s cooldowns, no curses · XP bottles & filler removed.**
 
 | | Spear-Mace (combined) | Mace (overall) | Spear Only |
 |---|---|---|---|
-| Hotbar | Netherite sword, axe, **Density V + Wind Burst II Mace**, **Lunge III Spear**, shield, wind ×64, pearl ×16, gapple ×16, beef ×64 | Sword, axe, **Density V + Wind Burst II Mace "Gambit"**, **Breach IV + Wind Burst I Mace "Crucible"**, wind ×64, shield, pearl ×16, gapple ×16, beef ×64 | **Lunge III Spear**, axe, wind ×64, pearl ×16, gapple ×16, water, beef, cobweb, breeze rod |
-| Splash **Strength** (Strong) | **9** | **9** | **8** |
+| Hotbar | Netherite sword, axe, **Density V + Wind Burst II Mace**, **Lunge III Spear**, shield, wind ×64, pearl ×16, **gapple ×64 (one stack)**, beef ×64 | Sword, axe, **Density V + Wind Burst II Mace "Gambit"**, **Breach IV + Wind Burst I Mace "Crucible"**, wind ×64, shield, pearl ×16, **gapple ×64 (one stack)**, beef ×64 | **Lunge III Spear**, axe, wind ×64, pearl ×16, **gapple ×64 (one stack)**, water, beef, cobweb, breeze rod |
+| Splash **Strength** (Strong) | **10** | **10** | **9** |
 | Splash **Speed** (Strong) | **9** | **8** | **10** |
 | Fire Resistance (Long) | 2 | 2 | 2 |
 | Totems | 2 | 2 | 1 (+ shield offhand) |
 | Pearls / Wind | 32 / 64 | 32 / 64 | 32 / 64 |
-| Food | beef 64 + carrot 32 + gapple 32 | same | same |
+| Food | beef 64 + carrot 32 + **gapple 64 (one stack)** | same | same |
 | Armor | Netherite Prot IV set (FF4/DS3 boots, Resp3/Aqua helmet) | same + Elytra in inventory | same |
 
 That's the realistic tournament shape: buffs you actually splash before a fight
@@ -72,17 +72,17 @@ Source kits are the `Pvp-*.json` set from your zip. Old → new highlights:
 
 | Gamemode | Was broken because… | v2 fix |
 |---|---|---|
-| **Spear Mace** | 64 gap / 64 pearl / Fire Res 4 clutter | hero kit above (32/32/2, Str 9 / Speed 9, WB II density mace) |
+| **Spear Mace** | 64 gap / 64 pearl / Fire Res 4 clutter | hero kit above (gap stack 64, Str 10 / Speed 9, WB II density mace) |
 | **Mace** | 128 gap, 128 wind, 48 pearl, **no food** | hero mace kit, beef + carrot added, everything capped |
-| **Sword** | literally 6 slots: diamond sword + armor, nothing else | rebuilt vanilla duel kit: sword, beef 64, gap 16, pearl 16, 1 totem |
+| **Sword** | literally 6 slots: diamond sword + armor, nothing else | rebuilt vanilla duel kit: sword, beef 64, **gapple stack 64**, pearl 16, 1 totem |
 | **Axe** | named Axe but contained **no axe** (bow + crossbow only, no food) | **now has a diamond axe**, shield offhand, beef/gap/pearl; bow/xbow removed |
 | **Pot** | beef ×5, no pearls, Speed/Strength only 3, beef in offhand by accident | 24× Strong Healing, Speed 4, Strength 4, Regen 2, pearl 16, beef 64 offhand, 0 totems (classic pot rules) |
-| **UHC** | no food, no healing pots, bow/xbow spam | gapples filled to 48, beef/porkchop rows, pearl 16, splash Healing 4→7 + Speed 4, **Strength removed** (UHC rules), full 41 slots |
-| **SMP** | 128 gap, Strength/Speed 12 splash spam, no food | gap 32, pots capped 6/6, beef 64 |
-| **Diamond SMP** | 128 gap + **15 splash Strength pots in a no-pot diamond mode** | combat splash pots removed (Fire Res 1 kept), gap 32, beef 64 |
-| **Money SMP** | 128 gap, random Weaving pot, no totem/food/pearls | gap 32, totem 1, pearl 16, beef 64, pots capped, Weaving removed |
+| **UHC** | no food, no healing pots, bow/xbow spam | **gapple stack 64**, beef/porkchop rows, pearl 16, splash Healing filled to 8 + Speed 5, **Strength removed** (UHC rules), full 41 slots |
+| **SMP** | 128 gap, Strength/Speed 12 splash spam, no food | **gapple stack 64**, pots capped 6/6, beef 64 |
+| **Diamond SMP** | 128 gap + **15 splash Strength pots in a no-pot diamond mode** | combat splash pots removed (Fire Res 1 kept), **gapple stack 64**, beef 64 |
+| **Money SMP** | 128 gap, random Weaving pot, no totem/food/pearls | **gapple stack 64**, totem 1, pearl 16, beef 64, pots capped, Weaving removed |
 | **Netherite OP** | only a sword, no pearls/wind/food, 22 healing pots in an OP kit | + netherite axe, pearl 16, wind 32, beef 64, Str 9 / Speed 8 rows, Healing 8, full 41 slots |
-| **Cart** | 128 gap, 64 pearls, no food | gap 32, pearl 32, beef 64, TNT minecarts kept (cap 16) |
+| **Cart** | 128 gap, 64 pearls, no food | **gapple stack 64**, pearl 32, beef 64, TNT minecarts kept (cap 16) |
 
 ---
 
@@ -94,7 +94,7 @@ LAW HQ soldier kits from the zip are used as the PvP-HQ-style modes.
 
 | # | Gamemode | Source kit in KIts.zip | Map | Kit identity |
 |---|---|---|---|---|
-| 12 | **Crystal** | `DrDonutt.json` | crystal_arena (flat world, §4) | DrDonutt kit: **totems 15 kept (normal for crystal meta** — the low totem caps apply to the other gamemodes), crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, gap 128→32, Str/Speed 3/3 |
+| 12 | **Crystal** | `DrDonutt.json` | crystal_arena (flat world, §4) | DrDonutt kit: **totems 15 kept (normal for crystal meta** — the low totem caps apply to the other gamemodes), crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, **gapples + anchors each one full stack of 64**, Str/Speed 3/3 |
 | 13 | **Anchor** | `Farex_x.json` | anchor_arena | respawn-anchor PvP from the Farex kit: anchors/crystals filled to caps, totems 3 |
 | 14 | **Bow** | `Bow.json` | bow_arena (96×32) | Power V bow + **8 harming tipped arrows (was 448)**, Speed/Strength 4/3 |
 | 15 | **Crossbow** | `PeanutCrossBow.json` | crossbow_arena (96×32) | Piercing IV/QC III crossbow, harming splash 4, arrows 64 |

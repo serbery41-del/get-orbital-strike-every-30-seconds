@@ -10,7 +10,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -25,7 +25,7 @@ kits:
     offhand: totem_of_undying
     potions:
       long_fire_resistance: 2
-      strong_strength: 9
+      strong_strength: 10
       strong_swiftness: 9
   mace:
     display: "Mace"
@@ -36,7 +36,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -51,7 +51,7 @@ kits:
     offhand: totem_of_undying
     potions:
       long_fire_resistance: 2
-      strong_strength: 9
+      strong_strength: 10
       strong_swiftness: 8
   sword:
     display: "Sword"
@@ -62,7 +62,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 16
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -86,7 +86,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 16
+      gap: 64
       totem: 0
       pearl: 16
       wind: 0
@@ -137,7 +137,7 @@ kits:
     players: "1v1 / FFA"
     totals:
       egap: 0
-      gap: 48
+      gap: 64
       totem: 0
       pearl: 16
       wind: 0
@@ -151,8 +151,8 @@ kits:
     armor: diamond_helmet
     offhand: shield
     potions:
-      strong_healing: 7
-      strong_swiftness: 4
+      strong_healing: 8
+      strong_swiftness: 5
   smp:
     display: "SMP"
     file: kits/smp.json
@@ -162,7 +162,7 @@ kits:
     players: "FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 0
@@ -188,7 +188,7 @@ kits:
     players: "FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -212,7 +212,7 @@ kits:
     players: "FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -240,7 +240,7 @@ kits:
     players: "1v1 / FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 16
       wind: 32
@@ -266,7 +266,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 0
@@ -292,14 +292,14 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 15
       pearl: 32
       wind: 0
       beef: 0
       carrot: 0
       crystal: 128
-      anchor: 32
+      anchor: 64
       obsidian: 192
       mace: 0
       spear: 0
@@ -317,7 +317,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 3
       pearl: 32
       wind: 0
@@ -342,7 +342,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 21
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -370,7 +370,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -398,7 +398,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -425,7 +425,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 64
@@ -440,7 +440,7 @@ kits:
     offhand: shield
     potions:
       long_fire_resistance: 2
-      strong_strength: 8
+      strong_strength: 9
       strong_swiftness: 10
   mace-only:
     display: "Mace Only"
@@ -451,7 +451,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -466,7 +466,7 @@ kits:
     offhand: totem_of_undying
     potions:
       long_fire_resistance: 2
-      strong_strength: 8
+      strong_strength: 9
       strong_swiftness: 8
   elytra-mace:
     display: "Elytra Mace"
@@ -477,7 +477,7 @@ kits:
     players: "1v1 / FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -505,7 +505,7 @@ kits:
     players: "1v1"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 0
@@ -533,7 +533,7 @@ kits:
     players: "2v2 / 5v5"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 0
@@ -560,7 +560,7 @@ kits:
     players: "5v5"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 32
@@ -588,7 +588,7 @@ kits:
     players: "5v5 / FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 32
@@ -614,7 +614,7 @@ kits:
     players: "1vBoss / 2vBoss"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 0
@@ -642,7 +642,7 @@ kits:
     players: "5v5 / FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 0
@@ -670,7 +670,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 64
@@ -698,7 +698,7 @@ kits:
     players: "1v1 / 2v2"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -724,7 +724,7 @@ kits:
     players: "FFA / teams"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 32
@@ -752,7 +752,7 @@ kits:
     players: "2v2 / 5v5"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 2
       pearl: 32
       wind: 64
@@ -780,7 +780,7 @@ kits:
     players: "FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 16
       wind: 32
@@ -806,7 +806,7 @@ kits:
     players: "1v1 / FFA"
     totals:
       egap: 0
-      gap: 32
+      gap: 64
       totem: 1
       pearl: 32
       wind: 0

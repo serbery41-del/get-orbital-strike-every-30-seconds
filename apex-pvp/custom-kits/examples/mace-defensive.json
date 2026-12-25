@@ -72,7 +72,7 @@
   },
   "7": {
     "id": "minecraft:golden_apple",
-    "count": 16
+    "count": 64
   },
   "8": {
     "id": "minecraft:cooked_beef",
@@ -260,8 +260,13 @@
     "count": 1
   },
   "33": {
-    "id": "minecraft:golden_apple",
-    "count": 16
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_strength"
+      }
+    }
   },
   "34": {
     "id": "minecraft:shield",
