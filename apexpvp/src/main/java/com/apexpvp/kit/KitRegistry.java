@@ -82,7 +82,9 @@ public final class KitRegistry {
         GearFactory.apply(gear, contents);
         boolean maxed = mace || crystal;
         for (KitItemParser.Parsed p : parsed) {
-            if (maxed && p.slot() >= Kit.BOOTS && p.slot() <= Kit.HELMET) {
+            // Elytra kits wear the elytra from their chestplate item line instead of the gear chestplate.
+            boolean elytraChest = p.slot() == Kit.CHEST && p.item().getType() == Material.ELYTRA;
+            if (maxed && p.slot() >= Kit.BOOTS && p.slot() <= Kit.HELMET && !elytraChest) {
                 plugin.getLogger().warning("Kit " + id + ": armour slot override ignored (maxed netherite is mandatory for mace/crystal kits)");
                 continue;
             }
