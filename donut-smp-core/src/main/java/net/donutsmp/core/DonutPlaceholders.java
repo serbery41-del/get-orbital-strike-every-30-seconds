@@ -5,7 +5,6 @@ import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import net.donutsmp.core.config.Messages;
 import net.donutsmp.core.economy.EconomyService;
 import org.bukkit.OfflinePlayer;
-import org.jetbrains.annotations.NotNull;
 
 /** PlaceholderAPI expansion: {@code %donutsmp_balance%}, {@code %donutsmp_balance_formatted%}, {@code %donutsmp_shards%}, {@code %donutsmp_kills%}, {@code %donutsmp_deaths%}, {@code %donutsmp_killstreak%}, {@code %donutsmp_team%}, {@code %donutsmp_combat_timer%}. */
 public final class DonutPlaceholders extends PlaceholderExpansion {
@@ -16,17 +15,17 @@ public final class DonutPlaceholders extends PlaceholderExpansion {
     }
 
     @Override
-    public @NotNull String getIdentifier() {
+    public String getIdentifier() {
         return "donutsmp";
     }
 
     @Override
-    public @NotNull String getAuthor() {
+    public String getAuthor() {
         return "DonutSMP Team";
     }
 
     @Override
-    public @NotNull String getVersion() {
+    public String getVersion() {
         return plugin.getPluginMeta().getVersion();
     }
 
@@ -36,7 +35,7 @@ public final class DonutPlaceholders extends PlaceholderExpansion {
     }
 
     @Override
-    public String onRequest(OfflinePlayer player, @NotNull String params) {
+    public String onRequest(OfflinePlayer player, String params) {
         if (player == null) return "";
         EconomyService.Account account = plugin.economy().account(player.getUniqueId());
         String key = params.toLowerCase(Locale.ROOT);

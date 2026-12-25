@@ -19,7 +19,20 @@ jobs:
           cache: gradle
       - name: Build DonutSMP-Core (tests + shadow jar)
         working-directory: donut-smp-core
-        run: ./gradlew --no-daemon build
+        run: |
+          ./gradlew --no-daemon build > /tmp/build.log 2>&1 || {
+            echo "--- compiler errors as annotations ---"
+            grep -E "\.java:[0-9]+: error:" /tmp/build.log | head -100 | while IFS= read -r line; do
+              file=$(echo "$line" | sed -E 's|.*/donut-smp-core/||; s|:[0-9]+: error:.*||')
+              ln=$(echo "$line" | sed -E 's|.*\.java:([0-9]+): error:.*|\1|')
+              msg=$(echo "$line" | sed -E 's|.*: error: ||' | sed 's/"/'"'"'/g')
+              echo "::error file=$file,line=$ln::$msg"
+            done
+            echo "--- tail of build log ---"
+            tail -40 /tmp/build.log
+            exit 1
+          }
+          tail -5 /tmp/build.log
       - name: Upload jar artifact
         uses: actions/upload-artifact@v4
         with:
