@@ -434,8 +434,11 @@ public final class DuelService implements Listener {
             };
             UUID challenger = pl.getUniqueId();
             UUID targetId = target.getUniqueId();
+            final Mode duelMode = mode;
+            final long duelWager = wager;
+            final Style duelStyle = style;
             plugin.async(() -> {
-                if (wager > 0 && !plugin.economy().debit(challenger, wager, "duel_wager_escrow", targetName)) {
+                if (duelWager > 0 && !plugin.economy().debit(challenger, duelWager, "duel_wager_escrow", targetName)) {
                     plugin.onPlayer(pl, () -> {
                         String msg = "Not enough money for that wager.";
                         plugin.dialogues().error(pl, msg);
@@ -443,12 +446,12 @@ public final class DuelService implements Listener {
                     });
                     return;
                 }
-                requestsByTarget.put(targetId, new DuelRequest(challenger, mode, wager, style, System.currentTimeMillis() + 60000));
+                requestsByTarget.put(targetId, new DuelRequest(challenger, duelMode, duelWager, duelStyle, System.currentTimeMillis() + 60000));
                 plugin.onPlayer(pl, () -> {
                     if (!pl.isOnline()) return;
                     pl.closeDialog();
-                    Messages.send(pl, "<gray>Challenge sent to <white>" + targetName + "</white>" + (wager > 0 ? " — wager escrowed: <white>" + Messages.money(wager) + "</white>" : "") + ".</gray>");
-                    openAccept(target, pl, mode, wager);
+                    Messages.send(pl, "<gray>Challenge sent to <white>" + targetName + "</white>" + (duelWager > 0 ? " — wager escrowed: <white>" + Messages.money(duelWager) + "</white>" : "") + ".</gray>");
+                    openAccept(target, pl, duelMode, duelWager);
                 });
             });
         }));
