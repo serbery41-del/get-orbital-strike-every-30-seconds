@@ -8,11 +8,11 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Keyed;
 import org.bukkit.NamespacedKey;
-import org.bukkit.TrimMaterial;
-import org.bukkit.TrimPattern;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ArmorMeta;
-import org.bukkit.inventory.meta.ArmorTrim;
+import org.bukkit.inventory.meta.trim.ArmorTrim;
 
 /**
  * Cosmetic armor trims (Settings → Armor Trims): the chosen trim material + pattern live on the player's
@@ -22,10 +22,10 @@ import org.bukkit.inventory.meta.ArmorTrim;
 public final class ArmorTrims {
     /** Display order; entries the running version doesn't have are skipped automatically. */
     private static final List<String> MATERIAL_KEYS = List.of(
-        "diamond", "netherite", "gold", "iron", "copper", "lapis_lazuli", "emerald", "quartz", "redstone", "amethyst");
+        "diamond", "netherite", "gold", "iron", "copper", "lapis_lazuli", "lapis", "resin", "emerald", "quartz", "redstone", "amethyst");
     private static final List<String> PATTERN_KEYS = List.of(
         "sentry", "dread", "wild", "coast", "dune", "wayfinder", "tide", "snout", "rib", "eye", "spire",
-        "bolt", "raiser", "flow", "silencer", "vex", "ward", "timm");
+        "bolt", "raiser", "flow", "silencer", "silence", "vex", "ward", "host", "shaper", "timm");
 
     private ArmorTrims() {}
 
