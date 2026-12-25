@@ -281,7 +281,7 @@ def main():
               '/spectate', '/party', '/party create', '/party invite Alpha', '/p leave', '/hi', '/healthindicators', '/fastcrystal',
               '/fastcrystal', '/inv', '/rematch', '/decline', '/leave', '/hub', '/lobby', '/kiteditor', '/editkit sword', '/hub']:
         bravo.send(c)
-        time.sleep(0.6)
+        time.sleep(1.2)
     time.sleep(2)
     text = server.since(mark)
     dialogs = sum(1 for l in bravo.lines if l.startswith('BOT_DIALOG'))
