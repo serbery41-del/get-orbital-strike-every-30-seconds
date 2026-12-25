@@ -74,6 +74,7 @@ public final class MatchManager {
             Player p = ap.player();
             if (p == null || !p.isOnline()) return "match.player-offline";
             if (ap.inMatch() && ap.match().state != MatchState.ENDING && ap.match().state != MatchState.FINISHED) return "match.player-busy";
+            if (plugin.practice() != null && plugin.practice().isPracticing(ap.uuid())) return "match.player-busy";
         }
         Arena arena = plugin.arenas().reserve(kit, preferredArena);
         if (arena == null) return "match.no-arena";
@@ -539,7 +540,7 @@ public final class MatchManager {
 
     private void secondTick() {
         long now = System.currentTimeMillis();
-        for (Match m : new ArrayList<>(matches.values())) {
+        for (Match m : matches.values()) { // main-thread task: endRound below never modifies the map
             for (Participant part : m.participants.values()) {
                 ApexPlayer ap = plugin.profiles().get(part.uuid);
                 if (ap != null) ap.sidebarDirty = true;

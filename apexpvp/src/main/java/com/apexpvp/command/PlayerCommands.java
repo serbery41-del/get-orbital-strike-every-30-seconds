@@ -10,6 +10,8 @@ import com.apexpvp.kit.KitCategory;
 import com.apexpvp.match.InventorySnapshot;
 import com.apexpvp.match.Match;
 import com.apexpvp.match.MatchFormat;
+import com.apexpvp.practice.PracticeDrill;
+import com.apexpvp.practice.PracticeService;
 import com.apexpvp.storage.LeaderboardService;
 import java.util.*;
 import org.bukkit.Bukkit;
@@ -53,6 +55,7 @@ public final class PlayerCommands implements TabExecutor {
             case "settings" -> plugin.dialogs().settings(p);
             case "fastcrystal" -> toggleFastCrystal(p, ap);
             case "healthindicators" -> toggleHealth(p, ap);
+            case "practice" -> practice(p, ap, args);
             default -> { return false; }
         }
         return true;
@@ -134,6 +137,7 @@ public final class PlayerCommands implements TabExecutor {
     }
 
     private void leave(Player p, ApexPlayer ap) {
+        if (plugin.practice().isPracticing(ap.uuid())) { plugin.practice().stop(ap, true); return; }
         if (ap.inMatch()) { plugin.matches().leave(ap, false); plugin.messages().send(p, "match.left"); return; }
         if (ap.spectating() != null) { plugin.matches().removeSpectator(ap, true); return; }
         if (ap.queueEntry() != null) { plugin.queues().leave(ap, true); return; }
@@ -142,6 +146,11 @@ public final class PlayerCommands implements TabExecutor {
     }
 
     private void hub(Player p, ApexPlayer ap) {
+        if (plugin.practice().isPracticing(ap.uuid())) {
+            plugin.practice().stop(ap, true);
+            plugin.messages().send(p, "lobby.teleported");
+            return;
+        }
         if (ap.inMatch()) plugin.matches().leave(ap, false);
         else if (ap.spectating() != null) plugin.matches().removeSpectator(ap, true);
         else {
@@ -192,6 +201,24 @@ public final class PlayerCommands implements TabExecutor {
                 if (err != null) plugin.messages().send(p, err);
             }
         }
+    }
+
+    private void practice(Player p, ApexPlayer ap, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("stop")) {
+            if (!plugin.practice().stop(ap, true)) plugin.messages().send(p, "practice.not-practicing");
+            return;
+        }
+        if (args.length == 0) { plugin.dialogs().practiceMenu(p); return; }
+        PracticeDrill drill = PracticeDrill.parse(args[0]);
+        if (drill == null) { plugin.messages().send(p, "practice.usage"); return; }
+        Kit kit = args.length > 1 ? plugin.kits().get(args[1]) : null;
+        if (args.length > 1 && kit == null) { plugin.messages().send(p, "kit.unknown", Messages.p("kit", args[1])); return; }
+        if (kit == null) kit = plugin.kits().get(ap.lastKit != null ? ap.lastKit : "spear-mace");
+        if (kit == null) kit = plugin.kits().get("spear-mace");
+        if (kit == null) { plugin.messages().send(p, "practice.no-kit"); return; }
+        PracticeService.Difficulty diff = PracticeService.Difficulty.parse(args.length > 2 ? args[2] : null, PracticeService.Difficulty.NORMAL);
+        p.closeDialog();
+        plugin.practice().start(ap, drill, kit, diff);
     }
 
     private void ping(Player p, String[] args) {
@@ -261,6 +288,11 @@ public final class PlayerCommands implements TabExecutor {
                 else if (args.length == 3 && args[0].equalsIgnoreCase("duel")) out.addAll(plugin.kits().ids());
             }
             case "spectate", "ping", "profile", "inv" -> { if (args.length == 1) players(out); }
+            case "practice" -> {
+                if (args.length == 1) out.addAll(List.of("stop", "lunge", "slam", "spar"));
+                else if (args.length == 2) out.addAll(PracticeService.kitIds());
+                else if (args.length == 3) out.addAll(List.of("easy", "normal", "hard"));
+            }
             case "leaderboard", "kiteditor" -> { if (args.length == 1) out.addAll(plugin.kits().ids()); }
             case "queue" -> {
                 if (args.length == 1) { out.addAll(List.of("ranked", "casual", "leave")); out.addAll(plugin.kits().ids()); }

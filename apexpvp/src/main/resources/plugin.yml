@@ -3,7 +3,7 @@ version: '${version}'
 main: com.apexpvp.ApexPvP
 api-version: '1.21.11'
 softdepend: [PlaceholderAPI]
-description: 'Competitive PvP practice: 31 kits, ranked and casual queues, duels, parties, tiers, scored arenas and Fast Crystal.'
+description: 'Competitive PvP practice: 42 kits, ranked and casual queues, duels, parties, tiers, scored arenas and Fast Crystal.'
 authors: [ApexPvP]
 commands:
   duel: {description: 'Challenge a player', usage: '/duel <player> [kit] [bo1|bo3|bo5] [arena]'}
@@ -23,6 +23,7 @@ commands:
   settings: {description: 'Personal settings', usage: '/settings'}
   fastcrystal: {description: 'Toggle Fast Crystal for yourself', usage: '/fastcrystal'}
   healthindicators: {description: 'Toggle health indicators under names', aliases: [hi], usage: '/healthindicators'}
+  practice: {description: 'Solo practice drills vs a bot (spear lunges, stun slams, free spar)', aliases: [train], usage: '/practice [lunge|slam|spar] [kit] [easy|normal|hard] | /practice stop'}
   apexpvp: {description: 'ApexPvP administration', permission: apexpvp.admin, usage: '/apexpvp <reload|setlobby|build|info|jobs|kit|arena|schem|match>'}
 permissions:
   apexpvp.admin:

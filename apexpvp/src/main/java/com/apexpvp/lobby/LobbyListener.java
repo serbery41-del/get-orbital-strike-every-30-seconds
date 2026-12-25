@@ -49,6 +49,7 @@ public final class LobbyListener implements Listener {
             case LobbyManager.RANKED -> plugin.dialogs().queueCategories(p, true);
             case LobbyManager.CASUAL -> plugin.dialogs().queueCategories(p, false);
             case LobbyManager.SPECTATE -> plugin.dialogs().spectate(p);
+            case LobbyManager.PRACTICE -> plugin.dialogs().practiceMenu(p);
             case LobbyManager.EDITOR -> plugin.dialogs().kitEditorSelect(p);
             case LobbyManager.PARTY -> plugin.dialogs().party(p);
             case LobbyManager.PROFILE -> plugin.dialogs().profile(p, ap.profile());
@@ -85,6 +86,7 @@ public final class LobbyListener implements Listener {
                 case LobbyManager.RANKED -> "queue ranked";
                 case LobbyManager.CASUAL -> "queue casual";
                 case LobbyManager.SPECTATE -> "spectate";
+                case LobbyManager.PRACTICE -> "practice";
                 case LobbyManager.EDITOR -> "kiteditor";
                 case LobbyManager.PARTY -> "party";
                 case LobbyManager.PROFILE -> "profile";

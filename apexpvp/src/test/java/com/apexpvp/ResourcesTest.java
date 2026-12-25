@@ -21,17 +21,17 @@ class ResourcesTest {
     private static final Map<String, List<String>> CATEGORIES = Map.of(
         "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron"),
         "AERIAL", List.of("spear-mace", "mace", "spear", "mace-only", "elytra-mace", "elytra-pot", "wemmbu", "flame", "prison-break"),
-        "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor"),
+        "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor", "tnt"),
         "POTION_SMP", List.of("pot", "uhc", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff"),
-        "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos"));
+        "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
     private static final Set<String> TAGS = Set.of("FLAT", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
     private static final Pattern NUM = Pattern.compile("\\d+");
 
     @Test
     @SuppressWarnings("unchecked")
-    void kitsYmlDefinesAllFortyKits() throws Exception {
+    void kitsYmlDefinesAllKits() throws Exception {
         Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
-        assertEquals(40, kits.size());
+        assertEquals(42, kits.size());
         for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
             for (String id : cat.getValue()) {
                 Map<String, Object> k = (Map<String, Object>) kits.get(id);
@@ -59,7 +59,7 @@ class ResourcesTest {
             Map<String, Object> rules = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("rules");
             assertEquals(Boolean.FALSE, rules.get("natural-regen"), id + " has no natural regen");
         }
-        for (String id : List.of("mace", "crystal", "spear-mace", "elytra-mace", "spear", "crystal-mace", "cart-mace", "chaos")) {
+        for (String id : List.of("mace", "crystal", "spear-mace", "elytra-mace", "spear", "crystal-mace", "cart-mace", "chaos", "spear-clip")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals("NETHERITE", gear.get("material"), id);
             assertEquals(4, gear.get("protection"), id);
@@ -68,7 +68,7 @@ class ResourcesTest {
 
     @Test
     void bundledTemplatesParse() throws Exception {
-        assertEquals(40, com.apexpvp.schematic.BundledMaps.MAPS.size());
+        assertEquals(42, com.apexpvp.schematic.BundledMaps.MAPS.size());
         for (var e : com.apexpvp.schematic.BundledMaps.MAPS) {
             try (InputStream in = ResourcesTest.class.getClassLoader().getResourceAsStream("templates/" + e.mapId() + ".litematic")) {
                 assertNotNull(in, e.mapId() + " template is bundled");

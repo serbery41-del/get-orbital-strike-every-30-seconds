@@ -183,7 +183,7 @@ public final class CombatListener implements Listener {
         if (e.getEntity() instanceof EnderPearl) {
             ap.participant().pearls++;
             int cd = ap.match().kit.rules.pearlCooldownTicks();
-            if (cd >= 0) Bukkit.getScheduler().runTask(plugin, () -> p.setCooldown(Material.ENDER_PEARL, cd));
+            if (cd >= 0) p.setCooldown(Material.ENDER_PEARL, cd); // immediate: no extra tick of cooldown latency
         }
         if (e.getEntity() instanceof ThrownPotion) ap.participant().potsThrown++;
     }

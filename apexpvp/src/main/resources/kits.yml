@@ -19,6 +19,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - '1 netherite_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
@@ -73,6 +76,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - '1 netherite_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
@@ -506,6 +512,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
     items:
       - '0 netherite_sword knockback:1 unbreaking:3 sweeping_edge:3 mending:1 fire_aspect:2 sharpness:5'
       - '1 flint_and_steel mending:1 unbreaking:3'
@@ -561,6 +568,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword knockback:1 sharpness:5'
       - '1 obsidian x64'
@@ -616,6 +625,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword sweeping_edge:3 knockback:1 sharpness:5 fire_aspect:2 looting:3 unbreaking:3 mending:1'
       - '1 obsidian x64'
@@ -670,6 +681,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword unbreaking:3 sharpness:5 fire_aspect:2'
       - '1 diamond_axe unbreaking:3 efficiency:5 sharpness:5'
@@ -724,6 +737,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
     items:
       - '0 netherite_sword sweeping_edge:3 looting:3 knockback:1 unbreaking:3 sharpness:5 fire_aspect:2 mending:1'
       - '1 netherite_axe sharpness:5 silk_touch:1 mending:1 unbreaking:3 efficiency:5'
@@ -778,6 +792,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword unbreaking:3 sharpness:5 fire_aspect:2'
       - '1 diamond_axe unbreaking:3 sharpness:5 efficiency:5'
@@ -832,6 +848,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 netherite_spear|trident sharpness:5 lunge:3 fire_aspect:2 unbreaking:3 mending:1'
       - '1 netherite_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
@@ -886,6 +905,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 mace density:5 wind_burst:2 fire_aspect:2 unbreaking:3 mending:1'
       - '1 mace breach:4 wind_burst:1 fire_aspect:2 unbreaking:3 mending:1'
@@ -940,6 +962,10 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword sweeping_edge:3 sharpness:5 fire_aspect:2 unbreaking:3 looting:3 mending:1'
       - '1 netherite_axe efficiency:5 sharpness:5 silk_touch:1 unbreaking:3 mending:1'
@@ -994,6 +1020,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
     items:
       - '0 totem_of_undying'
       - '1 mace wind_burst:1 density:5 name:Gambit'
@@ -1048,6 +1075,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 totem_of_undying'
       - '1 netherite_sword sharpness:5'
@@ -1209,6 +1239,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 cobblestone x64'
       - '1 netherite_sword sharpness:5 fire_aspect:2'
@@ -1423,6 +1456,10 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword mending:1 sweeping_edge:3 unbreaking:3 sharpness:5 looting:3 fire_aspect:2'
       - '1 mace wind_burst:2 mending:1 unbreaking:3 density:5 fire_aspect:2 name:Mysterious'
@@ -1477,6 +1514,10 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 ender_pearl x3'
       - '1 mace breach:4 mending:1 fire_aspect:2 unbreaking:3 wind_burst:1 name:Incinerator'
@@ -1584,6 +1625,10 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      swift-sneak: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword knockback:1 sharpness:5 mending:1 unbreaking:3 sweeping_edge:3 looting:3 fire_aspect:2 name:The_Flame'
       - '1 golden_apple x64'
@@ -1639,6 +1684,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - '1 diamond_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
@@ -1749,6 +1797,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 golden_apple x64'
       - '1 cobblestone x64'
@@ -1857,6 +1908,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - '1 diamond_axe sharpness:5 efficiency:5 unbreaking:3 mending:1'
@@ -1911,6 +1965,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 diamond_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - 'chestplate elytra unbreaking:3 mending:1'
@@ -1966,6 +2023,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 mace density:5 wind_burst:2 fire_aspect:2 unbreaking:3 mending:1'
       - '1 wind_charge x32'
@@ -2020,6 +2079,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      swift-sneak: 3
     items:
       - '0 mace density:5 wind_burst:2 fire_aspect:2 unbreaking:3 mending:1'
       - '1 flint_and_steel mending:1 unbreaking:3'
@@ -2074,6 +2134,9 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
     items:
       - '0 netherite_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
       - '1 mace density:5 wind_burst:2 fire_aspect:2 unbreaking:3 mending:1'
@@ -2111,4 +2174,119 @@ kits:
       - '33 totem_of_undying'
       - '34 totem_of_undying'
       - '35 totem_of_undying'
+    offhand: 'totem_of_undying'
+  tnt:
+    name: '<light_purple>TNT PvP'
+    description: 'TNT PvP: fishing-rod pulls, cobweb traps and blast chaos with strength, speed and heal pots.'
+    category: EXPLOSIVE
+    icon: TNT
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      depth-strider: 3
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
+      - '1 fishing_rod unbreaking:3 mending:1'
+      - '2 tnt x64'
+      - '3 cobweb x64'
+      - '4 ender_pearl x16'
+      - '5 golden_apple x64'
+      - '6 water_bucket'
+      - '7 flint_and_steel'
+      - '8 bow power:5 punch:2 flame:1 unbreaking:3 mending:1'
+      - '9 tnt x64'
+      - '10 cobblestone x64'
+      - '11 splash_potion potion:strong_strength'
+      - '12 splash_potion potion:strong_strength'
+      - '13 splash_potion potion:strong_strength'
+      - '14 splash_potion potion:strong_strength'
+      - '15 splash_potion potion:strong_strength'
+      - '16 splash_potion potion:strong_strength'
+      - '17 splash_potion potion:strong_swiftness'
+      - '18 splash_potion potion:strong_swiftness'
+      - '19 splash_potion potion:strong_swiftness'
+      - '20 splash_potion potion:strong_swiftness'
+      - '21 splash_potion potion:strong_swiftness'
+      - '22 splash_potion potion:strong_swiftness'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 splash_potion potion:strong_healing'
+      - '26 splash_potion potion:strong_healing'
+      - '27 splash_potion potion:strong_healing'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 splash_potion potion:strong_healing'
+      - '31 splash_potion potion:long_fire_resistance'
+      - '32 splash_potion potion:long_fire_resistance'
+      - '33 tnt x64'
+      - '34 cooked_beef x64'
+      - '35 oak_planks x64'
+    offhand: 'shield'
+  spear-clip:
+    name: '<gold>Spear Clip PvP'
+    description: 'Spear Clip PvP: wind-charge launcher shulker, dual maces, spear-lunge clips and a full pot box.'
+    category: HYBRID
+    icon: NETHERITE_SPEAR
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      aqua-affinity: 1
+      respiration: 3
+      swift-sneak: 3
+      depth-strider: 3
+    items:
+      - '0 netherite_sword sharpness:5 fire_aspect:2 sweeping_edge:3 unbreaking:3 mending:1'
+      - '1 netherite_spear|trident sharpness:5 lunge:3 fire_aspect:2 unbreaking:3 mending:1'
+      - '2 mace density:5 wind_burst:3 fire_aspect:2 unbreaking:3 mending:1'
+      - '3 mace breach:4 wind_burst:1 unbreaking:3 mending:1'
+      - '4 wind_charge x64'
+      - '5 elytra unbreaking:3 mending:1'
+      - '6 ender_pearl x16'
+      - '7 golden_apple x16'
+      - '8 golden_carrot x64'
+      - '9 totem_of_undying'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 wind_charge x64'
+      - '13 cobblestone x64'
+      - '14 ender_pearl x16'
+      - '15 cobweb x16'
+      - '16 firework_rocket x64'
+      - '17 water_bucket'
+      - '18 experience_bottle x64'
+      - '19 shulker_box name:Wind_Launcher'
+      - '20 red_shulker_box name:PvP_Potions'
+      - '21 bow power:5 punch:2 flame:1 unbreaking:3 mending:1'
+      - '22 tipped_arrow x64 potion:slow_falling'
+      - '23 splash_potion potion:strong_strength'
+      - '24 splash_potion potion:strong_strength'
+      - '25 splash_potion potion:strong_strength'
+      - '26 splash_potion potion:strong_strength'
+      - '27 splash_potion potion:strong_swiftness'
+      - '28 splash_potion potion:strong_swiftness'
+      - '29 splash_potion potion:strong_swiftness'
+      - '30 splash_potion potion:strong_swiftness'
+      - '31 splash_potion potion:strong_healing'
+      - '32 splash_potion potion:strong_healing'
+      - '33 splash_potion potion:strong_healing'
+      - '34 splash_potion potion:strong_healing'
+      - '35 cobweb x32'
     offhand: 'totem_of_undying'

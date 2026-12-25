@@ -33,6 +33,7 @@ public final class PlayerListener implements Listener {
         Player p = e.getPlayer();
         ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
         if (ap == null) return;
+        plugin.practice().stop(ap, false);
         if (ap.inMatch()) plugin.matches().leave(ap, true);
         if (ap.spectating() != null) plugin.matches().removeSpectator(ap, false);
         plugin.queues().leave(ap, false);

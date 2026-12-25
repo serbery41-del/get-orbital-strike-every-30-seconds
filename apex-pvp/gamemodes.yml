@@ -643,3 +643,35 @@ gamemodes:
       ender_pearl_cap: 32
       wind_charge_cap: 64
       splash_pots: "strong_healingx4, strong_strengthx6, strong_swiftnessx6"
+  tnt:
+    display: "TNT PvP"
+    status: NEW
+    players: "1v1 / 2v2"
+    kit: kits/tnt.json
+    source_kit: "(template - TNT rod arena kit)"
+    map: tnt_arena
+    border_size: 64
+    border_height: 12
+    rules:
+      egaps: none
+      totem_cap: 0
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 0
+      splash_pots: "source-capped"
+  spear-clip:
+    display: "Spear Clip PvP"
+    status: NEW
+    players: "1v1 / 2v2"
+    kit: kits/spear-clip.json
+    source_kit: "(template - launcher clip kit)"
+    map: spear_clip_arena
+    border_size: 64
+    border_height: 12
+    rules:
+      egaps: none
+      totem_cap: 4
+      golden_apple_cap: 64
+      ender_pearl_cap: 32
+      wind_charge_cap: 128
+      splash_pots: "source-capped"

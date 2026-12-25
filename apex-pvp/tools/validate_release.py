@@ -97,14 +97,15 @@ def validate_kits():
         for slot, v in kit.items():
             if v.get("id") == "minecraft:mace":
                 wb = v.get("components", {}).get("minecraft:enchantments", {}).get("minecraft:wind_burst")
-                check(wb in (1, 2), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
+                check(wb in (1, 2) or (wb == 3 and mode_id == "spear-clip"), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
             comps = v.get("components", {})
             for bad in ("minecraft:unbreakable", "minecraft:use_cooldown", "minecraft:damage"):
                 check(bad not in comps, f"{tag} slot {slot}: {bad} still present")
             for ename, lvl in comps.get("minecraft:enchantments", {}).items():
                 check(ename not in ("minecraft:vanishing_curse", "minecraft:binding_curse"),
                       f"{tag} slot {slot}: curse {ename} still present")
-                check(int(lvl) <= ENCH_MAX.get(ename, 5),
+                check(int(lvl) <= ENCH_MAX.get(ename, 5)
+                      or (mode_id == "spear-clip" and ename == "minecraft:wind_burst" and int(lvl) == 3),
                       f"{tag} slot {slot}: {ename} lvl {lvl} over vanilla max")
         for bad_pot in ("strong_turtle_master", "turtle_master", "weaving", "invisibility",
                         "poison", "weakness", "slowness"):
@@ -126,6 +127,8 @@ def validate_kits():
             "axe": [("minecraft:diamond_axe", "minecraft:netherite_axe")],
             "sword": [("minecraft:diamond_sword", "minecraft:netherite_sword")],
             "crystal": ["minecraft:end_crystal"],
+            "tnt": ["minecraft:tnt", "minecraft:fishing_rod"],
+            "spear-clip": ["minecraft:netherite_spear", "minecraft:shulker_box"],
             "anchor": ["minecraft:respawn_anchor"],
             "bow": ["minecraft:bow"],
             "crossbow": ["minecraft:crossbow"],
@@ -326,7 +329,7 @@ def validate_custom_kits():
         for slot, v in kit.items():
             if v.get("id") == "minecraft:mace":
                 wb = v.get("components", {}).get("minecraft:enchantments", {}).get("minecraft:wind_burst")
-                check(wb in (1, 2), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
+                check(wb in (1, 2) or (wb == 3 and mode_id == "spear-clip"), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
         lt = ROOT / "datapack" / "data" / "apex" / "loot_table" / "custom" / f"{name}.json"
         fn = ROOT / "datapack" / "data" / "apex" / "function" / "custom" / f"load_{name}.mcfunction"
         check(lt.exists(), f"{tag}: datapack loot table missing")

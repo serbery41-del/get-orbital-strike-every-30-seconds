@@ -189,6 +189,8 @@ PROFILES = {
                    pots_exact={"strong_strength": 4, "strong_swiftness": 4, "strong_healing": 8},
                    ensure_weapons=[AXE_NETHERITE], ensure_beef=64, ensure_gap=64,
                    ensure_pearl=16, ensure_wind=32),
+    "tnt": dict(caps={"minecraft:wind_charge": 0}, totem_cap=0, totem_exact=0, offhand="shield", armor="diamond"),
+    "clip": dict(caps={"minecraft:wind_charge": 128}, totem_cap=4, totem_exact=4, offhand="totem", armor="netherite"),
     "cart": dict(totem_cap=1, totem_exact=1, offhand="totem", armor="netherite",
                  pot_caps={"strong_strength": 3, "strong_swiftness": 3, "long_fire_resistance": 2},
                  ensure_beef=64),
@@ -410,6 +412,8 @@ MODES = [
     ("crystal-mace", "Crystal Mace", "(template - crystal kit + mace)", "crystal", "crystal_mace_arena", "1v1", "NEW"),
     ("cart-mace", "Cart Mace", "(template - cart kit + mace)", "cart_mace", "cart_mace_arena", "1v1", "NEW"),
     ("chaos", "Chaos", "(template - new gamemode)", "chaos", "chaos_arena", "1v1 / FFA", "NEW"),
+    ("tnt", "TNT PvP", "(template - TNT rod arena kit)", "tnt", "tnt_arena", "1v1 / 2v2", "NEW"),
+    ("spear-clip", "Spear Clip PvP", "(template - launcher clip kit)", "clip", "spear_clip_arena", "1v1 / 2v2", "NEW"),
 ]
 
 ENCH_MAX = {
@@ -825,6 +829,107 @@ def build_mole():
     kit[40] = plain("minecraft:totem_of_undying", 1)
     return kit
 
+def build_tnt():
+    """TNT PvP: fishing-rod pulls, TNT blasts, cobweb traps, splash strength/speed/heal
+    rows, fire resistance for your own explosions. Diamond tier, shield in offhand."""
+    rod = ench("minecraft:fishing_rod", {"minecraft:unbreaking": 3, "minecraft:mending": 1})
+    kit = {
+        0: SW_DIAMOND(), 1: rod,
+        2: plain("minecraft:tnt", 64),
+        3: plain("minecraft:cobweb", 64),
+        4: plain("minecraft:ender_pearl", 16),
+        5: plain("minecraft:golden_apple", 64),
+        6: plain("minecraft:water_bucket", 1),
+        7: plain("minecraft:flint_and_steel", 1),
+        8: ench("minecraft:bow", {"minecraft:power": 5, "minecraft:punch": 2, "minecraft:flame": 1,
+                                  "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        9: plain("minecraft:tnt", 64),
+        10: plain("minecraft:cobblestone", 64),
+    }
+    _pot_row(kit, 11, "strong_strength", 6)        # 11-16
+    _pot_row(kit, 17, "strong_swiftness", 6)       # 17-22
+    _pot_row(kit, 23, "strong_healing", 8)         # 23-30
+    _pot_row(kit, 31, "long_fire_resistance", 2)   # 31-32
+    kit[33] = plain("minecraft:tnt", 64)
+    kit[34] = plain("minecraft:cooked_beef", 64)
+    kit[35] = plain("minecraft:oak_planks", 64)
+    kit.update(armor_set("diamond"))
+    kit[40] = plain("minecraft:shield", 1)
+    return kit
+
+def build_spear_clip():
+    """Spear Clip PvP (user spec): Density/WB3 + Breach/WB1 maces (the WB3 is exempted in
+    the validator for this kit only), lunge spear, wind-charge launcher shulker, pot
+    shulker, elytra carried in the hotbar. Slot 13 trades one wind stack for cobblestone
+    (building in every kit)."""
+    launcher = {}
+    for i in range(4):
+        launcher[i] = plain("minecraft:dispenser", 64)
+    for i in range(4, 6):
+        launcher[i] = plain("minecraft:redstone_block", 64)
+    for i in range(6, 8):
+        launcher[i] = plain("minecraft:oak_button", 64)
+    for i in range(8, 12):
+        launcher[i] = plain("minecraft:oak_log", 64)
+    for i in range(12, 27):
+        launcher[i] = plain("minecraft:wind_charge", 64)
+    potbox = {}
+    for i in range(8):
+        potbox[i] = pot("strong_strength")
+    for i in range(8, 16):
+        potbox[i] = pot("strong_swiftness")
+    for i in range(16, 19):
+        potbox[i] = pot("long_fire_resistance")
+    for i in range(19, 27):
+        potbox[i] = pot("strong_healing")
+    def shulker(item_id, name, contents):
+        return {"id": item_id, "count": 1, "components": {
+            "minecraft:container": [{"slot": s, "item": it} for s, it in sorted(contents.items())],
+            "minecraft:custom_name": name}}
+    nether = {"minecraft:protection": 4, "minecraft:unbreaking": 3, "minecraft:mending": 1}
+    kit = {
+        0: ench("minecraft:netherite_sword", {"minecraft:sharpness": 5, "minecraft:fire_aspect": 2,
+            "minecraft:sweeping_edge": 3, "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        1: ench("minecraft:netherite_spear", {"minecraft:sharpness": 5, "minecraft:lunge": 3,
+            "minecraft:fire_aspect": 2, "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        2: ench("minecraft:mace", {"minecraft:density": 5, "minecraft:wind_burst": 3,
+            "minecraft:fire_aspect": 2, "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        3: ench("minecraft:mace", {"minecraft:breach": 4, "minecraft:wind_burst": 1,
+            "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        4: plain("minecraft:wind_charge", 64),
+        5: ench("minecraft:elytra", {"minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        6: plain("minecraft:ender_pearl", 16),
+        7: plain("minecraft:golden_apple", 16),
+        8: plain("minecraft:golden_carrot", 64),
+        9: plain("minecraft:totem_of_undying", 1),
+        10: plain("minecraft:totem_of_undying", 1),
+        11: plain("minecraft:totem_of_undying", 1),
+        12: plain("minecraft:wind_charge", 64),
+        13: plain("minecraft:cobblestone", 64),
+        14: plain("minecraft:ender_pearl", 16),
+        15: plain("minecraft:cobweb", 16),
+        16: {"id": "minecraft:firework_rocket", "count": 64,
+             "components": {"minecraft:fireworks": {"flight_duration": 1, "explosions": []}}},
+        17: plain("minecraft:water_bucket", 1),
+        18: plain("minecraft:experience_bottle", 64),
+        19: shulker("minecraft:shulker_box", "Wind Launcher", launcher),
+        20: shulker("minecraft:red_shulker_box", "PvP Potions", potbox),
+        21: ench("minecraft:bow", {"minecraft:power": 5, "minecraft:punch": 2, "minecraft:flame": 1,
+                                  "minecraft:unbreaking": 3, "minecraft:mending": 1}),
+        22: {"id": "minecraft:tipped_arrow", "count": 64,
+             "components": {"minecraft:potion_contents": {"potion": "minecraft:slow_falling"}}},
+    }
+    _pot_row(kit, 23, "strong_strength", 4)    # 23-26
+    _pot_row(kit, 27, "strong_swiftness", 4)   # 27-30
+    _pot_row(kit, 31, "strong_healing", 4)     # 31-34
+    kit[35] = plain("minecraft:cobweb", 32)
+    kit[36] = ench("minecraft:netherite_boots", {**nether, "minecraft:feather_falling": 4, "minecraft:depth_strider": 3})
+    kit[37] = ench("minecraft:netherite_leggings", {**nether, "minecraft:swift_sneak": 3})
+    kit[38] = ench("minecraft:netherite_chestplate", dict(nether))
+    kit[39] = ench("minecraft:netherite_helmet", {**nether, "minecraft:aqua_affinity": 1, "minecraft:respiration": 3})
+    kit[40] = plain("minecraft:totem_of_undying", 1)
+    return kit
+
 def _armor(material, prot=4, ff=4, unb=3):
     return {
         36: ench(f"minecraft:{material}_boots", {"minecraft:protection": prot, "minecraft:feather_falling": ff, "minecraft:unbreaking": unb}),
@@ -1056,6 +1161,8 @@ HERO_BUILDERS = {
     "crystal-mace": build_crystal_mace,
     "cart-mace": build_cart_mace,
     "chaos": build_chaos,
+    "tnt": build_tnt,
+    "spear-clip": build_spear_clip,
 }
 
 # ---------------------------------------------------------------- summary

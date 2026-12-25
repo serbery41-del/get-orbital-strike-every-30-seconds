@@ -1059,3 +1059,57 @@ kits:
       strong_healing: 4
       strong_strength: 6
       strong_swiftness: 6
+  tnt:
+    display: "TNT PvP"
+    file: kits/tnt.json
+    source_kit: "(template - TNT rod arena kit)"
+    profile: tnt
+    status: NEW
+    players: "1v1 / 2v2"
+    totals:
+      egap: 0
+      gap: 64
+      totem: 0
+      pearl: 16
+      wind: 0
+      beef: 64
+      carrot: 0
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 0
+      spear: 0
+    armor: diamond_helmet
+    offhand: shield
+    potions:
+      long_fire_resistance: 2
+      strong_healing: 8
+      strong_strength: 6
+      strong_swiftness: 6
+  spear-clip:
+    display: "Spear Clip PvP"
+    file: kits/spear-clip.json
+    source_kit: "(template - launcher clip kit)"
+    profile: clip
+    status: NEW
+    players: "1v1 / 2v2"
+    totals:
+      egap: 0
+      gap: 16
+      totem: 4
+      pearl: 32
+      wind: 128
+      beef: 0
+      carrot: 64
+      crystal: 0
+      anchor: 0
+      obsidian: 0
+      mace: 2
+      spear: 1
+    armor: netherite_helmet
+    offhand: totem_of_undying
+    potions:
+      slow_falling: 64
+      strong_healing: 4
+      strong_strength: 4
+      strong_swiftness: 4

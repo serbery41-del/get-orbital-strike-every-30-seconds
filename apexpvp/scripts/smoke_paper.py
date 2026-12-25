@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Real Paper 1.21.11 end-to-end test for ApexPvP, driven by two protocol-level bots.
 
-Covers: clean enable (40 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
+Covers: clean enable (42 kits, fallback arenas for every tag), procedural arena scores, lobby hotbar and adventure mode,
 a /duel + /accept match in the arena world with the kit layout applied, lethal-hit interception ending a BO1,
 return to lobby, a ranked queue match changing Elo once, every player command running without errors,
 /apexpvp reload, a clean shutdown and the SQLite rows written by the async storage.
@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUN = Path('/tmp/apex-runtime')
 PORT = 25593
-JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.4.0.jar'
+JAR = ROOT / 'build' / 'libs' / 'ApexPvP-2.5.0.jar'
 results = {}
 
 
@@ -208,7 +208,7 @@ def main():
     m = server.wait(r'ApexPvP enabled: (\d+) kits, (\d+) arenas', 300)
     server.wait(r'Done \(', 300)
     kits, arenas = int(m.group(1)), int(m.group(2))
-    check('enabled_40_kits', kits == 40, m.group(0))
+    check('enabled_42_kits', kits == 42, m.group(0))
     check('sqlite_storage', 'Storage: SQLite' in server.since(0))
     pretty = ['Flat', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Crystal', 'Mole']
     listing = ''

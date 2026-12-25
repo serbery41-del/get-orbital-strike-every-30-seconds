@@ -78,6 +78,8 @@ MODES = [
      {"fast-crystal": "true"}),
     ("cart-mace",    "EXPLOSIVE",   "FLAT",     "TNT_MINECART",      "TNT minecarts with a Density mace and wind charges.", {}),
     ("chaos",        "HYBRID",      "FLAT",     "NETHER_STAR",       "Everything at once: sword, mace, spear, bow, crystals, anchors and carts.", {}),
+    ("tnt",          "EXPLOSIVE",   "FLAT",     "TNT",               "TNT PvP: fishing-rod pulls, cobweb traps and blast chaos with strength, speed and heal pots.", {}),
+    ("spear-clip",   "HYBRID",      "FLAT",     "NETHERITE_SPEAR",   "Spear Clip PvP: wind-charge launcher shulker, dual maces, spear-lunge clips and a full pot box.", {}),
 ]
 
 CAT_COLOUR = {"CLASSIC": "yellow", "AERIAL": "aqua", "EXPLOSIVE": "light_purple",
@@ -196,6 +198,10 @@ def gear_block(kit):
     ]
     if ff > 0:
         lines.append(f"      feather-falling: {ff}")
+    for key, val in [("aqua-affinity", lvl("helmet", "aqua_affinity")), ("respiration", lvl("helmet", "respiration")),
+                     ("swift-sneak", lvl("leggings", "swift_sneak")), ("depth-strider", lvl("boots", "depth_strider"))]:
+        if val > 0:
+            lines.append(f"      {key}: {val}")
     return lines
 
 

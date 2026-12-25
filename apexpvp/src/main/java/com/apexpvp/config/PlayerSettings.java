@@ -14,6 +14,8 @@ public final class PlayerSettings {
     public int maxPing;
     /** Cosmetic armor trim key paths (e.g. "diamond", "sentry"); null = no trim. Stamped on kit armor every round. */
     public String trimMaterial, trimPattern;
+    /** Practice-mode personal bests: most lunges / stun slams in one session, and total sessions. */
+    public int practiceBestLunges, practiceBestSlams, practiceSessions;
     private boolean dirty;
 
     public PlayerSettings(PlayerSettings defaults) {
@@ -33,6 +35,7 @@ public final class PlayerSettings {
         privateMessages = o.privateMessages; sounds = o.sounds; killEffects = o.killEffects; autoRematchPrompt = o.autoRematchPrompt;
         lobbyVisibility = o.lobbyVisibility; maxPing = o.maxPing;
         trimMaterial = o.trimMaterial; trimPattern = o.trimPattern;
+        practiceBestLunges = o.practiceBestLunges; practiceBestSlams = o.practiceBestSlams; practiceSessions = o.practiceSessions;
     }
 
     public boolean isDirty() { return dirty; }
@@ -51,6 +54,9 @@ public final class PlayerSettings {
             .add("ke=" + killEffects).add("ar=" + autoRematchPrompt).add("lv=" + lobbyVisibility.name()).add("mp=" + maxPing);
         if (trimMaterial != null && !trimMaterial.isBlank()) j.add("tm=" + trimMaterial);
         if (trimPattern != null && !trimPattern.isBlank()) j.add("tp=" + trimPattern);
+        if (practiceBestLunges > 0) j.add("plb=" + practiceBestLunges);
+        if (practiceBestSlams > 0) j.add("psb=" + practiceBestSlams);
+        if (practiceSessions > 0) j.add("psn=" + practiceSessions);
         return j.toString();
     }
 
@@ -79,6 +85,9 @@ public final class PlayerSettings {
                 case "mp" -> { try { s.maxPing = clampPing(Integer.parseInt(v)); } catch (NumberFormatException ignored) {} }
                 case "tm" -> s.trimMaterial = cleanTrimKey(v);
                 case "tp" -> s.trimPattern = cleanTrimKey(v);
+                case "plb" -> { try { s.practiceBestLunges = Math.max(0, Integer.parseInt(v)); } catch (NumberFormatException ignored) {} }
+                case "psb" -> { try { s.practiceBestSlams = Math.max(0, Integer.parseInt(v)); } catch (NumberFormatException ignored) {} }
+                case "psn" -> { try { s.practiceSessions = Math.max(0, Integer.parseInt(v)); } catch (NumberFormatException ignored) {} }
                 default -> {}
             }
         }

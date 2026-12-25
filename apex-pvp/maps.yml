@@ -522,3 +522,29 @@ maps:
     spawn_b: "~75 ~2 ~40"
     structure: apex:chaos_arena
     build_function: apex:build_chaos_arena
+  tnt_arena:
+    gamemode: tnt
+    display: "TNT PvP"
+    size: "64x64"
+    border_size: 64
+    border_height: 12
+    border_wall: deepslate_bricks
+    floor: gravel
+    center_feature: cover
+    spawn_a: "~4 ~2 ~32"
+    spawn_b: "~59 ~2 ~32"
+    structure: apex:tnt_arena
+    build_function: apex:build_tnt_arena
+  spear_clip_arena:
+    gamemode: spear-clip
+    display: "Spear Clip PvP"
+    size: "64x64"
+    border_size: 64
+    border_height: 12
+    border_wall: deepslate_bricks
+    floor: polished_deepslate
+    center_feature: plaza
+    spawn_a: "~4 ~2 ~32"
+    spawn_b: "~59 ~2 ~32"
+    structure: apex:spear_clip_arena
+    build_function: apex:build_spear_clip_arena

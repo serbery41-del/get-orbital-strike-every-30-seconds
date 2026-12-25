@@ -34,6 +34,12 @@ public final class DisplayService {
     private BukkitTask boardTask, tabTask;
     private final List<String> lines = new ArrayList<>(15);
     private final Set<String> keep = new HashSet<>();
+    /** MiniMessage-stripped kit names, parsed once per kit instead of on every sidebar rebuild. */
+    private final Map<String, String> plainCache = new HashMap<>();
+    /** Lobby counters computed once per board pass and shared by every player's sidebar. */
+    private int passOnline, passFighting, passQueued;
+    /** Last (online, fighting, queued, ping/10, tps*10) each player's tab header/footer was rendered for. */
+    private final Map<UUID, int[]> tabCache = new HashMap<>();
 
     public DisplayService(ApexPvP plugin) { this.plugin = plugin; }
 
@@ -45,6 +51,7 @@ public final class DisplayService {
     /** Config reload: forget cached health text and re-apply toggles. */
     public void reload() {
         Arrays.fill(hpCache, null);
+        plainCache.clear();
         footerSource = null;
         for (ApexPlayer ap : plugin.profiles().online()) {
             Player p = ap.player();
@@ -63,6 +70,7 @@ public final class DisplayService {
         if (ap.board() != null) ap.board().dispose(p);
         ap.board(null);
         String name = p.getName();
+        tabCache.remove(ap.uuid());
         for (ApexPlayer other : plugin.profiles().online()) if (other.board() != null) other.board().forgetHealth(name);
     }
 
@@ -97,7 +105,11 @@ public final class DisplayService {
         return "<red>";
     }
 
-    public static String hearts(Player p) { return String.format(Locale.ROOT, "%.1f", (p.getHealth() + p.getAbsorptionAmount()) / 2.0); }
+    public static String hearts(Player p) {
+        // Integer math instead of String.format: this runs for every sidebar line of every viewer.
+        int tenths = (int) Math.round((p.getHealth() + p.getAbsorptionAmount()) * 5.0);
+        return tenths / 10 + "." + tenths % 10;
+    }
 
     // ------------------------------------------------------------------ periodic
 
@@ -110,6 +122,9 @@ public final class DisplayService {
             if (d.isValid()) d.remove();
         }
         Collection<ApexPlayer> all = plugin.profiles().online();
+        passOnline = Bukkit.getOnlinePlayers().size();
+        passFighting = plugin.matches().playersInMatches();
+        passQueued = plugin.queues().total();
         // Rebuilds are dirty-gated: damage/heals refresh instantly via refreshPlayer, settings and
         // timers mark players dirty, and everyone gets one catch-all rebuild per second.
         long nowSec = System.currentTimeMillis() / 1000;
@@ -218,6 +233,9 @@ public final class DisplayService {
             lines.add("<gray>Ping limit: <white>" + (ap.settings().maxPing == 0 ? "Unlimited" : ap.settings().maxPing + "ms"));
             lines.add("");
             lines.add("<gray>Queued: <white>" + plugin.queues().size(q.kit, q.ranked) + " <dark_gray>in this queue");
+        } else if (plugin.practice() != null && plugin.practice().isPracticing(ap.uuid())) {
+            b.title("<gradient:#7cf29c:#2bb673><bold>Practice</bold></gradient>");
+            for (String l : plugin.practice().sidebarLines(ap)) lines.add(l);
         } else if (ap.state() == PlayerState.EDITING) {
             b.title("<gradient:#a8ff78:#78ffd6><bold>Kit Editor</bold></gradient>");
             Kit k = plugin.kits().get(ap.editingKit());
@@ -227,10 +245,9 @@ public final class DisplayService {
             lines.add("<green>Save<gray>, <yellow>Reset<gray> or a preset.");
         } else {
             b.title(server);
-            int online = Bukkit.getOnlinePlayers().size();
-            lines.add("<gray>Online: <white>" + online);
-            lines.add("<gray>Fighting: <white>" + plugin.matches().playersInMatches());
-            lines.add("<gray>Queueing: <white>" + plugin.queues().total());
+            lines.add("<gray>Online: <white>" + passOnline);
+            lines.add("<gray>Fighting: <white>" + passFighting);
+            lines.add("<gray>Queueing: <white>" + passQueued);
             lines.add("");
             Kit k = plugin.kits().get(ap.lastKit);
             if (k != null) {
@@ -260,8 +277,13 @@ public final class DisplayService {
         return footerLine;
     }
 
-    private static String plain(Kit k) {
-        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(Messages.mm(k.displayName));
+    private String plain(Kit k) {
+        String cached = plainCache.get(k.id);
+        if (cached == null) {
+            cached = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(Messages.mm(k.displayName));
+            plainCache.put(k.id, cached);
+        }
+        return cached;
     }
 
     private long lastTabSecond = -1;
@@ -269,6 +291,7 @@ public final class DisplayService {
     private void tabTick() {
         int online = Bukkit.getOnlinePlayers().size();
         int fighting = plugin.matches().playersInMatches();
+        int queuedNow = plugin.queues().total();
         double tps = Math.min(20.0, Bukkit.getTPS()[0]);
         String tpsText = String.format(Locale.ROOT, "%.1f", tps);
         long nowSec = System.currentTimeMillis() / 1000;
@@ -278,9 +301,15 @@ public final class DisplayService {
             Player p = ap.player();
             if (p == null) continue;
             if (!freshSecond && !ap.tabDirty) continue;
+            // Skip the render + packet entirely when nothing visible changed (ping bucketed to 10 ms).
+            int[] state = tabCache.computeIfAbsent(ap.uuid(), u -> new int[5]);
+            int pingBucket = p.getPing() / 10;
+            int tpsTenths = (int) Math.round(tps * 10);
+            if (!ap.tabDirty && state[0] == online && state[1] == fighting && state[2] == queuedNow && state[3] == pingBucket && state[4] == tpsTenths) continue;
+            state[0] = online; state[1] = fighting; state[2] = queuedNow; state[3] = pingBucket; state[4] = tpsTenths;
             p.sendPlayerListHeaderAndFooter(
                 plugin.messages().get("display.tab-header", Messages.mini("server", plugin.cfg().serverName), Messages.p("online", online)),
-                plugin.messages().get("display.tab-footer", Messages.p("fighting", fighting), Messages.p("queued", plugin.queues().total()),
+                plugin.messages().get("display.tab-footer", Messages.p("fighting", fighting), Messages.p("queued", queuedNow),
                     Messages.p("ping", p.getPing()), Messages.p("tps", tpsText)));
             ap.tabDirty = false;
         }
@@ -301,6 +330,9 @@ public final class DisplayService {
     public void refreshPlayer(Player p) {
         ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
         if (ap == null || ap.board() == null) return;
+        long tick = Bukkit.getCurrentTick();
+        if (ap.lastRefreshTick == tick) return; // same-tick burst (sweep, multi-hit) already rebuilt this tick
+        ap.lastRefreshTick = tick;
         updateHealthIndicators(p, ap);
         if (ap.settings().sidebar) {
             buildSidebar(p, ap);

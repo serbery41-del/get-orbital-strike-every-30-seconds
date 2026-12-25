@@ -1,19 +1,19 @@
-# ApexPvP 2.4.0
+# ApexPvP 2.5.0
 
-Competitive PvP practice for **Paper 1.21.11** (Java 21): 40 kits in 5 categories, ranked and casual queues, duels,
+Competitive PvP practice for **Paper 1.21.11** (Java 21): 42 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
 menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, borders are walled, and fighters are kept inside the arena. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
 background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.4.0.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-2.4.0.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.5.0.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.5.0.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings
    - `messages.yml`: every message, in MiniMessage
-   - `kits.yml`: the 40 kits
+   - `kits.yml`: the 42 kits
    - `arena-quality.yml`: weights for the arena score
    - `schematic-sources.yml`: online schematic catalogues
    - `data.db`: the SQLite database
@@ -169,7 +169,7 @@ identical.
 
 ## 6. Kits
 
-There are 40 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
+There are 42 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
 
 - **CLASSIC:** sword, axe, bow, crossbow, shield, sumo, boxing, iron
 - **AERIAL:** spear-mace, mace, spear, mace-only, elytra-mace, elytra-pot, wemmbu, flame, prison-break
@@ -220,6 +220,7 @@ against the kit's real items, saved to the `kit_layouts` table and applied every
 | `/settings` | |
 | `/fastcrystal` | |
 | `/healthindicators` | `/hi` |
+| `/practice [lunge\|slam\|spar] [kit] [easy\|normal\|hard]` | `/train` — solo bot drills: spear lunges, stun slams, free spar |
 
 Admin commands require `apexpvp.admin`:
 

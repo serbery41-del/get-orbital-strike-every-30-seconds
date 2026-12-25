@@ -20,6 +20,7 @@ import com.apexpvp.kit.KitRegistry;
 import com.apexpvp.lobby.LobbyListener;
 import com.apexpvp.lobby.LobbyManager;
 import com.apexpvp.match.MatchManager;
+import com.apexpvp.practice.PracticeService;
 import com.apexpvp.queue.QueueManager;
 import com.apexpvp.rank.RankService;
 import com.apexpvp.schematic.SchematicService;
@@ -38,7 +39,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ApexPvP extends JavaPlugin {
     private static final List<String> RESOURCES = List.of("messages.yml", "kits.yml", "arena-quality.yml", "schematic-sources.yml");
     private static final List<String> PLAYER_COMMANDS = List.of("duel", "accept", "decline", "party", "spectate", "leave", "hub", "profile",
-        "leaderboard", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "healthindicators");
+        "leaderboard", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "healthindicators", "practice");
 
     private ApexConfig cfg;
     private final Messages messages = new Messages();
@@ -61,6 +62,7 @@ public final class ApexPvP extends JavaPlugin {
     private DuelManager duels;
     private DisplayService display;
     private DialogService dialogs;
+    private PracticeService practice;
     private boolean ready;
 
     @Override
@@ -102,6 +104,7 @@ public final class ApexPvP extends JavaPlugin {
         duels = new DuelManager(this);
         display = new DisplayService(this);
         dialogs = new DialogService(this);
+        practice = new PracticeService(this);
 
         arenas = new ArenaManager(this);
         arenas.loadWorld();
@@ -117,12 +120,14 @@ public final class ApexPvP extends JavaPlugin {
         pm.registerEvents(new ArenaListener(this), this);
         pm.registerEvents(new LobbyListener(this), this);
         pm.registerEvents(new GuiListener(), this);
+        pm.registerEvents(practice, this);
 
         PlayerCommands pc = new PlayerCommands(this);
         for (String c : PLAYER_COMMANDS) bind(c, pc);
         bind("apexpvp", new AdminCommand(this));
 
         matches.start();
+        practice.start();
         queues.start();
         display.start();
         getServer().getScheduler().runTaskTimer(this, () -> {
@@ -171,6 +176,7 @@ public final class ApexPvP extends JavaPlugin {
         }
         ready = false;
         try { matches.shutdown(); } catch (RuntimeException e) { getLogger().log(Level.WARNING, "Match shutdown failed", e); }
+        practice.shutdown();
         queues.shutdown();
         display.shutdown();
         jobs.shutdown();
@@ -222,4 +228,5 @@ public final class ApexPvP extends JavaPlugin {
     public DuelManager duels() { return duels; }
     public DisplayService display() { return display; }
     public DialogService dialogs() { return dialogs; }
+    public PracticeService practice() { return practice; }
 }

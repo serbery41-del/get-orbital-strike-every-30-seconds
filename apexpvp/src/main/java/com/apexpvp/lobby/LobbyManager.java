@@ -26,7 +26,7 @@ import org.bukkit.potion.PotionEffect;
  */
 public final class LobbyManager {
     public static final String RANKED = "ranked", CASUAL = "casual", SPECTATE = "spectate", EDITOR = "editor", PARTY = "party",
-        PROFILE = "profile", SETTINGS = "settings", LEAVE_QUEUE = "leave-queue", LEAVE_SPECTATE = "leave-spectate";
+        PROFILE = "profile", SETTINGS = "settings", LEAVE_QUEUE = "leave-queue", LEAVE_SPECTATE = "leave-spectate", PRACTICE = "practice";
 
     private final ApexPvP plugin;
     private final NamespacedKey itemKey;
@@ -44,6 +44,7 @@ public final class LobbyManager {
         templates.put(RANKED, item(Material.COMPASS, "lobby.item-ranked", RANKED));
         templates.put(CASUAL, item(Material.IRON_SWORD, "lobby.item-casual", CASUAL));
         templates.put(SPECTATE, item(Material.SPYGLASS, "lobby.item-spectate", SPECTATE));
+        templates.put(PRACTICE, item(Material.TARGET, "lobby.item-practice", PRACTICE));
         templates.put(EDITOR, item(Material.BOOK, "lobby.item-editor", EDITOR));
         templates.put(PARTY, item(Material.NAME_TAG, "lobby.item-party", PARTY));
         templates.put(SETTINGS, item(Material.COMPARATOR, "lobby.item-settings", SETTINGS));
@@ -117,6 +118,7 @@ public final class LobbyManager {
         inv.setItem(0, templates.get(RANKED).clone());
         inv.setItem(1, templates.get(CASUAL).clone());
         inv.setItem(2, templates.get(SPECTATE).clone());
+        inv.setItem(3, templates.get(PRACTICE).clone());
         inv.setItem(4, templates.get(EDITOR).clone());
         inv.setItem(6, templates.get(PARTY).clone());
         inv.setItem(7, head(p));

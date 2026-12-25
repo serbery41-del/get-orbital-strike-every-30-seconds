@@ -40,3 +40,5 @@ execute positioned ~9216 ~ ~ run function apex:build_elytra_pot_arena
 execute positioned ~9472 ~ ~ run function apex:build_crystal_mace_arena
 execute positioned ~9728 ~ ~ run function apex:build_cart_mace_arena
 execute positioned ~9984 ~ ~ run function apex:build_chaos_arena
+execute positioned ~10240 ~ ~ run function apex:build_tnt_arena
+execute positioned ~10496 ~ ~ run function apex:build_spear_clip_arena

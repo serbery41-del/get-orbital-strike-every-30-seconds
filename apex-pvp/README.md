@@ -61,6 +61,6 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
 - **Mole PvP:** sealed underground arena you tunnel through; wool/levers/pickaxe/axe kit, full inventory
 - **Custom kits:** players create/save/edit their own variants within caps —
   `CUSTOM_KITS.md`, `custom_kits.yml`, examples in `custom-kits/examples/`
-- **Smooth inventories:** compacted + filled — 29/32 kits use all 41 slots
+- **Smooth inventories:** compacted + filled — 39/42 kits use all 41 slots
   (no free slots, no holes); Sword/Axe/Diamond SMP stay minimalist but compact
   and food-filled (23–29 slots, pot-free identity preserved)

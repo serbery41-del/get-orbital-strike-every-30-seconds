@@ -15,6 +15,8 @@ import com.apexpvp.kit.ArmorTrims;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.kit.KitCategory;
 import com.apexpvp.match.*;
+import com.apexpvp.practice.PracticeDrill;
+import com.apexpvp.practice.PracticeService;
 import com.apexpvp.rank.Tier;
 import com.apexpvp.schematic.SchematicService;
 import com.apexpvp.storage.KitRating;
@@ -46,6 +48,8 @@ public final class DialogService {
     private static final int W = 150, WIDE = 310, BODY = 300;
     private final ApexPvP plugin;
     private final Dialogs d;
+    /** Party leader's chosen event kit (session-scoped; defaults to their last kit). */
+    private final Map<UUID, String> partyKits = new HashMap<>();
 
     public DialogService(ApexPvP plugin) {
         this.plugin = plugin;
@@ -222,18 +226,25 @@ public final class DialogService {
                 sb.append(party.isLeader(u) ? "<gold>★ " : "<gray>• ").append("<white>").append(plugin.parties().nameOf(u)).append(" <dark_gray>(").append(state).append("<dark_gray>)\n");
             }
             body.add(text(sb.toString().trim()));
+            ApexPlayer leaderAp = plugin.profiles().get(party.leader());
+            Kit shown = leaderAp == null ? null : partyKit(leaderAp);
+            if (shown != null) body.add(text("<gray>Event kit: " + shown.displayName + " <dark_gray>(" + plugin.arenas().count(shown) + " arenas)"));
             if (leader) {
                 inputs.add(DialogInput.text("player", mm("<gray>Player name (invite / kick / leader / party duel)")).width(WIDE).maxLength(16).build());
-                inputs.add(DialogInput.singleOption("kit", mm("<gray>Kit for events"), kitOptions(null, false)).width(WIDE).build());
+                Kit pk = partyKit(ap);
+                buttons.add(d.button(p, mm("<white>Kit: " + (pk == null ? "<dark_gray>none" : pk.displayName)),
+                    mm(pk == null ? "<gray>No kit available" : "<gray>" + pk.description + "\n<aqua>Click to browse kits by category"),
+                    W, (pl, v) -> partyKitCategories(pl)));
                 buttons.add(d.button(p, mm("<aqua>Invite"), null, W, this::invite));
                 buttons.add(d.button(p, mm("<red>Kick"), null, W, (pl, v) -> { String n = v.getText("player"); if (n != null && !n.isBlank()) plugin.parties().kick(ap(pl), n.trim()); party(pl); }));
-                buttons.add(d.button(p, mm("<yellow>Split fight"), mm("<gray>Two random halves fight"), W, (pl, v) -> event(pl, v, false)));
-                buttons.add(d.button(p, mm("<gold>FFA"), mm("<gray>Everyone for themselves"), W, (pl, v) -> event(pl, v, true)));
+                String pkName = pk == null ? "-" : plain(pk.displayName);
+                buttons.add(d.button(p, mm("<yellow>Split fight"), mm("<gray>Kit <white>" + pkName + "\n<gray>Two random halves fight"), W, (pl, v) -> event(pl, v, false)));
+                buttons.add(d.button(p, mm("<gold>FFA"), mm("<gray>Kit <white>" + pkName + "\n<gray>Everyone for themselves"), W, (pl, v) -> event(pl, v, true)));
                 buttons.add(d.button(p, mm("<light_purple>Duel party"), mm("<gray>Challenge another party's leader"), W, (pl, v) -> {
                     String n = v.getText("player");
                     Player t = n == null ? null : Bukkit.getPlayerExact(n.trim());
                     if (t == null) { plugin.messages().send(pl, "general.player-not-found", Messages.p("player", n == null ? "" : n)); return; }
-                    Kit k = plugin.kits().get(v.getText("kit"));
+                    Kit k = partyKit(ap(pl));
                     if (k == null) return;
                     plugin.duels().send(ap(pl), t, k, MatchFormat.BO1, null);
                 }));
@@ -255,10 +266,69 @@ public final class DialogService {
     }
 
     private void event(Player pl, DialogResponseView v, boolean ffa) {
-        Kit k = plugin.kits().get(v.getText("kit"));
-        if (k == null) { plugin.messages().send(pl, "kit.unknown", Messages.p("kit", String.valueOf(v.getText("kit")))); return; }
+        Kit k = partyKit(ap(pl));
+        if (k == null) { plugin.messages().send(pl, "kit.unknown", Messages.p("kit", "")); return; }
         pl.closeDialog();
         plugin.parties().startEvent(ap(pl), k, ffa);
+    }
+
+    /** The kit party events will use: the leader's picker choice, else their last kit, else the first kit. */
+    private Kit partyKit(ApexPlayer ap) {
+        if (ap == null) return null;
+        String id = partyKits.get(ap.uuid());
+        if (id != null && plugin.kits().get(id) != null) return plugin.kits().get(id);
+        if (ap.lastKit != null && plugin.kits().get(ap.lastKit) != null) return plugin.kits().get(ap.lastKit);
+        for (Kit k : plugin.kits().all()) return k;
+        return null;
+    }
+
+    /** Party kit picker, step 1: pick a category (with a shortcut to your last kit). */
+    public void partyKitCategories(Player p) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        Kit cur = partyKit(ap);
+        List<DialogBody> body = new ArrayList<>();
+        body.add(text(cur == null ? "<gray>Pick a kit for party events."
+            : "<gray>Current party kit: " + cur.displayName + "\n<dark_gray>" + cur.description));
+        List<ActionButton> buttons = new ArrayList<>();
+        if (ap.lastKit != null && plugin.kits().get(ap.lastKit) != null && (cur == null || !ap.lastKit.equals(cur.id))) {
+            Kit last = plugin.kits().get(ap.lastKit);
+            buttons.add(d.button(p, mm("<yellow>★ Last kit: " + last.displayName), mm("<gray>" + last.description),
+                W, (pl, v) -> { partyKits.put(pl.getUniqueId(), last.id); party(pl); }));
+        }
+        for (KitCategory c : KitCategory.values()) {
+            List<Kit> kits = plugin.kits().byCategory(c);
+            if (kits.isEmpty()) continue;
+            boolean hasCurrent = cur != null && cur.category == c;
+            buttons.add(d.button(p, mm(c.colour + "<bold>" + c.pretty + (hasCurrent ? " <green>●" : "")),
+                mm("<gray>" + kits.size() + " kits"), W, (pl, v) -> partyKitList(pl, c)));
+        }
+        buttons.add(d.button(p, mm("<gray>← Back to party"), null, W, (pl, v) -> party(pl)));
+        p.showDialog(d.multi(mm("<light_purple><bold>Party kit"), body, List.of(), buttons, 2, close(p)));
+    }
+
+    /** Party kit picker, step 2: kits in a category, with descriptions, tags and arena counts. */
+    public void partyKitList(Player p, KitCategory c) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        Kit cur = partyKit(ap);
+        List<ActionButton> buttons = new ArrayList<>();
+        for (Kit k : plugin.kits().byCategory(c)) {
+            boolean sel = cur != null && cur.id.equals(k.id);
+            int arenas = plugin.arenas().count(k);
+            StringBuilder tags = new StringBuilder();
+            for (ArenaTag t : k.arenaTags) {
+                if (tags.length() > 0) tags.append(", ");
+                tags.append(t.name().toLowerCase(Locale.ROOT));
+            }
+            String tip = "<gray>" + k.description + "\n<gray>" + c.pretty + " · Tags: <white>" + tags
+                + "\n<gray>Arenas: <white>" + arenas + (arenas == 0 ? " <red>(none yet)" : "") + (sel ? "\n<green>● Current party kit" : "");
+            buttons.add(d.button(p, mm(k.displayName + (sel ? " <green>●" : "")), mm(tip),
+                W, (pl, v) -> { partyKits.put(pl.getUniqueId(), k.id); party(pl); }));
+        }
+        buttons.add(d.button(p, mm("<gray>← Categories"), null, W, (pl, v) -> partyKitCategories(pl)));
+        p.showDialog(d.multi(mm(c.colour + "<bold>" + c.pretty + " · Party kit"),
+            List.of(text("<gray>Pick the kit for split fights, FFA and party duels.")), List.of(), buttons, 2, close(p)));
     }
 
     private List<SingleOptionDialogInput.OptionEntry> kitOptions(String selected, boolean rankedOnly) {
@@ -569,6 +639,45 @@ public final class DialogService {
         }
         buttons.add(d.button(p, mm("<white>Hub"), null, W, (pl, v) -> { pl.closeDialog(); pl.performCommand("hub"); }));
         p.showDialog(d.multi(mm(head), body, List.of(), buttons, 2, close(p)));
+    }
+
+    // =================================================================== practice
+
+    /** Practice menu: pick a drill, bot difficulty and kit, then start a solo session. */
+    public void practiceMenu(Player p) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        var set = ap.settings();
+        List<SingleOptionDialogInput.OptionEntry> diffs = new ArrayList<>();
+        for (PracticeService.Difficulty df : PracticeService.Difficulty.values())
+            diffs.add(SingleOptionDialogInput.OptionEntry.create(df.name().toLowerCase(Locale.ROOT), mm("<white>" + df.label), df == PracticeService.Difficulty.NORMAL));
+        List<SingleOptionDialogInput.OptionEntry> kitOpts = new ArrayList<>();
+        String def = PracticeService.kitIds().contains(ap.lastKit) ? ap.lastKit : "spear-mace";
+        for (String id : PracticeService.kitIds()) {
+            Kit k = plugin.kits().get(id);
+            if (k != null) kitOpts.add(SingleOptionDialogInput.OptionEntry.create(id, mm(k.displayName), id.equals(def)));
+        }
+        List<DialogInput> inputs = List.of(
+            DialogInput.singleOption("kit", mm("<gray>Kit"), kitOpts).width(WIDE).build(),
+            DialogInput.singleOption("difficulty", mm("<gray>Bot difficulty"), diffs).width(WIDE).build());
+        List<DialogBody> body = List.of(
+            text("<gray>Train against a bot in your own arena — no Elo, no death screen. Technique stats become personal bests."),
+            text("<aqua><bold>Spear Lunge</bold></aqua> <gray>· best <white>" + set.practiceBestLunges + "</white> lunges in a session\n"
+                + "<gold><bold>Stun Slam</bold></gold> <gray>· best <white>" + set.practiceBestSlams + "</white> stun slams\n"
+                + "<red><bold>Free Spar</bold></red> <gray>· a bot that strafes and hits back\n"
+                + "<dark_gray>Sessions so far: <white>" + set.practiceSessions));
+        List<ActionButton> buttons = new ArrayList<>();
+        for (PracticeDrill drill : PracticeDrill.values()) {
+            buttons.add(d.button(p, mm("<white><bold>" + drill.label), mm(drill.blurb), W, (pl, v) -> {
+                Kit k = plugin.kits().get(v.getText("kit"));
+                if (k == null) return;
+                pl.closeDialog();
+                plugin.practice().start(ap(pl), drill, k, PracticeService.Difficulty.parse(v.getText("difficulty"), PracticeService.Difficulty.NORMAL));
+            }));
+        }
+        if (plugin.practice().isPracticing(p.getUniqueId()))
+            buttons.add(d.button(p, mm("<red>Stop current session"), null, W, (pl, v) -> { pl.closeDialog(); plugin.practice().stop(ap(pl), true); }));
+        p.showDialog(d.multi(mm("<green><bold>Practice"), body, inputs, buttons, 1, close(p)));
     }
 
     // =================================================================== kit editor

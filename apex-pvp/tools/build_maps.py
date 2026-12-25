@@ -107,6 +107,10 @@ MAP_SPECS = {
                              wall="deepslate_bricks", center="cart_cross"),
     "chaos_arena":      spec(size=(80, 80), border_h=9, floor="blackstone", accent="crying_obsidian",
                              wall="blackstone", center="boss"),
+    "tnt_arena":        spec(size=(64, 64), border_h=12, floor="gravel", accent="redstone_block",
+                             wall="deepslate_bricks", center="cover"),
+    "spear_clip_arena": spec(size=(64, 64), border_h=12, floor="polished_deepslate", accent="glowstone",
+                             wall="deepslate_bricks", center="plaza"),
 }
 DEFAULT_SPEC = spec()
 

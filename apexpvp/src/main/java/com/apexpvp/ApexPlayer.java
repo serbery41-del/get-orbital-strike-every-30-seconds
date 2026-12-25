@@ -35,6 +35,8 @@ public final class ApexPlayer {
     /** Display dirty flags: set by events, consumed by the scoreboard/tablist tasks (no work in the event itself). */
     public boolean hpDirty = true, sidebarDirty = true, tabDirty = true;
     public long lastActionBar, lastRightClickTick;
+    /** Last tick the sidebar was rebuilt by an event-driven refresh (same-tick hits coalesce into one rebuild). */
+    public long lastRefreshTick = -1;
     public boolean buildMode;
 
     public ApexPlayer(UUID uuid, ProfileData profile, PlayerSettings settings) {
