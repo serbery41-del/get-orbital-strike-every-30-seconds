@@ -788,8 +788,8 @@ def hero_mace_only():
     return kit
 
 def build_mole():
-    """Mole PvP: underground digger kit - pickaxe/axe, wool marking, levers,
-    torches, TNT/redstone traps, full 41-slot inventory, diamond tier."""
+    """Mole PvP: underground digger kit - pickaxe/axe, wool marking, cobweb traps,
+    levers, torches, TNT/redstone, full 41-slot inventory, diamond tier."""
     pickaxe = ench("minecraft:diamond_pickaxe",
                    {"minecraft:efficiency": 5, "minecraft:unbreaking": 3, "minecraft:mending": 1})
     kit = {
@@ -813,7 +813,7 @@ def build_mole():
         28: plain("minecraft:ender_pearl", 16),
         29: plain("minecraft:totem_of_undying", 1),
         30: plain("minecraft:red_wool", 64),
-        31: plain("minecraft:cobblestone", 64),
+        31: plain("minecraft:cobweb", 64),
         32: plain("minecraft:golden_carrot", 32),
         33: plain("minecraft:flint_and_steel", 1),
         34: plain("minecraft:oak_log", 32),

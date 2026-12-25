@@ -245,6 +245,7 @@ public final class CombatListener implements Listener {
     /** Void falls and sumo ring-outs. Allocation-free: only compares numbers on players in a fight. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void move(PlayerMoveEvent e) {
+        if (e.getPlayer().getWorld() != plugin.arenas().world()) return;
         Location to = e.getTo();
         Location from = e.getFrom();
         if (from.getY() == to.getY() && from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
@@ -277,6 +278,7 @@ public final class CombatListener implements Listener {
     /** Freeze during the countdown: rotation allowed, position locked. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void freeze(PlayerMoveEvent e) {
+        if (e.getPlayer().getWorld() != plugin.arenas().world()) return;
         Location to = e.getTo(), from = e.getFrom();
         if (from.getX() == to.getX() && from.getZ() == to.getZ() && to.getY() <= from.getY()) return;
         ApexPlayer ap = plugin.profiles().get(e.getPlayer().getUniqueId());

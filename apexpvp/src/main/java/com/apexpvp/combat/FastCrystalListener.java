@@ -107,10 +107,12 @@ public final class FastCrystalListener implements Listener {
         AttributeInstance reachAttr = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
         double reach = (reachAttr == null ? 3.0 : reachAttr.getValue()) + 0.25;
         Location eye = p.getEyeLocation();
+        // Cheap prefilter: most swings have no crystal in reach at all - skip both ray traces then.
+        if (p.getWorld().getNearbyEntities(eye, reach, reach, reach, x -> x instanceof EnderCrystal).isEmpty()) return;
         Vector dir = eye.getDirection();
         RayTraceResult hit = p.getWorld().rayTraceEntities(eye, dir, reach, 0.0, x -> x instanceof EnderCrystal);
         if (hit == null || !(hit.getHitEntity() instanceof EnderCrystal crystal)) return;
-        RayTraceResult wall = p.getWorld().rayTraceBlocks(eye, dir, eye.toVector().distance(hit.getHitPosition()), FluidCollisionMode.NEVER, true);
+        RayTraceResult wall = p.getWorld().rayTraceBlocks(eye, dir, eye.toVector().distance(hit.getHitPosition()), FluidCollisionMode.NEVER, false);
         if (wall != null && wall.getHitBlock() != null) return;
         detonate(crystal, p);
     }

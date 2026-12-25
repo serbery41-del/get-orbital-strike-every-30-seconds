@@ -101,6 +101,8 @@ public final class DisplayService {
 
     // ------------------------------------------------------------------ periodic
 
+    private long lastBoardSecond = -1;
+
     private void boardTick() {
         tickClock += Math.max(2, plugin.cfg().scoreboardTicks);
         while (!damageNumbers.isEmpty() && damageNumbers.peekFirst().expiresAt() <= tickClock) {
@@ -108,9 +110,15 @@ public final class DisplayService {
             if (d.isValid()) d.remove();
         }
         Collection<ApexPlayer> all = plugin.profiles().online();
+        // Rebuilds are dirty-gated: damage/heals refresh instantly via refreshPlayer, settings and
+        // timers mark players dirty, and everyone gets one catch-all rebuild per second.
+        long nowSec = System.currentTimeMillis() / 1000;
+        boolean freshSecond = nowSec != lastBoardSecond;
+        if (freshSecond) lastBoardSecond = nowSec;
         for (ApexPlayer ap : all) {
             Player p = ap.player();
             if (p == null || ap.board() == null) continue;
+            if (!freshSecond && !ap.hpDirty && !ap.sidebarDirty) continue;
             updateHealthIndicators(p, ap);
             if (ap.settings().sidebar) {
                 buildSidebar(p, ap);
@@ -118,7 +126,7 @@ public final class DisplayService {
             }
             if (ap.settings().actionBar && ap.inMatch() && ap.match().state == MatchState.FIGHTING) actionBar(p, ap);
         }
-        for (ApexPlayer ap : all) ap.hpDirty = false;
+        for (ApexPlayer ap : all) { ap.hpDirty = false; ap.sidebarDirty = false; }
     }
 
     private void updateHealthIndicators(Player viewer, ApexPlayer ap) {
@@ -256,14 +264,20 @@ public final class DisplayService {
         return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(Messages.mm(k.displayName));
     }
 
+    private long lastTabSecond = -1;
+
     private void tabTick() {
         int online = Bukkit.getOnlinePlayers().size();
         int fighting = plugin.matches().playersInMatches();
         double tps = Math.min(20.0, Bukkit.getTPS()[0]);
         String tpsText = String.format(Locale.ROOT, "%.1f", tps);
+        long nowSec = System.currentTimeMillis() / 1000;
+        boolean freshSecond = nowSec != lastTabSecond;
+        if (freshSecond) lastTabSecond = nowSec;
         for (ApexPlayer ap : plugin.profiles().online()) {
             Player p = ap.player();
             if (p == null) continue;
+            if (!freshSecond && !ap.tabDirty) continue;
             p.sendPlayerListHeaderAndFooter(
                 plugin.messages().get("display.tab-header", Messages.mini("server", plugin.cfg().serverName), Messages.p("online", online)),
                 plugin.messages().get("display.tab-footer", Messages.p("fighting", fighting), Messages.p("queued", plugin.queues().total()),
