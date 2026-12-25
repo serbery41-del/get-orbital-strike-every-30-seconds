@@ -66,7 +66,7 @@ public final class AdminService implements Listener {
             plugin.async(() -> {
                 UUID target = plugin.economy().findUuidByName(name);
                 if (target == null) { plugin.onPlayer(pl, () -> openEco(pl, "Player not found.")); return; }
-                plugin.economy().setBalance(target, amount, "admin_set", pl.getName());
+                plugin.economy().setBalance(target, amount, "admin_set");
                 plugin.onPlayer(pl, () -> openEco(pl, null));
             });
         }));

@@ -421,10 +421,8 @@ public final class HomeService implements Listener {
             if (!feet.getType().isAir() && feet.getType() != Material.SNOW) continue;
             if (!head.getType().isAir()) continue;
             if (feet.getType() == Material.WATER || feet.getType() == Material.LAVA) continue;
-            try {
-                String biomeKey = world.getBiome(x, ty, z).key().getKey();
-                if (biomeKey.contains("ocean") || biomeKey.contains("river") || biomeKey.contains("lake")) continue;
-            } catch (Throwable ignored) {}
+            // (biome filtering relies on the block checks above: water/lava feet or
+            // non-solid ground already reject oceans, rivers and lava lakes)
             return new Location(world, x + 0.5, ty + 1.0, z + 0.5);
         }
         return null;
