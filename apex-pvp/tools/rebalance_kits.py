@@ -81,6 +81,17 @@ def blast_boots_legs(kit):
         enchants["minecraft:blast_protection"] = 4
     return kit
 
+def ensure_cobweb_stack(kit):
+    """Every kit that carries cobwebs carries a full stack: top the biggest
+    cobweb pile up to 64 (kits without cobwebs stay cobweb-free)."""
+    slots = [s for s, v in kit.items() if v.get("id") == "minecraft:cobweb"]
+    if not slots:
+        return kit
+    slot = max(slots, key=lambda s: kit[s].get("count", 1))
+    if kit[slot].get("count", 1) < 64:
+        kit[slot]["count"] = 64
+    return kit
+
 SW_NETHERITE = lambda: ench("minecraft:netherite_sword",
     {"minecraft:sharpness": 5, "minecraft:fire_aspect": 2, "minecraft:sweeping_edge": 3,
      "minecraft:unbreaking": 3, "minecraft:mending": 1})
@@ -1272,6 +1283,7 @@ def main():
         if mode_id in BLAST_KITS:
             blast_boots_legs(kit)
         ensure_build_blocks(kit)
+        ensure_cobweb_stack(kit)
         write_json(KITS_DIR / f"{mode_id}.json", kit)
         summaries[mode_id] = summarize(kit)
         s = summaries[mode_id]

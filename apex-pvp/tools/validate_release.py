@@ -87,6 +87,9 @@ def validate_kits():
                      ("cobblestone", "cobbled_deepslate", "deepslate_tiles", "deepslate_bricks", "obsidian",
                       "sandstone", "netherrack", "dirt", "stone", "bricks", "end_stone", "blackstone"))
         check(blocks >= 64, f"{tag}: only {blocks} building blocks (<64)")
+        web_stacks = [v.get("count", 1) for v in kit.values() if v.get("id") == "minecraft:cobweb"]
+        if web_stacks:
+            check(max(web_stacks) >= 64, f"{tag}: has cobwebs but no full 64 stack (biggest {max(web_stacks)})")
         if mode_id in ("sword", "axe"):
             check(tot["minecraft:bow"] == 0 and tot["minecraft:crossbow"] == 0,
                   f"{tag}: bow/crossbow leftover in vanilla duel kit")
