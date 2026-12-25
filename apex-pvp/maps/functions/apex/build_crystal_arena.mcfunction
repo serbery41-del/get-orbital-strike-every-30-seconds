@@ -1,5 +1,5 @@
 # ApexPvP v2 map: crystal_arena
-# Size 64x64, border wall obsidian height 10 + glowstone cap ring.
+# Size 64x64, border wall obsidian height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~32   Spawn B offset: ~59 ~2 ~32
 fill ~ ~ ~ ~63 ~ ~63 bedrock
@@ -62,13 +62,23 @@ fill ~63 ~11 ~1 ~63 ~11 ~62 obsidian
 fill ~ ~11 ~63 ~ ~11 ~63 glowstone
 fill ~1 ~11 ~63 ~62 ~11 ~63 obsidian
 fill ~63 ~11 ~63 ~63 ~11 ~63 glowstone
-fill ~ ~12 ~1 ~ ~12 ~62 glowstone
-fill ~63 ~12 ~1 ~63 ~12 ~62 glowstone
-fill ~ ~12 ~63 ~63 ~12 ~63 glowstone
+fill ~ ~12 ~1 ~ ~12 ~62 obsidian
+fill ~63 ~12 ~1 ~63 ~12 ~62 obsidian
+fill ~ ~12 ~63 ~ ~12 ~63 glowstone
+fill ~1 ~12 ~63 ~62 ~12 ~63 obsidian
+fill ~63 ~12 ~63 ~63 ~12 ~63 glowstone
+fill ~ ~13 ~1 ~ ~13 ~62 obsidian
+fill ~63 ~13 ~1 ~63 ~13 ~62 obsidian
 fill ~ ~13 ~63 ~ ~13 ~63 glowstone
+fill ~1 ~13 ~63 ~62 ~13 ~63 obsidian
 fill ~63 ~13 ~63 ~63 ~13 ~63 glowstone
-fill ~ ~14 ~63 ~ ~14 ~63 glowstone
-fill ~63 ~14 ~63 ~63 ~14 ~63 glowstone
+fill ~ ~14 ~1 ~ ~14 ~62 glowstone
+fill ~63 ~14 ~1 ~63 ~14 ~62 glowstone
+fill ~ ~14 ~63 ~63 ~14 ~63 glowstone
 fill ~ ~15 ~63 ~ ~15 ~63 glowstone
 fill ~63 ~15 ~63 ~63 ~15 ~63 glowstone
-tellraw @s {"text":"[ApexPvP] crystal_arena built (64x64, border 10)","color":"gold"}
+fill ~ ~16 ~63 ~ ~16 ~63 glowstone
+fill ~63 ~16 ~63 ~63 ~16 ~63 glowstone
+fill ~ ~17 ~63 ~ ~17 ~63 glowstone
+fill ~63 ~17 ~63 ~63 ~17 ~63 glowstone
+tellraw @s {"text":"[ApexPvP] crystal_arena built (64x64, border 12)","color":"gold"}

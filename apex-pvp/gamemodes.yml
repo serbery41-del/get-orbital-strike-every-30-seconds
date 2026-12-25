@@ -11,7 +11,7 @@ gamemodes:
     source_kit: "Pvp-Spearmace.json"
     map: spear_mace_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -27,7 +27,7 @@ gamemodes:
     source_kit: "Pvp-Mace.json"
     map: mace_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -43,7 +43,7 @@ gamemodes:
     source_kit: "Pvp-Sword.json"
     map: sword_arena
     border_size: 48
-    border_height: 6
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -59,7 +59,7 @@ gamemodes:
     source_kit: "Pvp-Axe.json"
     map: axe_arena
     border_size: 48
-    border_height: 6
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 0
@@ -75,7 +75,7 @@ gamemodes:
     source_kit: "Pvp-Pot.json"
     map: pot_arena
     border_size: 48
-    border_height: 7
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 0
@@ -91,7 +91,7 @@ gamemodes:
     source_kit: "Pvp-Uhc.json"
     map: uhc_arena
     border_size: 72
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 0
@@ -107,7 +107,7 @@ gamemodes:
     source_kit: "Pvp-Smp.json"
     map: smp_arena
     border_size: 96
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -123,7 +123,7 @@ gamemodes:
     source_kit: "Pvp-diasmp.json"
     map: diasmp_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -139,7 +139,7 @@ gamemodes:
     source_kit: "Pvp-moneysmp.json"
     map: moneysmp_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -155,7 +155,7 @@ gamemodes:
     source_kit: "Pvp-Nethop.json"
     map: nethop_arena
     border_size: 64
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -171,7 +171,7 @@ gamemodes:
     source_kit: "Pvp-Cart.json"
     map: cart_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -187,7 +187,7 @@ gamemodes:
     source_kit: "DrDonutt.json"
     map: crystal_arena
     border_size: 64
-    border_height: 10
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 15
@@ -203,7 +203,7 @@ gamemodes:
     source_kit: "Farex_x.json"
     map: anchor_arena
     border_size: 64
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 15
@@ -219,7 +219,7 @@ gamemodes:
     source_kit: "Bow.json"
     map: bow_arena
     border_size: 96
-    border_height: 7
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -235,7 +235,7 @@ gamemodes:
     source_kit: "PeanutCrossBow.json"
     map: crossbow_arena
     border_size: 96
-    border_height: 7
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -251,7 +251,7 @@ gamemodes:
     source_kit: "shield.json"
     map: shield_arena
     border_size: 48
-    border_height: 7
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -267,7 +267,7 @@ gamemodes:
     source_kit: "FlameSpear.json"
     map: spear_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -283,7 +283,7 @@ gamemodes:
     source_kit: "OnlyMacePeanut.json"
     map: mace_only_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -315,7 +315,7 @@ gamemodes:
     source_kit: "invisknightgreatsea.json"
     map: ocean_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -331,7 +331,7 @@ gamemodes:
     source_kit: "lawsoliderHQ_2.json"
     map: law_hq_arena
     border_size: 80
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -347,7 +347,7 @@ gamemodes:
     source_kit: "PrisonbreakLawHQLawmen.json"
     map: law_raid_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -363,7 +363,7 @@ gamemodes:
     source_kit: "NullArmy.json"
     map: null_army_arena
     border_size: 80
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -379,7 +379,7 @@ gamemodes:
     source_kit: "commandernull.json"
     map: commander_arena
     border_size: 64
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 4
@@ -395,7 +395,7 @@ gamemodes:
     source_kit: "ParrotArmyKit.json"
     map: parrot_army_arena
     border_size: 72
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -411,7 +411,7 @@ gamemodes:
     source_kit: "wemmbuarachnid.json"
     map: wemmbu_arena
     border_size: 64
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 3
@@ -427,7 +427,7 @@ gamemodes:
     source_kit: "flamemace.json"
     map: flame_arena
     border_size: 64
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -443,7 +443,7 @@ gamemodes:
     source_kit: "mafia_kit_upgraded.json"
     map: mafia_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -459,7 +459,7 @@ gamemodes:
     source_kit: "PrisonBreakFlameFragsMace.json"
     map: prison_arena
     border_size: 72
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -475,7 +475,7 @@ gamemodes:
     source_kit: "macelifesteal.json"
     map: lifesteal_arena
     border_size: 64
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -491,7 +491,7 @@ gamemodes:
     source_kit: "FlameForestFight.json"
     map: forest_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -506,8 +506,8 @@ gamemodes:
     kit: kits/mole.json
     source_kit: "(template - no mole kit in KIts.zip)"
     map: mole_arena
-    border_size: 64
-    border_height: 12
+    border_size: 72
+    border_height: 14
     rules:
       egaps: none
       totem_cap: 2
@@ -539,7 +539,7 @@ gamemodes:
     source_kit: "(template - new gamemode)"
     map: boxing_arena
     border_size: 48
-    border_height: 6
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -555,7 +555,7 @@ gamemodes:
     source_kit: "(template - new gamemode)"
     map: iron_arena
     border_size: 48
-    border_height: 6
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 1
@@ -571,7 +571,7 @@ gamemodes:
     source_kit: "(template - new gamemode)"
     map: debuff_arena
     border_size: 64
-    border_height: 7
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -603,7 +603,7 @@ gamemodes:
     source_kit: "(template - crystal kit + mace)"
     map: crystal_mace_arena
     border_size: 64
-    border_height: 10
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 15
@@ -619,7 +619,7 @@ gamemodes:
     source_kit: "(template - cart kit + mace)"
     map: cart_mace_arena
     border_size: 80
-    border_height: 8
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 2
@@ -635,7 +635,7 @@ gamemodes:
     source_kit: "(template - new gamemode)"
     map: chaos_arena
     border_size: 80
-    border_height: 9
+    border_height: 12
     rules:
       egaps: none
       totem_cap: 5

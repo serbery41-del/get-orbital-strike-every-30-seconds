@@ -7,7 +7,7 @@ maps:
     display: "Spear Mace"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: wind_pillars
@@ -20,7 +20,7 @@ maps:
     display: "Mace"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: wind_pillars
@@ -33,7 +33,7 @@ maps:
     display: "Sword"
     size: "48x48"
     border_size: 48
-    border_height: 6
+    border_height: 12
     border_wall: deepslate_bricks
     floor: stone_bricks
     center_feature: plaza
@@ -46,7 +46,7 @@ maps:
     display: "Axe"
     size: "48x48"
     border_size: 48
-    border_height: 6
+    border_height: 12
     border_wall: deepslate_bricks
     floor: mossy_stone_bricks
     center_feature: plaza
@@ -59,7 +59,7 @@ maps:
     display: "Pot"
     size: "48x48"
     border_size: 48
-    border_height: 7
+    border_height: 12
     border_wall: deepslate_bricks
     floor: stone_bricks
     center_feature: pot_cross
@@ -72,7 +72,7 @@ maps:
     display: "UHC"
     size: "72x72"
     border_size: 72
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: grass_block
     center_feature: mixed
@@ -85,7 +85,7 @@ maps:
     display: "SMP"
     size: "96x96"
     border_size: 96
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: grass_block
     center_feature: pillars
@@ -98,7 +98,7 @@ maps:
     display: "Diamond SMP"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: grass_block
     center_feature: towers
@@ -111,7 +111,7 @@ maps:
     display: "Money SMP"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: smooth_stone
     center_feature: town
@@ -124,7 +124,7 @@ maps:
     display: "Netherite OP"
     size: "64x64"
     border_size: 64
-    border_height: 9
+    border_height: 12
     border_wall: nether_bricks
     floor: nether_bricks
     center_feature: plaza
@@ -137,7 +137,7 @@ maps:
     display: "Cart (TNT Minecart)"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: stone_bricks
     center_feature: cart_cross
@@ -150,7 +150,7 @@ maps:
     display: "Crystal"
     size: "64x64"
     border_size: 64
-    border_height: 10
+    border_height: 12
     border_wall: obsidian
     floor: obsidian
     center_feature: flat
@@ -163,7 +163,7 @@ maps:
     display: "Anchor"
     size: "64x64"
     border_size: 64
-    border_height: 9
+    border_height: 12
     border_wall: nether_bricks
     floor: netherrack
     center_feature: nether
@@ -176,7 +176,7 @@ maps:
     display: "Bow"
     size: "96x32"
     border_size: 96
-    border_height: 7
+    border_height: 12
     border_wall: deepslate_bricks
     floor: sandstone
     center_feature: end_platforms
@@ -189,7 +189,7 @@ maps:
     display: "Crossbow"
     size: "96x32"
     border_size: 96
-    border_height: 7
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: end_platforms
@@ -202,7 +202,7 @@ maps:
     display: "Shield"
     size: "48x48"
     border_size: 48
-    border_height: 7
+    border_height: 12
     border_wall: cobblestone
     floor: cobblestone
     center_feature: cover
@@ -215,7 +215,7 @@ maps:
     display: "Spear Only"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: wind_pillars
@@ -228,7 +228,7 @@ maps:
     display: "Mace Only"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: wind_tall
@@ -254,7 +254,7 @@ maps:
     display: "Trident Ocean"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: prismarine_bricks
     floor: prismarine_bricks
     center_feature: water
@@ -267,7 +267,7 @@ maps:
     display: "LAW HQ"
     size: "80x80"
     border_size: 80
-    border_height: 9
+    border_height: 12
     border_wall: deepslate_bricks
     floor: stone_bricks
     center_feature: fortress
@@ -280,7 +280,7 @@ maps:
     display: "LAW Raid"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: iron_bars
     floor: cobblestone
     center_feature: cells
@@ -293,7 +293,7 @@ maps:
     display: "Null Army"
     size: "80x80"
     border_size: 80
-    border_height: 9
+    border_height: 12
     border_wall: obsidian
     floor: deepslate_tiles
     center_feature: fortress
@@ -306,7 +306,7 @@ maps:
     display: "Commander"
     size: "64x64"
     border_size: 64
-    border_height: 9
+    border_height: 12
     border_wall: obsidian
     floor: nether_bricks
     center_feature: boss
@@ -319,7 +319,7 @@ maps:
     display: "Parrot Army"
     size: "72x72"
     border_size: 72
-    border_height: 8
+    border_height: 12
     border_wall: oak_log
     floor: grass_block
     center_feature: fortress
@@ -332,7 +332,7 @@ maps:
     display: "Wemmbu"
     size: "64x64"
     border_size: 64
-    border_height: 9
+    border_height: 12
     border_wall: obsidian
     floor: end_stone
     center_feature: wind_pillars
@@ -345,7 +345,7 @@ maps:
     display: "Flame Mace"
     size: "64x64"
     border_size: 64
-    border_height: 9
+    border_height: 12
     border_wall: nether_bricks
     floor: netherrack
     center_feature: wind_pillars
@@ -358,7 +358,7 @@ maps:
     display: "Mafia"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: bricks
     floor: terracotta
     center_feature: town
@@ -371,7 +371,7 @@ maps:
     display: "Prison Break"
     size: "72x72"
     border_size: 72
-    border_height: 8
+    border_height: 12
     border_wall: iron_bars
     floor: stone_bricks
     center_feature: cells
@@ -384,7 +384,7 @@ maps:
     display: "Lifesteal"
     size: "64x64"
     border_size: 64
-    border_height: 8
+    border_height: 12
     border_wall: oak_log
     floor: grass_block
     center_feature: plaza
@@ -397,7 +397,7 @@ maps:
     display: "Forest Fight"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: oak_log
     floor: grass_block
     center_feature: forest
@@ -408,14 +408,14 @@ maps:
   mole_arena:
     gamemode: mole
     display: "Mole PvP"
-    size: "64x64"
-    border_size: 64
-    border_height: 12
+    size: "72x72"
+    border_size: 72
+    border_height: 14
     border_wall: deepslate_bricks
     floor: deepslate
-    center_feature: underground
-    spawn_a: "~4 ~2 ~32"
-    spawn_b: "~59 ~2 ~32"
+    center_feature: mole_cavern
+    spawn_a: "~4 ~2 ~36"
+    spawn_b: "~67 ~2 ~36"
     structure: apex:mole_arena
     build_function: apex:build_mole_arena
   sumo_arena:
@@ -436,7 +436,7 @@ maps:
     display: "Boxing"
     size: "48x48"
     border_size: 48
-    border_height: 6
+    border_height: 12
     border_wall: cobblestone
     floor: oak_planks
     center_feature: boxing_ring
@@ -449,7 +449,7 @@ maps:
     display: "Iron"
     size: "48x48"
     border_size: 48
-    border_height: 6
+    border_height: 12
     border_wall: stone_bricks
     floor: iron_block
     center_feature: plaza
@@ -462,7 +462,7 @@ maps:
     display: "Debuff"
     size: "64x64"
     border_size: 64
-    border_height: 7
+    border_height: 12
     border_wall: mossy_stone_bricks
     floor: mossy_cobblestone
     center_feature: cover
@@ -488,7 +488,7 @@ maps:
     display: "Crystal Mace"
     size: "64x64"
     border_size: 64
-    border_height: 10
+    border_height: 12
     border_wall: obsidian
     floor: obsidian
     center_feature: flat
@@ -501,7 +501,7 @@ maps:
     display: "Cart Mace"
     size: "80x80"
     border_size: 80
-    border_height: 8
+    border_height: 12
     border_wall: deepslate_bricks
     floor: deepslate_tiles
     center_feature: cart_cross
@@ -514,7 +514,7 @@ maps:
     display: "Chaos"
     size: "80x80"
     border_size: 80
-    border_height: 9
+    border_height: 12
     border_wall: blackstone
     floor: blackstone
     center_feature: boss

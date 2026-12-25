@@ -95,7 +95,7 @@ public final class ApexConfig {
 
         healthIndicatorsEnabled = c.getBoolean("health-indicators.enabled", true);
         healthFormat = c.getString("health-indicators.format", "<red>❤ <white><hp>");
-        scoreboardTicks = Math.max(1, c.getInt("display.scoreboard-interval-ticks", 10));
+        scoreboardTicks = Math.max(1, c.getInt("display.scoreboard-interval-ticks", 4));
         tablistTicks = Math.max(1, c.getInt("display.tablist-interval-ticks", 40));
         damageNumberTicks = Math.max(5, c.getInt("display.damage-number-ticks", 20));
         maxDamageNumbers = Math.max(0, c.getInt("display.max-damage-numbers", 64));

@@ -278,6 +278,21 @@ public final class DisplayService {
         ApexPlayer ap = plugin.profiles().get(attacker.getUniqueId());
         if (ap == null) return;
         if (ap.settings().damageNumbers && amount > 0.05) spawnDamageNumber(attacker, victim, amount, attackerPart.combo);
+        // Feedback is instant: a landed hit never waits for the next board tick.
+        refreshPlayer(attacker);
+        refreshPlayer(victim);
+    }
+
+    /** Immediate per-player refresh after a hit or heal so HP, combo and nameplate hearts never lag. */
+    public void refreshPlayer(Player p) {
+        ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
+        if (ap == null || ap.board() == null) return;
+        updateHealthIndicators(p, ap);
+        if (ap.settings().sidebar) {
+            buildSidebar(p, ap);
+            ap.board().lines(lines);
+        }
+        if (ap.settings().actionBar && ap.inMatch() && ap.match().state == MatchState.FIGHTING) actionBar(p, ap);
     }
 
     private void spawnDamageNumber(Player viewer, Player victim, double amount, int combo) {
@@ -298,7 +313,7 @@ public final class DisplayService {
             t.setSeeThrough(true);
             t.setDefaultBackground(false);
             t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-            t.setTeleportDuration(10);
+            t.setTeleportDuration(1);
         });
         viewer.showEntity(plugin, d);
         // No per-hit tasks: numbers spawn at their risen height and boardTick sweeps expiries.

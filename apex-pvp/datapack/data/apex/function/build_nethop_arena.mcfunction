@@ -1,5 +1,5 @@
 # ApexPvP v2 map: nethop_arena
-# Size 64x64, border wall nether_bricks height 9 + glowstone cap ring.
+# Size 64x64, border wall nether_bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~32   Spawn B offset: ~59 ~2 ~32
 fill ~ ~ ~ ~63 ~ ~63 bedrock
@@ -58,13 +58,28 @@ fill ~63 ~10 ~1 ~63 ~10 ~62 nether_bricks
 fill ~ ~10 ~63 ~ ~10 ~63 glowstone
 fill ~1 ~10 ~63 ~62 ~10 ~63 nether_bricks
 fill ~63 ~10 ~63 ~63 ~10 ~63 glowstone
-fill ~ ~11 ~1 ~ ~11 ~62 glowstone
-fill ~63 ~11 ~1 ~63 ~11 ~62 glowstone
-fill ~ ~11 ~63 ~63 ~11 ~63 glowstone
+fill ~ ~11 ~1 ~ ~11 ~62 nether_bricks
+fill ~63 ~11 ~1 ~63 ~11 ~62 nether_bricks
+fill ~ ~11 ~63 ~ ~11 ~63 glowstone
+fill ~1 ~11 ~63 ~62 ~11 ~63 nether_bricks
+fill ~63 ~11 ~63 ~63 ~11 ~63 glowstone
+fill ~ ~12 ~1 ~ ~12 ~62 nether_bricks
+fill ~63 ~12 ~1 ~63 ~12 ~62 nether_bricks
 fill ~ ~12 ~63 ~ ~12 ~63 glowstone
+fill ~1 ~12 ~63 ~62 ~12 ~63 nether_bricks
 fill ~63 ~12 ~63 ~63 ~12 ~63 glowstone
+fill ~ ~13 ~1 ~ ~13 ~62 nether_bricks
+fill ~63 ~13 ~1 ~63 ~13 ~62 nether_bricks
 fill ~ ~13 ~63 ~ ~13 ~63 glowstone
+fill ~1 ~13 ~63 ~62 ~13 ~63 nether_bricks
 fill ~63 ~13 ~63 ~63 ~13 ~63 glowstone
-fill ~ ~14 ~63 ~ ~14 ~63 glowstone
-fill ~63 ~14 ~63 ~63 ~14 ~63 glowstone
-tellraw @s {"text":"[ApexPvP] nethop_arena built (64x64, border 9)","color":"gold"}
+fill ~ ~14 ~1 ~ ~14 ~62 glowstone
+fill ~63 ~14 ~1 ~63 ~14 ~62 glowstone
+fill ~ ~14 ~63 ~63 ~14 ~63 glowstone
+fill ~ ~15 ~63 ~ ~15 ~63 glowstone
+fill ~63 ~15 ~63 ~63 ~15 ~63 glowstone
+fill ~ ~16 ~63 ~ ~16 ~63 glowstone
+fill ~63 ~16 ~63 ~63 ~16 ~63 glowstone
+fill ~ ~17 ~63 ~ ~17 ~63 glowstone
+fill ~63 ~17 ~63 ~63 ~17 ~63 glowstone
+tellraw @s {"text":"[ApexPvP] nethop_arena built (64x64, border 12)","color":"gold"}

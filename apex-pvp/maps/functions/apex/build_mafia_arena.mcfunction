@@ -1,5 +1,5 @@
 # ApexPvP v2 map: mafia_arena
-# Size 80x80, border wall bricks height 8 + glowstone cap ring.
+# Size 80x80, border wall bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~40   Spawn B offset: ~75 ~2 ~40
 fill ~ ~ ~ ~79 ~ ~79 bedrock
@@ -106,15 +106,35 @@ fill ~79 ~9 ~1 ~79 ~9 ~78 bricks
 fill ~ ~9 ~79 ~ ~9 ~79 gold_block
 fill ~1 ~9 ~79 ~78 ~9 ~79 bricks
 fill ~79 ~9 ~79 ~79 ~9 ~79 gold_block
-fill ~ ~10 ~1 ~ ~10 ~78 glowstone
-fill ~79 ~10 ~1 ~79 ~10 ~78 glowstone
+fill ~ ~10 ~1 ~ ~10 ~78 bricks
+fill ~79 ~10 ~1 ~79 ~10 ~78 bricks
 fill ~ ~10 ~79 ~ ~10 ~79 gold_block
-fill ~1 ~10 ~79 ~78 ~10 ~79 glowstone
+fill ~1 ~10 ~79 ~78 ~10 ~79 bricks
 fill ~79 ~10 ~79 ~79 ~10 ~79 gold_block
+fill ~ ~11 ~1 ~ ~11 ~78 bricks
+fill ~79 ~11 ~1 ~79 ~11 ~78 bricks
 fill ~ ~11 ~79 ~ ~11 ~79 gold_block
+fill ~1 ~11 ~79 ~78 ~11 ~79 bricks
 fill ~79 ~11 ~79 ~79 ~11 ~79 gold_block
+fill ~ ~12 ~1 ~ ~12 ~78 bricks
+fill ~79 ~12 ~1 ~79 ~12 ~78 bricks
 fill ~ ~12 ~79 ~ ~12 ~79 gold_block
+fill ~1 ~12 ~79 ~78 ~12 ~79 bricks
 fill ~79 ~12 ~79 ~79 ~12 ~79 gold_block
-fill ~ ~13 ~79 ~ ~13 ~79 glowstone
-fill ~79 ~13 ~79 ~79 ~13 ~79 glowstone
-tellraw @s {"text":"[ApexPvP] mafia_arena built (80x80, border 8)","color":"gold"}
+fill ~ ~13 ~1 ~ ~13 ~78 bricks
+fill ~79 ~13 ~1 ~79 ~13 ~78 bricks
+fill ~ ~13 ~79 ~ ~13 ~79 gold_block
+fill ~1 ~13 ~79 ~78 ~13 ~79 bricks
+fill ~79 ~13 ~79 ~79 ~13 ~79 gold_block
+fill ~ ~14 ~1 ~ ~14 ~78 glowstone
+fill ~79 ~14 ~1 ~79 ~14 ~78 glowstone
+fill ~ ~14 ~79 ~ ~14 ~79 gold_block
+fill ~1 ~14 ~79 ~78 ~14 ~79 glowstone
+fill ~79 ~14 ~79 ~79 ~14 ~79 gold_block
+fill ~ ~15 ~79 ~ ~15 ~79 gold_block
+fill ~79 ~15 ~79 ~79 ~15 ~79 gold_block
+fill ~ ~16 ~79 ~ ~16 ~79 gold_block
+fill ~79 ~16 ~79 ~79 ~16 ~79 gold_block
+fill ~ ~17 ~79 ~ ~17 ~79 glowstone
+fill ~79 ~17 ~79 ~79 ~17 ~79 glowstone
+tellraw @s {"text":"[ApexPvP] mafia_arena built (80x80, border 12)","color":"gold"}

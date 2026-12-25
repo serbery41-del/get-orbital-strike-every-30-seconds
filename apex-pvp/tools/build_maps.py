@@ -16,7 +16,7 @@ they always build identical arenas.
 Crystal gets a flat-world rebuild (crystal_arena): superflat-style - one
 flat obsidian layer inside the border (bedrock base below), no plaza, no
 pillars, no terrain, no raised blocks anywhere. Flat spawn pads, obsidian
-border walls height 10 with glowstone cap ring.
+border walls at least 12 high with glowstone cap ring.
 
 Run (after rebalance_kits.py):  python3 apex-pvp/tools/build_maps.py
 """
@@ -89,8 +89,8 @@ MAP_SPECS = {
     "lifesteal_arena":  spec(floor="grass_block", wall="oak_log", center="plaza", trees=6),
     "forest_arena":     spec(size=(80, 80), border_h=8, floor="grass_block", accent="oak_log",
                              wall="oak_log", center="forest", trees=14),
-    "mole_arena":       spec(border_h=12, floor="deepslate", accent="glowstone",
-                             wall="deepslate_bricks", center="underground"),
+    "mole_arena":       spec(size=(72, 72), border_h=14, floor="deepslate", accent="glowstone",
+                             wall="deepslate_bricks", center="mole_cavern"),
     "sumo_arena":       spec(size=(48, 48), border_h=6, floor="polished_deepslate", accent="glowstone",
                              wall="deepslate_bricks", center="sumo_ring"),
     "boxing_arena":     spec(size=(48, 48), border_h=6, floor="oak_planks", accent="spruce_planks",
@@ -214,26 +214,62 @@ def build_voxels(map_id, s):
         # raised blocks anywhere inside the border. Flat obsidian is the
         # crystal-PvP surface (players place their own obsidian/crystals).
         pass
-    elif center == "underground":
-        # Sealed underground arena: ceiling slab (glowstone lanterns embedded),
-        # a diggable centre partition wall (stone/dirt/gravel - players tunnel
-        # through it with pickaxes), ore speckles in the wall and floor.
+    elif center == "mole_cavern":
+        # Sealed underground cavern: ceiling slab with glowstone lanterns and stalactites,
+        # a lava channel across the middle (stone bridges over it), tunnel-able staggered
+        # partition walls, full-height rock pillars, lamp-lit ledges, rubble cover and
+        # ore-flecked rock throughout. Spawns sit on the west/east pads.
         ceil_y = 1 + bh + 2
         v.box(1, ceil_y, 1, sx - 2, ceil_y, sz - 2, "deepslate_tiles")
         for gx in range(5, sx - 4, 8):
             for gz in range(5, sz - 4, 8):
                 v.set(gx, ceil_y, gz, "glowstone")
-        for gz in range(1, sz - 1):
-            for gy in range(2, ceil_y):
-                r = (gz * 7 + gy * 3) % 17
-                v.set(cx, gy, gz, "stone" if r < 11 else ("dirt" if r < 14 else "gravel"))
-        for _ in range(46):
-            v.set(cx, rng.randint(2, ceil_y - 1), rng.randint(2, sz - 3),
-                  rng.choice(["coal_ore", "iron_ore", "iron_ore", "diamond_ore", "redstone_ore"]))
-        for _ in range(30):
-            ox, oz = rng.randint(2, sx - 3), rng.randint(2, sz - 3)
-            if abs(ox - cx) > 1:
-                v.set(ox, 1, oz, rng.choice(["coal_ore", "iron_ore", "stone"]))
+        for _ in range(16):  # stalactites
+            tx, tz = rng.randint(4, sx - 5), rng.randint(4, sz - 5)
+            for ty in range(ceil_y - rng.randint(2, 4), ceil_y):
+                v.set(tx, ty, tz, "deepslate")
+        for _ in range(140):  # floor texture (keeps the lava channel clear)
+            ox, oz = rng.randint(8, sx - 9), rng.randint(3, sz - 4)
+            if cz - 2 <= oz <= cz + 1:
+                continue
+            v.set(ox, 1, oz, rng.choice(["dirt", "gravel", "stone", "cobbled_deepslate", "deepslate"]))
+        v.box(8, 1, cz - 2, sx - 9, 1, cz + 1, "lava")  # lava channel splits the cavern
+        for bx in (cx - 9, cx + 7):  # stone bridges over the channel
+            v.box(bx, 1, cz - 2, bx + 2, 1, cz + 1, "stone_bricks")
+            v.set(bx + 1, 2, cz - 3, "glowstone")
+            v.set(bx + 1, 2, cz + 2, "glowstone")
+        for (dx, dz) in [(-18, -12), (18, -12), (-18, 12), (18, 12), (0, -18), (0, 18)]:
+            for px in (cx + dx, cx + dx + 1):
+                for pz in (cz + dz, cz + dz + 1):
+                    v.column(px, pz, 2, ceil_y - 1, "deepslate_bricks")
+        def rubble_wall(wx, z1, z2):
+            for gz in range(z1, z2 + 1):
+                for gy in range(2, 10):
+                    r = (gz * 7 + gy * 3) % 17
+                    v.set(wx, gy, gz, "stone" if r < 11 else ("dirt" if r < 14 else "gravel"))
+        rubble_wall(cx - 10, 3, cz - 6)
+        rubble_wall(cx + 10, cz + 6, sz - 4)
+        for _ in range(46):  # ore flecks in the partition walls
+            wx = rng.choice([cx - 10, cx + 10])
+            wz = rng.randint(3, sz - 4)
+            v.set(wx, rng.randint(2, 9), wz,
+                  rng.choice(["coal_ore", "iron_ore", "iron_ore", "diamond_ore", "redstone_ore", "gold_ore"]))
+        for _ in range(30):  # ore flecks in the floor
+            ox, oz = rng.randint(8, sx - 9), rng.randint(3, sz - 4)
+            if cz - 2 <= oz <= cz + 1:
+                continue
+            v.set(ox, 1, oz, rng.choice(["coal_ore", "iron_ore", "stone"]))
+        for (dx, dz) in [(-24, -20), (24, -20), (-24, 20), (24, 20)]:  # ledges with lamp corners
+            lx, lz = cx + dx, cz + dz
+            v.box(lx - 3, 4, lz - 2, lx + 2, 4, lz + 1, "deepslate_tiles")
+            for (px, pz) in [(lx - 3, lz - 2), (lx + 2, lz - 2), (lx - 3, lz + 1), (lx + 2, lz + 1)]:
+                v.column(px, pz, 2, 3, "deepslate_bricks")
+                v.set(px, 5, pz, "glowstone")
+        for _ in range(36):  # rubble bumps (cover)
+            ox, oz = rng.randint(8, sx - 9), rng.randint(3, sz - 4)
+            if cz - 3 <= oz <= cz + 2:
+                continue
+            v.set(ox, 2, oz, rng.choice(["stone", "gravel", "cobbled_deepslate"]))
     elif center == "sumo_ring":
         # Floating disc over the void: no floor, and the bedrock base is cleared
         # away outside the disc + border rim, so falling off the ring is a
@@ -513,6 +549,10 @@ def mcfunction_lines(voxels, map_id, s, spawns):
 
 # ---------------------------------------------------------------- main
 def main():
+    # Real borders everywhere: walls at least 12 high (sumo keeps its low rim - the disc is its border).
+    for sp in MAP_SPECS.values():
+        if sp["center"] != "sumo_ring":
+            sp["border_h"] = max(sp["border_h"], 12)
     STRUCT_DIR.mkdir(parents=True, exist_ok=True)
     FUNC_DIR.mkdir(parents=True, exist_ok=True)
     (DPACK / "function").mkdir(parents=True, exist_ok=True)

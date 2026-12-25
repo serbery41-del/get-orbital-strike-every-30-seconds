@@ -1,5 +1,5 @@
 # ApexPvP v2 map: crossbow_arena
-# Size 96x32, border wall deepslate_bricks height 7 + glowstone cap ring.
+# Size 96x32, border wall deepslate_bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~16   Spawn B offset: ~91 ~2 ~16
 fill ~ ~ ~ ~95 ~ ~31 bedrock
@@ -62,13 +62,38 @@ fill ~95 ~8 ~1 ~95 ~8 ~30 deepslate_bricks
 fill ~ ~8 ~31 ~ ~8 ~31 glowstone
 fill ~1 ~8 ~31 ~94 ~8 ~31 deepslate_bricks
 fill ~95 ~8 ~31 ~95 ~8 ~31 glowstone
-fill ~ ~9 ~1 ~ ~9 ~30 glowstone
-fill ~95 ~9 ~1 ~95 ~9 ~30 glowstone
-fill ~ ~9 ~31 ~95 ~9 ~31 glowstone
+fill ~ ~9 ~1 ~ ~9 ~30 deepslate_bricks
+fill ~95 ~9 ~1 ~95 ~9 ~30 deepslate_bricks
+fill ~ ~9 ~31 ~ ~9 ~31 glowstone
+fill ~1 ~9 ~31 ~94 ~9 ~31 deepslate_bricks
+fill ~95 ~9 ~31 ~95 ~9 ~31 glowstone
+fill ~ ~10 ~1 ~ ~10 ~30 deepslate_bricks
+fill ~95 ~10 ~1 ~95 ~10 ~30 deepslate_bricks
 fill ~ ~10 ~31 ~ ~10 ~31 glowstone
+fill ~1 ~10 ~31 ~94 ~10 ~31 deepslate_bricks
 fill ~95 ~10 ~31 ~95 ~10 ~31 glowstone
+fill ~ ~11 ~1 ~ ~11 ~30 deepslate_bricks
+fill ~95 ~11 ~1 ~95 ~11 ~30 deepslate_bricks
 fill ~ ~11 ~31 ~ ~11 ~31 glowstone
+fill ~1 ~11 ~31 ~94 ~11 ~31 deepslate_bricks
 fill ~95 ~11 ~31 ~95 ~11 ~31 glowstone
+fill ~ ~12 ~1 ~ ~12 ~30 deepslate_bricks
+fill ~95 ~12 ~1 ~95 ~12 ~30 deepslate_bricks
 fill ~ ~12 ~31 ~ ~12 ~31 glowstone
+fill ~1 ~12 ~31 ~94 ~12 ~31 deepslate_bricks
 fill ~95 ~12 ~31 ~95 ~12 ~31 glowstone
-tellraw @s {"text":"[ApexPvP] crossbow_arena built (96x32, border 7)","color":"gold"}
+fill ~ ~13 ~1 ~ ~13 ~30 deepslate_bricks
+fill ~95 ~13 ~1 ~95 ~13 ~30 deepslate_bricks
+fill ~ ~13 ~31 ~ ~13 ~31 glowstone
+fill ~1 ~13 ~31 ~94 ~13 ~31 deepslate_bricks
+fill ~95 ~13 ~31 ~95 ~13 ~31 glowstone
+fill ~ ~14 ~1 ~ ~14 ~30 glowstone
+fill ~95 ~14 ~1 ~95 ~14 ~30 glowstone
+fill ~ ~14 ~31 ~95 ~14 ~31 glowstone
+fill ~ ~15 ~31 ~ ~15 ~31 glowstone
+fill ~95 ~15 ~31 ~95 ~15 ~31 glowstone
+fill ~ ~16 ~31 ~ ~16 ~31 glowstone
+fill ~95 ~16 ~31 ~95 ~16 ~31 glowstone
+fill ~ ~17 ~31 ~ ~17 ~31 glowstone
+fill ~95 ~17 ~31 ~95 ~17 ~31 glowstone
+tellraw @s {"text":"[ApexPvP] crossbow_arena built (96x32, border 12)","color":"gold"}

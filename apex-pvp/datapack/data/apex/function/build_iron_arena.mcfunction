@@ -1,5 +1,5 @@
 # ApexPvP v2 map: iron_arena
-# Size 48x48, border wall stone_bricks height 6 + glowstone cap ring.
+# Size 48x48, border wall stone_bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~24   Spawn B offset: ~43 ~2 ~24
 fill ~ ~ ~ ~47 ~ ~47 bedrock
@@ -54,15 +54,45 @@ fill ~47 ~7 ~1 ~47 ~7 ~46 stone_bricks
 fill ~ ~7 ~47 ~ ~7 ~47 smooth_stone
 fill ~1 ~7 ~47 ~46 ~7 ~47 stone_bricks
 fill ~47 ~7 ~47 ~47 ~7 ~47 smooth_stone
-fill ~ ~8 ~1 ~ ~8 ~46 glowstone
-fill ~47 ~8 ~1 ~47 ~8 ~46 glowstone
+fill ~ ~8 ~1 ~ ~8 ~46 stone_bricks
+fill ~47 ~8 ~1 ~47 ~8 ~46 stone_bricks
 fill ~ ~8 ~47 ~ ~8 ~47 smooth_stone
-fill ~1 ~8 ~47 ~46 ~8 ~47 glowstone
+fill ~1 ~8 ~47 ~46 ~8 ~47 stone_bricks
 fill ~47 ~8 ~47 ~47 ~8 ~47 smooth_stone
+fill ~ ~9 ~1 ~ ~9 ~46 stone_bricks
+fill ~47 ~9 ~1 ~47 ~9 ~46 stone_bricks
 fill ~ ~9 ~47 ~ ~9 ~47 smooth_stone
+fill ~1 ~9 ~47 ~46 ~9 ~47 stone_bricks
 fill ~47 ~9 ~47 ~47 ~9 ~47 smooth_stone
+fill ~ ~10 ~1 ~ ~10 ~46 stone_bricks
+fill ~47 ~10 ~1 ~47 ~10 ~46 stone_bricks
 fill ~ ~10 ~47 ~ ~10 ~47 smooth_stone
+fill ~1 ~10 ~47 ~46 ~10 ~47 stone_bricks
 fill ~47 ~10 ~47 ~47 ~10 ~47 smooth_stone
-fill ~ ~11 ~47 ~ ~11 ~47 glowstone
-fill ~47 ~11 ~47 ~47 ~11 ~47 glowstone
-tellraw @s {"text":"[ApexPvP] iron_arena built (48x48, border 6)","color":"gold"}
+fill ~ ~11 ~1 ~ ~11 ~46 stone_bricks
+fill ~47 ~11 ~1 ~47 ~11 ~46 stone_bricks
+fill ~ ~11 ~47 ~ ~11 ~47 smooth_stone
+fill ~1 ~11 ~47 ~46 ~11 ~47 stone_bricks
+fill ~47 ~11 ~47 ~47 ~11 ~47 smooth_stone
+fill ~ ~12 ~1 ~ ~12 ~46 stone_bricks
+fill ~47 ~12 ~1 ~47 ~12 ~46 stone_bricks
+fill ~ ~12 ~47 ~ ~12 ~47 smooth_stone
+fill ~1 ~12 ~47 ~46 ~12 ~47 stone_bricks
+fill ~47 ~12 ~47 ~47 ~12 ~47 smooth_stone
+fill ~ ~13 ~1 ~ ~13 ~46 stone_bricks
+fill ~47 ~13 ~1 ~47 ~13 ~46 stone_bricks
+fill ~ ~13 ~47 ~ ~13 ~47 smooth_stone
+fill ~1 ~13 ~47 ~46 ~13 ~47 stone_bricks
+fill ~47 ~13 ~47 ~47 ~13 ~47 smooth_stone
+fill ~ ~14 ~1 ~ ~14 ~46 glowstone
+fill ~47 ~14 ~1 ~47 ~14 ~46 glowstone
+fill ~ ~14 ~47 ~ ~14 ~47 smooth_stone
+fill ~1 ~14 ~47 ~46 ~14 ~47 glowstone
+fill ~47 ~14 ~47 ~47 ~14 ~47 smooth_stone
+fill ~ ~15 ~47 ~ ~15 ~47 smooth_stone
+fill ~47 ~15 ~47 ~47 ~15 ~47 smooth_stone
+fill ~ ~16 ~47 ~ ~16 ~47 smooth_stone
+fill ~47 ~16 ~47 ~47 ~16 ~47 smooth_stone
+fill ~ ~17 ~47 ~ ~17 ~47 glowstone
+fill ~47 ~17 ~47 ~47 ~17 ~47 glowstone
+tellraw @s {"text":"[ApexPvP] iron_arena built (48x48, border 12)","color":"gold"}

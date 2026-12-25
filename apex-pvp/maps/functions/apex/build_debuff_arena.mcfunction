@@ -1,5 +1,5 @@
 # ApexPvP v2 map: debuff_arena
-# Size 64x64, border wall mossy_stone_bricks height 7 + glowstone cap ring.
+# Size 64x64, border wall mossy_stone_bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~32   Spawn B offset: ~59 ~2 ~32
 fill ~ ~ ~ ~63 ~ ~63 bedrock
@@ -67,15 +67,40 @@ fill ~63 ~8 ~1 ~63 ~8 ~62 mossy_stone_bricks
 fill ~ ~8 ~63 ~ ~8 ~63 lime_concrete
 fill ~1 ~8 ~63 ~62 ~8 ~63 mossy_stone_bricks
 fill ~63 ~8 ~63 ~63 ~8 ~63 lime_concrete
-fill ~ ~9 ~1 ~ ~9 ~62 glowstone
-fill ~63 ~9 ~1 ~63 ~9 ~62 glowstone
+fill ~ ~9 ~1 ~ ~9 ~62 mossy_stone_bricks
+fill ~63 ~9 ~1 ~63 ~9 ~62 mossy_stone_bricks
 fill ~ ~9 ~63 ~ ~9 ~63 lime_concrete
-fill ~1 ~9 ~63 ~62 ~9 ~63 glowstone
+fill ~1 ~9 ~63 ~62 ~9 ~63 mossy_stone_bricks
 fill ~63 ~9 ~63 ~63 ~9 ~63 lime_concrete
+fill ~ ~10 ~1 ~ ~10 ~62 mossy_stone_bricks
+fill ~63 ~10 ~1 ~63 ~10 ~62 mossy_stone_bricks
 fill ~ ~10 ~63 ~ ~10 ~63 lime_concrete
+fill ~1 ~10 ~63 ~62 ~10 ~63 mossy_stone_bricks
 fill ~63 ~10 ~63 ~63 ~10 ~63 lime_concrete
+fill ~ ~11 ~1 ~ ~11 ~62 mossy_stone_bricks
+fill ~63 ~11 ~1 ~63 ~11 ~62 mossy_stone_bricks
 fill ~ ~11 ~63 ~ ~11 ~63 lime_concrete
+fill ~1 ~11 ~63 ~62 ~11 ~63 mossy_stone_bricks
 fill ~63 ~11 ~63 ~63 ~11 ~63 lime_concrete
-fill ~ ~12 ~63 ~ ~12 ~63 glowstone
-fill ~63 ~12 ~63 ~63 ~12 ~63 glowstone
-tellraw @s {"text":"[ApexPvP] debuff_arena built (64x64, border 7)","color":"gold"}
+fill ~ ~12 ~1 ~ ~12 ~62 mossy_stone_bricks
+fill ~63 ~12 ~1 ~63 ~12 ~62 mossy_stone_bricks
+fill ~ ~12 ~63 ~ ~12 ~63 lime_concrete
+fill ~1 ~12 ~63 ~62 ~12 ~63 mossy_stone_bricks
+fill ~63 ~12 ~63 ~63 ~12 ~63 lime_concrete
+fill ~ ~13 ~1 ~ ~13 ~62 mossy_stone_bricks
+fill ~63 ~13 ~1 ~63 ~13 ~62 mossy_stone_bricks
+fill ~ ~13 ~63 ~ ~13 ~63 lime_concrete
+fill ~1 ~13 ~63 ~62 ~13 ~63 mossy_stone_bricks
+fill ~63 ~13 ~63 ~63 ~13 ~63 lime_concrete
+fill ~ ~14 ~1 ~ ~14 ~62 glowstone
+fill ~63 ~14 ~1 ~63 ~14 ~62 glowstone
+fill ~ ~14 ~63 ~ ~14 ~63 lime_concrete
+fill ~1 ~14 ~63 ~62 ~14 ~63 glowstone
+fill ~63 ~14 ~63 ~63 ~14 ~63 lime_concrete
+fill ~ ~15 ~63 ~ ~15 ~63 lime_concrete
+fill ~63 ~15 ~63 ~63 ~15 ~63 lime_concrete
+fill ~ ~16 ~63 ~ ~16 ~63 lime_concrete
+fill ~63 ~16 ~63 ~63 ~16 ~63 lime_concrete
+fill ~ ~17 ~63 ~ ~17 ~63 glowstone
+fill ~63 ~17 ~63 ~63 ~17 ~63 glowstone
+tellraw @s {"text":"[ApexPvP] debuff_arena built (64x64, border 12)","color":"gold"}

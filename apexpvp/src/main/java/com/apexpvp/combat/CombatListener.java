@@ -143,7 +143,10 @@ public final class CombatListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void healed(EntityRegainHealthEvent e) {
         ApexPlayer ap = ap(e.getEntity());
-        if (ap != null) { ap.hpDirty = true; ap.tabDirty = true; }
+        if (ap != null) {
+            ap.hpDirty = true; ap.tabDirty = true;
+            if (e.getEntity() instanceof Player p) plugin.display().refreshPlayer(p);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -254,7 +257,21 @@ public final class CombatListener implements Listener {
             || (sumo && to.getBlock().isLiquid())) {
             Participant killer = plugin.matches().recentAttacker(m, ap.participant());
             plugin.matches().eliminate(m, ap.participant(), killer, sumo ? "fell off" : "the void");
+        } else if (!sumo) {
+            contain(e.getPlayer(), m, to);
         }
+    }
+
+    /** Border wall: a fighter who crosses the arena footprint edge is smoothly pushed back toward the centre. */
+    private void contain(Player p, Match m, Location to) {
+        var a = m.arena;
+        double minX = a.originX, maxX = a.originX + a.sizeX, minZ = a.originZ, maxZ = a.originZ + a.sizeZ;
+        if (to.getX() >= minX && to.getX() <= maxX && to.getZ() >= minZ && to.getZ() <= maxZ) return;
+        double dx = (minX + maxX) / 2.0 - to.getX(), dz = (minZ + maxZ) / 2.0 - to.getZ();
+        double len = Math.hypot(dx, dz);
+        if (len < 0.001) return;
+        double push = 0.85;
+        p.setVelocity(new org.bukkit.util.Vector(dx / len * push, p.getVelocity().getY(), dz / len * push));
     }
 
     /** Freeze during the countdown: rotation allowed, position locked. */

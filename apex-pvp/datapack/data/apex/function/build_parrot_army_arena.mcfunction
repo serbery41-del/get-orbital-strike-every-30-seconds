@@ -1,5 +1,5 @@
 # ApexPvP v2 map: parrot_army_arena
-# Size 72x72, border wall oak_log height 8 + glowstone cap ring.
+# Size 72x72, border wall oak_log height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~36   Spawn B offset: ~67 ~2 ~36
 fill ~ ~ ~ ~71 ~ ~71 bedrock
@@ -136,19 +136,31 @@ fill ~58 ~9 ~48 ~58 ~9 ~48 oak_leaves
 fill ~10 ~9 ~59 ~12 ~9 ~61 oak_log
 fill ~59 ~9 ~59 ~61 ~9 ~61 oak_log
 fill ~ ~9 ~71 ~71 ~9 ~71 oak_log
-fill ~ ~10 ~1 ~ ~10 ~70 glowstone
-fill ~71 ~10 ~1 ~71 ~10 ~70 glowstone
+fill ~ ~10 ~1 ~ ~10 ~70 oak_log
+fill ~71 ~10 ~1 ~71 ~10 ~70 oak_log
 fill ~10 ~10 ~59 ~12 ~10 ~61 oak_log
 fill ~59 ~10 ~59 ~61 ~10 ~61 oak_log
-fill ~ ~10 ~71 ~ ~10 ~71 oak_log
-fill ~1 ~10 ~71 ~70 ~10 ~71 glowstone
-fill ~71 ~10 ~71 ~71 ~10 ~71 oak_log
+fill ~ ~10 ~71 ~71 ~10 ~71 oak_log
+fill ~ ~11 ~1 ~ ~11 ~70 oak_log
+fill ~71 ~11 ~1 ~71 ~11 ~70 oak_log
 fill ~11 ~11 ~60 ~11 ~11 ~60 glowstone
 fill ~60 ~11 ~60 ~60 ~11 ~60 glowstone
-fill ~ ~11 ~71 ~ ~11 ~71 oak_log
-fill ~71 ~11 ~71 ~71 ~11 ~71 oak_log
-fill ~ ~12 ~71 ~ ~12 ~71 oak_log
-fill ~71 ~12 ~71 ~71 ~12 ~71 oak_log
-fill ~ ~13 ~71 ~ ~13 ~71 glowstone
-fill ~71 ~13 ~71 ~71 ~13 ~71 glowstone
-tellraw @s {"text":"[ApexPvP] parrot_army_arena built (72x72, border 8)","color":"gold"}
+fill ~ ~11 ~71 ~71 ~11 ~71 oak_log
+fill ~ ~12 ~1 ~ ~12 ~70 oak_log
+fill ~71 ~12 ~1 ~71 ~12 ~70 oak_log
+fill ~ ~12 ~71 ~71 ~12 ~71 oak_log
+fill ~ ~13 ~1 ~ ~13 ~70 oak_log
+fill ~71 ~13 ~1 ~71 ~13 ~70 oak_log
+fill ~ ~13 ~71 ~71 ~13 ~71 oak_log
+fill ~ ~14 ~1 ~ ~14 ~70 glowstone
+fill ~71 ~14 ~1 ~71 ~14 ~70 glowstone
+fill ~ ~14 ~71 ~ ~14 ~71 oak_log
+fill ~1 ~14 ~71 ~70 ~14 ~71 glowstone
+fill ~71 ~14 ~71 ~71 ~14 ~71 oak_log
+fill ~ ~15 ~71 ~ ~15 ~71 oak_log
+fill ~71 ~15 ~71 ~71 ~15 ~71 oak_log
+fill ~ ~16 ~71 ~ ~16 ~71 oak_log
+fill ~71 ~16 ~71 ~71 ~16 ~71 oak_log
+fill ~ ~17 ~71 ~ ~17 ~71 glowstone
+fill ~71 ~17 ~71 ~71 ~17 ~71 glowstone
+tellraw @s {"text":"[ApexPvP] parrot_army_arena built (72x72, border 12)","color":"gold"}

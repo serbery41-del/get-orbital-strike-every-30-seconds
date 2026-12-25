@@ -1,5 +1,5 @@
 # ApexPvP v2 map: smp_arena
-# Size 96x96, border wall deepslate_bricks height 8 + glowstone cap ring.
+# Size 96x96, border wall deepslate_bricks height 12 + glowstone cap ring.
 # Run this standing at the map origin corner (build_all.mcfunction spaces maps 256 apart).
 # Spawn A offset: ~4 ~2 ~48   Spawn B offset: ~91 ~2 ~48
 fill ~ ~ ~ ~95 ~ ~95 bedrock
@@ -129,13 +129,33 @@ fill ~64 ~9 ~79 ~64 ~9 ~79 oak_leaves
 fill ~ ~9 ~95 ~ ~9 ~95 glowstone
 fill ~1 ~9 ~95 ~94 ~9 ~95 deepslate_bricks
 fill ~95 ~9 ~95 ~95 ~9 ~95 glowstone
-fill ~ ~10 ~1 ~ ~10 ~94 glowstone
-fill ~95 ~10 ~1 ~95 ~10 ~94 glowstone
-fill ~ ~10 ~95 ~95 ~10 ~95 glowstone
+fill ~ ~10 ~1 ~ ~10 ~94 deepslate_bricks
+fill ~95 ~10 ~1 ~95 ~10 ~94 deepslate_bricks
+fill ~ ~10 ~95 ~ ~10 ~95 glowstone
+fill ~1 ~10 ~95 ~94 ~10 ~95 deepslate_bricks
+fill ~95 ~10 ~95 ~95 ~10 ~95 glowstone
+fill ~ ~11 ~1 ~ ~11 ~94 deepslate_bricks
+fill ~95 ~11 ~1 ~95 ~11 ~94 deepslate_bricks
 fill ~ ~11 ~95 ~ ~11 ~95 glowstone
+fill ~1 ~11 ~95 ~94 ~11 ~95 deepslate_bricks
 fill ~95 ~11 ~95 ~95 ~11 ~95 glowstone
+fill ~ ~12 ~1 ~ ~12 ~94 deepslate_bricks
+fill ~95 ~12 ~1 ~95 ~12 ~94 deepslate_bricks
 fill ~ ~12 ~95 ~ ~12 ~95 glowstone
+fill ~1 ~12 ~95 ~94 ~12 ~95 deepslate_bricks
 fill ~95 ~12 ~95 ~95 ~12 ~95 glowstone
+fill ~ ~13 ~1 ~ ~13 ~94 deepslate_bricks
+fill ~95 ~13 ~1 ~95 ~13 ~94 deepslate_bricks
 fill ~ ~13 ~95 ~ ~13 ~95 glowstone
+fill ~1 ~13 ~95 ~94 ~13 ~95 deepslate_bricks
 fill ~95 ~13 ~95 ~95 ~13 ~95 glowstone
-tellraw @s {"text":"[ApexPvP] smp_arena built (96x96, border 8)","color":"gold"}
+fill ~ ~14 ~1 ~ ~14 ~94 glowstone
+fill ~95 ~14 ~1 ~95 ~14 ~94 glowstone
+fill ~ ~14 ~95 ~95 ~14 ~95 glowstone
+fill ~ ~15 ~95 ~ ~15 ~95 glowstone
+fill ~95 ~15 ~95 ~95 ~15 ~95 glowstone
+fill ~ ~16 ~95 ~ ~16 ~95 glowstone
+fill ~95 ~16 ~95 ~95 ~16 ~95 glowstone
+fill ~ ~17 ~95 ~ ~17 ~95 glowstone
+fill ~95 ~17 ~95 ~95 ~17 ~95 glowstone
+tellraw @s {"text":"[ApexPvP] smp_arena built (96x96, border 12)","color":"gold"}

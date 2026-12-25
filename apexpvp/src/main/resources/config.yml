@@ -73,7 +73,7 @@ health-indicators:
 
 display:
   server-name: '<gradient:#ff4d4d:#ffb347><bold>ApexPvP</bold></gradient>'
-  scoreboard-interval-ticks: 10
+  scoreboard-interval-ticks: 4
   tablist-interval-ticks: 40
   damage-number-ticks: 20
   max-damage-numbers: 64
