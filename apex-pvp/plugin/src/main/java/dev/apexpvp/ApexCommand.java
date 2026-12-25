@@ -32,6 +32,8 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
             case "kit" -> kit(sender, args);
             case "map" -> map(sender, args);
             case "list" -> list(sender);
+            case "lobby" -> lobby(sender, args);
+            case "menu" -> menu(sender, args);
             case "reload" -> reload(sender);
             default -> help(sender);
         }
@@ -103,6 +105,54 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
                 + " §aat the feet of §f" + target.getName() + "§a.");
     }
 
+    private void lobby(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("apexpvp.lobby")) {
+            sender.sendMessage("§cYou don't have permission to use the lobby (apexpvp.lobby).");
+            return;
+        }
+        Player target = resolveTarget(sender, args, 1);
+        if (target == null) {
+            return;
+        }
+        Location origin = plugin.lobbyOrigin();
+        if (origin == null) {
+            // First visit: build the pavilion at the main world spawn (origin corner 20 blocks
+            // north-west of spawn), remember it, and derive the arena origin 120 blocks south.
+            Location spawn = target.getWorld().getSpawnLocation();
+            origin = new Location(target.getWorld(),
+                    spawn.getBlockX() - 20, spawn.getBlockY(), spawn.getBlockZ() - 20);
+            target.teleport(origin.clone().add(0.5, 0, 0.5));
+            boolean ok = target.performCommand("function apex:build_lobby");
+            if (!ok) {
+                sender.sendMessage("§cCould not run §fapex:build_lobby§c - the ApexPvP datapack is not loaded. "
+                        + "The plugin extracts it on first enable; restart the server once, then /apexpvp lobby again.");
+                return;
+            }
+            plugin.rememberLobby(origin);
+            sender.sendMessage("§aLobby pavilion built at §f" + origin.getBlockX() + ", " + origin.getBlockY()
+                    + ", " + origin.getBlockZ() + " §a(remembered in plugins/ApexPvP/lobby-location.txt - "
+                    + "delete that file to relocate). Arenas from the menu build 120 blocks south.");
+        }
+        target.teleport(new Location(origin.getWorld(),
+                origin.getBlockX() + 20.5, origin.getBlockY() + 2, origin.getBlockZ() + 24.5));
+        target.sendMessage("§aWelcome to the §fApexPvP lobby§a!");
+        if (plugin.getConfig().getBoolean("lobby-open-menu", true)) {
+            target.openInventory(new LobbyMenu(plugin).getInventory());
+        }
+    }
+
+    private void menu(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("apexpvp.kit")) {
+            sender.sendMessage("§cYou don't have permission to take kits (apexpvp.kit).");
+            return;
+        }
+        Player target = resolveTarget(sender, args, 1);
+        if (target == null) {
+            return;
+        }
+        target.openInventory(new LobbyMenu(plugin).getInventory());
+    }
+
     private void list(CommandSender sender) {
         sender.sendMessage("§6§lApexPvP gamemodes§r §7(" + plugin.gameModes().modeIds().size() + ")");
         for (GameModes.Mode m : plugin.gameModes().modeIds().stream()
@@ -142,6 +192,8 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§6§lApexPvP§r §7- gamemode kits & maps");
         sender.sendMessage("§e/apexpvp kit <gamemode> [player] §7- load a gamemode kit");
         sender.sendMessage("§e/apexpvp map <gamemode|map> [player] §7- build a bordered map at the target's feet + teleport to spawn");
+        sender.sendMessage("§e/apexpvp lobby [player] §7- build (first time) + teleport to the lobby pavilion, opens the menu");
+        sender.sendMessage("§e/apexpvp menu [player] §7- gamemode picker: click = kit + arena build at the lobby arena pad");
         sender.sendMessage("§e/apexpvp list §7- all gamemodes");
         sender.sendMessage("§e/apexkit ... §7- your custom kits (create/edit/save/load)");
     }
@@ -150,7 +202,7 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : List.of("kit", "map", "list", "reload", "help")) {
+            for (String s : List.of("kit", "map", "list", "lobby", "menu", "reload", "help")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("kit") || args[0].equalsIgnoreCase("map"))) {
@@ -161,6 +213,10 @@ public final class ApexCommand implements CommandExecutor, TabCompleter {
                 for (String id : plugin.gameModes().mapIds()) {
                     if (id.startsWith(args[1].toLowerCase())) out.add(id);
                 }
+            }
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("lobby") || args[0].equalsIgnoreCase("menu"))) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(p.getName());
             }
         } else if (args.length == 3 && (args[0].equalsIgnoreCase("kit") || args[0].equalsIgnoreCase("map"))) {
             for (Player p : Bukkit.getOnlinePlayers()) {

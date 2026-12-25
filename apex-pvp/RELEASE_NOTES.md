@@ -67,6 +67,9 @@ Quick Charge III crossbows, Efficiency V pickaxes; splash-only potions; pearls 3
 modes except Pot/UHC (16). Map polish pass: plaza arenas gained stepped centre podiums
 with corner braziers, open maps gained seeded terrain (stepped mounds + ruin walls),
 bow/crossbow lanes gained mid-lane cover walls, elytra sky arena gained extra islands.
+**Lobby:** a 41x41 pavilion (`apex:build_lobby`) now ships with the datapack; the plugin
+jar's `/apexpvp lobby` builds + remembers it at spawn and `/apexpvp menu` is a gamemode
+picker (click = kit + arena built 120 blocks south of the lobby + teleport to spawn).
 (no free slots, no holes) — guaranteed pot minimums are Strength/Speed 8/8
 (Spear 6/8) and the smooth fill tops the rows up to the final counts above.
 

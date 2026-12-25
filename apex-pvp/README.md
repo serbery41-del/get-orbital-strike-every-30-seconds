@@ -59,6 +59,7 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
   superflat layer inside height-10 obsidian border walls)
 - **Maces:** every mace carries Wind Burst II (Density) or I (Breach)
 - **Mole PvP:** sealed underground arena you tunnel through; wool/levers/pickaxe/axe kit, full inventory
+- **Lobby:** buildable 41x41 pavilion (`apex:build_lobby`); plugin `/apexpvp lobby` builds/remembers it at spawn, `/apexpvp menu` picks a gamemode (kit + arena south of the lobby)
 - **Custom kits:** players create/save/edit their own variants within caps —
   `CUSTOM_KITS.md`, `custom_kits.yml`, examples in `custom-kits/examples/`
 - **Smooth inventories:** compacted + filled — **all 32 kits use all 41 slots**

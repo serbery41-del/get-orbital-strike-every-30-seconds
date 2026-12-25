@@ -1,5 +1,5 @@
 name: ApexPvP
-version: 2.1.0
+version: 2.1.1
 main: dev.apexpvp.ApexPvPPlugin
 api-version: '1.21'
 description: ApexPvP v2 - 32 gamemode kits, bordered map datapack, player custom kits.
@@ -8,7 +8,7 @@ load: POSTWORLD
 commands:
   apexpvp:
     description: ApexPvP gamemode kits and maps
-    usage: /apexpvp <kit|map|list|reload> [gamemode] [player]
+    usage: /apexpvp <kit|map|list|lobby|menu|reload> [gamemode|player] [player]
     aliases: [apex]
     permission: apexpvp.use
   apexkit:
@@ -27,6 +27,9 @@ permissions:
   apexpvp.map:
     description: Build maps with /apexpvp map
     default: op
+  apexpvp.lobby:
+    description: Use /apexpvp lobby (build/teleport to the lobby pavilion)
+    default: true
   apexpvp.reload:
     description: Reload ApexPvP data with /apexpvp reload
     default: op

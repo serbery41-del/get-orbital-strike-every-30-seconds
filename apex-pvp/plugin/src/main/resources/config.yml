@@ -10,3 +10,8 @@ max-custom-kits-per-player: 10
 
 # Gamemode used as the base when /apexkit create is run without one.
 default-base-mode: spear-mace
+
+# Lobby: /apexpvp lobby builds the pavilion at the main world spawn on first
+# use (remembered in lobby-location.txt) and opens the gamemode menu.
+# Set false to only teleport players to the lobby spawn pad.
+lobby-open-menu: true

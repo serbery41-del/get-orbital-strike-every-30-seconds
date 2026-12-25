@@ -1,7 +1,10 @@
 package dev.apexpvp;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -30,6 +33,13 @@ public final class ApexPvPPlugin extends JavaPlugin {
 
     private GameModes gameModes = GameModes.load(null, null);
 
+    // Lobby/arena marker (dataFolder/lobby-location.txt):
+    //   lobby=<world>;<x>;<y>;<z>   arena=<world>;<x>;<y>;<z>   (origin-corner feet positions)
+    private String lobbyWorld;
+    private int lobbyX, lobbyY, lobbyZ;
+    private String arenaWorld;
+    private int arenaX, arenaY, arenaZ;
+
     @Override
     public void onEnable() {
         saveDefaultConfig();
@@ -40,6 +50,8 @@ public final class ApexPvPPlugin extends JavaPlugin {
             extractDatapack();
         }
         reloadGameModes();
+        loadLobbyMarker();
+        getServer().getPluginManager().registerEvents(new LobbyMenuListener(this), this);
 
         PluginCommand apex = getCommand("apexpvp");
         if (apex != null) {
@@ -71,6 +83,110 @@ public final class ApexPvPPlugin extends JavaPlugin {
         } catch (IOException ex) {
             getLogger().warning("Could not re-read bundled gamemodes.yml/maps.yml: " + ex.getMessage());
         }
+    }
+
+    // ------------------------------------------------------------ lobby/arena
+
+    /** Origin-corner feet location of the built lobby pavilion, or null if none built yet. */
+    public Location lobbyOrigin() {
+        World w = lobbyWorld == null ? null : Bukkit.getWorld(lobbyWorld);
+        return w == null ? null : new Location(w, lobbyX, lobbyY, lobbyZ);
+    }
+
+    /** Origin-corner feet location where menu-picked arenas are built (lobby + 120z). */
+    public Location arenaOrigin() {
+        World w = arenaWorld == null ? null : Bukkit.getWorld(arenaWorld);
+        return w == null ? null : new Location(w, arenaX, arenaY, arenaZ);
+    }
+
+    /** Remember a freshly built lobby (and derive the arena origin 120 blocks south). */
+    public void rememberLobby(Location originFeet) {
+        lobbyWorld = originFeet.getWorld().getName();
+        lobbyX = originFeet.getBlockX();
+        lobbyY = originFeet.getBlockY();
+        lobbyZ = originFeet.getBlockZ();
+        arenaWorld = lobbyWorld;
+        arenaX = lobbyX;
+        arenaY = lobbyY;
+        arenaZ = lobbyZ + 120;
+        try {
+            Files.writeString(markerFile().toPath(),
+                    "lobby=" + lobbyWorld + ";" + lobbyX + ";" + lobbyY + ";" + lobbyZ + "\n"
+                            + "arena=" + arenaWorld + ";" + arenaX + ";" + arenaY + ";" + arenaZ + "\n");
+        } catch (IOException ex) {
+            getLogger().warning("Could not save lobby-location.txt: " + ex.getMessage());
+        }
+    }
+
+    private File markerFile() {
+        return new File(getDataFolder(), "lobby-location.txt");
+    }
+
+    private void loadLobbyMarker() {
+        File f = markerFile();
+        if (!f.exists()) {
+            return;
+        }
+        try {
+            for (String line : Files.readAllLines(f.toPath())) {
+                line = line.trim();
+                if (line.startsWith("lobby=") || line.startsWith("arena=")) {
+                    String[] parts = line.substring(6).split(";");
+                    if (parts.length == 4) {
+                        int x = Integer.parseInt(parts[1]);
+                        int y = Integer.parseInt(parts[2]);
+                        int z = Integer.parseInt(parts[3]);
+                        if (line.startsWith("lobby=")) {
+                            lobbyWorld = parts[0]; lobbyX = x; lobbyY = y; lobbyZ = z;
+                        } else {
+                            arenaWorld = parts[0]; arenaX = x; arenaY = y; arenaZ = z;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            getLogger().warning("Could not read lobby-location.txt: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Lobby-menu play flow: load the gamemode kit, then (when a lobby arena
+     * origin is known) build that arena there and teleport to its spawn.
+     */
+    public void playGamemode(Player player, String modeId) {
+        if (!player.hasPermission("apexpvp.kit")) {
+            player.sendMessage("§cYou don't have permission to take kits (apexpvp.kit).");
+            return;
+        }
+        Map<Integer, ItemStack> kit = loadGamemodeKit(modeId);
+        if (kit.isEmpty()) {
+            player.sendMessage("§cUnknown or empty gamemode '" + modeId + "'.");
+            return;
+        }
+        KitLoader.apply(player, kit);
+        String display = gameModes.mode(modeId) != null ? gameModes.mode(modeId).display() : modeId;
+        String mapId = gameModes.resolveMapId(modeId);
+        Location arena = arenaOrigin();
+        if (arena == null || mapId == null) {
+            player.sendMessage("§aLoaded kit: §f" + display + "§a. §7No lobby arena yet - "
+                    + "run §f/apexpvp lobby §7first, or §f/apexpvp map <gamemode>§7.");
+            return;
+        }
+        player.teleport(arena.clone().add(0.5, 0, 0.5));
+        boolean ok = player.performCommand("function apex:build_" + mapId);
+        if (!ok) {
+            player.sendMessage("§eKit loaded, but the maps datapack isn't loaded yet - "
+                    + "restart the server once after first install, then pick again.");
+            return;
+        }
+        int[] spawn = gameModes.spawnA(mapId);
+        if (spawn != null) {
+            player.teleport(new Location(arena.getWorld(),
+                    arena.getBlockX() + spawn[0] + 0.5,
+                    arena.getBlockY() + spawn[1],
+                    arena.getBlockZ() + spawn[2] + 0.5));
+        }
+        player.sendMessage("§a" + display + " §7- kit loaded, arena built. Good luck!");
     }
 
     public File kitsDir() {

@@ -5,7 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -109,6 +111,11 @@ public final class GameModes {
 
     public Set<String> modeIds() {
         return modes.keySet();
+    }
+
+    /** Modes in gamemodes.yml order (menu layout). */
+    public List<Mode> modesInOrder() {
+        return new ArrayList<>(modes.values());
     }
 
     public Set<String> mapIds() {

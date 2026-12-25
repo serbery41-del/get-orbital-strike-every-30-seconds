@@ -23,6 +23,8 @@ servers that prefer raw datapack/kit files with no plugin.
 | `/apexpvp map <gamemode\|map> [player]` | Build that bordered arena at the target's feet (datapack function), then teleport them to spawn A (perm `apexpvp.map`, op) |
 | `/apexpvp list` | All 32 gamemodes + maps + totem caps |
 | `/apexpvp reload` | Re-read bundled gamemode data (perm `apexpvp.reload`, op) |
+| `/apexpvp lobby [player]` | Teleport to the lobby pavilion — builds it at the main world spawn on first use (perm `apexpvp.lobby`), then opens the menu |
+| `/apexpvp menu [player]` | Gamemode picker GUI: click a gamemode → kit loaded + arena built at the lobby arena pad + teleport to spawn |
 | `/apexkit create <name> [base]` | Copy a gamemode kit into your custom library + load it as the editor |
 | `/apexkit edit <name>` | Load a saved custom kit back into your inventory |
 | `/apexkit save <name>` | Validate current inventory against the base caps, report any fixes, store it |
@@ -33,6 +35,16 @@ servers that prefer raw datapack/kit files with no plugin.
 | `/apexkit reset <name>` | Restore the untouched base gamemode layout |
 
 Aliases: `/apex` for `/apexpvp`, `/akit` for `/apexkit`. Full tab completion.
+
+## Lobby
+
+`/apexpvp lobby` builds a 41×41 pavilion (datapack `apex:build_lobby`:
+bedrock base, stone-brick floor, entrance gaps, centre beacon, signs) at the
+main world spawn on first use and remembers it in
+`plugins/ApexPvP/lobby-location.txt` — delete that file to relocate/redo.
+Gamemodes picked from the menu (or `/apexpvp lobby`, which opens the menu)
+build their arena **120 blocks south** of the lobby and teleport you to
+spawn A. Set `lobby-open-menu: false` in `config.yml` to skip the auto-menu.
 
 ## Custom-kit rules (enforced on save)
 
@@ -67,5 +79,5 @@ the GitHub Release with both attached.
 
 ## Permissions
 
-`apexpvp.use` / `apexpvp.kit` / `apexkit.use` default **true**;
+`apexpvp.use` / `apexpvp.kit` / `apexpvp.lobby` / `apexkit.use` default **true**;
 `apexpvp.map` / `apexpvp.reload` default **op**.
