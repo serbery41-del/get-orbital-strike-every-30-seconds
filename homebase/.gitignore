@@ -1,0 +1,8 @@
+/target/
+/exports/
+/maps/
+/instances/
+/kits/
+*.jar
+*.log
+__pycache__/

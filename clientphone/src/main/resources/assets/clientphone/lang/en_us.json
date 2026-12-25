@@ -1,0 +1,10 @@
+{
+  "key.category.clientphone.general": "ClientPhone",
+  "key.clientphone.open_phone": "Open / Close Smartphone",
+  "key.clientphone.answer_call": "Answer Incoming Call",
+  "key.clientphone.decline_call": "Decline / Hang Up Call",
+  "subtitles.clientphone.ringtone": "Phone ringing",
+  "subtitles.clientphone.notification": "Phone notification",
+  "subtitles.clientphone.camera_shutter": "Camera shutter clicks",
+  "subtitles.clientphone.call_end": "Call ended"
+}

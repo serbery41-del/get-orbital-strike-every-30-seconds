@@ -1,0 +1,100 @@
+name: Spoke vs Clown War - real 26.2 verification
+on:
+  push:
+    paths: ['.github/workflows/unstable-war.yml']
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the verified world ZIP publicly on GitHub (only with owner approval)
+        required: false
+        default: false
+        type: boolean
+      fixture_key:
+        description: Ephemeral decryption key, read only from the runner event file and masked before use
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Install build requirements
+        run: |
+          pip install -r unstable-war/requirements.txt
+          python unstable-war/test_importer.py
+      - name: Decrypt supplied kit fixture without printing it
+        run: |
+          python - <<'PYTHON'
+          import json,os,subprocess
+          key=json.load(open(os.environ['GITHUB_EVENT_PATH']))['inputs']['fixture_key']
+          print('::add-mask::'+key,flush=True)
+          env=dict(os.environ,WAR_KIT_KEY=key)
+          subprocess.run(['openssl','enc','-d','-aes-256-cbc','-pbkdf2','-in','unstable-war/test-fixtures/kits.enc','-out','/tmp/KIts.zip','-pass','env:WAR_KIT_KEY'],env=env,check=True)
+          PYTHON
+      - name: Generate full world and import the actual archive
+        run: |
+          mkdir -p /tmp/war-bundle
+          python unstable-war/build_war.py --kits /tmp/KIts.zip --output /tmp/war-generated
+          cp /tmp/war-generated/exports/Spoke_vs_Clown_War_26.2.zip /tmp/war-bundle/
+      - name: Static full-world reset and source-kit equivalence
+        run: |
+          python - <<'PY'
+          import zipfile,pathlib,sys,shutil
+          sys.path.insert(0,'unstable-war')
+          from validate_war import validate
+          base=pathlib.Path('/tmp/war-static');base.mkdir()
+          with zipfile.ZipFile('/tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip') as z:z.extractall(base)
+          (base/'saves').mkdir();shutil.move(base/'Spoke_vs_Clown_War',base/'saves/Spoke_vs_Clown_War')
+          validate(base,base/'Toolkit/KIts.zip')
+          PY
+      - name: Real Fabric, VexBot, kits, lobby, teleport and complete reset
+        run: |
+          set -o pipefail
+          python unstable-war/smoke_war.py --bundle /tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip --output /tmp/war-results 2>&1 | tee /tmp/war-smoke.log || {
+            python - <<'PY'
+          from pathlib import Path
+          t=Path('/tmp/war-smoke.log').read_text()
+          lines=[s for s in t.splitlines() if any(k in s for k in ['Failed to load function','Couldn\'t parse','Failed to parse','Unknown or incomplete','Incorrect argument','Exception','Traceback','Error','ERROR','TEST:','WAR_REAL_SERVER'])]
+          report='\n'.join(lines[:40])+'\nTAIL:\n'+t[-16000:]
+          for i in range(0,len(report),3000):print('::error::'+report[i:i+3000].replace('%','%25').replace('\n','%0A').replace('\r','%0D'))
+          PY
+            exit 1
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: war-verification-reports
+          path: |
+            /tmp/war-results/server-verification.json
+            /tmp/war-results/server.log
+            /tmp/war-static/exports/static-verification.json
+      - name: Publish public GitHub download after successful verification
+        if: inputs.publish_release && github.ref == 'refs/heads/arena/9862a7b7-mod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PYTHON'
+          import zipfile
+          path='/tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip'
+          with zipfile.ZipFile(path,'a',zipfile.ZIP_DEFLATED) as z:
+              z.write('/tmp/war-results/server-verification.json','Reports/server-verification.json')
+          PYTHON
+          tag=spoke-vs-clown-war-v1.0.0-mc26.2
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" /tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip /tmp/war-results/server-verification.json /tmp/war-static/exports/static-verification.json --clobber
+          else
+            gh release create "$tag" /tmp/war-bundle/Spoke_vs_Clown_War_26.2.zip /tmp/war-results/server-verification.json /tmp/war-static/exports/static-verification.json --target "$GITHUB_SHA" --title 'Spoke vs Clown War — Java 26.2' --notes-file unstable-war/README.md
+          fi

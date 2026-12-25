@@ -1,0 +1,42 @@
+name: Publish Homebase release assets
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: 'Verified homebase.yml run id', required: true}
+      tag: {description: 'Existing release tag', required: true}
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the verified CI artifact
+        run: |
+          gh run download "${{ inputs.run_id }}" -n homebase-build-and-tests -D /tmp/art
+          find /tmp/art -type f | head -50
+      - name: Check and upload
+        run: |
+          set -e
+          mkdir -p /tmp/rel
+          cp $(find /tmp/art -name 'Homebase-*-Paper-1.21.11.zip' | head -1) /tmp/rel/
+          cp $(find /tmp/art -path '*target*' -name 'Homebase-*.jar' | head -1) /tmp/rel/
+          cp $(find /tmp/art -name verification.json | head -1) /tmp/rel/
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          rel=pathlib.Path('/tmp/rel'); rep=json.loads((rel/'verification.json').read_text())
+          jar=next(rel.glob('Homebase-*.jar')); zipf=next(rel.glob('*.zip'))
+          assert hashlib.sha256(jar.read_bytes()).hexdigest()==rep['plugin_sha256'], 'jar matches the tested one'
+          assert rep['runs']['first_fail']==0 and rep['runs']['second_fail']==0
+          with zipfile.ZipFile(zipf) as z: assert z.testzip() is None
+          (rel/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(rel.iterdir()) if p.name!='SHA256SUMS.txt'))
+          print((rel/'SHA256SUMS.txt').read_text())
+          PY
+          for a in /tmp/rel/*; do
+            for attempt in 1 2 3; do gh release upload "${{ inputs.tag }}" "$a" --clobber && break; sleep $((attempt*10)); done
+          done
+          gh release view "${{ inputs.tag }}" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'

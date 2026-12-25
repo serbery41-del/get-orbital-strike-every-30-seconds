@@ -1,0 +1,7 @@
+__pycache__/
+.cache/
+saves/
+exports/
+unstable_sim_26_2/
+*.zip
+*.log

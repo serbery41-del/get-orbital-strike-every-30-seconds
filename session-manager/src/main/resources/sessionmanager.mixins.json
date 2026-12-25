@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.sessionmanager.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MinecraftAccessor", "MultiplayerScreenMixin", "RealmsClientAccessor", "RealmsAvailabilityAccessor", "SplashManagerAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

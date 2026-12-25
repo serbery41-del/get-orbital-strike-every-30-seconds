@@ -1,0 +1,45 @@
+name: Publish ApexPvP release assets
+on:
+  push:
+    paths: ['.github/workflows/apexpvp-publish.yml']
+  workflow_dispatch:
+    inputs:
+      run_id: {description: 'Verified apexpvp.yml run id', required: true}
+      tag: {description: 'Existing release tag', required: true}
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download the verified CI artifact
+        run: |
+          gh run download "${{ inputs.run_id }}" -n apexpvp-build -D /tmp/art
+          find /tmp/art -type f | head -50
+      - name: Check and upload
+        run: |
+          set -e
+          mkdir -p /tmp/rel
+          cp $(find /tmp/art -name 'ApexPvP-*-Paper-1.21.11.zip' | head -1) /tmp/rel/
+          cp $(find /tmp/art -path '*libs*' -name 'ApexPvP-1.0.0.jar' | head -1) /tmp/rel/
+          cp $(find /tmp/art -name verification.json | head -1) /tmp/rel/
+          python3 - <<'PY'
+          import hashlib,pathlib,zipfile
+          rel=pathlib.Path('/tmp/rel')
+          jar=rel/'ApexPvP-1.0.0.jar'; zipf=next(rel.glob('*.zip'))
+          with zipfile.ZipFile(zipf) as z:
+              assert z.testzip() is None
+              assert hashlib.sha256(z.read('ApexPvP-1.0.0.jar')).hexdigest()==hashlib.sha256(jar.read_bytes()).hexdigest(), 'bundle holds the tested jar'
+          (rel/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(rel.iterdir()) if p.name!='SHA256SUMS.txt'))
+          print((rel/'SHA256SUMS.txt').read_text())
+          PY
+          for a in /tmp/rel/*; do
+            for attempt in 1 2 3; do gh release upload "${{ inputs.tag }}" "$a" --clobber && break; sleep $((attempt*10)); done
+          done
+          gh release view "${{ inputs.tag }}" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'
