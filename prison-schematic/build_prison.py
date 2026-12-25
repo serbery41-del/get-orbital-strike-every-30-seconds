@@ -528,6 +528,14 @@ def T_INT_ARRAY(vals):
     return (11, struct.pack(">i", len(vals)) + b"".join(struct.pack(">i", v) for v in vals))
 
 
+def T_LONG(v):
+    return (4, struct.pack(">q", v))
+
+
+def T_LONG_ARRAY(vals):
+    return (12, struct.pack(">i", len(vals)) + b"".join(struct.pack(">Q", v & 0xFFFFFFFFFFFFFFFF) for v in vals))
+
+
 block_ids = [palette[b] if b else 0 for b in blocks]
 block_data = bytearray()
 for pid in block_ids:
@@ -580,6 +588,52 @@ out_path = "sculk_prison.schem"
 with open(out_path, "wb") as fh:
     fh.write(gzip.compress(nbt, compresslevel=9))
 print(f"wrote {out_path}: {W}x{H}x{L}, {len(palette)} palette entries, {len(signs)} signs, {len(chests)} item containers")
+
+# ---------------------------------------------------------------- Litematica (.litematic)
+import math
+import time
+
+bits = max(2, math.ceil(math.log2(len(palette))))
+packed = [0] * ((len(block_ids) * bits + 63) // 64)
+for i, pid in enumerate(block_ids):
+    bitpos = i * bits
+    li, off = divmod(bitpos, 64)
+    packed[li] |= pid << off
+    if off + bits > 64 and li + 1 < len(packed):
+        packed[li + 1] |= pid >> (64 - off)
+
+now_ms = int(time.time() * 1000)
+non_air = sum(1 for b in blocks if b)
+region = T_COMPOUND([
+    ("Position", T_COMPOUND([("x", T_INT(0)), ("y", T_INT(0)), ("z", T_INT(0))])),
+    ("Size", T_COMPOUND([("x", T_INT(W)), ("y", T_INT(H)), ("z", T_INT(L))])),
+    ("TileStates", T_COMPOUND(palette_items)),
+    ("TileEntities", T_LIST(10, bes)),
+    ("PendingBlockTicks", T_LIST(10, [])),
+    ("PendingFluidTicks", T_LIST(10, [])),
+    ("BlockStates", T_LONG_ARRAY(packed)),
+    ("Entities", T_LIST(10, [])),
+])
+lite_root = bytes([10]) + nbt_string("") + tag_compound([
+    ("MinecraftDataVersion", T_INT(4671)),
+    ("Version", T_INT(1)),
+    ("SubVersion", T_INT(1)),
+    ("Metadata", T_COMPOUND([
+        ("Name", T_STRING("Sculk Prison")),
+        ("Author", T_STRING("DonutSMP Team")),
+        ("Description", T_STRING("Deepslate + sculk prison with entrance, item-check hall, 16 cells, catwalks and warden office.")),
+        ("RegionCount", T_INT(1)),
+        ("TotalBlocks", T_INT(non_air)),
+        ("TotalVolume", T_INT(W * H * L)),
+        ("TimeCreated", T_LONG(now_ms)),
+        ("TimeModified", T_LONG(now_ms)),
+        ("EnclosingSize", T_COMPOUND([("x", T_INT(W)), ("y", T_INT(H)), ("z", T_INT(L))])),
+    ])),
+    ("Regions", T_COMPOUND([("sculk_prison", region)])),
+])
+with open("sculk_prison.litematic", "wb") as fh:
+    fh.write(gzip.compress(lite_root, compresslevel=9))
+print(f"wrote sculk_prison.litematic: {W}x{H}x{L}, {len(palette)} tile states, {bits} bits/entry, {non_air} non-air blocks")
 
 # ---------------------------------------------------------------- ASCII sanity map
 CHARS = {
