@@ -41,12 +41,13 @@ melee modes, crystal supplies for Crystal, food rows for vanilla duels).
 
 Rules applied to all three (and every other v2 kit):
 **0 egaps · totems capped at 2 total (1 offhand + 1 spare) · gapples 32 · pearls 32 ·
-Wind Burst/Density/Breach/Lunge clamped to vanilla maxima · no Unbreakable,
+**every mace carries Wind Burst I or II** (Density = II, Breach = I - III+
+clamped down, missing added) · Density/Breach/Lunge clamped to vanilla maxima · no Unbreakable,
 no 100s cooldowns, no curses · XP bottles & filler removed.**
 
 | | Spear-Mace (combined) | Mace (overall) | Spear Only |
 |---|---|---|---|
-| Hotbar | Netherite sword, axe, **Density Mace**, **Lunge III Spear**, shield, wind ×64, pearl ×16, gapple ×16, beef ×64 | Sword, axe, **Density Mace "Gambit"**, **Breach IV Mace "Crucible"**, wind ×64, shield, pearl ×16, gapple ×16, beef ×64 | **Lunge III Spear**, axe, wind ×64, pearl ×16, gapple ×16, water, beef, cobweb, breeze rod |
+| Hotbar | Netherite sword, axe, **Density V + Wind Burst II Mace**, **Lunge III Spear**, shield, wind ×64, pearl ×16, gapple ×16, beef ×64 | Sword, axe, **Density V + Wind Burst II Mace "Gambit"**, **Breach IV + Wind Burst I Mace "Crucible"**, wind ×64, shield, pearl ×16, gapple ×16, beef ×64 | **Lunge III Spear**, axe, wind ×64, pearl ×16, gapple ×16, water, beef, cobweb, breeze rod |
 | Splash **Strength** (Strong) | **9** | **9** | **8** |
 | Splash **Speed** (Strong) | **9** | **8** | **10** |
 | Fire Resistance (Long) | 2 | 2 | 2 |
@@ -71,7 +72,7 @@ Source kits are the `Pvp-*.json` set from your zip. Old → new highlights:
 
 | Gamemode | Was broken because… | v2 fix |
 |---|---|---|
-| **Spear Mace** | 64 gap / 64 pearl / Fire Res 4 clutter | hero kit above (32/32/2, Str 8 / Speed 8) |
+| **Spear Mace** | 64 gap / 64 pearl / Fire Res 4 clutter | hero kit above (32/32/2, Str 9 / Speed 9, WB II density mace) |
 | **Mace** | 128 gap, 128 wind, 48 pearl, **no food** | hero mace kit, beef + carrot added, everything capped |
 | **Sword** | literally 6 slots: diamond sword + armor, nothing else | rebuilt vanilla duel kit: sword, beef 64, gap 16, pearl 16, 1 totem |
 | **Axe** | named Axe but contained **no axe** (bow + crossbow only, no food) | **now has a diamond axe**, shield offhand, beef/gap/pearl; bow/xbow removed |
@@ -93,8 +94,8 @@ LAW HQ soldier kits from the zip are used as the PvP-HQ-style modes.
 
 | # | Gamemode | Source kit in KIts.zip | Map | Kit identity |
 |---|---|---|---|---|
-| 12 | **Crystal** | `Farex_x.json` | crystal_arena (rebuilt, §4) | crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, totems 14→**3**, gap 128→32, Str/Speed filled to 8/8 |
-| 13 | **Anchor** | `DrDonutt.json` | anchor_arena | respawn-anchor PvP: anchors 32, crystals 32, obsidian 64, totems 3 |
+| 12 | **Crystal** | `DrDonutt.json` | crystal_arena (flat world, §4) | DrDonutt kit: crystals/obsidian/glowstone/anchors trimmed to caps then smooth-filled, totems 15→**3**, gap 128→32, Str/Speed filled to 8/8 |
+| 13 | **Anchor** | `Farex_x.json` | anchor_arena | respawn-anchor PvP from the Farex kit: anchors/crystals filled to caps, totems 3 |
 | 14 | **Bow** | `Bow.json` | bow_arena (96×32) | Power V bow + **8 harming tipped arrows (was 448)**, Speed/Strength 4/3 |
 | 15 | **Crossbow** | `PeanutCrossBow.json` | crossbow_arena (96×32) | Piercing IV/QC III crossbow, harming splash 4, arrows 64 |
 | 16 | **Shield** | `shield.json` | shield_arena | axe + shield meta, cover walls map, Str/Speed 4 |
@@ -129,19 +130,17 @@ bow/crossbow are 96×32 rectangles (physical walls are the hard limit there).
 Sizes: most arenas 64×64, duels 48×48, SMP/HQ/town 80×80, SMP 96×96,
 bow/crossbow lanes 96×32, elytra sky arena 96×96 border height 16.
 
-### Crystal map — rebuilt properly (`crystal_arena`, 64×64, border height 10)
-The old approach (a crystal kit on a generic arena) is unfair: slopes and holes
-make crystal damage luck-based. The new Crystal arena is built for crystal PvP:
+### Crystal map — flat world (`crystal_arena`, 64×64, border height 10)
+Crystal is now a **flat world**: superflat-style, one perfectly flat obsidian
+layer (bedrock base underneath) inside the border. No plaza, no pillars, no
+terrain, no raised blocks anywhere — the same ground everywhere, so every
+crystal fight is pure placement skill:
 
-- **Completely flat obsidian floor** — every crystal angle is honest, no terrain holes
-- **Raised central crystal plaza** (15×15 obsidian deck, 1 block up) with glowstone
-  inlay corners + centre marker — the opening-crystal fight has a defined stage
-- **4 obsidian behaviour pillars** (3×3, flat glowstone caps) at the quadrants —
-  real crystal-PvP cover/structure instead of random bumps
-- **End-stone rim ring** just inside the border as a visual edge (still flat)
+- **One flat obsidian layer** from border to border — crystal angles are honest everywhere
+- **Nothing built on the floor** — players place their own obsidian/crystals (DrDonutt kit)
 - **Obsidian border walls, height 10** (the tallest competitive border) so crystals/
   pearls can't cheese players out of the arena, glowstone cap ring
-- **Bedrock-level spawn pads** at opposite edges with glowstone markers
+- **Flat spawn pads** inlaid in the floor plane at opposite edges (glowstone centre marker)
 
 Same border system, themed per mode: netherrack/basalt (Anchor, Flame), prismarine
 water basin (Ocean), fortress ring + gate gaps (LAW HQ, Null Army, Parrot),
@@ -154,6 +153,17 @@ a build function (`/function apex:build_<map>`), and both inside the datapack.
 `apex:build_all` builds all 31 in a row, 256 blocks apart.
 
 ---
+
+## 4b. Player custom kits — make your own, to your liking
+
+Players can save up to 10 of their own kit variants (`custom_kits.yml`,
+guide in `CUSTOM_KITS.md`): start from any gamemode kit, rearrange it in the
+editor, save it, and load it before matches. Customization is free **within**
+the balance rules — no egaps, your base gamemode's totem cap, gapples/pearls
+capped, splash pots ≤12 per type, every mace Wind Burst I/II, vanilla-max
+enchants. Four ready examples ship in `custom-kits/examples/`
+(`mace-aggressive`, `mace-defensive`, `spear-utility`, `crystal-dr-aggressive`),
+loadable in-game via `/function apex:custom/load_<name>`.
 
 ## 5. Install / use
 
@@ -179,7 +189,8 @@ python3 apex-pvp/tools/validate_release.py  # rules check (egaps, totems, border
 for spear/mace heroes, hero Strength/Speed minimums met, **28 of 31 kits completely
 full (41/41 slots, no free slots, no interior holes)** — the 3 minimalist duel kits
 (Sword, Axe, Diamond SMP) are compacted and food-filled with no holes — all 31 NBT
-structures parse and have closed border rings, crystal plaza/pillars present,
+structures parse and have closed border rings, crystal arena is flat (one obsidian layer),
+every mace carries Wind Burst I/II, custom-kit examples obey all caps,
 datapack copies identical.
 
 Notes: datapack `pack_format` is 48 — bump it in `pack.mcmeta` if your Minecraft

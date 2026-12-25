@@ -1,0 +1,56 @@
+# ApexPvP v2 - player custom kits (server config)
+# Players start from a gamemode kit, rearrange/customize it in the editor,
+# and save it as their own variant. Saved kits use the same slot-JSON format
+# as kits/*.json (0-8 hotbar, 9-35 inventory, 36-39 armor, 40 offhand), so the
+# gamemode loader reads custom kits with no format changes.
+# Rules below are ALWAYS enforced on save (validate_release.py checks the
+# shipped examples against the same rules).
+
+enabled: true
+storage: "plugins/ApexPvP/custom-kits/<player-uuid>/<kit-name>.json"
+max_custom_kits_per_player: 10
+max_name_length: 24
+
+# Commands (plugin/datapack surface described in CUSTOM_KITS.md)
+commands:
+  create: "/apexkit create <name> [base-gamemode]"   # copy a gamemode kit as your starting point
+  edit: "/apexkit edit <name>"                       # open the kit editor (your inventory IS the editor)
+  save: "/apexkit save <name>"                       # validate + save current inventory as custom kit
+  load: "/apexkit load <name>"                       # equip a saved custom kit (in lobby/pre-game)
+  list: "/apexkit list"                              # list your custom kits + base gamemode
+  rename: "/apexkit rename <old> <new>"
+  delete: "/apexkit delete <name>"
+  share: "/apexkit share <name> <player>"            # copy to another player (uses their slots)
+  reset: "/apexkit reset <name>"                     # restore the base gamemode kit layout
+
+permissions:
+  apexkit.use: everyone
+  apexkit.share: everyone
+  apexkit.admin: operators (bypass max kits, inspect others' kits)
+
+# Balance rules enforced on every save/load - customization is free WITHIN these:
+rules:
+  egaps: none                        # enchanted golden apples are banned everywhere
+  totem_cap: "base gamemode cap"     # e.g. Spear/Mace = 2, Crystal = 3, Pot/UHC = 0
+  golden_apple_cap: 32
+  ender_pearl_cap: 32                # 64 in elytra/wind modes is handled by gamemode cap
+  wind_charge_cap: "base gamemode cap"
+  splash_pot_cap_per_type: 12        # Strong Strength / Speed / Healing / Harming each
+  mace_wind_burst: [1, 2]            # every mace must carry Wind Burst I or II
+  enchant_clamp: "vanilla maxima"    # Density V, Breach IV, Lunge III, Sharpness V, ...
+  stripped_components: ["unbreakable", "use_cooldown", "damage", "vanishing_curse", "binding_curse"]
+  forbidden_potions: ["turtle_master", "weaving", "invisibility", "poison", "weakness", "slowness"]
+  armor_tier_locked: true            # armor material follows the gamemode (diamond/netherite);
+                                     # enchantments can be re-picked within vanilla maxima
+  full_inventory_preferred: true     # editor compacts holes; kits load as full 41-slot layouts
+
+editor:
+  mode: "inventory"                  # drag items in your own inventory, then /apexkit save
+  compact_on_save: true              # holes are removed, items pack from slot 0 upward
+  fill_suggestion: true              # editor highlights empty slots with the gamemode fill cycle
+
+examples:                            # shipped, ready to load (custom-kits/examples/)
+  mace-aggressive: "hero Mace, food/utility traded for Strength/Speed pots (11/9)"
+  mace-defensive: "hero Mace, second shield + extra water, one Strength pot traded away"
+  spear-utility: "hero Spear, pots traded for cobweb/breeze/water utility"
+  crystal-dr-aggressive: "Crystal (DrDonutt kit), extra anchor + obsidian stacks"

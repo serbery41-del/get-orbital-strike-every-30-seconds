@@ -1,16 +1,10 @@
 {
   "0": {
-    "id": "minecraft:netherite_sword",
+    "id": "minecraft:diamond_sword",
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:sweeping_edge": 3,
-        "minecraft:knockback": 1,
-        "minecraft:sharpness": 5,
-        "minecraft:fire_aspect": 2,
-        "minecraft:looting": 3,
-        "minecraft:unbreaking": 3,
-        "minecraft:mending": 1
+        "minecraft:knockback": 1
       }
     }
   },
@@ -35,8 +29,8 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:mending": 1,
-        "minecraft:unbreaking": 3
+        "minecraft:unbreaking": 3,
+        "minecraft:mending": 1
       }
     }
   },
@@ -45,7 +39,7 @@
     "count": 64
   },
   "7": {
-    "id": "minecraft:totem_of_undying",
+    "id": "minecraft:elytra",
     "count": 1
   },
   "8": {
@@ -57,13 +51,8 @@
     "count": 1
   },
   "10": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
+    "id": "minecraft:totem_of_undying",
+    "count": 1
   },
   "11": {
     "id": "minecraft:splash_potion",
@@ -101,7 +90,7 @@
     "count": 1,
     "components": {
       "minecraft:potion_contents": {
-        "potion": "minecraft:strong_swiftness"
+        "potion": "minecraft:strong_strength"
       }
     }
   },
@@ -133,256 +122,6 @@
     }
   },
   "19": {
-    "id": "minecraft:netherite_axe",
-    "count": 1,
-    "components": {
-      "minecraft:enchantments": {
-        "minecraft:unbreaking": 3,
-        "minecraft:efficiency": 5,
-        "minecraft:sharpness": 5,
-        "minecraft:mending": 1
-      }
-    }
-  },
-  "20": {
-    "id": "minecraft:end_crystal",
-    "count": 64
-  },
-  "21": {
-    "id": "minecraft:ender_pearl",
-    "count": 16
-  },
-  "22": {
-    "id": "minecraft:experience_bottle",
-    "count": 16
-  },
-  "23": {
-    "id": "minecraft:black_shulker_box",
-    "count": 1,
-    "components": {
-      "minecraft:container": [
-        {
-          "slot": 0,
-          "item": {
-            "id": "minecraft:mace",
-            "count": 1,
-            "components": {
-              "minecraft:enchantments": {
-                "minecraft:fire_aspect": 2,
-                "minecraft:density": 5,
-                "minecraft:wind_burst": 1,
-                "minecraft:unbreaking": 3
-              }
-            }
-          }
-        },
-        {
-          "slot": 1,
-          "item": {
-            "id": "minecraft:end_crystal",
-            "count": 64
-          }
-        },
-        {
-          "slot": 2,
-          "item": {
-            "id": "minecraft:respawn_anchor",
-            "count": 64
-          }
-        },
-        {
-          "slot": 3,
-          "item": {
-            "id": "minecraft:golden_apple",
-            "count": 64
-          }
-        },
-        {
-          "slot": 4,
-          "item": {
-            "id": "minecraft:golden_apple",
-            "count": 64
-          }
-        },
-        {
-          "slot": 5,
-          "item": {
-            "id": "minecraft:experience_bottle",
-            "count": 64
-          }
-        },
-        {
-          "slot": 6,
-          "item": {
-            "id": "minecraft:experience_bottle",
-            "count": 64
-          }
-        },
-        {
-          "slot": 7,
-          "item": {
-            "id": "minecraft:experience_bottle",
-            "count": 64
-          }
-        },
-        {
-          "slot": 8,
-          "item": {
-            "id": "minecraft:experience_bottle",
-            "count": 64
-          }
-        },
-        {
-          "slot": 9,
-          "item": {
-            "id": "minecraft:firework_rocket",
-            "count": 64
-          }
-        },
-        {
-          "slot": 10,
-          "item": {
-            "id": "minecraft:elytra",
-            "count": 1
-          }
-        },
-        {
-          "slot": 11,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 12,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 13,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 14,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 15,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 16,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 17,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 18,
-          "item": {
-            "id": "minecraft:firework_rocket",
-            "count": 64
-          }
-        },
-        {
-          "slot": 19,
-          "item": {
-            "id": "minecraft:firework_rocket",
-            "count": 64
-          }
-        },
-        {
-          "slot": 20,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 21,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 22,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 23,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 24,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 25,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        },
-        {
-          "slot": 26,
-          "item": {
-            "id": "minecraft:totem_of_undying",
-            "count": 1
-          }
-        }
-      ]
-    }
-  },
-  "24": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "25": {
-    "id": "minecraft:elytra",
-    "count": 1
-  },
-  "26": {
-    "id": "minecraft:obsidian",
-    "count": 64
-  },
-  "27": {
-    "id": "minecraft:splash_potion",
-    "count": 1,
-    "components": {
-      "minecraft:potion_contents": {
-        "potion": "minecraft:strong_strength"
-      }
-    }
-  },
-  "28": {
     "id": "minecraft:splash_potion",
     "count": 1,
     "components": {
@@ -391,9 +130,63 @@
       }
     }
   },
-  "29": {
+  "20": {
+    "id": "minecraft:obsidian",
+    "count": 64
+  },
+  "21": {
+    "id": "minecraft:end_crystal",
+    "count": 64
+  },
+  "22": {
+    "id": "minecraft:ender_pearl",
+    "count": 16
+  },
+  "23": {
+    "id": "minecraft:experience_bottle",
+    "count": 16
+  },
+  "24": {
+    "id": "minecraft:netherite_axe",
+    "count": 1,
+    "components": {
+      "minecraft:enchantments": {
+        "minecraft:mending": 1,
+        "minecraft:efficiency": 5,
+        "minecraft:sharpness": 5,
+        "minecraft:unbreaking": 3
+      }
+    }
+  },
+  "25": {
+    "id": "minecraft:obsidian",
+    "count": 64
+  },
+  "26": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_strength"
+      }
+    }
+  },
+  "27": {
+    "id": "minecraft:splash_potion",
+    "count": 1,
+    "components": {
+      "minecraft:potion_contents": {
+        "potion": "minecraft:strong_swiftness"
+      }
+    }
+  },
+  "28": {
     "id": "minecraft:firework_rocket",
     "count": 32
+  },
+  "29": {
+    "id": "minecraft:obsidian",
+    "count": 64
   },
   "30": {
     "id": "minecraft:splash_potion",
@@ -454,13 +247,13 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
+        "minecraft:mending": 1,
         "minecraft:depth_strider": 3,
-        "minecraft:feather_falling": 4,
         "minecraft:protection": 4,
-        "minecraft:swift_sneak": 3,
         "minecraft:unbreaking": 3,
+        "minecraft:swift_sneak": 3,
         "minecraft:soul_speed": 3,
-        "minecraft:mending": 1
+        "minecraft:feather_falling": 4
       }
     }
   },
@@ -469,9 +262,9 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
-        "minecraft:blast_protection": 4,
+        "minecraft:unbreaking": 3,
         "minecraft:mending": 1,
-        "minecraft:unbreaking": 3
+        "minecraft:blast_protection": 4
       }
     }
   },
@@ -480,9 +273,9 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
+        "minecraft:unbreaking": 3,
         "minecraft:protection": 4,
-        "minecraft:mending": 1,
-        "minecraft:unbreaking": 3
+        "minecraft:mending": 1
       }
     }
   },
@@ -491,10 +284,10 @@
     "count": 1,
     "components": {
       "minecraft:enchantments": {
+        "minecraft:mending": 1,
         "minecraft:respiration": 3,
-        "minecraft:unbreaking": 3,
         "minecraft:protection": 4,
-        "minecraft:mending": 1
+        "minecraft:unbreaking": 3
       }
     }
   },

@@ -1,7 +1,7 @@
 # ApexPvP v2 maps (all built from scratch by tools/build_maps.py)
 
 Every map: bedrock base -> border wall ring -> glowstone cap ring -> corner pillars.
-Crystal arena is custom-built for crystal PvP (flat obsidian, central plaza, behaviour pillars).
+Crystal arena is a flat world: one flat obsidian layer inside the border, nothing built on it.
 
 | Map | Gamemode | Size | Border height | Wall | Floor | Centre feature |
 |---|---|---|---|---|---|---|
@@ -16,7 +16,7 @@ Crystal arena is custom-built for crystal PvP (flat obsidian, central plaza, beh
 | `moneysmp_arena` | Money SMP | 80x80 | 8 | deepslate_bricks | smooth_stone | town |
 | `nethop_arena` | Netherite OP | 64x64 | 9 | nether_bricks | nether_bricks | plaza |
 | `cart_arena` | Cart (TNT Minecart) | 80x80 | 8 | deepslate_bricks | stone_bricks | cart_cross |
-| `crystal_arena` | Crystal | 64x64 | 10 | obsidian | obsidian | crystal |
+| `crystal_arena` | Crystal | 64x64 | 10 | obsidian | obsidian | flat |
 | `anchor_arena` | Anchor | 64x64 | 9 | nether_bricks | netherrack | nether |
 | `bow_arena` | Bow | 96x32 | 7 | deepslate_bricks | sandstone | end_platforms |
 | `crossbow_arena` | Crossbow | 96x32 | 7 | deepslate_bricks | deepslate_tiles | end_platforms |

@@ -13,10 +13,10 @@ Every map has a physical BORDER: bedrock base row, a full-height wall ring
 The mcfunction and the .nbt are generated from the same voxel model, so
 they always build identical arenas.
 
-Crystal gets a custom rebuild (crystal_arena): flat obsidian arena (fair
-crystal angles everywhere - no slopes/holes), raised central crystal plaza
-with glowstone inlay, 4 obsidian corner behaviour pillars, bedrock spawn
-pads, obsidian border walls with glowstone cap ring.
+Crystal gets a flat-world rebuild (crystal_arena): superflat-style - one
+flat obsidian layer inside the border (bedrock base below), no plaza, no
+pillars, no terrain, no raised blocks anywhere. Flat spawn pads, obsidian
+border walls height 10 with glowstone cap ring.
 
 Run (after rebalance_kits.py):  python3 apex-pvp/tools/build_maps.py
 """
@@ -56,7 +56,7 @@ MAP_SPECS = {
                              wall="nether_bricks", center="plaza"),
     "cart_arena":       spec(size=(80, 80), center="cart_cross"),
     "crystal_arena":    spec(border_h=10, floor="obsidian", accent="glowstone",
-                             wall="obsidian", center="crystal"),
+                             wall="obsidian", center="flat"),
     "anchor_arena":     spec(border_h=9, floor="netherrack", accent="glowstone",
                              wall="nether_bricks", center="nether"),
     "bow_arena":        spec(size=(96, 32), border_h=7, floor="sandstone", center="end_platforms", long_axis=True),
@@ -188,24 +188,12 @@ def build_voxels(map_id, s):
         v.box(cx - 5, 2, cz - 5, cx + 6, 2, cz + 6, s["accent"])
         for (dx, dz) in [(-5, -5), (6, -5), (-5, 6), (6, 6)]:
             v.set(cx + dx, 2, cz + dz, "glowstone")
-    elif center == "crystal":
-        # Raised obsidian plaza (flat crystal surface), glowstone inlay corners,
-        # 4 behaviour pillars. Flat floor everywhere else = fair crystal angles.
-        v.box(cx - 7, 2, cz - 7, cx + 7, 2, cz + 7, "obsidian")          # 15x15 plaza deck
-        for (dx, dz) in [(-7, -7), (7, -7), (-7, 7), (7, 7), (-7, 0), (7, 0), (0, -7), (0, 7)]:
-            v.set(cx + dx, 2, cz + dz, "glowstone")
-        v.box(cx - 1, 3, cz - 1, cx + 1, 3, cz + 1, "glowstone")          # centre marker
-        for (dx, dz) in [(-11, -11), (11, -11), (-11, 11), (11, 11)]:
-            px, pz = cx + dx, cz + dz
-            v.box(px - 1, 2, pz - 1, px + 1, 11, pz + 1, "obsidian")    # 3x3 pillars to y11
-            v.box(px - 1, 12, pz - 1, px + 1, 12, pz + 1, "glowstone")
-        # outer end-stone ring inside the border (visual rim, still flat crystal ground)
-        for x in range(2, sx - 2):
-            for z in (2, sz - 3):
-                v.set(x, 1, z, "end_stone")
-        for z in range(2, sz - 2):
-            for x in (2, sx - 3):
-                v.set(x, 1, z, "end_stone")
+    elif center == "flat":
+        # Flat-world arena (Crystal): superflat-style single layer - the floor
+        # box above IS the whole arena. No plaza, no pillars, no terrain, no
+        # raised blocks anywhere inside the border. Flat obsidian is the
+        # crystal-PvP surface (players place their own obsidian/crystals).
+        pass
     elif center == "nether":
         v.box(cx - 5, 2, cz - 5, cx + 5, 2, cz + 5, "netherrack")
         for (dx, dz) in [(-5, -5), (5, -5), (-5, 5), (5, 5)]:

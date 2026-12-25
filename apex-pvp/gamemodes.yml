@@ -184,7 +184,7 @@ gamemodes:
     status: NEW
     players: "1v1 / 2v2"
     kit: kits/crystal.json
-    source_kit: "Farex_x.json"
+    source_kit: "DrDonutt.json"
     map: crystal_arena
     border_size: 64
     border_height: 10
@@ -200,7 +200,7 @@ gamemodes:
     status: NEW
     players: "1v1"
     kit: kits/anchor.json
-    source_kit: "DrDonutt.json"
+    source_kit: "Farex_x.json"
     map: anchor_arena
     border_size: 64
     border_height: 9

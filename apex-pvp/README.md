@@ -2,7 +2,7 @@
 
 31 gamemodes (11 improved + 20 new), realistic rebalanced kits built from
 **`KIts.zip`** (Drive), and every map **built from scratch with a border** —
-including a fully rebuilt Crystal arena. Start with `RELEASE_NOTES.md` for the
+including a flat-world Crystal arena and player custom kits. Start with `RELEASE_NOTES.md` for the
 old→new breakdown per gamemode and the Spear/Mace kit redesign.
 
 ## Layout
@@ -13,6 +13,8 @@ apex-pvp/
                       (slot JSON: same format as KIts.zip — 0-8 hotbar, 9-35 inv,
                        36-39 armor, 40 offhand)
   kits.yml            human-readable kit totals per gamemode
+  custom_kits.yml + CUSTOM_KITS.md   player custom kits: config + guide
+  custom-kits/examples/  4 ready-to-load customized example kits
   gamemodes.yml       mode -> kit, map, border, rules (egaps: none, totem caps...)
   maps.yml            per-map size, border, spawns, structure/function ids
   maps/
@@ -24,6 +26,7 @@ apex-pvp/
     rebalance_kits.py KIts.zip -> realistic kits (egap=0, totem caps, pot targets)
     build_maps.py     generates all maps + datapack + yml configs
     validate_release.py  checks every rule above; must print PASS
+    make_custom_kits.py  custom-kit examples -> slot JSONs + datapack loot loaders
   dist/               built release zip goes here (uploaded to Drive, git-ignored)
 ```
 
@@ -42,6 +45,7 @@ apex-pvp/
 ```bash
 python3 apex-pvp/tools/rebalance_kits.py    # needs google_drive/KIts.zip
 python3 apex-pvp/tools/build_maps.py
+python3 apex-pvp/tools/make_custom_kits.py  # custom-kit examples + loot loaders
 python3 apex-pvp/tools/validate_release.py  # expect: PASS
 ```
 
@@ -51,7 +55,11 @@ python3 apex-pvp/tools/validate_release.py  # expect: PASS
 - **Totems:** Spear/Mace heroes = 2 total · Crystal/Anchor = 3 · Pot/UHC = 0 · vanilla duels = 0–1
 - **Spear/Mace pots:** 8× Strong Strength + 8× Strong Speed (+2 Fire Res) — splash before the fight
 - **Borders:** every map — bedrock base, wall ring (height 6–16 by mode),
-  glowstone cap, corner pillars; Crystal = obsidian walls height 10 on a flat arena
+  glowstone cap, corner pillars; Crystal arena is a flat world (one flat obsidian
+  superflat layer inside height-10 obsidian border walls)
+- **Maces:** every mace carries Wind Burst II (Density) or I (Breach)
+- **Custom kits:** players create/save/edit their own variants within caps —
+  `CUSTOM_KITS.md`, `custom_kits.yml`, examples in `custom-kits/examples/`
 - **Smooth inventories:** compacted + filled — 28/31 kits use all 41 slots
   (no free slots, no holes); Sword/Axe/Diamond SMP stay minimalist but compact
   and food-filled (23–29 slots, pot-free identity preserved)

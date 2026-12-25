@@ -286,7 +286,7 @@ kits:
   crystal:
     display: "Crystal"
     file: kits/crystal.json
-    source_kit: "Farex_x.json"
+    source_kit: "DrDonutt.json"
     profile: crystal
     status: NEW
     players: "1v1 / 2v2"
@@ -300,7 +300,7 @@ kits:
       carrot: 0
       crystal: 128
       anchor: 32
-      obsidian: 192
+      obsidian: 256
       mace: 0
       spear: 0
     armor: netherite_helmet
@@ -311,7 +311,7 @@ kits:
   anchor:
     display: "Anchor"
     file: kits/anchor.json
-    source_kit: "DrDonutt.json"
+    source_kit: "Farex_x.json"
     profile: anchor
     status: NEW
     players: "1v1"
@@ -331,7 +331,7 @@ kits:
     armor: netherite_helmet
     offhand: totem_of_undying
     potions:
-      strong_strength: 9
+      strong_strength: 8
       strong_swiftness: 8
   bow:
     display: "Bow"

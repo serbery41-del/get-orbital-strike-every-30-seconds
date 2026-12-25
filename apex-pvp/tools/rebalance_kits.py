@@ -82,10 +82,10 @@ SPEAR_NETHERITE = lambda: ench("minecraft:netherite_spear",
     {"minecraft:sharpness": 5, "minecraft:lunge": 3, "minecraft:fire_aspect": 2,
      "minecraft:unbreaking": 3, "minecraft:mending": 1})
 MACE_DENSITY = lambda name=None: ench("minecraft:mace",
-    {"minecraft:density": 5, "minecraft:wind_burst": 1, "minecraft:fire_aspect": 2,
+    {"minecraft:density": 5, "minecraft:wind_burst": 2, "minecraft:fire_aspect": 2,
      "minecraft:unbreaking": 3, "minecraft:mending": 1}, name=name)
 MACE_BREACH = lambda name=None: ench("minecraft:mace",
-    {"minecraft:breach": 4, "minecraft:fire_aspect": 2,
+    {"minecraft:breach": 4, "minecraft:wind_burst": 1, "minecraft:fire_aspect": 2,
      "minecraft:unbreaking": 3, "minecraft:mending": 1}, name=name)
 SHIELD = lambda: ench("minecraft:shield",
     {"minecraft:unbreaking": 3, "minecraft:mending": 1})
@@ -301,7 +301,7 @@ _fill("crystal", [("item", "minecraft:obsidian", 64), ("item", "minecraft:end_cr
                   ("item", "minecraft:glowstone", 32), POT_S, POT_V,
                   ("item", "minecraft:firework_rocket", 32),
                   ("item", "minecraft:experience_bottle", 16)],
-      {"minecraft:obsidian": 192, "minecraft:end_crystal": 128, "minecraft:glowstone": 64,
+      {"minecraft:obsidian": 256, "minecraft:end_crystal": 128, "minecraft:glowstone": 64,
        "pot:strong_strength": 8, "pot:strong_swiftness": 8,
        "minecraft:firework_rocket": 64, "minecraft:experience_bottle": 16})
 PROFILES["crystal"]["caps"].update({"minecraft:obsidian": 128, "minecraft:end_crystal": 128,
@@ -338,8 +338,8 @@ MODES = [
     ("moneysmp", "Money SMP", "Pvp-moneysmp.json", "money_smp", "moneysmp_arena", "FFA", "improved"),
     ("nethop", "Netherite OP", "Pvp-Nethop.json", "nethop", "nethop_arena", "1v1 / FFA", "improved"),
     ("cart", "Cart (TNT Minecart)", "Pvp-Cart.json", "cart", "cart_arena", "1v1 / 2v2", "improved"),
-    ("crystal", "Crystal", "Farex_x.json", "crystal", "crystal_arena", "1v1 / 2v2", "NEW"),
-    ("anchor", "Anchor", "DrDonutt.json", "anchor", "anchor_arena", "1v1", "NEW"),
+    ("crystal", "Crystal", "DrDonutt.json", "crystal", "crystal_arena", "1v1 / 2v2", "NEW"),
+    ("anchor", "Anchor", "Farex_x.json", "anchor", "anchor_arena", "1v1", "NEW"),
     ("bow", "Bow", "Bow.json", "bow", "bow_arena", "1v1", "NEW"),
     ("crossbow", "Crossbow", "PeanutCrossBow.json", "crossbow", "crossbow_arena", "1v1", "NEW"),
     ("shield", "Shield", "shield.json", "shield_mode", "shield_arena", "1v1", "NEW"),
@@ -367,7 +367,7 @@ ENCH_MAX = {
     "minecraft:silk_touch": 1, "minecraft:protection": 4, "minecraft:feather_falling": 4,
     "minecraft:depth_strider": 3, "minecraft:respiration": 3, "minecraft:aqua_affinity": 1,
     "minecraft:soul_speed": 3, "minecraft:swift_sneak": 3, "minecraft:density": 5,
-    "minecraft:breach": 4, "minecraft:wind_burst": 3, "minecraft:lunge": 3,
+    "minecraft:breach": 4, "minecraft:wind_burst": 2, "minecraft:lunge": 3,
     "minecraft:power": 5, "minecraft:punch": 2, "minecraft:flame": 1, "minecraft:infinity": 1,
     "minecraft:piercing": 4, "minecraft:quick_charge": 3, "minecraft:multishot": 1,
     "minecraft:impaling": 5, "minecraft:loyalty": 3, "minecraft:channeling": 1,
@@ -400,6 +400,13 @@ def sanitize(item):
                     continue
                 new[name] = max(1, min(lvl, cap))
             comps["minecraft:enchantments"] = new
+        if it.get("id") == "minecraft:mace":
+            enchants = comps.setdefault("minecraft:enchantments", {})
+            wb = enchants.get("minecraft:wind_burst")
+            if wb is None:
+                enchants["minecraft:wind_burst"] = 2 if "minecraft:density" in enchants else 1
+            elif int(wb) > 2:
+                enchants["minecraft:wind_burst"] = 2
         if not comps:
             it.pop("components", None)
     return it

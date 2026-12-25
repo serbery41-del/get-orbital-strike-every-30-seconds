@@ -90,6 +90,9 @@ def validate_kits():
         check(max(kit) <= 40, f"{tag}: slot >40 present")
         # stripped junk
         for slot, v in kit.items():
+            if v.get("id") == "minecraft:mace":
+                wb = v.get("components", {}).get("minecraft:enchantments", {}).get("minecraft:wind_burst")
+                check(wb in (1, 2), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
             comps = v.get("components", {})
             for bad in ("minecraft:unbreakable", "minecraft:use_cooldown", "minecraft:damage"):
                 check(bad not in comps, f"{tag} slot {slot}: {bad} still present")
@@ -265,11 +268,16 @@ def validate_maps():
                   f"{tag}: datapack function copy differs")
         if map_id == "crystal_arena":
             cx, cz = sx // 2, sz // 2
-            check("minecraft:obsidian" not in palette and "obsidian" in palette, f"{tag}: no obsidian in palette")
-            check(blocks.get((cx, 2, cz)) == "obsidian", f"{tag}: crystal plaza deck missing at centre")
-            check(blocks.get((cx, 3, cz)) == "glowstone", f"{tag}: crystal centre marker missing")
-            check(blocks.get((cx - 11, 5, cz - 11)) == "obsidian", f"{tag}: crystal behaviour pillar missing")
-            check(blocks.get((2, 1, 2)) == "end_stone", f"{tag}: crystal outer rim missing")
+            check("obsidian" in palette, f"{tag}: no obsidian in palette")
+            check(blocks.get((cx, 1, cz)) == "obsidian", f"{tag}: crystal flat-world floor missing at centre")
+            pads = {(px + dx, pz + dz) for (px, pz) in [(4, cz), (sx - 5, cz)]
+                    for dx in range(-2, 3) for dz in range(-2, 3)}
+            bad = [(x, z) for x in range(1, sx - 1) for z in range(1, sz - 1)
+                   if (x, z) not in pads and blocks.get((x, 1, z)) != "obsidian"]
+            check(not bad, f"{tag}: crystal interior not one flat obsidian layer ({len(bad)} cells)")
+            raised = [(x, z) for x in range(1, sx - 1) for z in range(1, sz - 1)
+                      if (x, 2, z) in blocks]
+            check(not raised, f"{tag}: flat world has raised blocks inside border ({len(raised)} cells)")
         check(f"  {map_id}:" in maps_yml, f"{tag}: missing from maps.yml")
     # build_all + load + pack.mcmeta
     ba = ROOT / "datapack" / "data" / "apex" / "function" / "build_all.mcfunction"
@@ -284,9 +292,48 @@ def validate_maps():
               f"gamemode {mode_id} missing from gamemodes.yml")
         check(f"gamemode: {mode_id}" in maps_yml, f"gamemode {mode_id} missing from maps.yml")
 
+def validate_custom_kits():
+    """Player custom-kit examples must obey the same balance rules."""
+    examples = {  # name -> totem cap (from its base gamemode)
+        "mace-aggressive": 2, "mace-defensive": 2,
+        "spear-utility": 1, "crystal-dr-aggressive": 3,
+    }
+    for name, totem_cap in examples.items():
+        path = ROOT / "custom-kits" / "examples" / f"{name}.json"
+        if not check(path.exists(), f"custom[{name}]: example kit missing"):
+            continue
+        kit = {int(k): v for k, v in json.loads(path.read_text()).items()}
+        tot, pots = totals(kit)
+        tag = f"custom[{name}]"
+        check(tot["minecraft:enchanted_golden_apple"] == 0, f"{tag}: egaps present")
+        check(tot["minecraft:totem_of_undying"] <= totem_cap,
+              f"{tag}: totems {tot['minecraft:totem_of_undying']} > cap {totem_cap}")
+        check(tot["minecraft:golden_apple"] <= 32, f"{tag}: gapples over 32")
+        check(tot["minecraft:ender_pearl"] <= 32, f"{tag}: pearls over 32")
+        check(tot["minecraft:wind_charge"] <= 64, f"{tag}: wind charges over 64")
+        for suf in ("strong_strength", "strong_swiftness", "strong_healing", "strong_harming"):
+            check(pots[suf] <= 12, f"{tag}: {suf} {pots[suf]} over 12")
+        for slot in (36, 37, 38, 39):
+            check(slot in kit, f"{tag}: armor slot {slot} missing")
+        check(set(kit) == set(range(41)), f"{tag}: not a smooth full 41-slot kit")
+        for slot, v in kit.items():
+            if v.get("id") == "minecraft:mace":
+                wb = v.get("components", {}).get("minecraft:enchantments", {}).get("minecraft:wind_burst")
+                check(wb in (1, 2), f"{tag} slot {slot}: mace Wind Burst {wb} not in (1, 2)")
+        lt = ROOT / "datapack" / "data" / "apex" / "loot_table" / "custom" / f"{name}.json"
+        fn = ROOT / "datapack" / "data" / "apex" / "function" / "custom" / f"load_{name}.mcfunction"
+        check(lt.exists(), f"{tag}: datapack loot table missing")
+        check(fn.exists(), f"{tag}: datapack load function missing")
+        if lt.exists():
+            pools = json.loads(lt.read_text()).get("pools", [])
+            check(len(pools) == len(kit), f"{tag}: loot pools {len(pools)} != kit slots {len(kit)}")
+    check((ROOT / "custom_kits.yml").exists(), "custom_kits.yml missing")
+    check((ROOT / "CUSTOM_KITS.md").exists(), "CUSTOM_KITS.md missing")
+
 def main():
     validate_kits()
     validate_maps()
+    validate_custom_kits()
     if FAILURES:
         print(f"FAIL: {len(FAILURES)} problem(s):")
         for f in FAILURES[:60]:
@@ -299,7 +346,9 @@ def main():
     print("  kits: egap=0 everywhere, totem caps respected, hero pot targets met")
     print("  smooth: 28/31 kits full 41 slots; sword/axe/diasmp compact minimalist kits (no holes)")
     print("  maps: 31 structures parse OK, every border ring closed with glowstone cap")
-    print("  crystal: obsidian plaza + pillars + rim present in crystal_arena.nbt")
+    print("  crystal: flat-world arena (one flat obsidian layer, no raised blocks)")
+    print("  maces: every mace carries Wind Burst I or II")
+    print("  custom kits: 4 examples obey caps (egap=0, totem/pot caps, WB 1-2, full 41)")
     print("  datapack copies identical to generated maps/functions")
     return 0
 
