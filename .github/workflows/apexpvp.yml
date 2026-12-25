@@ -57,7 +57,7 @@ jobs:
         run: |
           set -o pipefail
           python3 scripts/smoke_paper.py 2>&1 | tee /tmp/apex-smoke.log || {
-            grep -E "^CHECK.*FAIL|Traceback|Error|Exception|at com\.apexpvp|BOT_KICKED|BOT_ERROR|failed" /tmp/apex-smoke.log | grep -v "^CHECK.*OK" | tail -60 > /tmp/apex-fail.txt || true
+            { grep "^DIAG" /tmp/apex-smoke.log | head -70; grep -E "^CHECK.*FAIL|AssertionError|RuntimeError|BOT_KICKED|BOT_ERROR" /tmp/apex-smoke.log | tail -10; } > /tmp/apex-fail.txt || true
             { echo "---- last lines"; tail -40 /tmp/apex-smoke.log | cut -c1-220; } >> /tmp/apex-fail.txt
             python3 -c 'import pathlib; s=pathlib.Path("/tmp/apex-fail.txt").read_text(); [print("::error::"+s[k:k+3500].replace("%","%25").replace("\r","%0D").replace("\n","%0A")) for k in range(0, min(len(s), 17500), 3500)]'
             exit 1

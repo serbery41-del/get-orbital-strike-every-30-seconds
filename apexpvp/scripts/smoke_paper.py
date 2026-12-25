@@ -153,9 +153,21 @@ class Bot:
                 self.p.kill()
 
 
+SERVER = []
+
+
 def check(name, ok, detail=''):
     results[name] = bool(ok)
     print(f'CHECK {name}: {"OK" if ok else "FAIL"} {detail}', flush=True)
+    if not ok and SERVER:
+        log = SERVER[0].since(0).splitlines()
+        hits = [i for i, l in enumerate(log) if ('ApexPvP' in l and re.search(r'WARN|ERROR|SEVERE|Exception', l)) or 'com.apexpvp' in l or 'Exception' in l]
+        shown = set()
+        for i in hits[:12]:
+            for j in range(max(0, i - 1), min(len(log), i + 4)):
+                if j not in shown:
+                    shown.add(j)
+                    print('DIAG ' + log[j][:260], flush=True)
     assert ok, f'{name} failed {detail}'
 
 
@@ -187,6 +199,7 @@ def wait_until(fn, seconds, step=0.5):
 def main():
     setup()
     server = Server()
+    SERVER.append(server)
     m = server.wait(r'ApexPvP enabled: (\d+) kits, (\d+) arenas', 300)
     server.wait(r'Done \(', 300)
     kits, arenas = int(m.group(1)), int(m.group(2))
