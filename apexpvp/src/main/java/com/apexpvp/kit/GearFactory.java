@@ -9,14 +9,16 @@ import org.bukkit.inventory.ItemStack;
 /**
  * Builds armour from a kit's {@code gear:} block and enforces the gear rule (spec section 6): every kit that carries a
  * mace or end crystals wears maxed netherite (Protection IV, Unbreaking III, Mending); explosive kits swap the
- * leggings to Blast Protection IV; mace, crystal, cart and hybrid kits get Feather Falling IV boots.
+ * leggings to Blast Protection IV, and crystal/anchor kits swap boots to Blast Protection IV as well (the blast
+ * meta: boots + leggings Blast IV, helmet/chestplate Protection IV); mace, crystal, cart and hybrid kits get
+ * Feather Falling IV boots.
  */
 public final class GearFactory {
     private GearFactory() {}
 
-    public record Gear(String material, int protection, int unbreaking, boolean mending, boolean blastLeggings, int featherFalling,
+    public record Gear(String material, int protection, int unbreaking, boolean mending, boolean blastLeggings, boolean blastBoots, int featherFalling,
                        int aquaAffinity, int respiration, int swiftSneak, int depthStrider) {
-        public static Gear none() { return new Gear("NONE", 0, 0, false, false, 0, 0, 0, 0, 0); }
+        public static Gear none() { return new Gear("NONE", 0, 0, false, false, false, 0, 0, 0, 0, 0); }
     }
 
     private enum Piece { HELMET, CHEST, LEGS, BOOTS }
@@ -24,7 +26,7 @@ public final class GearFactory {
     public static Gear read(ConfigurationSection s) {
         if (s == null) return Gear.none();
         return new Gear(s.getString("material", "NONE").toUpperCase(Locale.ROOT), s.getInt("protection", 0), s.getInt("unbreaking", 0),
-            s.getBoolean("mending", false), s.getBoolean("blast-leggings", false), s.getInt("feather-falling", 0),
+            s.getBoolean("mending", false), s.getBoolean("blast-leggings", false), s.getBoolean("blast-boots", false), s.getInt("feather-falling", 0),
             s.getInt("aqua-affinity", 0), s.getInt("respiration", 0), s.getInt("swift-sneak", 0), s.getInt("depth-strider", 0));
     }
 
@@ -38,8 +40,9 @@ public final class GearFactory {
         int unb = maxed ? 3 : g.unbreaking();
         boolean mend = maxed || g.mending();
         boolean blast = g.blastLeggings() || (explosive && !"NONE".equals(material));
+        boolean blastBoots = g.blastBoots() || hasCrystal || hasAnchor;
         int ff = feather && !"NONE".equals(material) ? 4 : g.featherFalling();
-        return new Gear(material, prot, unb, mend, blast, ff, g.aquaAffinity(), g.respiration(), g.swiftSneak(), g.depthStrider());
+        return new Gear(material, prot, unb, mend, blast, blastBoots, ff, g.aquaAffinity(), g.respiration(), g.swiftSneak(), g.depthStrider());
     }
 
     public static void apply(Gear g, ItemStack[] contents) {
@@ -52,7 +55,7 @@ public final class GearFactory {
             contents[Kit.CHEST] = piece(prefix + "_chestplate", g, false, Piece.CHEST);
         }
         contents[Kit.LEGS] = piece(prefix + "_leggings", g, g.blastLeggings(), Piece.LEGS);
-        contents[Kit.BOOTS] = piece(prefix + "_boots", g, false, Piece.BOOTS);
+        contents[Kit.BOOTS] = piece(prefix + "_boots", g, g.blastBoots(), Piece.BOOTS);
     }
 
     private static void add(ItemStack i, String enchantment, int level) {

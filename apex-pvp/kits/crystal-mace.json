@@ -203,11 +203,11 @@
       "minecraft:enchantments": {
         "minecraft:mending": 1,
         "minecraft:depth_strider": 3,
-        "minecraft:protection": 4,
         "minecraft:unbreaking": 3,
         "minecraft:swift_sneak": 3,
         "minecraft:soul_speed": 3,
-        "minecraft:feather_falling": 4
+        "minecraft:feather_falling": 4,
+        "minecraft:blast_protection": 4
       }
     }
   },

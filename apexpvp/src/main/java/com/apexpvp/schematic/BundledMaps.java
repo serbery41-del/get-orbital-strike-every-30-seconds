@@ -8,7 +8,6 @@ public final class BundledMaps {
     public record Entry(String mapId, String display, String tag) {}
 
     public static final List<Entry> MAPS = List.of(
-            new Entry("anchor_arena", "Anchor", "FLAT"),
             new Entry("axe_arena", "Axe", "FLAT"),
             new Entry("bow_arena", "Bow", "FLAT"),
             new Entry("boxing_arena", "Boxing", "FLAT"),
@@ -31,8 +30,10 @@ public final class BundledMaps {
             new Entry("spear_clip_arena", "Spear Clip PvP", "FLAT"),
             new Entry("sword_arena", "Sword", "FLAT"),
             new Entry("tnt_arena", "TNT PvP", "FLAT"),
+            new Entry("anchor_arena", "Anchor", "FLAT_BEDROCK"),
+            new Entry("crystal_arena", "Crystal", "FLAT_BEDROCK"),
+            new Entry("crystal_mace_arena", "Crystal Mace", "FLAT_BEDROCK"),
             new Entry("sumo_arena", "Sumo", "SUMO"),
-            new Entry("crystal_mace_arena", "Crystal Mace", "MACE"),
             new Entry("flame_arena", "Flame Mace", "MACE"),
             new Entry("mace_arena", "Mace", "MACE"),
             new Entry("mace_only_arena", "Mace Only", "MACE"),
@@ -48,7 +49,6 @@ public final class BundledMaps {
             new Entry("lifesteal_arena", "Lifesteal", "SMP"),
             new Entry("moneysmp_arena", "Money SMP", "SMP"),
             new Entry("smp_arena", "SMP", "SMP"),
-            new Entry("crystal_arena", "Crystal", "CRYSTAL"),
             new Entry("mole_arena", "Mole PvP", "MOLE")
     );
 

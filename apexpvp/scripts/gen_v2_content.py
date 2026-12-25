@@ -44,9 +44,9 @@ MODES = [
     ("moneysmp",     "POTION_SMP",  "SMP",      "GOLD_BLOCK",        "Money SMP economy PvP with diamond gear.", {}),
     ("nethop",       "HYBRID",      "FLAT",     "NETHERRACK",        "Netherite pot hopping with strength and healing.", {}),
     ("cart",         "EXPLOSIVE",   "FLAT",     "TNT_MINECART",      "Minecart chaos: TNT minecarts, bows and crossbows.", {}),
-    ("crystal",      "EXPLOSIVE",   "CRYSTAL",  "END_CRYSTAL",       "Crystal PvP: DrDonutt kit on a flat obsidian arena.",
+    ("crystal",      "EXPLOSIVE",   "FLAT_BEDROCK", "END_CRYSTAL",   "Crystal PvP: DrDonutt kit on a flat obsidian arena.",
      {"fast-crystal": "true"}),
-    ("anchor",       "EXPLOSIVE",   "FLAT",     "RESPAWN_ANCHOR",    "Respawn anchor PvP from the Farex kit.", {"fast-crystal": "true"}),
+    ("anchor",       "EXPLOSIVE",   "FLAT_BEDROCK", "RESPAWN_ANCHOR", "Respawn anchor PvP from the Farex kit.", {"fast-crystal": "true"}),
     ("bow",          "CLASSIC",     "FLAT",     "BOW",               "Bow duels with harming arrows and speed pots.", {}),
     ("crossbow",     "CLASSIC",     "FLAT",     "CROSSBOW",          "Crossbow duels at range.", {}),
     ("shield",       "CLASSIC",     "FLAT",     "SHIELD",            "Shield and axe technique duels.", {}),
@@ -74,7 +74,7 @@ MODES = [
     ("iron",         "CLASSIC",     "FLAT",     "IRON_SWORD",        "Iron tier duels: iron gear and sharpness III blades.", {}),
     ("debuff",       "POTION_SMP",  "FLAT",     "FERMENTED_SPIDER_EYE", "Debuff wars: slowness, weakness, harming and poison splash rows.", {}),
     ("elytra-pot",   "AERIAL",      "MACE_SKY", "ELYTRA",            "Elytra flight duels with a full row of healing pots.", {}),
-    ("crystal-mace", "HYBRID",      "MACE",     "MACE",              "Crystal kit meets mace: crystals and anchors plus Density wind bursts.",
+    ("crystal-mace", "HYBRID",      "FLAT_BEDROCK", "MACE",          "Crystal kit meets mace: crystals and anchors plus Density wind bursts.",
      {"fast-crystal": "true"}),
     ("cart-mace",    "EXPLOSIVE",   "FLAT",     "TNT_MINECART",      "TNT minecarts with a Density mace and wind charges.", {}),
     ("chaos",        "HYBRID",      "FLAT",     "NETHER_STAR",       "Everything at once: sword, mace, spear, bow, crystals, anchors and carts.", {}),
@@ -84,7 +84,7 @@ MODES = [
 
 CAT_COLOUR = {"CLASSIC": "yellow", "AERIAL": "aqua", "EXPLOSIVE": "light_purple",
               "POTION_SMP": "red", "HYBRID": "gold"}
-TAG_PRIORITY = {"FLAT": 0, "SUMO": 1, "MACE": 2, "MACE_SKY": 3, "UHC": 4, "SMP": 5, "CRYSTAL": 6, "MOLE": 7}
+TAG_PRIORITY = {"FLAT": 0, "FLAT_BEDROCK": 1, "SUMO": 2, "MACE": 3, "MACE_SKY": 4, "UHC": 5, "SMP": 6, "CRYSTAL": 7, "MOLE": 8}
 
 warnings = []
 
@@ -198,6 +198,10 @@ def gear_block(kit):
     ]
     if ff > 0:
         lines.append(f"      feather-falling: {ff}")
+    if lvl("leggings", "blast_protection") > 0:
+        lines.append("      blast-leggings: true")
+    if lvl("boots", "blast_protection") > 0:
+        lines.append("      blast-boots: true")
     for key, val in [("aqua-affinity", lvl("helmet", "aqua_affinity")), ("respiration", lvl("helmet", "respiration")),
                      ("swift-sneak", lvl("leggings", "swift_sneak")), ("depth-strider", lvl("boots", "depth_strider"))]:
         if val > 0:

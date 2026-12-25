@@ -64,6 +64,15 @@ class ResourcesTest {
             assertEquals("NETHERITE", gear.get("material"), id);
             assertEquals(4, gear.get("protection"), id);
         }
+        // Crystal/anchor meta: Blast Protection IV on boots + leggings, flat-bedrock arenas only.
+        for (String id : List.of("crystal", "anchor", "crystal-mace", "chaos")) {
+            Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
+            assertEquals(Boolean.TRUE, gear.get("blast-leggings"), id + " blast leggings");
+            assertEquals(Boolean.TRUE, gear.get("blast-boots"), id + " blast boots");
+        }
+        for (String id : List.of("crystal", "anchor", "crystal-mace")) {
+            assertEquals(List.of("FLAT_BEDROCK"), ((Map<String, Object>) kits.get(id)).get("arena-tags"), id + " flat-bedrock arenas");
+        }
     }
 
     @Test

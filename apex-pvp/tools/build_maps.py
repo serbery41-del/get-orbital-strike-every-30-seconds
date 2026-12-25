@@ -13,10 +13,11 @@ Every map has a physical BORDER: bedrock base row, a full-height wall ring
 The mcfunction and the .nbt are generated from the same voxel model, so
 they always build identical arenas.
 
-Crystal gets a flat-world rebuild (crystal_arena): superflat-style - one
-flat obsidian layer inside the border (bedrock base below), no plaza, no
-pillars, no terrain, no raised blocks anywhere. Flat spawn pads, obsidian
-border walls at least 12 high with glowstone cap ring.
+Crystal, anchor and crystal-mace get flat-world rebuilds (crystal_arena,
+anchor_arena, crystal_mace_arena): superflat-style - one flat surface layer
+inside the border (bedrock base far below), no plaza, no pillars, no terrain,
+no raised blocks anywhere. Flat spawn pads, border walls at least 12 high
+with glowstone cap ring. These kits always spawn on FLAT_BEDROCK arenas.
 
 Run (after rebalance_kits.py):  python3 apex-pvp/tools/build_maps.py
 """
@@ -57,8 +58,8 @@ MAP_SPECS = {
     "cart_arena":       spec(size=(80, 80), center="cart_cross"),
     "crystal_arena":    spec(border_h=10, floor="obsidian", accent="glowstone",
                              wall="obsidian", center="flat"),
-    "anchor_arena":     spec(border_h=9, floor="netherrack", accent="glowstone",
-                             wall="nether_bricks", center="nether"),
+    "anchor_arena":     spec(border_h=10, floor="netherrack", accent="glowstone",
+                             wall="nether_bricks", center="flat"),
     "bow_arena":        spec(size=(96, 32), border_h=7, floor="sandstone", center="end_platforms", long_axis=True),
     "crossbow_arena":   spec(size=(96, 32), border_h=7, floor="deepslate_tiles", center="end_platforms", long_axis=True),
     "shield_arena":     spec(size=(48, 48), border_h=7, floor="cobblestone", accent="oak_planks",

@@ -512,6 +512,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
       swift-sneak: 3
     items:
       - '0 netherite_sword knockback:1 unbreaking:3 sweeping_edge:3 mending:1 fire_aspect:2 sharpness:5'
@@ -557,7 +558,7 @@ kits:
     category: EXPLOSIVE
     icon: END_CRYSTAL
     ranked: true
-    arena-tags: [CRYSTAL]
+    arena-tags: [FLAT_BEDROCK]
     rules:
       build: true
       block-explosions: false
@@ -568,6 +569,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
+      blast-boots: true
       respiration: 3
       depth-strider: 3
     items:
@@ -614,7 +617,7 @@ kits:
     category: EXPLOSIVE
     icon: RESPAWN_ANCHOR
     ranked: true
-    arena-tags: [FLAT]
+    arena-tags: [FLAT_BEDROCK]
     rules:
       build: true
       block-explosions: false
@@ -625,6 +628,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
+      blast-boots: true
       respiration: 3
       depth-strider: 3
     items:
@@ -2012,7 +2017,7 @@ kits:
     category: HYBRID
     icon: MACE
     ranked: true
-    arena-tags: [MACE]
+    arena-tags: [FLAT_BEDROCK]
     rules:
       build: true
       block-explosions: false
@@ -2023,6 +2028,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
+      blast-boots: true
       respiration: 3
       depth-strider: 3
     items:
@@ -2079,6 +2086,7 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
       swift-sneak: 3
     items:
       - '0 mace density:5 wind_burst:2 fire_aspect:2 unbreaking:3 mending:1'
@@ -2134,6 +2142,8 @@ kits:
       unbreaking: 3
       mending: true
       feather-falling: 4
+      blast-leggings: true
+      blast-boots: true
       aqua-affinity: 1
       respiration: 3
       depth-strider: 3

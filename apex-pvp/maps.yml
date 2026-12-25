@@ -166,7 +166,7 @@ maps:
     border_height: 12
     border_wall: nether_bricks
     floor: netherrack
-    center_feature: nether
+    center_feature: flat
     spawn_a: "~4 ~2 ~32"
     spawn_b: "~59 ~2 ~32"
     structure: apex:anchor_arena

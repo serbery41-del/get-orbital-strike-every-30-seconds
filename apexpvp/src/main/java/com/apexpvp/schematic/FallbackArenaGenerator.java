@@ -20,7 +20,7 @@ public final class FallbackArenaGenerator {
             case "MACE_SKY" -> maceSky();
             case "UHC" -> terrain(false);
             case "SMP" -> terrain(true);
-            case "CRYSTAL" -> crystal();
+            case "CRYSTAL", "FLAT_BEDROCK" -> crystal();
             case "MOLE" -> mole();
             default -> throw new IllegalArgumentException("Unknown arena tag " + tag);
         };

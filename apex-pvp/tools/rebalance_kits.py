@@ -66,6 +66,21 @@ def armor_set(material):
                                           "minecraft:mending": 1}),
     }
 
+# Kits whose meta is blast protection: boots + leggings wear Blast Protection IV
+# instead of Protection IV (helmet/chestplate stay Protection IV).
+BLAST_KITS = {"crystal", "anchor", "crystal-mace", "chaos"}
+
+def blast_boots_legs(kit):
+    """Swap Protection IV -> Blast Protection IV on boots (36) and leggings (37)."""
+    for slot in (36, 37):
+        item = kit.get(slot)
+        if not item:
+            continue
+        enchants = item.setdefault("components", {}).setdefault("minecraft:enchantments", {})
+        enchants.pop("minecraft:protection", None)
+        enchants["minecraft:blast_protection"] = 4
+    return kit
+
 SW_NETHERITE = lambda: ench("minecraft:netherite_sword",
     {"minecraft:sharpness": 5, "minecraft:fire_aspect": 2, "minecraft:sweeping_edge": 3,
      "minecraft:unbreaking": 3, "minecraft:mending": 1})
@@ -1254,6 +1269,8 @@ def main():
                 print(f"WARNING: source kit missing in zip: {source} ({mode_id})", file=sys.stderr)
                 raw = {}
             kit = rebalance(raw, profile)
+        if mode_id in BLAST_KITS:
+            blast_boots_legs(kit)
         ensure_build_blocks(kit)
         write_json(KITS_DIR / f"{mode_id}.json", kit)
         summaries[mode_id] = summarize(kit)
