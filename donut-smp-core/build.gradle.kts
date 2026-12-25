@@ -28,6 +28,7 @@ dependencies {
     compileOnly("com.mysql:mysql-connector-j:9.2.0")
     implementation("org.postgresql:postgresql:42.7.4")
 
+    testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
