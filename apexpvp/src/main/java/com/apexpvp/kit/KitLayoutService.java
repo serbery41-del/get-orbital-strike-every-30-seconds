@@ -98,6 +98,7 @@ public final class KitLayoutService {
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         for (PotionEffect e : kit.effects) p.addPotionEffect(e);
         resetVitals(p);
+        if (p.getGameMode() != GameMode.SURVIVAL) p.setGameMode(GameMode.SURVIVAL);
     }
 
     public static void resetVitals(Player p) {
@@ -116,7 +117,6 @@ public final class KitLayoutService {
         p.setNoDamageTicks(0);
         p.clearActiveItem();
         for (org.bukkit.Material m : COOLDOWN_ITEMS) p.setCooldown(m, 0);
-        if (p.getGameMode() != GameMode.SURVIVAL) p.setGameMode(GameMode.SURVIVAL);
     }
 
     private static final org.bukkit.Material[] COOLDOWN_ITEMS = {org.bukkit.Material.ENDER_PEARL, org.bukkit.Material.CHORUS_FRUIT,
