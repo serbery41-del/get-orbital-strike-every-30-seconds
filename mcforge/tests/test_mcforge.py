@@ -563,3 +563,90 @@ def test_cli_image(tmp_path):
                "--out", str(out_dir)])
     assert rc == 0
     assert (out_dir / "img_pixelart.schem").exists()
+
+
+# -------------------------------------------------- primitives v2 + scenery
+def test_pyramid_and_torus_arc():
+    from mcforge.core.grid import Region
+    from mcforge.geometry.primitives import pyramid, torus_arc
+
+    r = Region("t")
+    pyramid(r, 0, 0, 0, 3, 4, "stone_bricks")
+    widths = []
+    for y in range(4):
+        layer = [p for p in r.blocks if p[1] == y]
+        widths.append(max(p[0] for p in layer) - min(p[0] for p in layer) + 1)
+    assert widths == sorted(widths, reverse=True) and widths[-1] < widths[0]
+
+    r2 = Region("t2")
+    torus_arc(r2, 0, 0, 0, 3, 0, "oak_leaves", axis="z")
+    assert len(r2.blocks) >= 12
+    assert all(p[2] == 0 for p in r2.blocks)  # ring lies in the XY plane
+    assert max(abs(p[0]) for p in r2.blocks) <= 4
+
+
+def test_scenery_respects_keep_out():
+    from mcforge.core.grid import Region
+    from mcforge.passes.scenery import scatter_scenery
+
+    r = Region("t")
+    r.fill_box(-10, -1, -10, 10, -1, 10, "grass_block")
+    stats = scatter_scenery(r, seed=5, bounds=(-9, -9, 9, 9), ground_y=-1,
+                            keep_out=[(-3, -3, 3, 3)], trees=3, bushes=3,
+                            lamps=1, flowers=8)
+    assert stats["trees"] > 0 and stats["blocks"] > 20
+    above = [p for p in r.blocks if p[1] > -1]
+    assert all(not (-4 <= p[0] <= 4 and -4 <= p[2] <= 4) for p in above)
+    assert any(s.name.endswith("lantern") for s in r.blocks.values())
+
+
+def test_houses_include_terrain_and_stay_valid():
+    from mcforge import validate
+    from mcforge.presets import build_preset
+
+    for name in ("cottage_house", "modern_house"):
+        canvas = build_preset(name, seed=42)
+        assert "terrain" in canvas.regions
+        report = validate(canvas)
+        assert report["blockstate_validity"]["validity_ratio"] == 1.0
+        assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0
+
+
+# ---------------------------------------------------------------- transform
+def test_transform_rotate_and_mirror():
+    from mcforge.core.grid import BuildCanvas, Region
+    from mcforge.place import canvas_blocks
+    from mcforge.transform import transform_canvas
+
+    r = Region("t")
+    r.fill_box(0, 0, 0, 4, 1, 1, "stone_bricks")  # 5 x 2 x 2
+    canvas = BuildCanvas()
+    canvas.add(r)
+    rotated = transform_canvas(canvas, rotate=90)
+    blocks = canvas_blocks(rotated)
+    assert len(blocks) == len(r.blocks)
+    dims = [max(p[i] for p in blocks) - min(p[i] for p in blocks) + 1 for i in range(3)]
+    assert dims == [2, 2, 5]
+    mirrored = transform_canvas(canvas, rotate=0, mirror="x")
+    assert len(canvas_blocks(mirrored)) == len(r.blocks)
+
+
+def test_cli_transform(tmp_path, capsys):
+    from mcforge.cli import main
+    from mcforge.core.grid import BuildCanvas, Region
+    from mcforge.io.schem_io import export_schem, load_schem
+
+    r = Region("t")
+    r.fill_box(0, 0, 0, 4, 0, 1, "stone_bricks")
+    canvas = BuildCanvas()
+    canvas.add(r)
+    src = tmp_path / "wide.schem"
+    export_schem(canvas, src, name="wide")
+    out = tmp_path / "rot.schem"
+    assert main(["transform", str(src), "--rotate", "90", "--out", str(out)]) == 0
+    assert out.exists()
+    assert '"size_after": [\n    2,' in capsys.readouterr().out or '"size_after"' in capsys.readouterr().out
+    loaded = load_schem(out)
+    blocks = next(iter(loaded.regions.values())).blocks
+    dims = [max(p[i] for p in blocks) - min(p[i] for p in blocks) + 1 for i in range(3)]
+    assert dims[0] == 2 and dims[2] == 5

@@ -154,3 +154,48 @@ def line_3d(region: Region, p0: Tuple[int, int, int], p1: Tuple[int, int, int], 
         region.set(x, y, z, mat)
         n += 1
     return n
+
+
+def pyramid(region: Region, cx: int, cz: int, y0: int, half: int, height: int,
+            mat, hollow: bool = False) -> int:
+    """Stepped square pyramid: base half-width `half` at y0, shrinking
+    one step per layer up to `height`. Solid unless hollow (shell only)."""
+    n = 0
+    for level in range(height):
+        r = max(0, half - level)
+        y = y0 + level
+        for dx in range(-r, r + 1):
+            for dz in range(-r, r + 1):
+                if hollow and level > 0 and abs(dx) < r and abs(dz) < r:
+                    continue
+                region.set(cx + dx, y, cz + dz, mat)
+                n += 1
+    return n
+
+
+def torus_arc(region: Region, cx: int, cy: int, cz: int, radius: float, tube: int,
+              mat, axis: str = "z", start_deg: float = 0.0,
+              end_deg: float = 360.0) -> int:
+    """Voxel torus (or arc of one): small spheres stamped along a circle.
+
+    `axis` is the ring's normal: "z" ring lies in the XY plane (faces
+    south/north -- wreaths, portals), "y" in XZ (flat ring), "x" in YZ.
+    Angles sweep start_deg..end_deg; tube is the sphere radius stamped
+    at each sample (0 = single-cell ring following the rounded path).
+    """
+    if axis not in ("x", "y", "z"):
+        raise ValueError(f"unknown torus axis {axis!r}")
+    n = 0
+    sweep = max(1.0, end_deg - start_deg)
+    steps = max(8, int(sweep / 360.0 * max(16, radius * 24)))
+    for i in range(steps + 1):
+        a = math.radians(start_deg + sweep * i / steps)
+        ca, sa = radius * math.cos(a), radius * math.sin(a)
+        if axis == "z":
+            px, py, pz = cx + ca, cy + sa, cz
+        elif axis == "y":
+            px, py, pz = cx + ca, cy, cz + sa
+        else:
+            px, py, pz = cx, cy + ca, cz + sa
+        n += sphere(region, round(px), round(py), round(pz), tube, tube, tube, mat)
+    return n

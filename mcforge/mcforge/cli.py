@@ -368,6 +368,32 @@ def cmd_mcp(args) -> int:
     return 0
 
 
+def cmd_transform(args) -> int:
+    from .transform import transform_canvas
+
+    from .place import canvas_blocks
+
+    canvas = _load_any(args.file)
+    out = transform_canvas(canvas, rotate=args.rotate, mirror=args.mirror)
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    files = {
+        "schem": export_schem(out, out_path, name=out_path.stem),
+        "litematic": export_litematic(out, out_path.with_suffix(".litematic"),
+                                      name=out_path.stem),
+    }
+    def dims(c):
+        blocks = canvas_blocks(c)
+        if not blocks:
+            return None
+        return [max(p[i] for p in blocks) - min(p[i] for p in blocks) + 1
+                for i in range(3)]
+    print(json.dumps({"source": args.file, "rotate": args.rotate,
+                      "mirror": args.mirror, "size_before": dims(canvas),
+                      "size_after": dims(out), "files": files}, indent=2))
+    return 0
+
+
 def cmd_list(args) -> int:
     payload = {
         "presets": sorted(PRESETS),
@@ -472,6 +498,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp = sub.add_parser(
         "mcp", help="run the MCP stdio server (build/image/place tools for AI agents)")
     p_mcp.set_defaults(func=cmd_mcp)
+
+    p_transform = sub.add_parser(
+        "transform", help="rotate/mirror a build file and re-export it")
+    p_transform.add_argument("file", help="source .schem/.litematic/.mcforge")
+    p_transform.add_argument("--rotate", type=int, choices=[0, 90, 180, 270],
+                             default=90, help="clockwise degrees from above (default: 90)")
+    p_transform.add_argument("--mirror", choices=["x", "z"], default=None,
+                             help="mirror across x or z (after rotation)")
+    p_transform.add_argument("--out", default="transformed.schem",
+                             help="output .schem path (default: transformed.schem)")
+    p_transform.set_defaults(func=cmd_transform)
 
     p_list = sub.add_parser("list", help="list presets and material families")
     p_list.set_defaults(func=cmd_list)

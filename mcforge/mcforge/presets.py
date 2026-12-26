@@ -24,12 +24,13 @@ from .geometry.architecture import (
     build_turret,
     build_window_frame,
 )
-from .geometry.primitives import box, cylinder, hollow_box
+from .geometry.primitives import box, cylinder, hollow_box, pyramid, torus_arc
 from .geometry.terrain import terrain_patch
 from .passes.foliage import apply_foliage
 from .passes.foundations import connect_floating, foundation_drop
 from .passes.interiors import carve_doorway, floor_division, stamp_prop
 from .passes.lighting import place_lighting
+from .passes.scenery import lamp_post, scatter_scenery
 from .passes.ruins import ruin_erosion, scatter_rubble
 from .passes.weathering import apply_weathering
 
@@ -748,6 +749,9 @@ def _cottage_shell(region: Region, fam: MaterialFamily) -> None:
         for y in range(1, 4):
             r.set(sx, y, 7, bs("dark_oak_log", axis="y"))
     r.fill_box(-4, 4, 6, 4, 4, 7, bs("spruce_slab", type="bottom"))
+    # leaf wreath on the front door
+    torus_arc(r, 0, 2, 6, 1, 0, bs("oak_leaves", persistent="true", distance="7"),
+              axis="z")
 
 
 def _cottage_props(region: Region, seed: int) -> None:
@@ -779,10 +783,17 @@ def build_cottage_house(seed: int = 42, family_name="SPRUCE_MEDIEVAL",
                         options: Optional[Dict[str, object]] = None) -> BuildCanvas:
     """Two-storey spruce medieval cottage: 6 ground-floor rooms (living,
     entry/dining, kitchen, study, utility, storage) + loft bedrooms and
-    bathroom. Full mcforge pipeline (houses stay intact: no ruin pass)."""
+    bathroom, on a grass terrain plot with trees/bushes/path lamps.
+    Full mcforge pipeline (houses stay intact: no ruin pass)."""
     fam = _family_for(family_name)
     opts = _merge_options(options)
     canvas = BuildCanvas()
+
+    terrain = Region("terrain")
+    terrain_patch(terrain, -15, -12, 31, 27, -1, 0.0, seed + 101,
+                  surface="grass_block", subsurface="dirt", deep="stone",
+                  scale=7)
+    canvas.add(terrain)
     region = Region("cottage")
     canvas.add(region)
 
@@ -796,10 +807,15 @@ def build_cottage_house(seed: int = 42, family_name="SPRUCE_MEDIEVAL",
     if int(opts["lighting_spacing"]) > 0:
         place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
                        light_material="lantern", post_probability=0.15)
+    scatter_scenery(terrain, seed=seed + 41, bounds=(-14, -11, 14, 13),
+                    ground_y=-1, keep_out=[(-8, -6, 8, 8), (-2, 8, 3, 13)],
+                    trees=3, bushes=5, lamps=0, flowers=14)
+    lamp_post(terrain, -3, -1, 9)
+    lamp_post(terrain, 4, -1, 9)
     _clear_stair_headroom(region)
     connect_floating(region, material=fam.rubble)
     _clear_stair_headroom(region)
-    solve_blockstates(region)
+    _solve_merged(canvas)
     return canvas
 
 
@@ -881,7 +897,7 @@ def _modern_shell(region: Region) -> None:
                    bs("oak_leaves", persistent="true", distance="7"))
     _house_wall(r, _perim_cells(6, 8, -5, -3), 11, 12, "deepslate_bricks",
                 door_cols={(7, -3)}, door_h=2)
-    r.fill_box(6, 13, -5, 8, 13, -3, "polished_deepslate")
+    pyramid(r, 7, -4, 13, 1, 2, "polished_deepslate")  # stepped bulkhead cap
     # entry deck + path, pool deck with basin and water
     floor_division(r, -2, 0, 7, 5, 2, "polished_deepslate")
     floor_division(r, -1, 0, 9, 3, 4, "cobbled_deepslate")
@@ -926,11 +942,18 @@ def build_modern_house(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
                        options: Optional[Dict[str, object]] = None) -> BuildCanvas:
     """Modern flat-roof deepslate mansion: 6 rooms per floor (living,
     dining, kitchen, office, bathroom, gym / master + 2 bedrooms, landing,
-    guest room, bathroom, laundry), rooftop terrace and a pool deck.
+    guest room, bathroom, laundry), rooftop terrace and a pool deck, on a
+    manicured lawn plot with trees, hedges and lamps.
     Full mcforge pipeline (houses stay intact: no ruin pass)."""
     fam = _family_for(family_name)
     opts = _merge_options(options)
     canvas = BuildCanvas()
+
+    terrain = Region("terrain")
+    terrain_patch(terrain, -16, -13, 33, 30, -1, 0.0, seed + 101,
+                  surface="grass_block", subsurface="dirt", deep="stone",
+                  scale=7)
+    canvas.add(terrain)
     region = Region("modern")
     canvas.add(region)
 
@@ -944,10 +967,15 @@ def build_modern_house(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
     if int(opts["lighting_spacing"]) > 0:
         place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
                        light_material="soul_lantern", post_probability=0.15)
+    scatter_scenery(terrain, seed=seed + 41, bounds=(-15, -12, 15, 15),
+                    ground_y=-1,
+                    keep_out=[(-11, -8, 11, 9), (3, 9, 10, 14), (-2, 9, 2, 13)],
+                    trees=2, bushes=4, lamps=2, flowers=6,
+                    lamp_material="soul_lantern")
     _clear_stair_headroom(region)
     connect_floating(region, material=fam.rubble)
     _clear_stair_headroom(region)
-    solve_blockstates(region)
+    _solve_merged(canvas)
     return canvas
 
 
