@@ -291,7 +291,8 @@ public final class CombatListener implements Listener {
         if (p.getNoDamageTicks() > 0) return; // vanilla throttle: one hit + one warning per invulnerability window
         double amount = Math.min(10.0, Math.max(0.5, beyond * 0.2));
         var borderType = org.bukkit.Registry.DAMAGE_TYPE.get(org.bukkit.NamespacedKey.minecraft("world_border"));
-        if (borderType != null) p.damage(amount, borderType); else p.damage(amount);
+        if (borderType != null) p.damage(amount, org.bukkit.damage.DamageSource.builder(borderType).build());
+        else p.damage(amount);
         p.sendActionBar(com.apexpvp.config.Messages.mm("<red>Outside the arena — turn back!"));
     }
 
