@@ -26,6 +26,7 @@ client.on('system_chat', packet => {
   if (packet.isActionBar && JSON.stringify(packet.content).includes('ORBITAL CANNON LOCKED')) console.log('TEST_WARNING');
 });
 client.on('spawn_entity', packet => {
+  console.log('TEST_SPAWN', packet.type, packet.entityId);
   if (packet.type !== tntId && !otherTypes.has(packet.type)) {
     otherTypes.add(packet.type);
     console.log('TEST_ENTITY_TYPE', packet.type, 'expected_skull', skullId);

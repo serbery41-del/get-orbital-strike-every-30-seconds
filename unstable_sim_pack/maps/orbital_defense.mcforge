@@ -1,0 +1,14 @@
+# Orbital Defense map - Far Lands orbital cannon array (built from the reference map).
+# Paste with its min corner at (-200, 54, -50): floor surface lands at y=60,
+# matching the datapack Orbital arena box (-200 60 -50 .. -100 90 50).
+# Then run the backup snapshot clone from the pack README.
+{
+  "format": "mcforge/1",
+  "name": "orbital_defense",
+  "preset": "orbital_defense",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Orbital Defense arena: three cannon towers with redstone beams, copper-bulb pillars, central core pylon, quartz command deck.",
+  "author": "mcforge",
+  "options": {}
+}

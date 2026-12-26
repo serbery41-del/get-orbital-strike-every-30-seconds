@@ -1,0 +1,111 @@
+{
+  "total_blocks": 2128,
+  "unique_materials": 10,
+  "materials": [
+    "cobblestone",
+    "cracked_stone_bricks",
+    "grass_block",
+    "oak_log",
+    "stone",
+    "stone_brick_slab",
+    "stone_brick_stairs",
+    "stone_brick_wall",
+    "stone_bricks",
+    "torch"
+  ],
+  "unique_blockstates": 10,
+  "bounding_box": {
+    "min": [
+      -12,
+      0,
+      -12
+    ],
+    "max": [
+      12,
+      19,
+      12
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 116,
+    "valid_blocks": 0,
+    "invalid_blocks": 116,
+    "validity_ratio": 0.0,
+    "violations_sample": [
+      "naive:minecraft:oak_log at (-5, 2, -5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 2, 5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 3, -5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 3, 5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 4, -5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 4, 5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 5, -5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 5, 5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 6, -5) missing axis (want axis=y)",
+      "naive:minecraft:oak_log at (-5, 6, 5) missing axis (want axis=y)"
+    ]
+  },
+  "regions": {
+    "naive": {
+      "blocks": 2128,
+      "unique_materials": 10,
+      "bbox": {
+        "min": [
+          -12,
+          0,
+          -12
+        ],
+        "max": [
+          12,
+          19,
+          12
+        ]
+      },
+      "size": [
+        25,
+        20,
+        25
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 116,
+        "valid_blocks": -192,
+        "invalid_blocks": 308,
+        "violation_count": 308,
+        "violations_sample": [
+          "minecraft:oak_log at (-5, 2, -5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 2, 5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 3, -5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 3, 5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 4, -5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 4, 5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 5, -5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 5, 5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 6, -5) missing axis (want axis=y)",
+          "minecraft:oak_log at (-5, 6, 5) missing axis (want axis=y)"
+        ],
+        "validity_ratio": -1.6551724137931036
+      },
+      "clearance": {
+        "stairs_checked": 8,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 1,
+      "floating_blocks": 3,
+      "floating_sample": [
+        {
+          "size": 3,
+          "min_y": 18,
+          "example": [
+            8,
+            19,
+            -7
+          ]
+        }
+      ],
+      "lighting_coverage": 0.0103
+    }
+  }
+}

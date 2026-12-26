@@ -1,0 +1,56 @@
+{
+  "name": "unstable_highwater_capital",
+  "script": "highwater_city.mcforge",
+  "preset": "highwater_city",
+  "seed": 42,
+  "family": "OVERGROWN_TEMPLE",
+  "footprint": [
+    1000,
+    1000
+  ],
+  "height": 60,
+  "bounding_box": {
+    "min": [
+      -500,
+      -3,
+      -500
+    ],
+    "max": [
+      499,
+      56,
+      499
+    ]
+  },
+  "total_blocks": 2702217,
+  "regions": 25,
+  "unique_materials": 21,
+  "materials": [
+    "dark_prismarine_slab",
+    "dirt",
+    "glass",
+    "grass_block",
+    "oak_fence",
+    "oak_leaves",
+    "oak_log",
+    "oak_planks",
+    "prismarine",
+    "prismarine_bricks",
+    "prismarine_stairs",
+    "quartz_block",
+    "red_concrete",
+    "sand",
+    "sea_lantern",
+    "smooth_quartz",
+    "smooth_stone",
+    "stone",
+    "water",
+    "white_concrete",
+    "white_terracotta"
+  ],
+  "validity_ratio": 1.0,
+  "invalid_blocks": 0,
+  "build_seconds": 9.1,
+  "export_seconds": 38.0,
+  "litematic_bytes": 323347,
+  "schem_bytes": 220552
+}

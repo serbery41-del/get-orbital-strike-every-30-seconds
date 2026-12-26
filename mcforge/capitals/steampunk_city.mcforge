@@ -1,0 +1,16 @@
+# Steampunk City — industrial capital (Unstable SMP's Steampunk City).
+# 1000x1000 copper-and-brick city: clock tower, factory chimneys,
+# elevated rail ring, gear monuments, moored airship. Compile with:
+#   mcforge build steampunk_city.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_steampunk_capital",
+  "preset": "steampunk_city",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "1000x1000 Steampunk City: clock tower with four faces, factory district, elevated rail ring, gear monument, airship at its dock tower.",
+  "author": "mcforge",
+  "options": {
+    "city_size": 1000
+  }
+}

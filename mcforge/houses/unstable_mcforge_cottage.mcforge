@@ -1,0 +1,21 @@
+# Spruce medieval cottage with 9 rooms — full mcforge pipeline build.
+# Compile with:  mcforge build unstable_mcforge_cottage.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_mcforge_cottage",
+  "preset": "cottage_house",
+  "seed": 42,
+  "family": "SPRUCE_MEDIEVAL",
+  "description": "Two-storey timber cottage: living room, dining/entry, kitchen, study, utility, storage + loft bedrooms and bathroom.",
+  "author": "mcforge",
+  "options": {
+    "mossiness": 0.08,
+    "crackiness": 0.1,
+    "ruin_strength": 0.0,
+    "rubble_count": 0,
+    "vine_density": 0.04,
+    "carpet_density": 0.02,
+    "leaf_count": 0,
+    "lighting_spacing": 7
+  }
+}

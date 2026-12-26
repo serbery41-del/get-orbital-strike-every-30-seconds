@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "dev.silenttweaks.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "server": [
+    "ItemDespawnMixin",
+    "EntityActivationMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

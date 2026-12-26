@@ -1,0 +1,49 @@
+name: DonutSMP-Core Publish
+
+on:
+  push:
+    tags:
+      - 'donut-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. donut-v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build DonutSMP-Core (tests + shadow jar)
+        working-directory: donut-smp-core
+        run: ./gradlew --no-daemon build
+      - name: Collect jar + checksums
+        run: |
+          mkdir -p dist
+          JAR=$(ls donut-smp-core/build/libs/DonutSMP-Core-*.jar | head -1)
+          cp "$JAR" dist/
+          cd dist && sha256sum "$(basename "$JAR")" > SHA256SUMS.txt && ls -la
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          NOTES=$(cat <<EOF
+          DonutSMP-Core release $TAG — dialogue-first SMP economy core for Paper/Folia 1.21.4+ (Java 21).
+
+          Highlights: native-dialog Shop/Auction House/Buy Orders/Shard Shop, dual currency (money + shards) with an append-only audit ledger, combat tag + bounties + kill attribution, own-loot & kit duels with ELO and crash recovery, teams with shared bank, homes/TPA/RTP, leaderboards/profiles, PlaceholderAPI expansion. SQLite default; PostgreSQL/MySQL + optional Redis pub/sub.
+
+          Install: drop the jar into plugins/, restart. Bedrock players get an automatic chat fallback.
+          EOF
+          )
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "DonutSMP-Core $TAG" --notes "$NOTES" || \
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

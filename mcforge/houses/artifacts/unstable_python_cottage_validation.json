@@ -1,0 +1,119 @@
+{
+  "total_blocks": 1174,
+  "unique_materials": 26,
+  "materials": [
+    "anvil",
+    "barrel",
+    "bookshelf",
+    "campfire",
+    "cauldron",
+    "chest",
+    "cobblestone",
+    "cobblestone_slab",
+    "crafting_table",
+    "dark_oak_log",
+    "dark_oak_slab",
+    "furnace",
+    "glass",
+    "lantern",
+    "oak_fence",
+    "oak_planks",
+    "polished_diorite",
+    "red_bed",
+    "smooth_stone",
+    "smooth_stone_slab",
+    "spruce_log",
+    "spruce_planks",
+    "spruce_slab",
+    "spruce_stairs",
+    "stone_bricks",
+    "water"
+  ],
+  "unique_blockstates": 26,
+  "bounding_box": {
+    "min": [
+      -8,
+      0,
+      -6
+    ],
+    "max": [
+      8,
+      15,
+      12
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 312,
+    "valid_blocks": 0,
+    "invalid_blocks": 312,
+    "validity_ratio": 0.0,
+    "violations_sample": [
+      "cottage:minecraft:dark_oak_log at (-7, 1, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (7, 1, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-7, 1, 5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (7, 1, 5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-7, 2, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-7, 3, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-7, 4, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-6, 4, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-5, 4, -5) missing axis (want axis=y)",
+      "cottage:minecraft:dark_oak_log at (-4, 4, -5) missing axis (want axis=y)"
+    ]
+  },
+  "regions": {
+    "cottage": {
+      "blocks": 1174,
+      "unique_materials": 26,
+      "bbox": {
+        "min": [
+          -8,
+          0,
+          -6
+        ],
+        "max": [
+          8,
+          15,
+          12
+        ]
+      },
+      "size": [
+        17,
+        16,
+        19
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 312,
+        "valid_blocks": -39,
+        "invalid_blocks": 351,
+        "violation_count": 351,
+        "violations_sample": [
+          "minecraft:dark_oak_log at (-7, 1, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (7, 1, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-7, 1, 5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (7, 1, 5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-7, 2, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-7, 3, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-7, 4, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-6, 4, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-5, 4, -5) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (-4, 4, -5) missing axis (want axis=y)"
+        ],
+        "validity_ratio": -0.125
+      },
+      "clearance": {
+        "stairs_checked": 35,
+        "stairs_without_headroom": 1,
+        "stair_failures_sample": [
+          "stair at (6, 4, 0) lacks 2-block headroom"
+        ],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 0,
+      "floating_blocks": 0,
+      "floating_sample": [],
+      "lighting_coverage": 0.2623
+    }
+  }
+}

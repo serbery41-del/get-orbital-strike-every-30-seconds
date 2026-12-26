@@ -1,0 +1,88 @@
+name: SilentTweaks CI
+
+on:
+  push:
+    paths:
+      - 'silent-tweaks/**'
+      - '.github/workflows/silent-tweaks.yml'
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Build SilentTweaks
+        working-directory: silent-tweaks
+        run: |
+          ./gradlew --no-daemon build > /tmp/build.log 2>&1 || {
+            echo "--- compiler errors as annotations ---"
+            grep -E "\.java:[0-9]+: error:" -A2 /tmp/build.log | grep -v '^--$' | head -150 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s|.*/silent-tweaks/||; s/'/\"/g; s/%/%25/g; s/^ *//")
+              echo "::error::$clean"
+            done
+            echo "--- failure evidence from build log ---"
+            { grep -nE "FAILURE|What went wrong|Could not|not found|error:|requires|Unsupported|Caused by|Where:|Line:|already exists|Duplicate" /tmp/build.log | head -50;
+              grep -A4 "What went wrong" /tmp/build.log | head -30; } | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+              echo "::error::$clean"
+            done
+            tail -25 /tmp/build.log
+            exit 1
+          }
+          tail -5 /tmp/build.log
+      - name: Smoke-run dedicated server (verify mixins apply)
+        working-directory: silent-tweaks
+        run: |
+          mkdir -p run
+          printf 'eula=true\n' > run/eula.txt
+          setsid ./gradlew runServer --no-daemon < /dev/null > /tmp/smoke.log 2>&1 &
+          SRV_PID=$!
+          for i in $(seq 1 36); do
+            sleep 10
+            if [ -f run/logs/latest.log ] && grep -q "Done (" run/logs/latest.log; then
+              echo "server reached Done after ~$((i * 10))s"
+              break
+            fi
+            if ! kill -0 $SRV_PID 2>/dev/null; then
+              echo "server process exited early"
+              break
+            fi
+          done
+          kill -TERM -$SRV_PID 2>/dev/null || true
+          sleep 3
+          kill -KILL -$SRV_PID 2>/dev/null || true
+          LOG=run/logs/latest.log
+          if [ ! -f "$LOG" ]; then LOG=/tmp/smoke.log; fi
+          grep -E "Mixin apply failed|InvalidInjection|Critical injection failure|InjectionError" "$LOG" | head -20 | while IFS= read -r line; do
+            clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+            echo "::error::$clean"
+          done
+          if grep -q "Mixin apply failed\|InvalidInjection\|Critical injection failure" "$LOG"; then
+            echo "SMOKE_FAIL: mixin errors found"
+            exit 1
+          fi
+          tail -25 "$LOG" | while IFS= read -r line; do
+            clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+            echo "::error::$clean"
+          done
+          if ! grep -q "SilentTweaks loaded" "$LOG"; then
+            echo "SMOKE_FAIL: SilentTweaks did not initialise"
+            exit 1
+          fi
+          if ! grep -q "Done (" "$LOG"; then
+            echo "SMOKE_FAIL: server did not reach Done"
+            exit 1
+          fi
+          echo "SMOKE_OK: mixins applied, mod loaded, server reached Done"
+      - name: Upload mod jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SilentTweaks
+          path: silent-tweaks/build/libs/*.jar
+          if-no-files-found: error

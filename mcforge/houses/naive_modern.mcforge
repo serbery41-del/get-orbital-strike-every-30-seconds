@@ -1,0 +1,12 @@
+# BEFORE: naive raw-box modern mansion (benchmark baseline, no passes/solving).
+# Compile with:  mcforge build naive_modern.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_python_modern",
+  "preset": "naive_modern_house",
+  "seed": 42,
+  "family": "DEEPSLATE_OBSIDIAN",
+  "description": "Baseline modern mansion: raw cuboids only, no passes, no blockstate solving. Same floor plan as unstable_mcforge_modern.",
+  "author": "mcforge-benchmark",
+  "options": {}
+}

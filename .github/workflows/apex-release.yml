@@ -1,0 +1,51 @@
+name: ApexPvP v2 release
+
+# Push a tag like apexpvp-v2.0.0 -> builds ApexPvP-Release-v2.zip from the
+# committed apex-pvp/ tree (same packaging as the local dist build) and
+# creates a GitHub Release with the zip attached. Asset uploads to
+# uploads.github.com are blocked from the agent sandbox, so CI does it.
+
+on:
+  push:
+    tags:
+      - "apexpvp-v*"
+      - "!apexpvp-v*-paper-*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build release zip (same tree/packaging as local dist build)
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          root = pathlib.Path("apex-pvp")
+          out = pathlib.Path("ApexPvP-Release-v2.zip")
+          count = 0
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for p in sorted(root.rglob("*")):
+                  if not p.is_file():
+                      continue
+                  rel = p.relative_to(root)
+                  if "dist" in rel.parts or "__pycache__" in rel.parts:
+                      continue
+                  z.write(p, pathlib.Path("ApexPvP-Release-v2") / rel)
+                  count += 1
+          print(f"zip files={count} bytes={out.stat().st_size}")
+          PY
+
+      - name: Create GitHub release with asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "${{ github.ref_name }}" \
+            --title "ApexPvP v2 — kits rebuilt, 21 new gamemodes, maps from scratch" \
+            --notes-file apex-pvp/RELEASE_NOTES.md \
+            --target "${{ github.sha }}" \
+            ApexPvP-Release-v2.zip

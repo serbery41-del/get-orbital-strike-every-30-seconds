@@ -1,0 +1,62 @@
+{
+  "name": "unstable_steampunk_capital",
+  "script": "steampunk_city.mcforge",
+  "preset": "steampunk_city",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "footprint": [
+    1000,
+    1000
+  ],
+  "height": 99,
+  "bounding_box": {
+    "min": [
+      -500,
+      -3,
+      -500
+    ],
+    "max": [
+      499,
+      95,
+      499
+    ]
+  },
+  "total_blocks": 2862115,
+  "regions": 25,
+  "unique_materials": 27,
+  "materials": [
+    "black_concrete",
+    "bricks",
+    "coarse_dirt",
+    "cut_copper",
+    "dark_oak_log",
+    "dark_oak_planks",
+    "dark_oak_slab",
+    "dark_oak_stairs",
+    "deepslate_bricks",
+    "dirt",
+    "gold_block",
+    "grass_block",
+    "iron_bars",
+    "iron_block",
+    "mud_bricks",
+    "oak_leaves",
+    "oxidized_copper",
+    "polished_blackstone_bricks",
+    "polished_deepslate",
+    "red_wool",
+    "soul_lantern",
+    "spruce_log",
+    "stone",
+    "stone_bricks",
+    "tinted_glass",
+    "white_concrete",
+    "white_wool"
+  ],
+  "validity_ratio": 1.0,
+  "invalid_blocks": 0,
+  "build_seconds": 9.7,
+  "export_seconds": 45.1,
+  "litematic_bytes": 421547,
+  "schem_bytes": 293145
+}

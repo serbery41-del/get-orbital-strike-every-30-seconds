@@ -1,0 +1,13 @@
+# Catalogues searched by /apexpvp schem search and the schematic browser.
+# Each INDEX source is an HTTPS JSON file on an allowed host (config.yml schematics.allowed-hosts):
+#   {"schematics":[{"id":"...","name":"...","url":"https://...","sha256":"<64 hex>","tags":["FLAT"],"author":"...","license":"..."}]}
+# Every download is size-limited, SSRF-checked on every redirect, retried with backoff and verified against sha256.
+cache-minutes: 10
+max-search-results: 8
+sources:
+  # The 8 built-in procedural arenas (builtin:FLAT ... builtin:MOLE) are always listed.
+  # Add your own catalogue: host an index.json (see catalog/example-index.json in the source repo) and enable it.
+  community:
+    type: INDEX
+    url: 'https://raw.githubusercontent.com/YOUR-NAME/YOUR-REPO/main/index.json'
+    enabled: false

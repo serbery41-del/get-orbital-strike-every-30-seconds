@@ -1,0 +1,11 @@
+# Kill only match debris near the three arena centers. Players and builds are never touched.
+kill @e[type=minecraft:marker,tag=usim_strike_marker]
+execute positioned 150 66 0 run kill @e[type=minecraft:item,distance=..90]
+execute positioned 150 66 0 run kill @e[type=minecraft:arrow,distance=..90]
+execute positioned 150 66 0 run kill @e[type=minecraft:tnt,distance=..90]
+execute positioned -150 66 0 run kill @e[type=minecraft:item,distance=..90]
+execute positioned -150 66 0 run kill @e[type=minecraft:arrow,distance=..90]
+execute positioned -150 66 0 run kill @e[type=minecraft:tnt,distance=..90]
+execute positioned 0 66 150 run kill @e[type=minecraft:item,distance=..90]
+execute positioned 0 66 150 run kill @e[type=minecraft:arrow,distance=..90]
+execute positioned 0 66 150 run kill @e[type=minecraft:tnt,distance=..90]

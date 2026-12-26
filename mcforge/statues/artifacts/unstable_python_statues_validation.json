@@ -1,0 +1,134 @@
+{
+  "total_blocks": 1788,
+  "unique_materials": 13,
+  "materials": [
+    "blackstone",
+    "calcite",
+    "coarse_dirt",
+    "dark_oak_log",
+    "deepslate_bricks",
+    "diorite",
+    "dirt",
+    "gravel",
+    "iron_block",
+    "obsidian",
+    "polished_blackstone_bricks",
+    "sand",
+    "stone_bricks"
+  ],
+  "unique_blockstates": 13,
+  "bounding_box": {
+    "min": [
+      -11,
+      0,
+      -11
+    ],
+    "max": [
+      11,
+      25,
+      11
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 2,
+    "valid_blocks": 0,
+    "invalid_blocks": 2,
+    "validity_ratio": 0.0,
+    "violations_sample": [
+      "statues:minecraft:dark_oak_log at (1, 17, 0) missing axis (want axis=y)",
+      "statues:minecraft:dark_oak_log at (0, 17, 0) missing axis (want axis=y)"
+    ]
+  },
+  "regions": {
+    "statues": {
+      "blocks": 1788,
+      "unique_materials": 13,
+      "bbox": {
+        "min": [
+          -11,
+          0,
+          -11
+        ],
+        "max": [
+          11,
+          25,
+          11
+        ]
+      },
+      "size": [
+        23,
+        26,
+        23
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 2,
+        "valid_blocks": 0,
+        "invalid_blocks": 2,
+        "violation_count": 2,
+        "violations_sample": [
+          "minecraft:dark_oak_log at (1, 17, 0) missing axis (want axis=y)",
+          "minecraft:dark_oak_log at (0, 17, 0) missing axis (want axis=y)"
+        ],
+        "validity_ratio": 0.0
+      },
+      "clearance": {
+        "stairs_checked": 0,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 5,
+      "floating_blocks": 5,
+      "floating_sample": [
+        {
+          "size": 1,
+          "min_y": 21,
+          "example": [
+            5,
+            21,
+            -1
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 22,
+          "example": [
+            6,
+            22,
+            -1
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 23,
+          "example": [
+            7,
+            23,
+            -1
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 25,
+          "example": [
+            9,
+            25,
+            -2
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 24,
+          "example": [
+            8,
+            24,
+            -2
+          ]
+        }
+      ],
+      "lighting_coverage": 0.0
+    }
+  }
+}

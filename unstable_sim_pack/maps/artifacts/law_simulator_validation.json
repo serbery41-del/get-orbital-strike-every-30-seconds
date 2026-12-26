@@ -1,0 +1,39 @@
+{
+  "name": "law_simulator",
+  "preset": "law_simulator",
+  "seed": 42,
+  "size": [
+    100,
+    31,
+    101
+  ],
+  "total_blocks": 53319,
+  "unique_materials": 21,
+  "materials": [
+    "blackstone",
+    "chiseled_stone_bricks",
+    "chorus_flower",
+    "cobblestone",
+    "cracked_deepslate_tiles",
+    "deepslate",
+    "deepslate_tiles",
+    "diorite",
+    "end_stone",
+    "glowstone",
+    "gold_block",
+    "iron_bars",
+    "lantern",
+    "note_block",
+    "oak_wall_sign",
+    "obsidian",
+    "polished_diorite",
+    "red_wool",
+    "spruce_fence",
+    "stone_bricks",
+    "white_wool"
+  ],
+  "validity_ratio": 1.0,
+  "invalid_blocks": 0,
+  "litematic_bytes": 5881,
+  "schem_bytes": 2496
+}

@@ -1,0 +1,12 @@
+# BEFORE: naive raw-box statue pair (benchmark baseline, no passes/solving).
+# Compile with:  mcforge build naive_statues.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_python_statues",
+  "preset": "naive_statue_pair",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Baseline statues: raw cuboids only, no passes, no blockstate solving. Same geometry as unstable_mcforge_statues.",
+  "author": "mcforge-benchmark",
+  "options": {}
+}

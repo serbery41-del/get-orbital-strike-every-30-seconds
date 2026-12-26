@@ -1,0 +1,13 @@
+{
+  "schematics": [
+    {
+      "id": "my-crystal-arena",
+      "name": "My Crystal Arena",
+      "url": "https://raw.githubusercontent.com/YOUR-NAME/YOUR-REPO/main/arenas/my-crystal-arena.schem",
+      "sha256": "replace-with-the-64-character-sha256-of-the-file",
+      "tags": ["CRYSTAL"],
+      "author": "YOUR-NAME",
+      "license": "CC-BY-4.0"
+    }
+  ]
+}

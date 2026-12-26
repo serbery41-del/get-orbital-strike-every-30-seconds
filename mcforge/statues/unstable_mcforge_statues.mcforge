@@ -1,0 +1,21 @@
+# Two robed statues on a tan mound — full mcforge pipeline build.
+# Compile with:  mcforge build unstable_mcforge_statues.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_mcforge_statues",
+  "preset": "statue_pair",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Pale and dark sword statues on a mound, reference-image build via the mcforge pipeline.",
+  "author": "mcforge",
+  "options": {
+    "mossiness": 0.3,
+    "crackiness": 0.22,
+    "ruin_strength": 0.35,
+    "rubble_count": 24,
+    "vine_density": 0.25,
+    "carpet_density": 0.15,
+    "leaf_count": 12,
+    "lighting_spacing": 6
+  }
+}

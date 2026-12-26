@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcforge"
+version = "1.0.0"
+description = "Deterministic procedural Minecraft .litematic/.schem generation engine for AI agents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "mcforge" }]
+dependencies = [
+    "numpy>=1.26",
+    "pillow>=10",
+    "nbtlib>=1.7",
+    "litemapy>=0.3.0a0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+mcforge = "mcforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mcforge*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

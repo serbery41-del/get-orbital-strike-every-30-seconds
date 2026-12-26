@@ -1,0 +1,20 @@
+{
+  "condition": "minecraft:entity_properties",
+  "entity": "this",
+  "predicate": {
+    "location": {
+      "position": {
+        "min": [
+          -500,
+          -64,
+          -500
+        ],
+        "max": [
+          500,
+          320,
+          500
+        ]
+      }
+    }
+  }
+}
