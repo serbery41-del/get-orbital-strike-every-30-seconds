@@ -1,14 +1,14 @@
-# ApexPvP 2.8.0
+# ApexPvP 2.8.1
 
 Competitive PvP practice for **Paper 1.21.11** (Java 21): 50 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
-menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, the border uses vanilla world-border damage (no push-back), three massive 224x224 solid-terrain maps (40+ layers to bedrock) and a redstone trap arena (TNT plate, piston crushers, lava-pit tiles, lever drawbridge) are bundled, and players can pick a preferred map with `/map` (also in the queue menus) for queues, duels and practice. Axe shield breaks are guaranteed and instant (no vanilla dice roll), and practice bots react every tick so stun slams land with zero perceived delay. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
+menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, the border uses vanilla world-border damage (no push-back), three massive 224x224 solid-terrain maps (40+ layers to bedrock) and a redstone trap arena (TNT plate, piston crushers with warning lamps, lava-pit tiles, lever drawbridge, secret bunker) are bundled, and players can pick a preferred map with `/map` (also in the queue menus) for queues, duels and practice. Axe shield breaks are guaranteed and instant (no vanilla dice roll), and practice bots react every tick so stun slams land with zero perceived delay. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
 background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.8.0.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-2.8.0.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.8.1.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.8.1.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings

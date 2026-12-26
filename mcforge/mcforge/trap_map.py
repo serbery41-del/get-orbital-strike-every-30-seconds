@@ -13,6 +13,10 @@ a lava moat ring around a raised centre island, and four working traps:
 * **West drawbridge** — a lever extends a plank piston across a lava channel
   (flip it back to retract).
 
+Plus decor that plays: alcove warning lamps wired to the crusher plates,
+beacon lamps on the watchtowers, cobweb pits in the island corners, and a
+secret bunker room under the island (ladder by the NW rim, crafting corner).
+
 All redstone blockstates (dust connections, piston facings, repeater facing/
 delay) are set explicitly so the circuit is correct the moment the schematic
 is pasted — no reliance on block updates. Block-entity features (dispenser
@@ -231,6 +235,12 @@ class _TrapBuilder:
         self.wire(items, taps=[((44, 11, zrow), "south" if north else "north"),
                                ((52, 11, zrow), "south" if north else "north"),
                                ((C, 11, zrow), "south" if north else "north")])
+        # warning lamp in the back wall, lit by the same plate circuit
+        zstep, zlamp = mz(7), back
+        r.set(C, 11, zstep, _B("stone"))
+        self.wire([("dust", C, 11, zrow), ("dust", C, 11, mz(8)), ("dust", C, 12, zstep)],
+                  taps=[((C, 12, zstep), "north" if north else "south")])
+        r.set(C, 12, zlamp, _B("redstone_lamp"))
 
     # ------------------------------------------------------------- east lava pit
 
@@ -307,12 +317,38 @@ class _TrapBuilder:
                         r.set(cx + dx, y, cz + dz, _B("stone_bricks"))
                     if abs(dx) == 2 or abs(dz) == 2:
                         r.set(cx + dx, 19, cz + dz, _B("stone_bricks"))
-            r.set(cx, 19, cz, _B("glowstone"))
+            r.set(cx, 19, cz, parse_bs("minecraft:redstone_lamp[lit=true]"))
+        # lamp posts on the island corners (over the flat glowstone caps)
+        for cx, cz in ((C - 16, C - 16), (C + 16, C - 16), (C - 16, C + 16), (C + 16, C + 16)):
+            r.set(cx, 14, cz, _B("spruce_log"))
+            r.set(cx, 15, cz, _B("glowstone"))
         # spawn lamp posts
         for x in (12, 83):
             r.set(x, 11, 48, _B("spruce_log"))
             r.set(x, 12, 48, _B("spruce_log"))
             r.set(x, 13, 48, _B("glowstone"))
+
+
+    # ------------------------------------------------------------- island secrets
+
+    def island_secrets(self):
+        r = self.r
+        # cobweb pits in two island corners: slab carved out, cobweb over a stone floor
+        for ox, oz in ((33, 33), (61, 61)):
+            for dx in (0, 1):
+                for dz in (0, 1):
+                    r.set(ox + dx, 13, oz + dz, _B("air"))  # hole in the island slab
+                    r.set(ox + dx, 12, oz + dz, _B("cobweb"))
+                    r.set(ox + dx, 11, oz + dz, _B("stone"))  # 1-deep pit: jumpable, just slow
+        # secret bunker under the island (NW interior): ladder shaft against the rim wall
+        for y in (11, 12):
+            r.set(33, y, 38, _B("stone_bricks"))
+        for y in (11, 12, 13):
+            r.set(34, y, 38, parse_bs("minecraft:ladder[facing=west,waterlogged=false]"))
+        r.set(38, 11, 38, parse_bs("minecraft:redstone_lamp[lit=true]"))
+        r.set(37, 11, 39, _B("crafting_table"))
+        r.set(39, 11, 39, _B("furnace"))
+        r.set(38, 11, 40, _B("spruce_planks"))
 
 
 def build_trap_map(seed: int = 4242) -> BuildCanvas:
@@ -327,6 +363,7 @@ def build_trap_map(seed: int = 4242) -> BuildCanvas:
     b.lava_pit()
     b.drawbridge()
     b.decor()
+    b.island_secrets()
     solve_blockstates(region)
     for pos, state in b.redstone:  # solver must not clobber deliberate redstone states
         region.set(*pos, state)

@@ -1196,9 +1196,13 @@ def test_trap_map_circuits_all_fire():
     # centre plate -> TNT ring under the island
     sim = powered([(48, 14, 48)])
     assert sim.power_at((47, 9, 51)) > 0 and sim.power_at((46, 9, 51)) > 0
-    # crusher alcoves (north + south)
-    assert powered([(48, 11, 10)]).power_at((44, 11, 10)) > 0
-    assert powered([(48, 11, 85)]).power_at((52, 11, 85)) > 0
+    # crusher alcoves (north + south) + their warning lamps
+    sim = powered([(48, 11, 10)])
+    assert sim.power_at((44, 11, 10)) > 0 and sim.power_at((52, 11, 10)) > 0
+    assert sim.power_at((48, 12, 6)) > 0
+    sim = powered([(48, 11, 85)])
+    assert sim.power_at((44, 11, 85)) > 0 and sim.power_at((52, 11, 85)) > 0
+    assert sim.power_at((48, 12, 89)) > 0
     # east lava-pit tiles
     sim = powered([(72, 11, 48)])
     assert sim.power_at((74, 10, 48)) > 0 and sim.power_at((74, 10, 45)) > 0
