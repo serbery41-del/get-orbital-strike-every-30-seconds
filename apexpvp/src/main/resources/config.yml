@@ -66,6 +66,14 @@ fast-crystal:
   # Remove client-side leftovers next to a crystal that already exploded.
   clear-phantom-crystals: true
 
+combat:
+  # An axe hit on a raised shield always disables it instantly (instead of vanilla's random
+  # per-hit roll, which whiffs often enough to feel like lag) and clears the defender's hurt
+  # time, so the follow-up swing connects on the very next tick.
+  shield-guaranteed-break: true
+  # How long a broken shield stays disabled, in ticks (vanilla default: 100).
+  shield-disable-ticks: 100
+
 health-indicators:
   enabled: true
   # Shown under names in matches. <hp> = hearts with one decimal (health + absorption).

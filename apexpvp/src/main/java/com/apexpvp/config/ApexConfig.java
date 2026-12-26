@@ -29,6 +29,8 @@ public final class ApexConfig {
     public final String defaultFormat, rankedFormat;
 
     public final boolean fastCrystalEnabled, fastCrystalToggleable, instantObsidianPlace, clearPhantomCrystals;
+    public final boolean shieldGuaranteedBreak;
+    public final int shieldDisableTicks;
     public final int minBreakTicks;
 
     public final boolean healthIndicatorsEnabled;
@@ -92,6 +94,9 @@ public final class ApexConfig {
         minBreakTicks = Math.max(0, c.getInt("fast-crystal.min-break-ticks", 0));
         instantObsidianPlace = c.getBoolean("fast-crystal.instant-obsidian-place", true);
         clearPhantomCrystals = c.getBoolean("fast-crystal.clear-phantom-crystals", true);
+
+        shieldGuaranteedBreak = c.getBoolean("combat.shield-guaranteed-break", true);
+        shieldDisableTicks = Math.max(20, Math.min(200, c.getInt("combat.shield-disable-ticks", 100)));
 
         healthIndicatorsEnabled = c.getBoolean("health-indicators.enabled", true);
         healthFormat = c.getString("health-indicators.format", "<red>❤ <white><hp>");

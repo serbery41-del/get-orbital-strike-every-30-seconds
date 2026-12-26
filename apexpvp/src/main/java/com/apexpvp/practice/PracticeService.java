@@ -106,7 +106,8 @@ public final class PracticeService implements Listener {
     public PracticeService(ApexPvP plugin) { this.plugin = plugin; }
 
     public void start() {
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 2L, 2L);
+        // Every tick: at 2-tick intervals bot reactions (stun slowdown, attacks, facing) lag up to 100 ms behind the player's inputs.
+        task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
 
     public boolean isPracticing(UUID u) { return sessions.containsKey(u); }
@@ -467,11 +468,16 @@ public final class PracticeService implements Listener {
                 if (s.chain > s.bestChain) s.bestChain = s.chain;
                 if (now - s.lastLungeTick <= 30) {
                     s.stunSlams++;
+                    // Freeze the bot this tick instead of letting it glide on until the next AI pass.
+                    var bv = s.bot.getVelocity();
+                    s.bot.setVelocity(bv.setX(0).setZ(0));
+                    s.bot.getWorld().spawnParticle(Particle.CRIT, s.bot.getLocation().add(0, 1, 0), 14, 0.4, 0.5, 0.4, 0.08);
                     plugin.messages().send(p, "practice.stun");
                     p.playSound(pl, Sound.ENTITY_PLAYER_ATTACK_CRIT, 0.8f, 0.8f);
                 } else if (s.chain >= 3) {
                     plugin.messages().send(p, "practice.chain", Messages.p("count", s.chain));
                 }
+                actionBar(s, p); // counters update on the slam tick, not up to 10 ticks later
             }
         }
     }

@@ -72,6 +72,25 @@ public final class CombatListener implements Listener {
         p.setCooldown(Material.MACE, cd);
     }
 
+    /**
+     * Instant shield breaks: an axe hit on a blocking fighter always disables the shield this
+     * tick (vanilla rolls per hit, and a whiffed roll reads as lag), and the defender's hurt
+     * time is cleared so the follow-up swing connects immediately. No scheduling anywhere.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void shieldBreak(EntityDamageByEntityEvent e) {
+        if (!plugin.cfg().shieldGuaranteedBreak) return;
+        ApexPlayer victimAp = ap(e.getEntity());
+        if (victimAp == null || !victimAp.inMatch() || !(e.getEntity() instanceof Player victim)) return;
+        if (!(e.getDamager() instanceof Player attacker) || attacker.equals(victim)) return;
+        if (!victim.isBlocking() || victim.getCooldown(Material.SHIELD) > 0) return;
+        if (!attacker.getInventory().getItemInMainHand().getType().name().endsWith("_AXE")) return;
+        victim.setCooldown(Material.SHIELD, plugin.cfg().shieldDisableTicks);
+        victim.setNoDamageTicks(0);
+        victim.playSound(victim.getLocation(), org.bukkit.Sound.ITEM_SHIELD_BREAK, 0.8f, 1f);
+        attacker.playSound(attacker.getLocation(), org.bukkit.Sound.ITEM_SHIELD_BREAK, 0.6f, 1.1f);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void boxing(EntityDamageByEntityEvent e) {
         ApexPlayer victim = ap(e.getEntity());
