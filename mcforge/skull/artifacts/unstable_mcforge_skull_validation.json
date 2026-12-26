@@ -1,28 +1,18 @@
 {
-  "total_blocks": 2708,
-  "unique_materials": 19,
+  "total_blocks": 2670,
+  "unique_materials": 9,
   "materials": [
-    "blackstone",
     "bone_block",
-    "coarse_dirt",
     "cobbled_deepslate",
     "cracked_deepslate_bricks",
-    "cracked_stone_bricks",
+    "cracked_deepslate_tiles",
     "deepslate",
     "deepslate_bricks",
-    "diorite",
-    "gravel",
-    "magma_block",
-    "moss_carpet",
-    "mossy_stone_bricks",
-    "oak_fence",
-    "obsidian",
-    "shroomlight",
-    "soul_lantern",
-    "stone_bricks",
-    "weeping_vines"
+    "deepslate_tiles",
+    "polished_deepslate",
+    "shroomlight"
   ],
-  "unique_blockstates": 23,
+  "unique_blockstates": 9,
   "bounding_box": {
     "min": [
       -14,
@@ -31,21 +21,21 @@
     ],
     "max": [
       14,
-      23,
+      21,
       14
     ]
   },
   "blockstate_validity": {
-    "managed_blocks": 35,
-    "valid_blocks": 35,
+    "managed_blocks": 15,
+    "valid_blocks": 15,
     "invalid_blocks": 0,
     "validity_ratio": 1.0,
     "violations_sample": []
   },
   "regions": {
     "skull": {
-      "blocks": 2708,
-      "unique_materials": 19,
+      "blocks": 2670,
+      "unique_materials": 9,
       "bbox": {
         "min": [
           -14,
@@ -54,18 +44,18 @@
         ],
         "max": [
           14,
-          23,
+          21,
           14
         ]
       },
       "size": [
         29,
-        27,
+        25,
         29
       ],
       "blockstate_validity": {
-        "managed_blocks": 35,
-        "valid_blocks": 35,
+        "managed_blocks": 15,
+        "valid_blocks": 15,
         "invalid_blocks": 0,
         "violation_count": 0,
         "violations_sample": [],
@@ -82,7 +72,7 @@
       "floating_clusters": 0,
       "floating_blocks": 0,
       "floating_sample": [],
-      "lighting_coverage": 0.7657
+      "lighting_coverage": 0.0403
     }
   }
 }

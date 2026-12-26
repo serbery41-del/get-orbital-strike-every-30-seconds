@@ -33,7 +33,8 @@ def disc(r, rad, y, mat):
 
 def skull(r, B):
     body, trim, dark, glow, tooth, rib = (
-        "stone_bricks", "diorite", "obsidian", "shroomlight", "bone_block", "deepslate_bricks")
+        "deepslate_bricks", "cobbled_deepslate", "deepslate_tiles",
+        "shroomlight", "bone_block", "polished_deepslate")
     box(r, -6, B + 7, -3, 6, B + 14, 3, body)          # cranium
     box(r, -5, B + 15, -2, 5, B + 16, 2, body)         # dome step
     box(r, -3, B + 17, -1, 3, B + 17, 1, body)         # dome top
@@ -47,7 +48,7 @@ def skull(r, B):
     for nx, ny in ((0, B + 9), (0, B + 8), (-1, B + 8), (1, B + 8)):  # nose
         r.set(nx, ny, 3, dark)
     box(r, -5, B + 6, 2, 5, B + 6, 3, body)            # upper jaw plate
-    box(r, -4, B + 2, -1, 4, B + 5, -1, "blackstone")  # mouth back wall
+    box(r, -4, B + 2, -1, 4, B + 5, -1, dark)          # mouth back wall
     box(r, -5, B, -1, 5, B + 1, 3, trim)               # jaw bottom bar
     for x in range(-4, 5):                             # upper teeth + fangs
         if x not in (-2, 2):
@@ -70,13 +71,14 @@ def skull(r, B):
 def build_skull(seed: int = 42) -> BuildCanvas:
     rng = random.Random(seed)
     r = Region("skull")
-    disc(r, 13, 0, "blackstone")
-    disc(r, 11, 1, "deepslate")
-    disc(r, 9, 2, "gravel")
+    disc(r, 13, 0, "deepslate")
+    disc(r, 11, 1, "cobbled_deepslate")
+    disc(r, 9, 2, "deepslate_bricks")
     for x in range(-9, 10):
         for z in range(-9, 10):
             if x * x + z * z <= 81 and rng.random() < 0.35:
-                r.set(x, 2, z, rng.choice(("blackstone", "deepslate", "coarse_dirt")))
+                r.set(x, 2, z, rng.choice(("deepslate", "cobbled_deepslate",
+                                           "polished_deepslate")))
     skull(r, 3)
     canvas = BuildCanvas()
     canvas.add(r)

@@ -1,19 +1,16 @@
 {
   "total_blocks": 2279,
-  "unique_materials": 10,
+  "unique_materials": 7,
   "materials": [
-    "blackstone",
     "bone_block",
-    "coarse_dirt",
+    "cobbled_deepslate",
     "deepslate",
     "deepslate_bricks",
-    "diorite",
-    "gravel",
-    "obsidian",
-    "shroomlight",
-    "stone_bricks"
+    "deepslate_tiles",
+    "polished_deepslate",
+    "shroomlight"
   ],
-  "unique_blockstates": 10,
+  "unique_blockstates": 7,
   "bounding_box": {
     "min": [
       -13,
@@ -47,7 +44,7 @@
   "regions": {
     "skull": {
       "blocks": 2279,
-      "unique_materials": 10,
+      "unique_materials": 7,
       "bbox": {
         "min": [
           -13,

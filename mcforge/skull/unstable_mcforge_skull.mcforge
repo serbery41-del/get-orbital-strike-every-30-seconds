@@ -5,17 +5,17 @@
   "name": "unstable_mcforge_skull",
   "preset": "skull_shrine",
   "seed": 42,
-  "family": "UNSTABLE_CASTLE",
-  "description": "Reference-image giant skull (glowing eyes, curled horns, teeth, rib arcs) via the mcforge pipeline.",
+  "family": "DEEPSLATE_OBSIDIAN",
+  "description": "Reference-image giant skull (glowing eyes, curled horns, teeth, rib arcs) via the mcforge pipeline. Deepslate-family palette only.",
   "author": "mcforge",
   "options": {
-    "mossiness": 0.08,
+    "mossiness": 0.0,
     "crackiness": 0.3,
     "ruin_strength": 0.3,
     "rubble_count": 20,
-    "vine_density": 0.05,
-    "carpet_density": 0.03,
+    "vine_density": 0.0,
+    "carpet_density": 0.0,
     "leaf_count": 0,
-    "lighting_spacing": 7
+    "lighting_spacing": 0
   }
 }

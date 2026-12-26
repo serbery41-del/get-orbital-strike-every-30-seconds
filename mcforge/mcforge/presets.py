@@ -510,18 +510,16 @@ PRESETS["statue_pair"] = build_statue_pair
 
 # ------------------------------------------------------------- skull shrine
 def _skull_mound(region: Region, seed: int) -> None:
-    """Dark ash mound discs with a patchy, ember-flecked top."""
+    """Deepslate ash mound discs with a patchy top (deepslate family only)."""
     rng = random.Random(seed + 97)
-    for i, (r, mat) in enumerate(((13, "blackstone"), (11, "deepslate"), (9, "gravel"))):
+    for i, (r, mat) in enumerate(((13, "deepslate"), (11, "cobbled_deepslate"),
+                                  (9, "deepslate_bricks"))):
         cylinder(region, 0, 0, i, i, r, mat)
     for x in range(-9, 10):
         for z in range(-9, 10):
-            if x * x + z * z <= 81:
-                roll = rng.random()
-                if roll < 0.4:
-                    region.set(x, 2, z, rng.choice(("blackstone", "deepslate", "gravel", "coarse_dirt")))
-                elif roll < 0.44:
-                    region.set(x, 2, z, "magma_block")
+            if x * x + z * z <= 81 and rng.random() < 0.4:
+                region.set(x, 2, z, rng.choice(("deepslate", "cobbled_deepslate",
+                                                "deepslate_bricks", "polished_deepslate")))
 
 
 def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
@@ -540,7 +538,7 @@ def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
         region.fill_box(s * 5, B + 8, 3, s * 6, B + 9, 3, trim)
         region.set(s * 6, B + 8, 4, trim)
         region.set(s * 5, B + 8, 4, trim)
-    # eyes: obsidian sockets, inner-lower cell glowing
+    # eyes: deepslate-tile sockets, inner-lower cell glowing
     for s in (-1, 1):
         for ex in (s * 3, s * 4):
             for ey in (B + 10, B + 11):
@@ -553,7 +551,7 @@ def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
         region.fill_box(s * 5, B, -2, s * 5, B + 7, 2, body)
     region.fill_box(-5, B + 6, 2, 5, B + 6, 3, body)
     # mouth back wall (dark depth) + jaw bottom bar
-    region.fill_box(-4, B + 2, -1, 4, B + 5, -1, "blackstone")
+    region.fill_box(-4, B + 2, -1, 4, B + 5, -1, dark)
     region.fill_box(-5, B, -1, 5, B + 1, 3, trim)
     # upper teeth hanging from the plate (longer fangs), lower teeth rising
     for x in range(-4, 5):
@@ -582,7 +580,7 @@ def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
         region.set(s * 8, B, -1, rib)
 
 
-def build_skull_shrine(seed: int = 42, family_name="UNSTABLE_CASTLE",
+def build_skull_shrine(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
                        options: Optional[Dict[str, object]] = None) -> BuildCanvas:
     """Giant stone skull shrine on an ash mound — full mcforge pipeline."""
     fam = _family_for(family_name)
@@ -592,8 +590,9 @@ def build_skull_shrine(seed: int = 42, family_name="UNSTABLE_CASTLE",
     canvas.add(region)
 
     _skull_mound(region, seed)
-    pal = {"body": "stone_bricks", "trim": "diorite", "dark": "obsidian",
-           "glow": "shroomlight", "tooth": "bone_block", "rib": "deepslate_bricks"}
+    pal = {"body": "deepslate_bricks", "trim": "cobbled_deepslate",
+           "dark": "deepslate_tiles", "glow": "shroomlight",
+           "tooth": "bone_block", "rib": "polished_deepslate"}
     _skull(region, 3, pal)
 
     apply_weathering(region, seed=seed + 7, mossiness=float(opts["mossiness"]),
@@ -602,12 +601,15 @@ def build_skull_shrine(seed: int = 42, family_name="UNSTABLE_CASTLE",
                            direction=(0, 1), strength=float(opts["ruin_strength"]))
     damaged = erosion.get("columns", ()) if isinstance(erosion, dict) else ()
     scatter_rubble(region, seed=seed + 23, count=int(opts["rubble_count"]),
-                   family=fam, near_columns=damaged, spread=3)
+                   materials=("cobbled_deepslate", "cracked_deepslate_bricks",
+                              "deepslate_tiles", "polished_deepslate"),
+                   near_columns=damaged, spread=3)
     apply_foliage(region, seed=seed + 31, vine_density=float(opts["vine_density"]),
                   carpet_density=float(opts["carpet_density"]),
                   leaf_count=int(opts["leaf_count"]))
-    place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
-                   light_material="soul_lantern", post_probability=0.15)
+    if int(opts["lighting_spacing"]) > 0:
+        place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
+                       light_material="soul_lantern", post_probability=0.15)
     foundation_drop(region, -3, material=fam.rubble, flare=True, seed=seed + 3)
     connect_floating(region)
     solve_blockstates(region)
