@@ -127,8 +127,9 @@ public final class QueueManager {
             a.player.state(PlayerState.LOBBY);
             best.player.state(PlayerState.LOBBY);
             MatchFormat fmt = MatchFormat.parse(isRanked ? plugin.cfg().rankedFormat : plugin.cfg().defaultFormat, MatchFormat.BO1);
+            String pref = a.player.preferredMap != null ? a.player.preferredMap : best.player.preferredMap;
             String err = plugin.matches().start(isRanked ? MatchType.RANKED_QUEUE : MatchType.CASUAL_QUEUE, a.kit,
-                List.of(List.of(a.player), List.of(best.player)), fmt, null);
+                List.of(List.of(a.player), List.of(best.player)), fmt, pref);
             if (err != null) {
                 for (QueueEntry q : new QueueEntry[] {a, best}) {
                     Player p = q.player.player();
@@ -143,7 +144,10 @@ public final class QueueManager {
     }
 
     private void notifyWaiting(QueueEntry a, QueueEntry b) {
+        long now = System.currentTimeMillis();
         for (QueueEntry q : new QueueEntry[] {a, b}) {
+            if (now - q.player.lastActionBar < 1000) continue; // at most one warning per second per player
+            q.player.lastActionBar = now;
             Player p = q.player.player();
             if (p != null) p.sendActionBar(plugin.messages().get("queue.waiting-arena"));
         }

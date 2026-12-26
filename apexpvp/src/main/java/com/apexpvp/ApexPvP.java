@@ -44,7 +44,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ApexPvP extends JavaPlugin {
     private static final List<String> RESOURCES = List.of("messages.yml", "kits.yml", "arena-quality.yml", "schematic-sources.yml");
     private static final List<String> PLAYER_COMMANDS = List.of("duel", "accept", "decline", "party", "spectate", "leave", "hub", "profile",
-        "leaderboard", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "healthindicators", "practice");
+        "leaderboard", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "healthindicators", "practice", "map");
 
     private ApexConfig cfg;
     private final Messages messages = new Messages();

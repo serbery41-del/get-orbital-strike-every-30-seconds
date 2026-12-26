@@ -48,6 +48,11 @@ queue:
   usage: '<prefix><gray>/queue [ranked|casual] [kit|category] · /queue leave'
   waiting-arena: '<yellow>Opponent found — waiting for a free arena…'
 
+map:
+  set: '<prefix><gray>Preferred map: <white><map></white><gray>. Queues, duels and practice will use it whenever an arena of that map is free.'
+  cleared: '<prefix><gray>Map preference cleared — matchmaking picks random maps again.'
+  unknown: '<prefix><red>Unknown map <white><map></white><gray>. Use <white>/map</white> with no argument to browse maps.'
+
 match:
   found: '<prefix><gray>Match found: <kitname> <gray>vs <white><opponents></white> <dark_gray>· <gray><type> <format> on <white><arena>'
   not-enough-players: '<prefix><red>Not enough players to start.'

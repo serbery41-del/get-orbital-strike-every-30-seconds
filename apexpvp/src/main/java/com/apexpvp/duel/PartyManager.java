@@ -186,7 +186,7 @@ public final class PartyManager {
             sides.add(new ArrayList<>(members.subList(0, half)));
             sides.add(new ArrayList<>(members.subList(half, members.size())));
         }
-        String err = plugin.matches().start(ffa ? MatchType.PARTY_FFA : MatchType.PARTY_SPLIT, kit, sides, MatchFormat.BO1, null);
+        String err = plugin.matches().start(ffa ? MatchType.PARTY_FFA : MatchType.PARTY_SPLIT, kit, sides, MatchFormat.BO1, leader.preferredMap);
         if (err != null) plugin.messages().send(p, err);
     }
 

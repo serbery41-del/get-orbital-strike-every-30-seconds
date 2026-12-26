@@ -26,6 +26,8 @@ public final class ApexPlayer {
     private String editingKit;
     /** Last kit the player queued or fought with, used for the lobby sidebar and placeholders. */
     public String lastKit;
+    /** Preferred bundled map (by map id / arena name) for queues, duels and practice; null = random. */
+    public String preferredMap;
     /** Rematch offer: opponent and settings of the last finished 1v1. */
     public UUID rematchOpponent;
     public String rematchKit, rematchFormat;

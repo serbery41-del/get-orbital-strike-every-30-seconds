@@ -91,7 +91,12 @@ public final class DuelManager {
             sides = List.of(List.of(from), List.of(target));
             type = MatchType.DUEL;
         }
-        String err = plugin.matches().start(type, r.kit(), sides, r.format(), r.arena());
+        String arenaPref = r.arena();
+        if (arenaPref == null) {
+            ApexPlayer sender = plugin.profiles().get(r.sender());
+            if (sender != null) arenaPref = sender.preferredMap;
+        }
+        String err = plugin.matches().start(type, r.kit(), sides, r.format(), arenaPref);
         if (err != null) { plugin.messages().send(p, err); plugin.messages().send(from.player(), err); }
     }
 

@@ -1,19 +1,19 @@
-# ApexPvP 2.6.0
+# ApexPvP 2.7.0
 
-Competitive PvP practice for **Paper 1.21.11** (Java 21): 48 kits in 5 categories, ranked and casual queues, duels,
+Competitive PvP practice for **Paper 1.21.11** (Java 21): 50 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
-menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, the border uses vanilla world-border damage (no push-back), and three massive 224x224 solid-terrain maps (40+ layers to bedrock) are bundled. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
+menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, the border uses vanilla world-border damage (no push-back), three massive 224x224 solid-terrain maps (40+ layers to bedrock) are bundled, and players can pick a preferred map with `/map` (also in the queue menus) for queues, duels and practice. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
 background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.6.0.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-2.6.0.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.7.0.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.7.0.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings
    - `messages.yml`: every message, in MiniMessage
-   - `kits.yml`: the 48 kits
+   - `kits.yml`: the 50 kits
    - `arena-quality.yml`: weights for the arena score
    - `schematic-sources.yml`: online schematic catalogues
    - `data.db`: the SQLite database
@@ -169,13 +169,13 @@ identical.
 
 ## 6. Kits
 
-There are 48 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
+There are 50 kits (the v2 gamemodes, plus the Ranked SMP and Unstable FFA kits):
 
 - **CLASSIC:** sword, axe, bow, crossbow, shield, iron, sumo, boxing, combo, archer
 - **AERIAL:** mace, mace-only, spear, spear-mace, elytra-mace, elytra-pot, wemmbu, flame, prison-break
 - **EXPLOSIVE:** crystal, anchor, cart, cart-mace, tnt
-- **POTION_SMP:** pot, debuff, nethop, uhc, uhc-shieldless, gapple, hcf, smp, diasmp, moneysmp, lifesteal, forest, mole, custom_smp
-- **HYBRID:** crystal-mace, ocean, law-hq, law-raid, null-army, commander, parrot-army, mafia, chaos, spear-clip
+- **POTION_SMP:** pot, debuff, nethop, uhc, uhc-shieldless, gapple, hcf, smp, diasmp, moneysmp, lifesteal, forest, mole, custom_smp, ranked_smp
+- **HYBRID:** crystal-mace, ocean, law-hq, law-raid, null-army, commander, parrot-army, mafia, chaos, spear-clip, unstable
 
 Mace and crystal kits are always forced to maxed netherite: Protection IV, Unbreaking III and Mending. Explosive kits
 get Blast Protection IV leggings. Mace, crystal, cart and hybrid kits get Feather Falling IV boots.

@@ -146,7 +146,7 @@ public final class PracticeService implements Listener {
             plugin.messages().send(p, "practice.busy");
             return;
         }
-        Arena arena = plugin.arenas().reserve(kit, null);
+        Arena arena = plugin.arenas().reserve(kit, ap.preferredMap);
         if (arena == null) { plugin.messages().send(p, "practice.no-arena"); return; }
         World world = Bukkit.getWorld(arena.worldName);
         if (world == null) { plugin.arenas().release(arena); plugin.messages().send(p, "practice.no-arena"); return; }

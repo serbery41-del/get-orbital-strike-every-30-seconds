@@ -12,6 +12,7 @@ import com.apexpvp.match.Match;
 import com.apexpvp.match.MatchFormat;
 import com.apexpvp.practice.PracticeDrill;
 import com.apexpvp.practice.PracticeService;
+import com.apexpvp.schematic.BundledMaps;
 import com.apexpvp.storage.LeaderboardService;
 import java.util.*;
 import org.bukkit.Bukkit;
@@ -49,6 +50,7 @@ public final class PlayerCommands implements TabExecutor {
                 } else plugin.dialogs().kitEditorSelect(p);
             }
             case "queue" -> queue(p, ap, args);
+            case "map" -> map(p, ap, args);
             case "ping" -> ping(p, args);
             case "rematch" -> plugin.duels().rematch(ap);
             case "inv" -> inv(p, ap, args);
@@ -73,7 +75,8 @@ public final class PlayerCommands implements TabExecutor {
         Kit k = plugin.kits().get(args[1]);
         if (k == null) { plugin.messages().send(p, "kit.unknown", Messages.p("kit", args[1])); return; }
         MatchFormat f = args.length > 2 ? MatchFormat.parse(args[2], MatchFormat.BO1) : MatchFormat.BO1;
-        String arena = args.length > 3 ? args[3] : null;
+        String arena = args.length > 3 ? mapId(args[3]) : null;
+        if (args.length > 3 && arena == null) { plugin.messages().send(p, "map.unknown", Messages.p("map", args[3])); return; }
         plugin.duels().send(ap, t, k, f, arena);
     }
 
@@ -191,12 +194,14 @@ public final class PlayerCommands implements TabExecutor {
                     else plugin.messages().send(p, "kit.unknown", Messages.p("kit", args[1]));
                     return;
                 }
+                if (args.length > 2 && !applyMapArg(p, ap, args[2])) return;
                 String err = plugin.queues().join(ap, k, ranked);
                 if (err != null) plugin.messages().send(p, err);
             }
             default -> {
                 Kit k = plugin.kits().get(sub);
                 if (k == null) { plugin.messages().send(p, "queue.usage"); return; }
+                if (args.length > 1 && !applyMapArg(p, ap, args[1])) return;
                 String err = plugin.queues().join(ap, k, false);
                 if (err != null) plugin.messages().send(p, err);
             }
@@ -219,6 +224,41 @@ public final class PlayerCommands implements TabExecutor {
         PracticeService.Difficulty diff = PracticeService.Difficulty.parse(args.length > 2 ? args[2] : null, PracticeService.Difficulty.NORMAL);
         p.closeDialog();
         plugin.practice().start(ap, drill, kit, diff);
+    }
+
+    /** /map [id|random]: browse bundled maps in a dialog, or set/clear the preferred map directly. */
+    private void map(Player p, ApexPlayer ap, String[] args) {
+        if (args.length == 0) { plugin.dialogs().mapPicker(p, true, null); return; }
+        if (List.of("random", "any", "off", "clear").contains(args[0].toLowerCase(Locale.ROOT))) {
+            ap.preferredMap = null;
+            plugin.messages().send(p, "map.cleared");
+            return;
+        }
+        String found = mapId(args[0]);
+        if (found == null) { plugin.messages().send(p, "map.unknown", Messages.p("map", args[0])); return; }
+        ap.preferredMap = found;
+        plugin.messages().send(p, "map.set", Messages.p("map", mapDisplay(found)));
+    }
+
+    /** Sets the preferred map from a command argument; false (with a message) when the map does not exist. */
+    private boolean applyMapArg(Player p, ApexPlayer ap, String arg) {
+        if (List.of("random", "any", "off", "clear").contains(arg.toLowerCase(Locale.ROOT))) { ap.preferredMap = null; return true; }
+        String found = mapId(arg);
+        if (found == null) { plugin.messages().send(p, "map.unknown", Messages.p("map", arg)); return false; }
+        ap.preferredMap = found;
+        return true;
+    }
+
+    /** Resolves a bundled map id or arena name (case-insensitive) to its canonical id/name, or null. */
+    private String mapId(String arg) {
+        for (BundledMaps.Entry e : BundledMaps.MAPS) if (e.mapId().equalsIgnoreCase(arg)) return e.mapId();
+        var a = plugin.arenas().get(arg);
+        return a == null ? null : a.name;
+    }
+
+    private String mapDisplay(String id) {
+        for (BundledMaps.Entry e : BundledMaps.MAPS) if (e.mapId().equalsIgnoreCase(id)) return e.display();
+        return id;
     }
 
     private void ping(Player p, String[] args) {
@@ -300,7 +340,9 @@ public final class PlayerCommands implements TabExecutor {
                     out.addAll(plugin.kits().ids());
                     for (KitCategory c : KitCategory.values()) out.add(c.name().toLowerCase(Locale.ROOT));
                 }
+                else if (args.length == 3) mapIds(out);
             }
+            case "map" -> { if (args.length == 1) mapIds(out); }
             default -> {}
         }
         out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(last));
@@ -309,6 +351,11 @@ public final class PlayerCommands implements TabExecutor {
     }
 
     private static void players(List<String> out) { for (Player o : Bukkit.getOnlinePlayers()) out.add(o.getName()); }
+
+    private static void mapIds(List<String> out) {
+        out.add("random");
+        for (BundledMaps.Entry e : BundledMaps.MAPS) out.add(e.mapId());
+    }
 
     static Match matchOf(ApexPvP plugin, Player p) {
         ApexPlayer a = plugin.profiles().get(p.getUniqueId());

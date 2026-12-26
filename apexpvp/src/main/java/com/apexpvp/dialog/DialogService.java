@@ -20,6 +20,7 @@ import com.apexpvp.practice.PracticeDrill;
 import com.apexpvp.practice.PracticeService;
 import com.apexpvp.rank.Tier;
 import com.apexpvp.schematic.SchematicService;
+import com.apexpvp.schematic.BundledMaps;
 import com.apexpvp.storage.KitRating;
 import com.apexpvp.storage.LeaderboardEntry;
 import com.apexpvp.storage.LeaderboardService;
@@ -85,6 +86,8 @@ public final class DialogService {
         if (ap.queueEntry() != null) buttons.add(d.button(p, mm("<red>Leave queue"), null, W, (pl, v) -> { plugin.queues().leave(ap(pl), true); pl.closeDialog(); }));
         buttons.add(d.button(p, mm(ranked ? "<aqua>Casual queues" : "<gold>Ranked queues"), null, W, (pl, v) -> queueCategories(pl, !ranked)));
         buttons.add(d.button(p, mm("<yellow>Leaderboards"), null, W, (pl, v) -> leaderboard(pl, LeaderboardService.WINS)));
+        buttons.add(d.button(p, mm(mapLabel(ap)), mm("<gray>Preferred map for queues, duels and practice.\n<gray>Used whenever an arena of that map is free."), W,
+            (pl, v) -> mapPicker(pl, ranked, null)));
         List<DialogBody> body = List.of(text(ranked
             ? "<gray>Ranked 1v1: one Elo change per match. Placement: <white>" + plugin.cfg().placementMatches + "</white> games."
             : "<gray>Casual 1v1: no rating change. Pick a category."));
@@ -115,9 +118,58 @@ public final class DialogService {
                 pl.closeDialog();
             }));
         }
+        buttons.add(d.button(p, mm(mapLabel(ap)), mm("<gray>Preferred map for queues, duels and practice."), W, (pl, v) -> mapPicker(pl, ranked, c)));
         buttons.add(d.button(p, mm("<gray>← Back"), null, W, (pl, v) -> queueCategories(pl, ranked)));
         p.showDialog(d.multi(mm(c.colour + "<bold>" + c.pretty + (ranked ? " · Ranked" : " · Casual")),
             List.of(text("<gray>Choose a kit. Hover for details.")), List.of(), buttons, 2, close(p)));
+    }
+
+
+    // =================================================================== map selection
+
+    private String mapLabel(ApexPlayer ap) {
+        if (ap.preferredMap == null) return "<gray>Map: <white>Random";
+        String disp = ap.preferredMap;
+        for (BundledMaps.Entry e : BundledMaps.MAPS) if (e.mapId().equalsIgnoreCase(ap.preferredMap)) { disp = e.display(); break; }
+        return "<aqua>Map: <white>" + disp;
+    }
+
+    /** Lets the player pick a preferred map; {@code ArenaManager.reserve} matches it against arena names (bundled arenas are named by map id). */
+    public void mapPicker(Player p, boolean ranked, KitCategory c) {
+        ApexPlayer ap = ap(p);
+        if (ap == null) return;
+        Kit last = ap.lastKit == null ? null : plugin.kits().get(ap.lastKit);
+        List<BundledMaps.Entry> maps = new ArrayList<>();
+        for (BundledMaps.Entry e : BundledMaps.MAPS) {
+            ArenaTag tag = ArenaTag.parse(e.tag());
+            if (last == null || (tag != null && last.arenaTags.contains(tag))) maps.add(e);
+        }
+        if (maps.isEmpty()) maps.addAll(BundledMaps.MAPS);
+        List<ActionButton> buttons = new ArrayList<>();
+        String cur = ap.preferredMap;
+        buttons.add(d.button(p, mm(cur == null ? "<green>✓ Random map" : "<gray>Random map"),
+            mm("<gray>Matchmaking picks any arena that fits the kit."), W, (pl, v) -> {
+                ap(pl).preferredMap = null;
+                plugin.messages().send(pl, "map.cleared");
+                mapPicker(pl, ranked, c);
+            }));
+        for (BundledMaps.Entry e : maps) {
+            boolean sel = cur != null && e.mapId().equalsIgnoreCase(cur);
+            ArenaTag tag = ArenaTag.parse(e.tag());
+            int ready = tag == null ? 0 : plugin.arenas().count(tag);
+            String tip = "<gray>Tag: <white>" + (tag == null ? e.tag() : tag.pretty) + "</white>\n<gray>Arenas ready: <white>" + ready + "</white>";
+            buttons.add(d.button(p, mm((sel ? "<green>✓ " : "<white>") + e.display()), mm(tip), W, (pl, v) -> {
+                ap(pl).preferredMap = e.mapId();
+                plugin.messages().send(pl, "map.set", Messages.p("map", e.display()));
+                mapPicker(pl, ranked, c);
+            }));
+        }
+        buttons.add(d.button(p, mm("<gray>← Back"), null, W, (pl, v) -> {
+            if (c != null) queue(pl, ranked, c); else queueCategories(pl, ranked);
+        }));
+        String note = "<gray>Preferred map for queues, duels and practice — used whenever an arena of that map is free, otherwise a random arena is picked."
+            + (last == null ? "" : "\n<gray>Showing maps for your last kit (<white>" + plain(last.displayName) + "</white>). Any other map works too: <white>/map</white> followed by a map id.");
+        p.showDialog(d.multi(mm("<aqua><bold>Select map"), List.of(text(note)), List.of(), buttons, 2, close(p)));
     }
 
     // =================================================================== profile & leaderboard

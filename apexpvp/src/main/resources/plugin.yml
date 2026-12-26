@@ -3,7 +3,7 @@ version: '${version}'
 main: com.apexpvp.ApexPvP
 api-version: '1.21.11'
 softdepend: [PlaceholderAPI]
-description: 'Competitive PvP practice: 48 kits, ranked and casual queues, Custom SMP on terrain arenas, duels, parties, tiers, scored arenas and Fast Crystal.'
+description: 'Competitive PvP practice: 50 kits, ranked and casual queues, Custom SMP on terrain arenas, duels, parties, tiers, scored arenas and Fast Crystal.'
 authors: [ApexPvP]
 commands:
   duel: {description: 'Challenge a player', usage: '/duel <player> [kit] [bo1|bo3|bo5] [arena]'}
@@ -17,6 +17,7 @@ commands:
   leaderboard: {description: 'Show leaderboards', aliases: [lb, top], usage: '/leaderboard [kit]'}
   kiteditor: {description: 'Edit your kit layouts', aliases: [editkit], usage: '/kiteditor [kit]'}
   queue: {description: 'Join or leave a queue', usage: '/queue [ranked|casual|leave] [kit]'}
+  map: {description: 'Choose a preferred map for queues, duels and practice', usage: '/map [map|random]'}
   ping: {description: 'Show ping', usage: '/ping [player]'}
   rematch: {description: 'Rematch your last opponent', usage: '/rematch'}
   inv: {description: 'View final inventories of your last match', usage: '/inv [player]'}

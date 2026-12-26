@@ -276,6 +276,14 @@ public final class CombatListener implements Listener {
         }
     }
 
+    /** Cached once at class load instead of a registry lookup + allocation on every border hit. */
+    private static final org.bukkit.damage.DamageSource BORDER_SOURCE = createBorderSource();
+
+    private static org.bukkit.damage.DamageSource createBorderSource() {
+        var type = org.bukkit.Registry.DAMAGE_TYPE.get(org.bukkit.NamespacedKey.minecraft("world_border"));
+        return type == null ? null : org.bukkit.damage.DamageSource.builder(type).build();
+    }
+
     /**
      * Vanilla-style world border: crossing the arena footprint is allowed, but the
      * fighter takes escalating world-border damage the deeper outside they go
@@ -290,8 +298,7 @@ public final class CombatListener implements Listener {
         if (beyond <= 0) return;
         if (p.getNoDamageTicks() > 0) return; // vanilla throttle: one hit + one warning per invulnerability window
         double amount = Math.min(10.0, Math.max(0.5, beyond * 0.2));
-        var borderType = org.bukkit.Registry.DAMAGE_TYPE.get(org.bukkit.NamespacedKey.minecraft("world_border"));
-        if (borderType != null) p.damage(amount, org.bukkit.damage.DamageSource.builder(borderType).build());
+        if (BORDER_SOURCE != null) p.damage(amount, BORDER_SOURCE);
         else p.damage(amount);
         p.sendActionBar(com.apexpvp.config.Messages.mm("<red>Outside the arena — turn back!"));
     }

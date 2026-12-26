@@ -22,8 +22,8 @@ class ResourcesTest {
         "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron", "combo", "archer"),
         "AERIAL", List.of("spear-mace", "mace", "spear", "mace-only", "elytra-mace", "elytra-pot", "wemmbu", "flame", "prison-break"),
         "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor", "tnt"),
-        "POTION_SMP", List.of("pot", "uhc", "uhc-shieldless", "gapple", "hcf", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff", "nethop", "custom_smp"),
-        "HYBRID", List.of("ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
+        "POTION_SMP", List.of("pot", "uhc", "uhc-shieldless", "gapple", "hcf", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff", "nethop", "custom_smp", "ranked_smp"),
+        "HYBRID", List.of("ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip", "unstable"));
     private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE", "TERRAIN");
     /** Pure-duel kits that carry no building blocks by design (pot metas) or no items at all (sumo/boxing). */
     private static final Set<String> NO_BUILD_BLOCKS = Set.of("sumo", "boxing", "pot", "debuff", "nethop", "hcf", "elytra-pot");
@@ -33,8 +33,8 @@ class ResourcesTest {
     @SuppressWarnings("unchecked")
     void kitsYmlDefinesAllKits() throws Exception {
         Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
-        assertEquals(48, kits.size());
-        assertEquals(48, CATEGORIES.values().stream().mapToInt(List::size).sum(), "every kit is categorised");
+        assertEquals(50, kits.size());
+        assertEquals(50, CATEGORIES.values().stream().mapToInt(List::size).sum(), "every kit is categorised");
         for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
             for (String id : cat.getValue()) {
                 Map<String, Object> k = (Map<String, Object>) kits.get(id);
@@ -122,7 +122,7 @@ class ResourcesTest {
         assertTrue(((List<String>) p.get("softdepend")).contains("PlaceholderAPI"));
         Map<String, Object> cmds = (Map<String, Object>) p.get("commands");
         Map<String, List<String>> expected = new LinkedHashMap<>();
-        for (String c : List.of("duel", "accept", "decline", "leave", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "apexpvp")) expected.put(c, List.of());
+        for (String c : List.of("duel", "accept", "decline", "leave", "kiteditor", "queue", "ping", "rematch", "inv", "settings", "fastcrystal", "map", "apexpvp")) expected.put(c, List.of());
         expected.put("party", List.of("p"));
         expected.put("spectate", List.of("spec"));
         expected.put("hub", List.of("lobby"));
