@@ -18,7 +18,7 @@ execute if score @s usim_kind matches 3 at @s as @a[distance=..3,tag=!usim_lobby
 execute if score @s usim_kind matches 3 at @s as @a[distance=..3,tag=!usim_lobby] run effect give @s minecraft:slowness 3 4 true
 execute if score @s usim_kind matches 3 at @s as @a[distance=..3,tag=!usim_lobby] run effect give @s minecraft:mining_fatigue 3 2 true
 execute if score @s usim_kind matches 3 run playsound minecraft:entity.warden.sonic_boom master @a[distance=..64] ~ ~ ~ 1 1
-execute if score @s usim_kind matches 4 run summon minecraft:wither_skull ~ ~1 ~ {}
+execute if score @s usim_kind matches 4 run summon minecraft:wither_skull ~ ~1 ~
 execute if score @s usim_kind matches 4 run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 normal @a[distance=..48]
 execute if score @s usim_kind matches 4 run particle minecraft:soul_fire_flame ~ ~0.8 ~ 1 0.5 1 0.03 16 normal @a[distance=..48]
 execute if score @s usim_kind matches 4 at @s as @a[distance=..4,tag=!usim_lobby] run damage @s 5

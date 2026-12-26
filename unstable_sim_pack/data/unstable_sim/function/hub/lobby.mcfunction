@@ -34,6 +34,6 @@ scoreboard players set @s usim_cd_regear 0
 scoreboard players set @s usim_cd_nuke 0
 scoreboard players set @s usim_cd_stab 0
 scoreboard players set @s usim_cd_wither 0
-tp @s 0 66 0
+tp @s 0 62 0
 playsound minecraft:ui.button.click master @s ~ ~ ~ 1 1.2
 title @s actionbar {"text":"Unstable Sim Hub - use triggers to travel"}

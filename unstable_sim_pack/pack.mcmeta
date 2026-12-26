@@ -1,6 +1,7 @@
 {
   "pack": {
-    "pack_format": 81,
-    "description": "Unstable Sim Pack - Law / Orbital / Duel / Hunt simulator for 1.21.11"
+    "description": "Unstable Sim Pack - Law / Orbital / Duel / Hunt simulator for Java 1.21.11 - 26.2",
+    "min_format": 94,
+    "max_format": 107
   }
 }

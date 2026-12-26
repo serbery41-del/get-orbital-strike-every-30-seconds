@@ -48,25 +48,34 @@ bossbar add unstable_sim:orbital {"text":"Core Integrity"}
 bossbar set unstable_sim:orbital max 100
 bossbar set unstable_sim:orbital color red
 bossbar set unstable_sim:orbital visible false
-# World rules suited to a replayable simulator map.
-gamerule keepInventory true
-gamerule doDaylightCycle false
-gamerule doWeatherCycle false
-gamerule announceAdvancements false
+# World rules suited to a replayable simulator map. Snake_case names are
+# required on 1.21.11 and 26.x; the old camelCase spellings are invalid there.
+difficulty normal
+gamerule keep_inventory true
+gamerule advance_time false
+gamerule advance_weather false
+gamerule show_advancement_messages false
 # Defaults on fake players. Tuning lives here and in tick values only.
-scoreboard players set #tick_div usim_cfg 0
-scoreboard players set #regear_cd_ticks usim_cfg 200
-scoreboard players set #nuke_cd_ticks usim_cfg 300
-scoreboard players set #stab_cd_ticks usim_cfg 120
-scoreboard players set #wither_cd_ticks usim_cfg 200
-scoreboard players set #bots_per_tick usim_cfg 2
-scoreboard players set #vexbot_profile usim_cfg 1
-scoreboard players set #core_max_hp usim_cfg 100
-scoreboard players set #usim_mode usim_mode 0
-scoreboard players set #wave_number usim_wave 1
-scoreboard players set #spawn_queue usim_wave 0
-scoreboard players set #spawn_batch usim_wave 0
-scoreboard players set #match_timer usim_timer 0
-scoreboard players set #reveal_timer usim_timer 200
-scoreboard players operation #core_hp usim_core_hp = #core_max_hp usim_cfg
+# The initialized flag means a /reload keeps admin tuning (bot profile,
+# cooldowns) and any match in progress instead of resetting everything.
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #tick_div usim_cfg 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #regear_cd_ticks usim_cfg 200
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #nuke_cd_ticks usim_cfg 300
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #stab_cd_ticks usim_cfg 120
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #wither_cd_ticks usim_cfg 200
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #bots_per_tick usim_cfg 2
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #max_bots_alive usim_cfg 14
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #vexbot_profile usim_cfg 3
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #core_max_hp usim_cfg 100
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #usim_mode usim_mode 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #wave_number usim_wave 1
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #spawn_queue usim_wave 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #spawn_batch usim_wave 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #spawn_slot usim_wave 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #bots_alive usim_wave 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #maint_div usim_cfg 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #match_timer usim_timer 0
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players set #reveal_timer usim_timer 200
+execute unless score #usim_initialized usim_cfg matches 1 run scoreboard players operation #core_hp usim_core_hp = #core_max_hp usim_cfg
+scoreboard players set #usim_initialized usim_cfg 1
 time set day

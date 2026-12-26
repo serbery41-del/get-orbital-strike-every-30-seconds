@@ -2,6 +2,8 @@
 scoreboard players set #usim_mode usim_mode 0
 scoreboard players set #spawn_queue usim_wave 0
 scoreboard players set #spawn_batch usim_wave 0
+scoreboard players set #spawn_slot usim_wave 0
+scoreboard players set #bots_alive usim_wave 0
 scoreboard players set #wave_number usim_wave 1
 scoreboard players set #match_timer usim_timer 0
 function unstable_sim:vexbot/clear_all

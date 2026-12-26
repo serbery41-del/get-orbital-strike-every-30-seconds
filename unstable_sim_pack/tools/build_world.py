@@ -114,8 +114,15 @@ def collect_blocks():
                     name = "minecraft:glowstone"
                 blocks[(x + ox, y + oy, z + oz)] = name
 
-    put_canvas(build_preset("law_simulator", seed=42), 100, 54, -50)
-    put_canvas(build_preset("orbital_defense", seed=42), -200, 54, -50)
+    law_canvas = build_preset("law_simulator", seed=42)
+    orbital_canvas = build_preset("orbital_defense", seed=42)
+    put_canvas(law_canvas, 100, 54, -50)
+    put_canvas(orbital_canvas, -200, 54, -50)
+    # Reset backups baked in at the exact boxes arena/reset_*.mcfunction
+    # clones from. Without these, /trigger reset_arena copied empty air
+    # over the live arenas and deleted them.
+    put_canvas(law_canvas, -400, 54, -50)
+    put_canvas(orbital_canvas, -700, 54, -50)
 
     rng = random.Random(SEED)
     # Hub platform at spawn (top surface y=60, lamps at the corners).
@@ -132,31 +139,69 @@ def collect_blocks():
         for y in (61, 62, 63):
             blocks[(px, y, pz)] = "minecraft:spruce_fence"
         blocks[(px, 64, pz)] = "minecraft:lantern"
+    # Low railing on the hub edge (gaps at the cardinal centers) so nobody
+    # accidentally walks straight off the spawn platform into the void.
+    for x in range(-24, 24):
+        if abs(x) > 1:
+            blocks[(x, 61, -24)] = "minecraft:spruce_fence"
+            blocks[(x, 61, 23)] = "minecraft:spruce_fence"
+    for z in range(-24, 24):
+        if abs(z) > 1:
+            blocks[(-24, 61, z)] = "minecraft:spruce_fence"
+            blocks[(23, 61, z)] = "minecraft:spruce_fence"
 
-    # Duel platform inside the duel box (top surface y=60).
-    for x in range(-40, 41):
+    # Duel platform inside the duel box (top surface y=60), plus its
+    # mirror at z-500 in the backup box reset_arena clones from.
+    for dz in (0, -500):
+        for x in range(-40, 41):
+            for z in range(110, 191):
+                edge = x in (-40, 40) or z in (110, 190)
+                blocks[(x, 58, z + dz)] = "minecraft:deepslate_tiles"
+                blocks[(x, 59, z + dz)] = "minecraft:stone_bricks"
+                blocks[(x, 60, z + dz)] = "minecraft:stone_bricks" if edge else (
+                    "minecraft:smooth_quartz" if (x + z) % 2 == 0 else "minecraft:quartz_block")
+        for x in range(-40, 41):
+            blocks[(x, 61, 110 + dz)] = "minecraft:stone_bricks"
+            blocks[(x, 62, 110 + dz)] = "minecraft:stone_bricks"
+            blocks[(x, 61, 190 + dz)] = "minecraft:stone_bricks"
+            blocks[(x, 62, 190 + dz)] = "minecraft:stone_bricks"
         for z in range(110, 191):
-            edge = x in (-40, 40) or z in (110, 190)
-            blocks[(x, 58, z)] = "minecraft:deepslate_tiles"
-            blocks[(x, 59, z)] = "minecraft:stone_bricks"
-            blocks[(x, 60, z)] = "minecraft:stone_bricks" if edge else (
-                "minecraft:smooth_quartz" if (x + z) % 2 == 0 else "minecraft:quartz_block")
-    for x in range(-40, 41):
-        blocks[(x, 61, 110)] = "minecraft:stone_bricks"
-        blocks[(x, 62, 110)] = "minecraft:stone_bricks"
-        blocks[(x, 61, 190)] = "minecraft:stone_bricks"
-        blocks[(x, 62, 190)] = "minecraft:stone_bricks"
-    for z in range(110, 191):
-        blocks[(-40, 61, z)] = "minecraft:stone_bricks"
-        blocks[(-40, 62, z)] = "minecraft:stone_bricks"
-        blocks[(40, 61, z)] = "minecraft:stone_bricks"
-        blocks[(40, 62, z)] = "minecraft:stone_bricks"
-    for x in (-25, 25):
-        blocks[(x, 60, 150)] = "minecraft:gold_block"
-    for px, pz in ((-36, 114), (36, 114), (-36, 186), (36, 186)):
-        for y in (61, 62, 63):
-            blocks[(px, y, pz)] = "minecraft:spruce_fence"
-        blocks[(px, 64, pz)] = "minecraft:lantern"
+            blocks[(-40, 61, z + dz)] = "minecraft:stone_bricks"
+            blocks[(-40, 62, z + dz)] = "minecraft:stone_bricks"
+            blocks[(40, 61, z + dz)] = "minecraft:stone_bricks"
+            blocks[(40, 62, z + dz)] = "minecraft:stone_bricks"
+        for x in (-25, 25):
+            blocks[(x, 60, 150 + dz)] = "minecraft:gold_block"
+        for px, pz in ((-36, 114), (36, 114), (-36, 186), (36, 186)):
+            for y in (61, 62, 63):
+                blocks[(px, y, pz + dz)] = "minecraft:spruce_fence"
+            blocks[(px, 64, pz + dz)] = "minecraft:lantern"
+
+    # Bot gate pads: floor markers exactly where the vexbot spawn
+    # functions put each bot, so gates read clearly in-world.
+    def pad(points, name, dx=0, dz=0):
+        for px, pz in points:
+            blocks[(px, 60, pz)] = name
+            blocks[(px + dx, 60, pz + dz)] = name
+
+    pad([(115, -45), (117, -45), (115, -43), (117, -43),
+         (119, -45), (119, -43), (113, -45), (113, -43)], "minecraft:red_terracotta", dx=-500)
+    pad([(185, -45), (187, -45), (185, -43), (187, -43),
+         (183, -45), (183, -43), (189, -45), (189, -43)], "minecraft:purple_terracotta", dx=-500)
+    pad([(-115, -45), (-113, -45), (-115, -43), (-113, -43),
+         (-185, 45), (-183, 45), (-185, 43), (-183, 43)], "minecraft:yellow_terracotta", dx=-500)
+    pad([(150, -20)], "minecraft:gold_block", dx=-500)
+    pad([(0, 185)], "minecraft:gray_terracotta", dz=-500)
+
+    # Bedrock safety floors just under every platform and backup, so a
+    # fall off an edge is a short drop instead of a void death.
+    for x0, x1, z0, z1 in ((-34, 34, -34, 34), (90, 210, -60, 60),
+                           (-410, -290, -60, 60), (-210, -90, -60, 60),
+                           (-710, -590, -60, 60), (-50, 50, 100, 200),
+                           (-50, 50, -400, -300)):
+        for x in range(x0, x1 + 1):
+            for z in range(z0, z1 + 1):
+                blocks.setdefault((x, 53, z), "minecraft:bedrock")
     return blocks
 
 
@@ -329,10 +374,13 @@ def level_dat():
 # ------------------------------------------------------------ build
 def main():
     blocks = collect_blocks()
-    chunk_coords = sorted({(x // 16, z // 16) for (x, y, z) in blocks})
+    # Group blocks by chunk once; chunk_nbt then only scans its own blocks.
+    by_chunk = {}
+    for (x, y, z), name in blocks.items():
+        by_chunk.setdefault((x // 16, z // 16), {})[(x, y, z)] = name
     regions = {}
-    for cx, cz in chunk_coords:
-        regions.setdefault((cx // 32, cz // 32), {})[(cx, cz)] = chunk_nbt(cx, cz, blocks)
+    for cx, cz in sorted(by_chunk):
+        regions.setdefault((cx // 32, cz // 32), {})[(cx, cz)] = chunk_nbt(cx, cz, by_chunk[(cx, cz)])
 
     import shutil
     if WORLD_DIR.exists():
