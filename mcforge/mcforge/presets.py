@@ -19,6 +19,7 @@ from .geometry.architecture import (
     build_arch,
     build_buttress,
     build_crenellations,
+    build_gable_roof,
     build_spiral_stair,
     build_turret,
     build_window_frame,
@@ -27,7 +28,7 @@ from .geometry.primitives import box, cylinder, hollow_box
 from .geometry.terrain import terrain_patch
 from .passes.foliage import apply_foliage
 from .passes.foundations import connect_floating, foundation_drop
-from .passes.interiors import floor_division, stamp_prop
+from .passes.interiors import carve_doorway, floor_division, stamp_prop
 from .passes.lighting import place_lighting
 from .passes.ruins import ruin_erosion, scatter_rubble
 from .passes.weathering import apply_weathering
@@ -623,3 +624,331 @@ def build_skull_shrine(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
 
 
 PRESETS["skull_shrine"] = build_skull_shrine
+
+
+# ------------------------------------------------------------- houses
+def _run_x(x0: int, x1: int, z: int):
+    return [(x, z) for x in range(min(x0, x1), max(x0, x1) + 1)]
+
+
+def _run_z(z0: int, z1: int, x: int):
+    return [(x, z) for z in range(min(z0, z1), max(z0, z1) + 1)]
+
+
+def _perim_cells(x0: int, x1: int, z0: int, z1: int):
+    return (_run_x(x0, x1, z0) + _run_x(x0, x1, z1)
+            + _run_z(z0, z1, x0) + _run_z(z0, z1, x1))
+
+
+def _house_wall(region: Region, cells, y0: int, y1: int, mat,
+                door_cols=(), door_h: int = 3) -> None:
+    """Wall along `cells` from y0..y1, leaving door openings (door_h tall,
+    lintel row kept) at the given (x, z) columns."""
+    doors = set(door_cols)
+    for (x, z) in cells:
+        for y in range(y0, y1 + 1):
+            if (x, z) in doors and y < y0 + door_h:
+                continue
+            region.set(x, y, z, mat)
+
+
+def _glaze(region: Region, x0: int, y0: int, z0: int,
+           x1: int, y1: int, z1: int, mat) -> None:
+    region.fill_box(x0, y0, z0, x1, y1, z1, mat)
+
+
+def _house_stairs(region: Region, x: int, step_mat, support_mat) -> None:
+    """Straight stair along a wall (x const) rising toward -z, with
+    support columns under each tread. Top tread y=4 at z=0; the caller
+    clears the floor cell above it (arrival onto the slab at z=-1)."""
+    for (sy, sz) in ((1, 4), (2, 3), (3, 2), (4, 1), (4, 0)):
+        for yy in range(1, sy):
+            region.set(x, yy, sz, support_mat)
+        region.set(x, sy, sz, step_mat)
+
+
+def _cottage_shell(region: Region, fam: MaterialFamily) -> None:
+    """Spruce medieval cottage shell: stone base, timber-framed plank
+    walls, room partitions, loft floor, gable roof, chimney, porch."""
+    r = region
+    per = _perim_cells(-7, 7, -5, 5)
+    front_door = {(-1, 5), (0, 5)}
+
+    floor_division(r, -7, 0, -5, 15, 11, "spruce_planks")
+    r.fill_box(-7, -3, -5, 7, -1, 5, "cobblestone")  # plinth under footprint
+    _house_wall(r, per, 1, 1, "cobblestone", door_cols=front_door)
+    _house_wall(r, per, 2, 4, "spruce_planks", door_cols=front_door)
+    for (x, z) in per:
+        r.set(x, 4, z, "dark_oak_log")  # timber top plate / door lintel
+    # corner posts, front/back studs
+    for sx in (-7, 7):
+        for sz in (-5, 5):
+            for y in range(1, 9):
+                r.set(sx, y, sz, bs("dark_oak_log", axis="y"))
+    for x in (-4, 4):
+        for y in range(2, 4):
+            r.set(x, y, 5, "dark_oak_log")
+    for x in (-4, 0, 4):
+        for y in range(2, 4):
+            r.set(x, y, -5, "dark_oak_log")
+    # ground windows
+    _glaze(r, -5, 2, 5, -4, 3, 5, "glass_pane")
+    _glaze(r, 3, 2, 5, 4, 3, 5, "glass_pane")
+    for (x0, x1) in ((-4, -3), (1, 2), (5, 6)):
+        _glaze(r, x0, 2, -5, x1, 3, -5, "glass_pane")
+    for sx in (-7, 7):
+        _glaze(r, sx, 2, -2, sx, 3, -1, "glass_pane")
+        _glaze(r, sx, 2, 2, sx, 3, 3, "glass_pane")
+    # ground-floor room partitions: living | entry/dining | kitchen (front),
+    # study | utility | storage (back)
+    _house_wall(r, _run_x(-6, 6, 0), 1, 4, "spruce_planks",
+                door_cols={(-4, 0), (-1, 0), (0, 0), (4, 0)})
+    _house_wall(r, _run_z(1, 4, -2), 1, 4, "spruce_planks", door_cols={(-2, 2)})
+    _house_wall(r, _run_z(1, 4, 3), 1, 4, "spruce_planks", door_cols={(3, 2)})
+    _house_wall(r, _run_z(-4, -1, -3), 1, 4, "spruce_planks", door_cols={(-3, -2)})
+    _house_wall(r, _run_z(-4, -1, 2), 1, 4, "spruce_planks", door_cols={(2, -2)})
+    # fireplace breast + campfire (living room, west wall)
+    r.fill_box(-6, 1, 1, -6, 4, 3, "stone_bricks")
+    r.set(-6, 1, 2, bs("campfire", lit="true", facing="east", signal_fire="false"))
+    r.set(-5, 2, 2, bs("dark_oak_slab", type="bottom"))
+    # kitchen counter along the partition wall
+    r.fill_box(4, 1, 1, 4, 1, 4, "smooth_stone")
+    # loft floor over the back half + upper outer walls (double-height front)
+    floor_division(r, -7, 5, -5, 15, 6, "spruce_planks")
+    _house_wall(r, per, 5, 7, "spruce_planks")
+    for (x, z) in per:
+        r.set(x, 8, z, "dark_oak_log")
+    for sx in (-7, 7):
+        for sz in (-5, 5):
+            for y in range(5, 9):
+                r.set(sx, y, sz, bs("dark_oak_log", axis="y"))
+    _glaze(r, -5, 6, 5, -4, 7, 5, "glass_pane")
+    _glaze(r, 3, 6, 5, 4, 7, 5, "glass_pane")
+    for (x0, x1) in ((-4, -3), (1, 2), (5, 6)):
+        _glaze(r, x0, 6, -5, x1, 7, -5, "glass_pane")
+    for sx in (-7, 7):
+        _glaze(r, sx, 6, -2, sx, 7, -1, "glass_pane")
+    # loft railing along the floor edge (gap at the stair arrival, x>=5)
+    for x in range(-6, 5):
+        r.set(x, 6, 1, "oak_fence")
+    # upper partitions on the loft: bedroom1 | bathroom | bedroom2
+    _house_wall(r, _run_z(-4, 0, -3), 6, 8, "spruce_planks", door_cols={(-3, -2)})
+    _house_wall(r, _run_z(-4, -1, 1), 6, 8, "spruce_planks", door_cols={(1, -2)})
+    # staircase up the east wall to the loft
+    _house_stairs(r, 6, "spruce_stairs", bs("dark_oak_log", axis="y"))
+    # gable roof, then chimney breast continues through it
+    build_gable_roof(r, fam, -8, 9, -5, length=17, width=11, height=7,
+                     rot=0, overhang=1)
+    r.fill_box(-6, 5, 2, -6, 14, 2, "stone_bricks")
+    r.set(-6, 15, 2, bs("cobblestone_slab", type="bottom"))
+    # porch deck, posts, slab roof, and a cobble path
+    floor_division(r, -3, 0, 6, 7, 2, "spruce_planks")
+    floor_division(r, -1, 0, 8, 4, 5, "cobblestone")
+    for sx in (-3, 3):
+        for y in range(1, 4):
+            r.set(sx, y, 7, bs("dark_oak_log", axis="y"))
+    r.fill_box(-4, 4, 6, 4, 4, 7, bs("spruce_slab", type="bottom"))
+
+
+def _cottage_props(region: Region, seed: int) -> None:
+    r = region
+    # ground floor (floor surface y=1) / loft (surface y=6)
+    for kind, x, y, z, rot in (
+        ("table", -5, 1, 3, 0), ("bookshelf", -3, 1, 1, 1), ("chest", -5, 1, 4, 2),
+        ("furnace", 4, 2, 2, 2), ("crafting_table", 5, 1, 1, 0),
+        ("barrel", 5, 1, 4, 0), ("chest", 5, 1, 3, 1),
+        ("table", -1, 1, 3, 0),
+        ("bookshelf", -6, 1, -3, 3), ("bookshelf", -6, 1, -2, 3),
+        ("table", -4, 1, -3, 0), ("chest", -4, 1, -1, 2),
+        ("barrel", 1, 1, -2, 0), ("anvil_table", -1, 1, -4, 0),
+        ("crate_stack", 5, 1, -3, 0), ("barrel", 4, 1, -1, 0), ("chest", 6, 1, -4, 2),
+        ("bed", -6, 6, -3, 3), ("table", -4, 6, -1, 0),
+        ("bed", 4, 6, -3, 2), ("bookshelf", 6, 6, -4, 1),
+        ("table", 3, 6, -1, 0), ("chest", 6, 6, -2, 2),
+        ("lantern_post", -3, 1, 8, 0), ("lantern_post", 3, 1, 8, 0),
+    ):
+        stamp_prop(r, kind, x, y, z, rot=rot, seed=seed + 19)
+    r.set(0, 1, -3, "cauldron")                     # utility sink
+    r.fill_box(-2, 6, -4, 0, 6, -3, "polished_diorite")  # upstairs bath tub
+    r.set(-1, 6, -3, bs("water", level="0"))
+    r.set(-1, 6, -4, bs("water", level="0"))
+    r.set(0, 6, -3, "cauldron")
+
+
+def build_cottage_house(seed: int = 42, family_name="SPRUCE_MEDIEVAL",
+                        options: Optional[Dict[str, object]] = None) -> BuildCanvas:
+    """Two-storey spruce medieval cottage: 6 ground-floor rooms (living,
+    entry/dining, kitchen, study, utility, storage) + loft bedrooms and
+    bathroom. Full mcforge pipeline (houses stay intact: no ruin pass)."""
+    fam = _family_for(family_name)
+    opts = _merge_options(options)
+    canvas = BuildCanvas()
+    region = Region("cottage")
+    canvas.add(region)
+
+    _cottage_shell(region, fam)
+    apply_weathering(region, seed=seed + 7, mossiness=float(opts["mossiness"]),
+                     crackiness=float(opts["crackiness"]))
+    _cottage_props(region, seed)
+    apply_foliage(region, seed=seed + 31, vine_density=float(opts["vine_density"]),
+                  carpet_density=float(opts["carpet_density"]),
+                  leaf_count=int(opts["leaf_count"]))
+    if int(opts["lighting_spacing"]) > 0:
+        place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
+                       light_material="lantern", post_probability=0.15)
+    _clear_stair_headroom(region)
+    connect_floating(region, material=fam.rubble)
+    _clear_stair_headroom(region)
+    solve_blockstates(region)
+    return canvas
+
+
+PRESETS["cottage_house"] = build_cottage_house
+
+
+def _modern_shell(region: Region) -> None:
+    """Modern deepslate mansion shell: flat roofs, glass facades, white
+    concrete accents, 6 rooms per floor, rooftop terrace + pool deck."""
+    r = region
+    per = _perim_cells(-9, 9, -6, 6)
+    front_door = {(-1, 6), (0, 6)}
+
+    floor_division(r, -9, 0, -6, 19, 13, "polished_deepslate")
+    r.fill_box(-9, -3, -6, 9, -1, 6, "cobbled_deepslate")  # plinth under footprint
+    _house_wall(r, per, 1, 1, "polished_blackstone_bricks", door_cols=front_door)
+    _house_wall(r, per, 2, 4, "polished_blackstone_bricks", door_cols=front_door)
+    for (x, z) in per:
+        r.set(x, 4, z, "white_concrete")  # band + entrance lintel
+    # ground windows (tinted glass blocks)
+    _glaze(r, -6, 1, 6, -3, 3, 6, "tinted_glass")
+    _glaze(r, 3, 2, 6, 6, 3, 6, "tinted_glass")
+    for (x0, x1) in ((-5, -3), (0, 1), (4, 5)):
+        _glaze(r, x0, 2, -6, x1, 3, -6, "tinted_glass")
+    for sx in (-9, 9):
+        _glaze(r, sx, 2, -3, sx, 3, -2, "tinted_glass")
+        _glaze(r, sx, 2, 2, sx, 3, 3, "tinted_glass")
+    # ground partitions: living | entry/dining | kitchen (front),
+    # office | bathroom | gym/storage (back)
+    _house_wall(r, _run_x(-8, 8, -1), 1, 4, "deepslate_bricks",
+                door_cols={(-1, -1), (0, -1), (5, -1)})
+    _house_wall(r, _run_z(0, 5, -3), 1, 4, "deepslate_bricks", door_cols={(-3, 2)})
+    _house_wall(r, _run_z(0, 5, 3), 1, 4, "deepslate_bricks", door_cols={(3, 2)})
+    _house_wall(r, _run_z(-5, -2, -4), 1, 4, "deepslate_bricks", door_cols={(-4, -3)})
+    _house_wall(r, _run_z(-5, -2, 2), 1, 4, "deepslate_bricks", door_cols={(2, -3)})
+    # kitchen: front counter run + island with stone-slab top
+    r.fill_box(4, 1, 5, 8, 1, 5, "deepslate_tiles")
+    r.fill_box(5, 1, 2, 6, 1, 3, "polished_blackstone_bricks")
+    r.fill_box(5, 2, 2, 6, 2, 3, bs("smooth_stone_slab", type="bottom"))
+    # modern fireplace on the living-room west wall
+    r.fill_box(-8, 1, 2, -8, 3, 2, "polished_blackstone_bricks")
+    r.set(-8, 1, 2, bs("campfire", lit="true", facing="east", signal_fire="false"))
+    r.set(-7, 3, 2, bs("polished_blackstone_slab", type="bottom"))
+    # first-floor slab (canopy overhang) — stairwell carved by headroom pass
+    floor_division(r, -9, 5, -6, 19, 13, "polished_deepslate")
+    _house_stairs(r, 8, "cobbled_deepslate_stairs", "polished_deepslate")
+    # upper walls: deepslate brick, white band on top, glass facade band
+    _house_wall(r, per, 6, 8, "deepslate_bricks")
+    for (x, z) in per:
+        r.set(x, 9, z, "white_concrete")
+    _glaze(r, -7, 7, 6, 7, 8, 6, "tinted_glass")
+    for (x0, x1) in ((-5, -3), (0, 1), (4, 5)):
+        _glaze(r, x0, 7, -6, x1, 8, -6, "tinted_glass")
+    for sx in (-9, 9):
+        _glaze(r, sx, 7, -3, sx, 8, -2, "tinted_glass")
+        _glaze(r, sx, 7, 2, sx, 8, 3, "tinted_glass")
+    for sx in (-9, 9):
+        for sz in (-6, 6):
+            for y in range(1, 10):
+                r.set(sx, y, sz, "white_concrete")
+    # upper partitions: master bedroom | landing/office | bedroom2 (front),
+    # guest room | bathroom | laundry (back)
+    _house_wall(r, _run_x(-8, 8, -1), 6, 9, "deepslate_bricks",
+                door_cols={(-2, -1), (-1, -1), (4, -1)})
+    _house_wall(r, _run_z(0, 5, -4), 6, 9, "deepslate_bricks", door_cols={(-4, 2)})
+    _house_wall(r, _run_z(0, 5, 2), 6, 9, "deepslate_bricks", door_cols={(2, 2)})
+    _house_wall(r, _run_z(-5, -2, -5), 6, 9, "deepslate_bricks", door_cols={(-5, -3)})
+    _house_wall(r, _run_z(-5, -2, 1), 6, 9, "deepslate_bricks", door_cols={(1, -3)})
+    # flat roof slab + parapet, terrace planters, stair bulkhead
+    floor_division(r, -10, 10, -7, 21, 15, "polished_deepslate")
+    for (x, z) in _perim_cells(-10, 10, -7, 7):
+        r.set(x, 11, z, "deepslate_bricks")
+    for sx in (-10, 10):
+        for sz in (-7, 7):
+            r.set(sx, 11, sz, "white_concrete")
+    for (x0, z0) in ((-9, -6), (7, 4)):
+        r.fill_box(x0, 11, z0, x0 + 2, 11, z0 + 1, "deepslate_tiles")
+        r.fill_box(x0, 12, z0, x0 + 2, 12, z0 + 1,
+                   bs("oak_leaves", persistent="true", distance="7"))
+    _house_wall(r, _perim_cells(6, 8, -5, -3), 11, 12, "deepslate_bricks",
+                door_cols={(7, -3)}, door_h=2)
+    r.fill_box(6, 13, -5, 8, 13, -3, "polished_deepslate")
+    # entry deck + path, pool deck with basin and water
+    floor_division(r, -2, 0, 7, 5, 2, "polished_deepslate")
+    floor_division(r, -1, 0, 9, 3, 4, "cobbled_deepslate")
+    floor_division(r, 3, 0, 7, 7, 3, "polished_deepslate")
+    r.fill_box(4, 0, 10, 9, 0, 13, "polished_deepslate")
+    r.fill_box(5, 0, 11, 8, 0, 12, bs("water", level="0"))
+
+
+def _modern_props(region: Region, seed: int) -> None:
+    r = region
+    for kind, x, y, z, rot in (
+        ("table", -6, 1, 4, 0), ("bookshelf", -4, 1, 1, 1),
+        ("table", 0, 1, 3, 0),
+        ("furnace", 6, 2, 5, 2), ("crafting_table", 4, 1, 1, 0), ("chest", 7, 1, 4, 1),
+        ("bookshelf", -8, 1, -4, 3), ("bookshelf", -8, 1, -3, 3),
+        ("table", -6, 1, -4, 0), ("anvil_table", -5, 1, -2, 0),
+        ("crate_stack", 7, 1, -4, 0), ("barrel", 5, 1, -2, 0),
+        ("barrel", 6, 1, -2, 0), ("chest", 8, 1, -5, 2),
+        ("bed", -7, 6, 4, 3), ("table", -5, 6, 1, 0), ("bookshelf", -8, 6, 1, 1),
+        ("bookshelf", -3, 6, 4, 2), ("table", 0, 6, 2, 0),
+        ("bed", 7, 6, 4, 3), ("table", 4, 6, 4, 0), ("chest", 8, 6, 1, 2),
+        ("bed", -7, 6, -3, 3), ("bookshelf", -6, 6, -5, 0),
+        ("furnace", 3, 6, -5, 2), ("barrel", 5, 6, -2, 0),
+        ("crate_stack", 7, 6, -4, 0), ("chest", 8, 6, -2, 1),
+        ("table", -5, 11, 3, 0), ("lantern_post", -8, 11, 5, 0),
+        ("lantern_post", -3, 1, 7, 0), ("lantern_post", 3, 1, 7, 0),
+        ("lantern_post", 9, 1, 9, 2),
+    ):
+        stamp_prop(r, kind, x, y, z, rot=rot, seed=seed + 19)
+    # bathrooms: tubs with water + cauldron (ground x-3..1 z-5..-2, upper x-4..0)
+    r.fill_box(-3, 1, -4, -1, 1, -3, "polished_deepslate")
+    r.set(-2, 1, -4, bs("water", level="0"))
+    r.set(-2, 1, -3, bs("water", level="0"))
+    r.set(0, 1, -5, "cauldron")
+    r.fill_box(-4, 6, -4, -2, 6, -3, "polished_deepslate")
+    r.set(-3, 6, -4, bs("water", level="0"))
+    r.set(-3, 6, -3, bs("water", level="0"))
+    r.set(-1, 6, -5, "cauldron")
+
+
+def build_modern_house(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
+                       options: Optional[Dict[str, object]] = None) -> BuildCanvas:
+    """Modern flat-roof deepslate mansion: 6 rooms per floor (living,
+    dining, kitchen, office, bathroom, gym / master + 2 bedrooms, landing,
+    guest room, bathroom, laundry), rooftop terrace and a pool deck.
+    Full mcforge pipeline (houses stay intact: no ruin pass)."""
+    fam = _family_for(family_name)
+    opts = _merge_options(options)
+    canvas = BuildCanvas()
+    region = Region("modern")
+    canvas.add(region)
+
+    _modern_shell(region)
+    apply_weathering(region, seed=seed + 7, mossiness=float(opts["mossiness"]),
+                     crackiness=float(opts["crackiness"]))
+    _modern_props(region, seed)
+    apply_foliage(region, seed=seed + 31, vine_density=float(opts["vine_density"]),
+                  carpet_density=float(opts["carpet_density"]),
+                  leaf_count=int(opts["leaf_count"]))
+    if int(opts["lighting_spacing"]) > 0:
+        place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
+                       light_material="soul_lantern", post_probability=0.15)
+    _clear_stair_headroom(region)
+    connect_floating(region, material=fam.rubble)
+    _clear_stair_headroom(region)
+    solve_blockstates(region)
+    return canvas
+
+
+PRESETS["modern_house"] = build_modern_house
