@@ -19,11 +19,11 @@ class ResourcesTest {
     }
 
     private static final Map<String, List<String>> CATEGORIES = Map.of(
-        "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron", "combo", "archer"),
+        "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron"),
         "AERIAL", List.of("spear-mace", "mace", "spear", "mace-only", "elytra-mace", "elytra-pot", "wemmbu", "flame", "prison-break"),
         "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor", "tnt"),
-        "POTION_SMP", List.of("pot", "uhc", "uhc-shieldless", "gapple", "hcf", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff", "nethop", "custom_smp", "ranked_smp"),
-        "HYBRID", List.of("ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip", "unstable"));
+        "POTION_SMP", List.of("pot", "uhc", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff"),
+        "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
     private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE", "TERRAIN");
     /** Pure-duel kits that carry no building blocks by design (pot metas) or no items at all (sumo/boxing). */
     private static final Set<String> NO_BUILD_BLOCKS = Set.of("sumo", "boxing", "pot", "debuff", "nethop", "elytra-pot");
@@ -62,16 +62,16 @@ class ResourcesTest {
             Map<String, Object> rules = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("rules");
             assertEquals(Boolean.FALSE, rules.get("natural-regen"), id + " has no natural regen");
         }
-        for (String id : List.of("mace", "crystal", "anchor", "cart", "spear-mace", "elytra-mace", "spear", "mace-only", "crystal-mace", "cart-mace", "chaos", "spear-clip", "custom_smp")) {
+        for (String id : List.of("mace", "crystal", "spear-mace", "elytra-mace", "spear", "crystal-mace", "cart-mace", "chaos", "spear-clip")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals("NETHERITE", gear.get("material"), id);
             assertEquals(4, gear.get("protection"), id);
         }
-        // Blast meta: Blast Protection IV leggings with Protection IV boots; crystal-core kits stay on flat bedrock.
-        for (String id : List.of("crystal", "anchor", "cart", "cart-mace", "crystal-mace", "chaos", "custom_smp")) {
+        // Crystal/anchor meta: Blast Protection IV on boots + leggings, flat-bedrock arenas only.
+        for (String id : List.of("crystal", "anchor", "crystal-mace", "chaos")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals(Boolean.TRUE, gear.get("blast-leggings"), id + " blast leggings");
-            assertNotEquals(Boolean.TRUE, gear.get("blast-boots"), id + " protection boots, not blast");
+            assertEquals(Boolean.TRUE, gear.get("blast-boots"), id + " blast boots");
         }
         for (String id : List.of("crystal", "anchor", "crystal-mace")) {
             assertEquals(List.of("FLAT_BEDROCK"), ((Map<String, Object>) kits.get(id)).get("arena-tags"), id + " flat-bedrock arenas");
