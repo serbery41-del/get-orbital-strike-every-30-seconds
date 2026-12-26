@@ -45,6 +45,7 @@ DEFAULT_OPTIONS: Dict[str, object] = {
     "carpet_density": 0.18,
     "leaf_count": 18,
     "lighting_spacing": 5,
+    "city_size": 1000,
 }
 
 
@@ -1417,3 +1418,7 @@ def build_naive_modern_house(seed: int = 42, family_name=None, options=None) -> 
 
 PRESETS["naive_cottage_house"] = build_naive_cottage_house
 PRESETS["naive_modern_house"] = build_naive_modern_house
+
+
+from .capitals import CAPITAL_PRESETS as _CAPITAL_PRESETS  # noqa: E402
+PRESETS.update(_CAPITAL_PRESETS)

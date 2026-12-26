@@ -136,6 +136,33 @@ scripts (naive raw cuboids vs full pipeline) with the same seed, exports
 `compare` command regenerates the house/skull/statue timing tables
 (`houses|skull|statues/artifacts/timing.json`) — no `.py` runner scripts.
 
+## Massive capitals (1000x1000)
+
+Three Unstable-themed capital cities at a true **1000x1000-block footprint**
+(seed 42), inspired by the Unstable SMP wiki (the Desert-Empire Capitol City
+near spawn, Steampunk City, Highwater City). Each is its own `.mcforge`
+script in `capitals/`; artifacts (`.litematic` + `.schem` + shaded-relief
+map preview + validation summary) are in `capitals/artifacts/`.
+
+| City | Script | Blocks | Size (x,y,z) | Validity |
+| --- | --- | ---: | --- | ---: |
+| Capitol City (desert) | `capitals/capitol_desert.mcforge` | 2,915,778 | 1000 x 120 x 1000 | 1.000 |
+| Steampunk City | `capitals/steampunk_city.mcforge` | 2,862,115 | 1000 x 99 x 1000 | 1.000 |
+| Highwater City | `capitals/highwater_city.mcforge` | 2,702,217 | 1000 x 60 x 1000 | 1.000 |
+
+```bash
+mcforge build capitals/capitol_desert.mcforge --out capitals/artifacts/
+```
+
+Cities are built on a 200-block tile grid (25 regions), so litematic export
+stays lean (~300-400 KiB despite ~3M blocks); the `.schem` exporter is
+numpy-vectorized for >100M-cell volumes. Shrink with `"city_size": 200` in
+the script options for tests/previews. Landmarks include the >100-block
+Main Building, Market Street stalls, train station, Grand Hotel, gate lion
+statues and arena (desert); clock tower, factory chimneys, elevated rail
+ring and airship (steampunk); canals with bridges, central basin,
+lighthouse and lake pier (highwater).
+
 ## Development
 
 ```bash
@@ -163,6 +190,7 @@ mcforge/
 ├── benchmark/            # before.mcforge · after.mcforge · COMPARISON.md · artifacts/
 ├── houses/               # naive_*.mcforge · unstable_mcforge_*.mcforge · artifacts/ · datapacks/
 ├── skull/                # naive_skull.mcforge · unstable_mcforge_skull.mcforge · artifacts/
+├── capitals/             # 1000x1000 unstable capitals (.mcforge) · artifacts/
 └── statues/              # naive_statues.mcforge · unstable_mcforge_statues.mcforge · artifacts/
 ```
 

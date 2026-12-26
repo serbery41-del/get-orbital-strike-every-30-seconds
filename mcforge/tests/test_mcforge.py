@@ -741,7 +741,7 @@ def test_no_py_project_scripts():
 
     root = Path(__file__).resolve().parents[1]
     stray = []
-    for dirname in ("benchmark", "houses", "skull", "statues", "examples", "image-demo"):
+    for dirname in ("benchmark", "houses", "skull", "statues", "examples", "image-demo", "capitals"):
         base = root / dirname
         if base.exists():
             stray += [str(p.relative_to(root)) for p in base.rglob("*.py")]
@@ -775,3 +775,52 @@ def test_cli_compare(tmp_path):
     assert (out / "before_test.schem").exists() and (out / "after_test.litematic").exists()
     assert (out / "after_test_preview.png").exists()
     assert "| Directional validity ratio |" in md.read_text(encoding="utf-8")
+
+
+# ------------------------------------------------------------- capital cities
+def test_capital_cities_small_valid():
+    from mcforge.core.validator import validate
+    from mcforge.presets import build_preset
+
+    for preset in ("capitol_city", "steampunk_city", "highwater_city"):
+        canvas = build_preset(preset, seed=42, options={"city_size": 200})
+        (x0, _y0, z0), (x1, _y1, z1) = canvas.bbox()
+        assert x1 - x0 + 1 == 200 and z1 - z0 + 1 == 200, preset
+        report = validate(canvas)
+        v = report["blockstate_validity"]
+        assert v["validity_ratio"] == 1.0 and v["invalid_blocks"] == 0, preset
+        assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0, preset
+        assert sum(r["clearance"]["stairs_without_headroom"]
+                   for r in report["regions"].values()) == 0, preset
+
+
+def test_schem_large_palette_roundtrip(tmp_path):
+    """Schem varint lanes beyond 127 palette entries (numpy exporter)."""
+    from mcforge.core.grid import BuildCanvas, Region, bs
+    from mcforge.io.schem_io import export_schem, load_schem
+
+    bases = ["oak_stairs", "spruce_stairs", "stone_brick_stairs", "deepslate_stairs",
+             "blackstone_stairs", "sandstone_stairs", "brick_stairs", "nether_brick_stairs",
+             "polished_deepslate_stairs", "cut_copper_stairs", "quartz_stairs",
+             "prismarine_stairs", "dark_oak_stairs", "birch_stairs", "jungle_stairs",
+             "acacia_stairs", "crimson_stairs", "warped_stairs", "mud_brick_stairs",
+             "deepslate_brick_stairs"]
+    r = Region("big")
+    mats = [bs(m, facing=f, half=h, shape="straight")
+            for m in bases for f in ("north", "south") for h in ("top", "bottom")]
+    assert len(mats) == 80
+    mats += [bs(m, facing=f, half=h, shape="straight")
+             for m in bases[:11] for f in ("east", "west") for h in ("top", "bottom")]
+    assert len(mats) == 124
+    mats += [bs("oak_log", axis=a) for a in ("x", "y", "z")]
+    mats += [bs("stone"), bs("dirt")]
+    for i, st in enumerate(mats):
+        r.set(i % 20, 0, i // 20, st)
+    canvas = BuildCanvas()
+    canvas.add(r)
+    path = tmp_path / "big.schem"
+    export_schem(canvas, path, name="bigpalette")
+    loaded = load_schem(path)
+    snap = lambda cv: {pos: (s.name, s.props)  # noqa: E731
+                       for rg in cv.regions.values() for pos, s in rg.blocks.items()}
+    assert snap(loaded) == snap(canvas)
