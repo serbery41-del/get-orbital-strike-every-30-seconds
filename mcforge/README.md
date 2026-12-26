@@ -155,3 +155,52 @@ mcforge/
 ├── tests/test_mcforge.py
 └── benchmark/            # before.mcforge · after.mcforge · run_before_after.py
 ```
+
+## Placing a build on your server (RCON bridge)
+
+`mcforge place` streams a finished build into a **live dedicated
+server** over RCON as `/fill` + `/setblock` commands. Identical
+material+blockstate cells are merged into cuboids (respecting the
+vanilla 32,768-block fill cap), so even big builds are a few hundred
+commands. It runs on the same machine as the server and connects to
+`127.0.0.1` — the RCON password is read from an environment variable
+and never leaves your machine.
+
+Setup (one time):
+
+1. In the server's `server.properties` (keep RCON local!):
+
+   ```properties
+   enable-rcon=true
+   rcon.port=25575
+   rcon.password=<a long random password>
+   ```
+
+2. On the server machine, export the password (Linux/macOS shell):
+
+   ```bash
+   export MCFORGE_RCON_PASSWORD='your-rcon-password'
+   ```
+
+Place a build — **dry-run first** (prints the plan + sample commands,
+connects to nothing):
+
+```bash
+mcforge place unstable_mcforge_cottage.schem --at-player Steve --dry-run
+mcforge place unstable_mcforge_cottage.schem --at-player Steve            # asks to confirm
+mcforge place unstable_mcforge_cottage.schem --at 100,64,-200 --dy 1 --yes
+```
+
+Options: `--at-player NAME` anchors the build's min corner at that
+player's feet (works offline or op'd, any distance); `--at x,y,z`
+anchors at absolute coordinates; `--dx/--dy/--dz` shift the anchor;
+`--clear` fills the bounding box with air first (replaces whatever is
+there — schematic air is otherwise left alone); `--host/--port` or
+`MCFORGE_RCON_HOST`/`MCFORGE_RCON_PORT` for non-default RCON settings;
+`--password-env NAME` (default `MCFORGE_RCON_PASSWORD`); `--delay-ms`
+(default 50) paces commands so the server isn't flooded;
+`--verbose` prints every command + response. Works with `.schem`,
+`.litematic`, and `.mcforge` sources.
+
+Note: RCON needs a dedicated server. For singleplayer/LAN worlds,
+import the `.schem`/`.litematic` with WorldEdit or Litematica instead.

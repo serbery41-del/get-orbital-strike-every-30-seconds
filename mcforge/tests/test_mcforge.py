@@ -285,3 +285,149 @@ def test_connect_floating_repairs_severed_piece():
     added = connect_floating(r)
     assert added == 6  # column y=5..0 under one lowest cell
     assert floating_clusters(r) == []
+
+
+# ------------------------------------------------------------- RCON placer
+def _mock_rcon(password="testpw"):
+    """Tiny in-process RCON server: auth + command recording."""
+    import socket
+    import struct
+    import threading
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    received = []
+
+    def read_exact(conn, n):
+        data = b""
+        while len(data) < n:
+            chunk = conn.recv(n - len(data))
+            if not chunk:
+                return None
+            data += chunk
+        return data
+
+    def handle():
+        conn, _ = srv.accept()
+        try:
+            while True:
+                hdr = read_exact(conn, 4)
+                if hdr is None:
+                    break
+                (size,) = struct.unpack("<i", hdr)
+                data = read_exact(conn, size)
+                if data is None:
+                    break
+                pid, ptype = struct.unpack("<ii", data[:8])
+                payload = data[8:].split(b"\x00", 1)[0].decode()
+
+                def send(rid, rtype, rpayload=""):
+                    body = struct.pack("<ii", rid, rtype) + rpayload.encode() + b"\x00\x00"
+                    conn.sendall(struct.pack("<i", len(body)) + body)
+
+                if ptype == 3:
+                    send(pid if payload == password else -1, 2, "")
+                elif ptype == 2:
+                    received.append(payload)
+                    send(pid, 0, "ok")
+                elif ptype == 0:
+                    send(pid, 0, "")
+        finally:
+            conn.close()
+            srv.close()
+
+    thread = threading.Thread(target=handle, daemon=True)
+    thread.start()
+    return port, received
+
+
+def test_group_cuboids_cover_without_overlap():
+    from mcforge.core.grid import Region
+    from mcforge.place import group_cuboids
+
+    r = Region("t")
+    r.fill_box(0, 0, 0, 3, 1, 2, "stone_bricks")
+    r.set(5, 0, 5, "oak_stairs")
+    r.set(6, 0, 5, "oak_stairs")
+    blocks = dict(r.blocks)
+    cuboids = group_cuboids(blocks, max_volume=5)
+    seen = set()
+    for (x0, y0, z0), (x1, y1, z1), _state in cuboids:
+        assert (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) <= 5
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                for z in range(z0, z1 + 1):
+                    assert (x, y, z) not in seen
+                    seen.add((x, y, z))
+    assert seen == set(blocks)
+
+
+def test_build_commands_player_relative():
+    from mcforge.core.grid import Region
+    from mcforge.place import build_commands
+
+    r = Region("t")
+    r.fill_box(0, 0, 0, 2, 0, 0, "stone")
+    cmds = build_commands(dict(r.blocks), at_player="Steve")
+    assert cmds == ["execute at Steve run fill ~0 ~0 ~0 ~2 ~0 ~0 stone"]
+
+
+def test_rcon_place_roundtrip():
+    import pytest
+
+    from mcforge.core.grid import Region
+    from mcforge.place import build_commands, place_commands
+    from mcforge.rcon import RconError
+
+    port, received = _mock_rcon()
+    r = Region("t")
+    r.fill_box(0, 0, 0, 1, 1, 1, "stone_bricks")
+    r.set(3, 0, 0, "oak_stairs")
+    cmds = build_commands(dict(r.blocks), at=(100, 64, -50))
+    stats = place_commands(cmds, port=port, password="testpw", delay_s=0)
+    assert stats["sent"] == len(cmds) and stats["failed"] == 0
+    assert received == cmds
+
+    port2, _received2 = _mock_rcon()
+    with pytest.raises(RconError):
+        place_commands(cmds, port=port2, password="wrong", delay_s=0)
+
+
+def test_cli_place_dry_run(tmp_path, capsys):
+    from mcforge.core.grid import BuildCanvas, Region
+    from mcforge.cli import main
+    from mcforge.io.schem_io import export_schem
+
+    r = Region("t")
+    r.fill_box(0, 0, 0, 2, 1, 2, "spruce_planks")
+    canvas = BuildCanvas()
+    canvas.add(r)
+    path = tmp_path / "mini.schem"
+    export_schem(canvas, path, name="mini")
+    assert main(["place", str(path), "--at-player", "Steve", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "dry-run" in out and "execute at Steve run" in out
+
+
+def test_cli_place_live_mock(tmp_path, monkeypatch):
+    from mcforge.core.grid import BuildCanvas, Region
+    from mcforge.cli import main
+    from mcforge.io.schem_io import export_schem
+
+    port, received = _mock_rcon()
+    monkeypatch.setenv("MCFORGE_RCON_PASSWORD", "testpw")
+    r = Region("t")
+    r.fill_box(0, 0, 0, 2, 1, 2, "spruce_planks")
+    canvas = BuildCanvas()
+    canvas.add(r)
+    path = tmp_path / "mini.schem"
+    export_schem(canvas, path, name="mini")
+    rc = main(["place", str(path), "--at", "10,64,-5", "--port", str(port),
+               "--delay-ms", "0", "--yes"])
+    assert rc == 0
+    assert received  # commands actually streamed to the mock server
+    assert all(c.startswith("fill ") for c in received)
+    assert "10 64 -5" in received[0]

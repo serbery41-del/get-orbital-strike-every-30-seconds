@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -189,6 +190,72 @@ def cmd_validate(args) -> int:
     return 0
 
 
+def cmd_place(args) -> int:
+    """Place a build into a live dedicated server over local RCON."""
+    from .place import build_commands, canvas_blocks, place_commands, summarize
+
+    if bool(args.at_player) == bool(args.at):
+        print("error: give exactly one anchor: --at-player NAME or --at x,y,z",
+              file=sys.stderr)
+        return 2
+    at = None
+    if args.at:
+        try:
+            at = [int(v) for v in args.at.split(",")]
+            assert len(at) == 3
+        except (ValueError, AssertionError):
+            print(f"error: --at expects x,y,z integers, got {args.at!r}", file=sys.stderr)
+            return 2
+
+    canvas = _load_any(args.file)
+    blocks = canvas_blocks(canvas)
+    offset = (args.dx, args.dy, args.dz)
+    commands = build_commands(blocks, at_player=args.at_player, at=at,
+                              offset=offset, clear=args.clear)
+    summary = summarize(blocks, commands)
+    anchor = (f"at player {args.at_player}" if args.at_player
+              else f"at {at[0]},{at[1]},{at[2]}")
+    print(f"build: {args.file}  ({summary['blocks']} blocks, "
+          f"{summary['commands']} commands, bbox {summary['size']})")
+    print(f"anchor: {anchor}, offset {offset}" + (", clear first" if args.clear else ""))
+
+    if args.dry_run:
+        for cmd in commands[:args.show]:
+            print("  " + cmd)
+        if len(commands) > args.show:
+            print(f"  ... and {len(commands) - args.show} more")
+        print("dry-run: no connection made")
+        return 0
+
+    password = os.environ.get(args.password_env)
+    if not password:
+        print(f"error: ${args.password_env} is not set. Set the RCON password "
+              "in your environment (never as a CLI argument), e.g.\n"
+              f"  export {args.password_env}=your-rcon-password",
+              file=sys.stderr)
+        return 2
+    host = args.host or os.environ.get("MCFORGE_RCON_HOST", "127.0.0.1")
+    port = args.port or int(os.environ.get("MCFORGE_RCON_PORT", "25575"))
+
+    if not args.yes:
+        try:
+            answer = input(f"Place {summary['blocks']} blocks "
+                           f"({summary['commands']} commands) via RCON "
+                           f"{host}:{port}? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            print("aborted (nothing placed)")
+            return 0
+
+    stats = place_commands(commands, host=host, port=port, password=password,
+                           delay_s=args.delay_ms / 1000.0, verbose=args.verbose)
+    print(f"placed: {stats['sent']} commands sent, {stats['failed']} failed")
+    for failure in stats["failures"]:
+        print("  FAILED: " + failure)
+    return 1 if stats["failed"] else 0
+
+
 def cmd_list(args) -> int:
     payload = {
         "presets": sorted(PRESETS),
@@ -229,6 +296,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_validate.add_argument("--strict", action="store_true",
                             help="exit 1 if any invalid blockstate / floater / clearance issue")
     p_validate.set_defaults(func=cmd_validate)
+
+    p_place = sub.add_parser(
+        "place", help="place a .schem/.litematic/.mcforge build into a live "
+                      "dedicated server over local RCON (/fill + /setblock)")
+    p_place.add_argument("file", help="build file to place (.schem/.litematic/.mcforge)")
+    p_place.add_argument("--at-player", default=None,
+                         help="anchor the build's min corner at this player's feet")
+    p_place.add_argument("--at", default=None, help="absolute anchor as x,y,z")
+    p_place.add_argument("--dx", type=int, default=0, help="x offset from anchor")
+    p_place.add_argument("--dy", type=int, default=0, help="y offset from anchor")
+    p_place.add_argument("--dz", type=int, default=0, help="z offset from anchor")
+    p_place.add_argument("--clear", action="store_true",
+                         help="fill the bounding box with air first (replaces "
+                              "whatever is there; schematic air is otherwise kept)")
+    p_place.add_argument("--dry-run", action="store_true",
+                         help="print the plan and sample commands, connect to nothing")
+    p_place.add_argument("--show", type=int, default=10,
+                         help="commands shown in dry-run (default: 10)")
+    p_place.add_argument("--yes", action="store_true",
+                         help="skip the confirmation prompt")
+    p_place.add_argument("--host", default=None,
+                         help="RCON host (default: $MCFORGE_RCON_HOST or 127.0.0.1)")
+    p_place.add_argument("--port", type=int, default=None,
+                         help="RCON port (default: $MCFORGE_RCON_PORT or 25575)")
+    p_place.add_argument("--password-env", default="MCFORGE_RCON_PASSWORD",
+                         help="env var holding the RCON password "
+                              "(default: MCFORGE_RCON_PASSWORD)")
+    p_place.add_argument("--delay-ms", type=int, default=50,
+                         help="pause between commands in ms (default: 50)")
+    p_place.add_argument("--verbose", action="store_true",
+                         help="print every command and server response")
+    p_place.set_defaults(func=cmd_place)
 
     p_list = sub.add_parser("list", help="list presets and material families")
     p_list.set_defaults(func=cmd_list)
