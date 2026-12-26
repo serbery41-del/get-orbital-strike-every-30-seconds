@@ -1166,3 +1166,45 @@ def test_apexpvp_massive_map_is_thick_and_bedrock_based():
             assert min(ys) == 0                     # column starts at bedrock
             assert max(ys) + 1 >= 41                # 40+ layers thick
         assert counts.get("minecraft:bedrock") == 32 * 32
+
+
+def test_trap_map_circuits_all_fire():
+    """Trap Arena: every trap's mechanism receives power in the redstone sim."""
+    from mcforge.core.grid import parse_bs
+    from mcforge.redstone import _Sim, validate_redstone
+    from mcforge.trap_map import build_trap_map
+
+    canvas = build_trap_map()
+    report = validate_redstone(canvas)
+    assert report["error_count"] == 0 and report["warning_count"] == 0
+
+    grid0 = {pos: st for _, pos, st in canvas.iter_blocks()}
+    kinds = [st.name.split(":")[-1] for st in grid0.values()]
+    assert kinds.count("tnt") == 24
+    assert kinds.count("sticky_piston") == 12
+
+    lever_on = parse_bs("minecraft:lever[face=floor,facing=north,powered=true]")
+
+    def powered(positions):
+        grid = dict(grid0)
+        for pos in positions:
+            grid[pos] = lever_on
+        sim = _Sim(grid)
+        sim.run()
+        return sim
+
+    # centre plate -> TNT ring under the island
+    sim = powered([(48, 14, 48)])
+    assert sim.power_at((47, 9, 51)) > 0 and sim.power_at((46, 9, 51)) > 0
+    # crusher alcoves (north + south)
+    assert powered([(48, 11, 10)]).power_at((44, 11, 10)) > 0
+    assert powered([(48, 11, 85)]).power_at((52, 11, 85)) > 0
+    # east lava-pit tiles
+    sim = powered([(72, 11, 48)])
+    assert sim.power_at((74, 10, 48)) > 0 and sim.power_at((74, 10, 45)) > 0
+    # west drawbridge lever -> plank piston
+    assert powered([(24, 11, 46)]).power_at((21, 10, 48)) > 0
+    # idle: nothing fires without input
+    idle = _Sim(dict(grid0))
+    idle.run()
+    assert idle.power_at((44, 11, 10)) == 0 and idle.power_at((47, 9, 51)) == 0

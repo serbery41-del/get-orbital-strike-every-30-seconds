@@ -33,6 +33,7 @@ public final class BundledMaps {
             new Entry("anchor_arena", "Anchor", "FLAT_BEDROCK"),
             new Entry("crystal_arena", "Crystal", "FLAT_BEDROCK"),
             new Entry("crystal_mace_arena", "Crystal Mace", "FLAT_BEDROCK"),
+            new Entry("trap_arena", "Trap Arena", "FLAT_BEDROCK"),
             new Entry("sumo_arena", "Sumo", "SUMO"),
             new Entry("flame_arena", "Flame Mace", "MACE"),
             new Entry("mace_arena", "Mace", "MACE"),

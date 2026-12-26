@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from mcforge.apexpvp_maps import MAPS, build_massive_map
+from mcforge.trap_map import build_trap_map
 from mcforge.io.litematic_io import export_litematic
 from mcforge.render.preview import render_contact_sheet
 
@@ -24,6 +25,9 @@ def main() -> int:
         path = export_litematic(canvas, out / f"{map_id}.litematic", name=map_id)
         print(f"{map_id}: {canvas.total_blocks()} blocks, gen {gen:.1f}s, "
               f"{Path(path).stat().st_size / 1e6:.2f} MB -> {path}")
+    trap = build_trap_map()
+    tpath = export_litematic(trap, out / "trap_arena.litematic", name="trap_arena")
+    print(f"trap_arena: {trap.total_blocks()} blocks, {Path(tpath).stat().st_size / 1e6:.2f} MB -> {tpath}")
     return 0
 
 if __name__ == "__main__":
