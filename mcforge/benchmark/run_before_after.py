@@ -50,6 +50,7 @@ def _metrics(label: str, script_path: Path) -> dict:
     clearance = [r["clearance"] for r in report["regions"].values()]
     return {
         "label": label,
+        "name": script.name,
         "script": script_path.name,
         "preset": script.preset,
         "seed": meta["seed"],
@@ -80,11 +81,11 @@ def _fmt_bytes(n: int) -> str:
 
 
 def _table(rows) -> str:
+    before, after = rows
     lines = [
-        "| Metric | BEFORE (naive cuboids) | AFTER (full mcforge pipeline) |",
+        f"| Metric | BEFORE — {before['name']} (naive cuboids) | AFTER — {after['name']} (full mcforge pipeline) |",
         "| --- | ---: | ---: |",
     ]
-    before, after = rows
     specs = [
         ("Total blocks", "total_blocks", lambda v: f"{v:,}"),
         ("Unique materials (palette)", "unique_materials", lambda v: f"{v}"),
@@ -117,11 +118,11 @@ def main() -> int:
 
 Same watchtower concept, same seed ({after['seed']}), two builds:
 
-- **BEFORE** — `before.mcforge` → `naive_watchtower`: raw cuboids only
+- **BEFORE — `unstable_python`** — `before.mcforge` → `naive_watchtower` preset: raw cuboids only
   (hollow-box shell, flat slab roof, straight unsolved stair run, floating
   chimney stub). No weathering/ruin/foundation/foliage/lighting passes and
   **no blockstate solving**.
-- **AFTER** — `after.mcforge` → `unstable_watchtower` (family
+- **AFTER — `unstable_mcforge`** — `after.mcforge` → `unstable_watchtower` preset (family
   `{after['family']}`): parametric architecture (arch doorway, window
   frames, buttresses, corbel turret, crenellations, spiral stair), terrain
   with foundation drop, numpy weathering, ruin erosion + rubble, foliage,
@@ -129,8 +130,8 @@ Same watchtower concept, same seed ({after['seed']}), two builds:
   blockstate solved and the result validated.
 
 Exports, previews and full validation JSON are in `benchmark/artifacts/`
-(`{before['preset']}.litematic/.schem/{before['preset']}_preview.png` vs
-`{after['preset']}.litematic/.schem/{after['preset']}_preview.png`).
+(`{before['name']}.litematic/.schem/{before['name']}_preview.png` vs
+`{after['name']}.litematic/.schem/{after['name']}_preview.png`).
 Reproduce with `python benchmark/run_before_after.py`.
 
 {_table(rows)}

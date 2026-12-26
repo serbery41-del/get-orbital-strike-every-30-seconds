@@ -1,7 +1,7 @@
 # BEFORE: naive raw-cuboid ruined watchtower (benchmark baseline).
 {
   "format": "mcforge/1",
-  "name": "naive_watchtower",
+  "name": "unstable_python",
   "preset": "naive_watchtower",
   "seed": 42,
   "family": "UNSTABLE_CASTLE",

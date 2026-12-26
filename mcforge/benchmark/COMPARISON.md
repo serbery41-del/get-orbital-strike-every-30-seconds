@@ -2,11 +2,11 @@
 
 Same watchtower concept, same seed (42), two builds:
 
-- **BEFORE** — `before.mcforge` → `naive_watchtower`: raw cuboids only
+- **BEFORE — `unstable_python`** — `before.mcforge` → `naive_watchtower` preset: raw cuboids only
   (hollow-box shell, flat slab roof, straight unsolved stair run, floating
   chimney stub). No weathering/ruin/foundation/foliage/lighting passes and
   **no blockstate solving**.
-- **AFTER** — `after.mcforge` → `unstable_watchtower` (family
+- **AFTER — `unstable_mcforge`** — `after.mcforge` → `unstable_watchtower` preset (family
   `UNSTABLE_CASTLE`): parametric architecture (arch doorway, window
   frames, buttresses, corbel turret, crenellations, spiral stair), terrain
   with foundation drop, numpy weathering, ruin erosion + rubble, foliage,
@@ -14,11 +14,11 @@ Same watchtower concept, same seed (42), two builds:
   blockstate solved and the result validated.
 
 Exports, previews and full validation JSON are in `benchmark/artifacts/`
-(`naive_watchtower.litematic/.schem/naive_watchtower_preview.png` vs
-`unstable_watchtower.litematic/.schem/unstable_watchtower_preview.png`).
+(`unstable_python.litematic/.schem/unstable_python_preview.png` vs
+`unstable_mcforge.litematic/.schem/unstable_mcforge_preview.png`).
 Reproduce with `python benchmark/run_before_after.py`.
 
-| Metric | BEFORE (naive cuboids) | AFTER (full mcforge pipeline) |
+| Metric | BEFORE — unstable_python (naive cuboids) | AFTER — unstable_mcforge (full mcforge pipeline) |
 | --- | ---: | ---: |
 | Total blocks | 2,128 | 8,241 |
 | Unique materials (palette) | 10 | 32 |
@@ -33,8 +33,8 @@ Reproduce with `python benchmark/run_before_after.py`.
 | Floating clusters | 1 | 0 |
 | Floating blocks | 3 | 0 |
 | Lighting coverage (weighted) | 0.010 | 0.440 |
-| .litematic size | 1002 B | 3.7 KiB |
-| .schem size | 661 B | 3.0 KiB |
+| .litematic size | 1001 B | 3.7 KiB |
+| .schem size | 659 B | 3.0 KiB |
 
 ## Reading the numbers
 

@@ -1,7 +1,7 @@
 # AFTER: same watchtower concept through the full mcforge pipeline.
 {
   "format": "mcforge/1",
-  "name": "unstable_watchtower",
+  "name": "unstable_mcforge",
   "preset": "unstable_watchtower",
   "seed": 42,
   "family": "UNSTABLE_CASTLE",
