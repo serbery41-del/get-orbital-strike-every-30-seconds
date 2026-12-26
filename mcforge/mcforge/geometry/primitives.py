@@ -128,29 +128,29 @@ def cone(region: Region, cx: int, cy: int, cz: int, r: int, h: int, mat,
 
 
 def line_3d(region: Region, p0: Tuple[int, int, int], p1: Tuple[int, int, int], mat) -> int:
-    """Bresenham line between two points. Returns blocks placed."""
-    x0, y0, z0 = p0
+    """Face-connected staircase line between two points.
+
+    Walks one axis per step (largest remaining distance first), so every
+    consecutive pair of cells shares a face — the result is always a
+    single 6-connected chain, unlike a raw Bresenham diagonal whose
+    cells only touch at corners/edges. Returns blocks placed.
+    """
+    x, y, z = p0
     x1, y1, z1 = p1
-    dx, dy, dz = abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)
-    sx = 1 if x1 >= x0 else -1
-    sy = 1 if y1 >= y0 else -1
-    sz = 1 if z1 >= z0 else -1
-    err = dx - dy - dz
-    x, y, z = x0, y0, z0
-    n = 0
-    while True:
+    region.set(x, y, z, mat)
+    n = 1
+    while (x, y, z) != (x1, y1, z1):
+        dx, dy, dz = x1 - x, y1 - y, z1 - z
+        if dx and abs(dx) >= abs(dy) and abs(dx) >= abs(dz):
+            x += 1 if dx > 0 else -1
+        elif dy and abs(dy) >= abs(dz):
+            y += 1 if dy > 0 else -1
+        elif dz:
+            z += 1 if dz > 0 else -1
+        elif dx:
+            x += 1 if dx > 0 else -1
+        else:
+            y += 1 if dy > 0 else -1
         region.set(x, y, z, mat)
         n += 1
-        if (x, y, z) == (x1, y1, z1):
-            break
-        e2 = 2 * err
-        if e2 > -dz:
-            err -= dy
-            x += sx
-        if e2 > -dx:
-            err -= dx
-            z += sz
-        if e2 < dx:
-            err += dy
-            y += sy
     return n

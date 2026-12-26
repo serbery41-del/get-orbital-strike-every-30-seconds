@@ -3,8 +3,8 @@
     "label": "unstable_python (plain Python)",
     "stem": "unstable_python_statues",
     "build_seconds": 0.003,
-    "export_preview_seconds": 0.105,
-    "total_seconds": 0.108,
+    "export_preview_seconds": 0.106,
+    "total_seconds": 0.109,
     "total_blocks": 1788,
     "unique_materials": 13,
     "validity_ratio": 0.0,
@@ -18,17 +18,17 @@
   {
     "label": "unstable_mcforge (.mcforge pipeline)",
     "stem": "unstable_mcforge_statues",
-    "build_seconds": 0.043,
-    "export_preview_seconds": 0.126,
-    "total_seconds": 0.169,
+    "build_seconds": 0.048,
+    "export_preview_seconds": 0.109,
+    "total_seconds": 0.157,
     "total_blocks": 1966,
     "unique_materials": 25,
     "validity_ratio": 1.0,
     "invalid_blocks": 0,
     "floating_clusters": 0,
     "lighting_coverage": 0.7059,
-    "litematic_bytes": 2094,
-    "schem_bytes": 1561,
+    "litematic_bytes": 2099,
+    "schem_bytes": 1566,
     "preview": "/home/user/get-orbital-strike-every-30-seconds/mcforge/statues/artifacts/unstable_mcforge_statues_preview.png"
   }
 ]

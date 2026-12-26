@@ -42,8 +42,8 @@
     ]
   },
   "blockstate_validity": {
-    "managed_blocks": 33,
-    "valid_blocks": 33,
+    "managed_blocks": 52,
+    "valid_blocks": 52,
     "invalid_blocks": 0,
     "validity_ratio": 1.0,
     "violations_sample": []
@@ -70,8 +70,8 @@
         25
       ],
       "blockstate_validity": {
-        "managed_blocks": 33,
-        "valid_blocks": 33,
+        "managed_blocks": 52,
+        "valid_blocks": 52,
         "invalid_blocks": 0,
         "violation_count": 0,
         "violations_sample": [],

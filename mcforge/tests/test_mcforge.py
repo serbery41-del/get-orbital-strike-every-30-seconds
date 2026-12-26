@@ -239,3 +239,49 @@ def test_cli_validate_strict(tmp_path):
                  "--out", str(out), "--no-preview"]) == 0
     schem = out / "unstable_watchtower_seed42.schem"
     assert main(["validate", "--in", str(schem), "--strict"]) == 0
+
+
+# ------------------------------------------------------------- connectivity
+def test_line_3d_is_face_connected():
+    from mcforge.core.validator import _components
+    from mcforge.geometry.primitives import line_3d
+
+    r = Region("line")
+    line_3d(r, (0, 0, 0), (6, 4, 3), "iron_block")
+    line_3d(r, (6, 4, 3), (9, 4, 9), "iron_block")
+    comps = _components(r)
+    assert len(comps) == 1  # one chain, no corner-only segments
+    assert floating_clusters(r) == []
+
+
+def test_lantern_under_slab_hangs():
+    r = Region("lamp")
+    r.set(0, 0, 0, "stone")
+    r.set(0, 1, 0, bs("lantern"))
+    r.set(0, 2, 0, bs("stone_brick_slab", type="bottom"))
+    solve_blockstates(r)
+    assert r.get(0, 1, 0).prop("hanging") == "true"
+
+
+def test_fence_connects_to_stairs_and_slabs():
+    r = Region("fences")
+    r.set(1, 1, 0, bs("oak_fence"))
+    r.set(2, 1, 0, bs("stone_brick_stairs", facing="east", half="bottom"))
+    r.set(0, 1, 0, bs("cobblestone_slab", type="bottom"))
+    solve_blockstates(r)
+    fence = r.get(1, 1, 0)
+    assert fence.prop("east") == "true"
+    assert fence.prop("west") == "true"
+
+
+def test_connect_floating_repairs_severed_piece():
+    from mcforge.passes.foundations import connect_floating
+
+    r = Region("fallout")
+    r.set(0, 0, 0, "stone")          # ground anchor elsewhere in the region
+    r.set(5, 6, 5, "deepslate_bricks")  # severed tip floating at y=6
+    r.set(6, 6, 5, "deepslate_bricks")
+    assert len(floating_clusters(r)) == 1
+    added = connect_floating(r)
+    assert added == 6  # column y=5..0 under one lowest cell
+    assert floating_clusters(r) == []

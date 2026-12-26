@@ -66,3 +66,35 @@ def foundation_drop(region: Region, target_y: int, material=None, flare: bool = 
                     added += 1
                     cols[(nx, nz)] = [target_y]
     return added
+
+
+def connect_floating(region: Region, material=None) -> int:
+    """Support every floating component with a column to the region floor.
+
+    A component is floating when none of its blocks reach the region's
+    lowest layer (e.g. erosion severed a blade tip or a merlon row).
+    Drops one column from the component's lowest cell straight down
+    (stopping at the first occupied cell) so the piece becomes
+    face-connected to the ground. Returns blocks added.
+    """
+    from ..core.validator import _components
+
+    bb = region.bbox()
+    if bb is None:
+        return 0
+    ground_y = bb[0][1]
+    added = 0
+    for comp in _components(region):
+        min_y = min(p[1] for p in comp)
+        if min_y <= ground_y:
+            continue
+        x, _y, z = sorted(p for p in comp if p[1] == min_y)[0]
+        mat = material if material is not None else region.blocks[(x, min_y, z)]
+        yy = min_y - 1
+        while yy >= ground_y:
+            if region.get(x, yy, z) is not None:
+                break
+            region.set(x, yy, z, mat)
+            added += 1
+            yy -= 1
+    return added

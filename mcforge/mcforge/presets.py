@@ -26,7 +26,7 @@ from .geometry.architecture import (
 from .geometry.primitives import box, cylinder, hollow_box
 from .geometry.terrain import terrain_patch
 from .passes.foliage import apply_foliage
-from .passes.foundations import foundation_drop
+from .passes.foundations import connect_floating, foundation_drop
 from .passes.interiors import floor_division, stamp_prop
 from .passes.lighting import place_lighting
 from .passes.ruins import ruin_erosion, scatter_rubble
@@ -218,6 +218,7 @@ def build_unstable_watchtower(
 
     # Foundations drop every exterior column to y=-3 so nothing floats.
     foundation_drop(tower, -3, material=fam.rubble, flare=True, seed=seed + 3)
+    connect_floating(tower, material=fam.rubble)
 
     # Props, rubble and foliage first (lighting/stairs last, overwriting the shaft).
     for kind, x, y, z, rot in (
@@ -499,6 +500,7 @@ def build_statue_pair(seed: int = 42, family_name="UNSTABLE_CASTLE",
     # Re-stamp the sword arm so erosion/rubble cannot sever the blade.
     _sword_arm(region, 5, 0, 3 + 2 + 3 + 3 + 2 - 1, dark["body"], dark["trim"])
     foundation_drop(region, -3, material=fam.rubble, flare=True, seed=seed + 3)
+    connect_floating(region)
     solve_blockstates(region)
     return canvas
 

@@ -23,7 +23,7 @@ Reproduce with `python benchmark/run_before_after.py`.
 | Total blocks | 2,128 | 8,241 |
 | Unique materials (palette) | 10 | 32 |
 | Unique blockstates | 10 | 50 |
-| Managed directional blocks checked | 116 | 154 |
+| Managed directional blocks checked | 116 | 246 |
 | Invalid directional blockstates | 116 | 0 |
 | Directional validity ratio | 0.000 | 1.000 |
 | Stairs checked | 8 | 67 |
@@ -33,8 +33,8 @@ Reproduce with `python benchmark/run_before_after.py`.
 | Floating clusters | 1 | 0 |
 | Floating blocks | 3 | 0 |
 | Lighting coverage (weighted) | 0.010 | 0.440 |
-| .litematic size | 1001 B | 3.7 KiB |
-| .schem size | 659 B | 3.0 KiB |
+| .litematic size | 1000 B | 3.7 KiB |
+| .schem size | 660 B | 3.0 KiB |
 
 ## Reading the numbers
 

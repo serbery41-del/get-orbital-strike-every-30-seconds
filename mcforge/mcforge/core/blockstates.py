@@ -68,7 +68,7 @@ def _connectable(state: BS) -> bool:
     s = full_name(state.name)
     return (
         is_full_cube(state)
-        or s.endswith(("_wall", "_fence", "_pane", "_gate"))
+        or s.endswith(("_wall", "_fence", "_pane", "_gate", "_stairs", "_slab"))
         or s in ("iron_bars",)
     )
 
@@ -138,7 +138,8 @@ def stair_shape(region: Region, x: int, y: int, z: int, state: BS) -> str:
 
 
 LOG_LIKE_NAMES = {
-    "quartz_pillar", "purpur_pillar", "basalt", "smooth_basalt", "bone_block",
+    "quartz_pillar", "purpur_pillar", "polished_blackstone_pillar",
+    "basalt", "smooth_basalt", "bone_block",
 }
 
 
@@ -156,6 +157,17 @@ def is_lantern(state: BS) -> bool:
     return full_name(state.name) in ("lantern", "soul_lantern")
 
 
+def _supports_lantern(state: BS) -> bool:
+    """Blocks a hanging lantern can attach to from below (full cubes,
+    chains, other lanterns, and slab/stair/wall/fence undersides)."""
+    s = full_name(state.name)
+    return (
+        is_full_cube(state)
+        or is_chain(state)
+        or is_lantern(state)
+        or s.endswith(("_slab", "_stairs", "_wall", "_fence"))
+    )
+
 def expected_props(region: Region, x: int, y: int, z: int, state: BS) -> Dict[str, str]:
     """The properties the solver manages for this block (empty for unmanaged types)."""
     s = full_name(state.name)
@@ -169,7 +181,7 @@ def expected_props(region: Region, x: int, y: int, z: int, state: BS) -> Dict[st
         return {"axis": state.prop("axis", "y")}
     if is_lantern(state):
         above = region.get(x, y + 1, z)
-        hanging = above is not None and (is_full_cube(above) or is_chain(above) or is_lantern(above))
+        hanging = above is not None and _supports_lantern(above)
         return {"hanging": "true" if hanging else "false"}
     return {}
 
