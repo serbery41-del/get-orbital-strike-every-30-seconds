@@ -4,10 +4,20 @@ Two modes, both driven by Pillow with no ML dependency:
 
 * ``pixelart`` -- a flat wall: each image pixel becomes one block,
   colour-matched to the nearest wool/concrete/terracotta block.
-* ``statue`` -- a relief extrusion: the subject (everything unlike the
-  corner background colour) is extruded toward the viewer by a depth
-  map derived from image luminance (dark = protruding), smoothed so
-  the surface reads as one carved piece rather than spikes.
+* ``statue`` -- a free-standing relief with a shaped back: the subject
+  (everything unlike the corner background colour) is extruded around
+  a centre plane by a depth map. Depth modes:
+
+  - ``combined`` (default): silhouette distance transform modulated
+    by luminance -- thick/rounded in the middle, dark areas prouder.
+  - ``luminance``: darker pixel = further forward (classic relief).
+  - ``distance``: pure inflated-silhouette rounding.
+
+  The back bulges by `back_factor` x the front depth, so the piece
+  reads as a carved statue from behind too, and `hollow` keeps only a
+  shell (front/back skins) to save blocks on big pieces. Optional
+  Floyd-Steinberg dithering smooths colour gradients across the
+  limited block palette.
 
 This is the offline, deterministic cousin of AI-Builder-Minecraft's
 ``!statue``/``!pixelart``: no image-to-3D model, just colour+depth
@@ -16,8 +26,8 @@ voxelisation you can preview and validate before placing.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from collections import deque
+from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image
 
@@ -57,15 +67,15 @@ PALETTE: List[Tuple[str, Tuple[int, int, int]]] = [
 ]
 
 
-def nearest_block(rgb: Sequence[int]) -> str:
-    """Palette block with the closest colour (luminance-weighted)."""
+def nearest_block(rgb: Sequence[int]) -> Tuple[str, Tuple[int, int, int]]:
+    """Palette (block, rgb) closest to the given colour (luminance-weighted)."""
     r, g, b = (int(v) for v in rgb[:3])
-    best_name, best_d = None, None
+    best_name, best_rgb, best_d = PALETTE[0][0], PALETTE[0][1], None
     for name, (pr, pg, pb) in PALETTE:
         d = 0.30 * (r - pr) ** 2 + 0.59 * (g - pg) ** 2 + 0.11 * (b - pb) ** 2
         if best_d is None or d < best_d:
-            best_name, best_d = name, d
-    return best_name  # type: ignore[return-value]
+            best_name, best_rgb, best_d = name, (pr, pg, pb), d
+    return best_name, best_rgb
 
 
 def _corner_bg(img: Image.Image) -> Tuple[int, int, int]:
@@ -94,20 +104,79 @@ def _smooth_depth(depth: List[List[float]], passes: int = 2) -> List[List[float]
     return cur
 
 
+def _distance_transform(mask: List[List[bool]]) -> List[List[int]]:
+    """Manhattan distance (in cells) from each masked pixel to the
+    nearest unmasked/out-of-bounds neighbour. BFS multi-source."""
+    h = len(mask)
+    w = len(mask[0]) if h else 0
+    dist = [[0] * w for _ in range(h)]
+    queue = deque()
+    for y in range(h):
+        for x in range(w):
+            if not mask[y][x]:
+                continue
+            edge = any(not (0 <= x + dx < w and 0 <= y + dy < h)
+                       or not mask[y + dy][x + dx]
+                       for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            if edge:
+                dist[y][x] = 1
+                queue.append((x, y))
+    while queue:
+        x, y = queue.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            xx, yy = x + dx, y + dy
+            if 0 <= xx < w and 0 <= yy < h and mask[yy][xx] and dist[yy][xx] == 0:
+                dist[yy][xx] = dist[y][x] + 1
+                queue.append((xx, yy))
+    return dist
+
+
+def _dithered_materials(img: Image.Image) -> List[List[str]]:
+    """Floyd-Steinberg dithering of the whole image into palette blocks."""
+    w, h = img.size
+    px = img.load()
+    buf = [[[float(px[x, y][i]) for i in range(3)] for x in range(w)] for y in range(h)]
+    out: List[List[str]] = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            cur = [max(0.0, min(255.0, v)) for v in buf[y][x]]
+            name, prgb = nearest_block(cur)
+            row.append(name)
+            err = [cur[i] - prgb[i] for i in range(3)]
+            for dx, dy, f in ((1, 0, 7 / 16), (-1, 1, 3 / 16), (0, 1, 5 / 16), (1, 1, 1 / 16)):
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < w and 0 <= yy < h:
+                    for i in range(3):
+                        buf[yy][xx][i] += err[i] * f
+        out.append(row)
+    return out
+
+
 def build_from_image(path, *, mode: str = "statue", height: int = 48,
                      max_depth: Optional[int] = None,
                      bg_threshold: float = 28.0,
-                     region_name: str = "image") -> BuildCanvas:
+                     region_name: str = "image",
+                     depth_mode: str = "combined",
+                     back_factor: float = 0.65,
+                     dither: bool = False,
+                     hollow: bool = False,
+                     shell: int = 2) -> BuildCanvas:
     """Voxelize an image file into a BuildCanvas (one region).
 
     `height` is the build height in blocks; width follows the image
     aspect ratio (capped at 4x height). Pixels matching the corner
-    background colour (or transparent) are skipped. In statue mode,
-    darker pixels extrude further toward +z (front), up to
-    `max_depth` (default: height//3, min 2).
+    background colour (or transparent) are skipped. In statue mode
+    each column spans z = [-back, front) around the centre plane,
+    where front depth comes from `depth_mode` (see module docstring)
+    scaled to `max_depth` (default height//3, min 2); `hollow` keeps
+    only `shell` layers at each face of every column.
     """
     if mode not in ("statue", "pixelart"):
         raise ValueError(f"unknown mode {mode!r} (statue|pixelart)")
+    if depth_mode not in ("combined", "luminance", "distance"):
+        raise ValueError(f"unknown depth_mode {depth_mode!r} "
+                         "(combined|luminance|distance)")
     src = Image.open(path).convert("RGBA")
     height = max(4, int(height))
     w0, h0 = src.size
@@ -116,26 +185,45 @@ def build_from_image(path, *, mode: str = "statue", height: int = 48,
     px = img.load()
     bg = _corner_bg(img)
     maxd = 1 if mode == "pixelart" else max(2, int(max_depth or height // 3))
+    back_factor = 0.0 if mode == "pixelart" else max(0.0, float(back_factor))
 
-    depth: List[List[float]] = []
-    lum: List[List[float]] = []
     mask: List[List[bool]] = []
+    lum_depth: List[List[float]] = []
     for y in range(height):
-        drow, lrow, mrow = [], [], []
+        mrow, lrow = [], []
         for x in range(width):
             r, g, b, a = px[x, y]
             dist = ((r - bg[0]) ** 2 + (g - bg[1]) ** 2 + (b - bg[2]) ** 2) ** 0.5
             m = a > 128 and dist > bg_threshold
             mrow.append(m)
-            l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
-            lrow.append(l)
-            drow.append((1.0 - l) if m else 0.0)
-        depth.append(drow)
-        lum.append(lrow)
+            lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+            lrow.append((1.0 - lum) if m else 0.0)
         mask.append(mrow)
-    if mode == "statue":
+        lum_depth.append(lrow)
+
+    if mode == "pixelart":
+        depth = [[1.0 if m else 0.0 for m in row] for row in mask]
+    elif depth_mode == "luminance":
+        depth = _smooth_depth(lum_depth, passes=2)
+    else:
+        raw = _distance_transform(mask)
+        dmax = max((max(row) for row in raw), default=1) or 1
+        depth = []
+        for y in range(height):
+            drow = []
+            for x in range(width):
+                if not mask[y][x]:
+                    drow.append(0.0)
+                    continue
+                dn = raw[y][x] / dmax
+                if depth_mode == "distance":
+                    drow.append(dn)
+                else:  # combined: rounded silhouette, dark areas prouder
+                    drow.append(dn * (0.45 + 0.55 * lum_depth[y][x]))
+            depth.append(drow)
         depth = _smooth_depth(depth, passes=2)
 
+    dithered = _dithered_materials(img) if dither else None
     region = Region(region_name)
     x_off = -(width // 2)
     for row in range(height):
@@ -144,9 +232,14 @@ def build_from_image(path, *, mode: str = "statue", height: int = 48,
             if not mask[row][col]:
                 continue
             x = x_off + col
-            d = 1 if mode == "pixelart" else max(1, round(depth[row][col] * maxd))
-            mat = nearest_block(px[col, row][:3])
-            for z in range(d):
+            front = max(1, round(depth[row][col] * maxd))
+            back = int(round(front * back_factor))
+            z_lo, z_hi = -back, front - 1
+            mat = (dithered[row][col] if dithered is not None
+                   else nearest_block(px[col, row][:3])[0])
+            for z in range(z_lo, z_hi + 1):
+                if hollow and shell > 0 and z_lo + shell <= z <= z_hi - shell:
+                    continue  # interior of thick columns stays empty
                 region.set(x, y, z, mat)
     canvas = BuildCanvas()
     canvas.add(region)

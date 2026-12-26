@@ -260,7 +260,10 @@ def cmd_image(args) -> int:
     from .image_build import build_from_image
 
     canvas = build_from_image(args.file, mode=args.mode, height=args.height,
-                              max_depth=args.max_depth)
+                              max_depth=args.max_depth,
+                              depth_mode=args.depth_mode,
+                              back_factor=args.back_factor,
+                              dither=args.dither, hollow=args.hollow)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{Path(args.file).stem}_{args.mode}"
@@ -476,6 +479,16 @@ def build_parser() -> argparse.ArgumentParser:
                          help="build height in blocks (default: 48)")
     p_image.add_argument("--max-depth", type=int, default=None,
                          help="statue extrusion depth cap (default: height//3)")
+    p_image.add_argument("--depth-mode", choices=["combined", "luminance", "distance"],
+                         default="combined",
+                         help="statue depth source: silhouette+luminance (combined), "
+                              "darkness only (luminance), or pure silhouette rounding (distance)")
+    p_image.add_argument("--back-factor", type=float, default=0.65,
+                         help="back bulge as a fraction of front depth (default: 0.65)")
+    p_image.add_argument("--dither", action="store_true",
+                         help="Floyd-Steinberg dithering into the block palette")
+    p_image.add_argument("--hollow", action="store_true",
+                         help="keep only front/back shells of thick columns (saves blocks)")
     p_image.add_argument("--out", default="image-out", help="output directory")
     p_image.set_defaults(func=cmd_image)
 

@@ -249,3 +249,21 @@ preview and (with explicit confirmation + `MCFORGE_RCON_PASSWORD` in
 the server environment) place builds over RCON. Real placement
 defaults to dry-run; `place` requires `"dry_run": false` **and**
 `"confirm": true`.
+
+### Image builder v2 (depth modes, rounded backs, hollowing, dithering)
+
+```bash
+mcforge image photo.png --mode statue --height 64 \
+    --depth-mode combined --back-factor 0.65 --dither --out out/
+mcforge image photo.png --mode statue --depth-mode distance --hollow  # shell only, fewer blocks
+```
+
+- `--depth-mode combined|distance|luminance`: silhouette distance
+  transform modulated by luminance / pure silhouette rounding /
+  pure darkness relief.
+- `--back-factor F`: the statue bulges behind its centre plane by
+  F x the front depth (default 0.65) instead of having a flat back.
+- `--hollow`: keep only front/back shells (2 layers) of thick
+  columns — same look, far fewer blocks on big pieces.
+- `--dither`: Floyd–Steinberg dithering into the block palette for
+  smoother gradients.

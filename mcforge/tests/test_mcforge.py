@@ -470,7 +470,8 @@ def test_statue_depth_darker_protrudes_more(tmp_path):
                 im.putpixel((x, y), (v, v, v, 255))
 
     path = _test_image(tmp_path, paint)
-    canvas = build_from_image(path, mode="statue", height=16, max_depth=6)
+    canvas = build_from_image(path, mode="statue", height=16, max_depth=6,
+                              depth_mode="luminance", back_factor=0.0)
     blocks = canvas.regions["image"].blocks
     dark_depth = max(p[2] for p in blocks if p[0] < 0)
     light_depth = max(p[2] for p in blocks if p[0] >= 0)
@@ -650,3 +651,54 @@ def test_cli_transform(tmp_path, capsys):
     blocks = next(iter(loaded.regions.values())).blocks
     dims = [max(p[i] for p in blocks) - min(p[i] for p in blocks) + 1 for i in range(3)]
     assert dims[0] == 2 and dims[2] == 5
+
+
+# ------------------------------------------------------- image builder v2
+def _square_image(tmp_path, size=24, box=(4, 4, 20, 20), color=(90, 90, 90, 255)):
+    from PIL import Image
+    im = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+    for x in range(box[0], box[2]):
+        for y in range(box[1], box[3]):
+            im.putpixel((x, y), color)
+    path = tmp_path / "square.png"
+    im.save(path)
+    return path
+
+
+def test_statue_distance_mode_center_deepest(tmp_path):
+    from mcforge.image_build import build_from_image
+
+    path = _square_image(tmp_path)
+    canvas = build_from_image(path, mode="statue", height=24, max_depth=8,
+                              depth_mode="distance", back_factor=0.0)
+    blocks = canvas.regions["image"].blocks
+    cols = {}
+    for (x, y, z) in blocks:
+        cols[x] = max(cols.get(x, -99), z)
+    assert cols[0] > cols[min(cols)]  # centre column protrudes past the edge
+
+
+def test_statue_back_factor_and_hollow(tmp_path):
+    from mcforge.image_build import build_from_image
+
+    path = _square_image(tmp_path)
+    flat_back = build_from_image(path, mode="statue", height=24, max_depth=8,
+                                 depth_mode="distance", back_factor=0.0)
+    round_back = build_from_image(path, mode="statue", height=24, max_depth=8,
+                                  depth_mode="distance", back_factor=1.0)
+    hollow = build_from_image(path, mode="statue", height=24, max_depth=8,
+                              depth_mode="distance", back_factor=1.0,
+                              hollow=True, shell=1)
+    zb = round_back.regions["image"].blocks
+    assert any(p[2] < 0 for p in zb)  # bulges behind the centre plane too
+    assert len(zb) > len(flat_back.regions["image"].blocks)
+    assert len(hollow.regions["image"].blocks) < len(zb)
+
+
+def test_image_dither_stays_in_palette(tmp_path):
+    from mcforge.image_build import PALETTE, build_from_image
+
+    path = _square_image(tmp_path, color=(150, 110, 90, 255))
+    canvas = build_from_image(path, mode="pixelart", height=24, dither=True)
+    names = {s.name.split(":")[-1] for s in canvas.regions["image"].blocks.values()}
+    assert names and names.issubset({n for n, _ in PALETTE})

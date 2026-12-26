@@ -61,6 +61,12 @@ TOOLS = [
                                     "mode": {"type": "string", "enum": ["statue", "pixelart"],
                                              "default": "statue"},
                                     "height": {"type": "integer", "default": 48},
+                                    "depth_mode": {"type": "string",
+                                                   "enum": ["combined", "luminance", "distance"],
+                                                   "default": "combined"},
+                                    "back_factor": {"type": "number", "default": 0.65},
+                                    "dither": {"type": "boolean", "default": False},
+                                    "hollow": {"type": "boolean", "default": False},
                                     "out_dir": {"type": "string"}},
                      "required": ["path"]}},
     {"name": "validate_file",
@@ -197,8 +203,12 @@ class McpServer:
         if name == "build_image":
             from .image_build import build_from_image
             mode = args.get("mode", "statue")
-            canvas = build_from_image(args["path"], mode=mode,
-                                      height=int(args.get("height", 48)))
+            canvas = build_from_image(
+                args["path"], mode=mode, height=int(args.get("height", 48)),
+                depth_mode=args.get("depth_mode", "combined"),
+                back_factor=float(args.get("back_factor", 0.65)),
+                dither=bool(args.get("dither", False)),
+                hollow=bool(args.get("hollow", False)))
             stem = f"{Path(args['path']).stem}_{mode}"
             return _summary(canvas, stem, self._out_dir(args))
         if name == "validate_file":
