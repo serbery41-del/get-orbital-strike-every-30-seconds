@@ -133,7 +133,7 @@ public final class KitItemParser {
         // The BlockStateMeta bridge alone silently yields empty shulkers when placed, so the
         // component is authoritative. Applied last: setItemMeta above would wipe components.
         try {
-            var builder = io.papermc.paper.datacomponent.item.Container.container();
+            var builder = io.papermc.paper.datacomponent.item.ItemContainerContents.containerContents();
             for (ItemStack sub : subs) builder.add(sub.clone());
             item.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER, builder.build());
         } catch (RuntimeException e) {
