@@ -19,16 +19,16 @@
     "label": "unstable_mcforge (.mcforge pipeline)",
     "stem": "unstable_mcforge_statues",
     "build_seconds": 0.043,
-    "export_preview_seconds": 0.113,
-    "total_seconds": 0.155,
-    "total_blocks": 1965,
+    "export_preview_seconds": 0.126,
+    "total_seconds": 0.169,
+    "total_blocks": 1966,
     "unique_materials": 25,
     "validity_ratio": 1.0,
     "invalid_blocks": 0,
     "floating_clusters": 0,
-    "lighting_coverage": 0.7034,
-    "litematic_bytes": 2095,
-    "schem_bytes": 1564,
+    "lighting_coverage": 0.7059,
+    "litematic_bytes": 2094,
+    "schem_bytes": 1561,
     "preview": "/home/user/get-orbital-strike-every-30-seconds/mcforge/statues/artifacts/unstable_mcforge_statues_preview.png"
   }
 ]

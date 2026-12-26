@@ -1,5 +1,5 @@
 {
-  "total_blocks": 1965,
+  "total_blocks": 1966,
   "unique_materials": 25,
   "materials": [
     "blackstone",
@@ -42,15 +42,15 @@
     ]
   },
   "blockstate_validity": {
-    "managed_blocks": 34,
-    "valid_blocks": 34,
+    "managed_blocks": 33,
+    "valid_blocks": 33,
     "invalid_blocks": 0,
     "validity_ratio": 1.0,
     "violations_sample": []
   },
   "regions": {
     "statues": {
-      "blocks": 1965,
+      "blocks": 1966,
       "unique_materials": 25,
       "bbox": {
         "min": [
@@ -70,8 +70,8 @@
         25
       ],
       "blockstate_validity": {
-        "managed_blocks": 34,
-        "valid_blocks": 34,
+        "managed_blocks": 33,
+        "valid_blocks": 33,
         "invalid_blocks": 0,
         "violation_count": 0,
         "violations_sample": [],
@@ -88,7 +88,7 @@
       "floating_clusters": 0,
       "floating_blocks": 0,
       "floating_sample": [],
-      "lighting_coverage": 0.7034
+      "lighting_coverage": 0.7059
     }
   }
 }

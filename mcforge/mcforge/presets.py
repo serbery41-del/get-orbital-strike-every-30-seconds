@@ -389,6 +389,32 @@ def _statue_mound(region: Region, seed: int) -> None:
                 region.set(x, 2, z, rng.choice(("sand", "dirt", "coarse_dirt", "gravel")))
 
 
+def _sword_arm(region: Region, cx: int, cz: int, shoulder_y: int, body: str, trim: str) -> None:
+    """Raised sword arm: column -> hand -> bridge -> grip -> crossguard ->
+    stepped blade, every cell face-connected to the next."""
+    ax = cx - 3
+    region.fill_box(ax, shoulder_y - 2, cz, ax, shoulder_y + 1, cz, body)
+    region.set(ax - 1, shoulder_y + 1, cz, body)
+    hand = (ax - 1, shoulder_y + 2, cz)
+    region.set(*hand, body)
+    gx, gy, gz = hand[0] + 1, hand[1] + 1, hand[2]
+    region.set(gx, gy - 1, gz, body)                               # bridge: arm column -> guard
+    region.set(gx - 1, gy, gz, bs("dark_oak_log", axis="x"))     # grip stacked into the guard
+    for dz in (-1, 0, 1):  # crossguard
+        region.set(gx, gy, gz + dz, trim)
+    region.set(gx + 1, gy, gz, "polished_deepslate")              # blade base step
+    # stepped blade rising diagonally (face-connected staircase)
+    for i in range(8):
+        bx, by, bz = gx + i, gy + i, gz - (i // 3)
+        region.set(bx, by, bz, "polished_deepslate")
+        if i >= 1:
+            region.set(bx, by - 1, bz, "polished_deepslate")
+        if i < 5:
+            region.set(bx, by, bz + 1, "polished_deepslate")
+        if i % 3 == 2 and i < 7:  # horizontal step where the blade shifts -z
+            region.set(bx, by, bz - 1, "polished_deepslate")
+
+
 def _statue(region: Region, cx: int, cz: int, base_y: int, pal: Dict[str, str],
             raised: str, sword: bool = False) -> None:
     """One robed statue: tapered tiers, pillar-striped front, boxy head with
@@ -431,26 +457,7 @@ def _statue(region: Region, cx: int, cz: int, base_y: int, pal: Dict[str, str],
         region.fill_box(ax, shoulder_y + 2, cz + 1, ax, shoulder_y + 2, cz + 3, body)
         region.fill_box(ax - 1, shoulder_y + 2, cz + 3, ax, shoulder_y + 3, cz + 4, dark)
     else:
-        ax = cx - 3
-        region.fill_box(ax, shoulder_y - 2, cz, ax, shoulder_y + 1, cz, body)
-        region.set(ax - 1, shoulder_y + 1, cz, body)
-        hand = (ax - 1, shoulder_y + 2, cz)
-        region.set(*hand, body)
-        gx, gy, gz = hand[0] + 1, hand[1] + 1, hand[2]
-        for dz in (-1, 0, 1):  # crossguard
-            region.set(gx, gy, gz + dz, trim)
-        for i in (1, 2):  # grip back to the hand
-            region.set(gx - i, gy - 1, gz, bs("dark_oak_log", axis="x"))
-        # stepped blade rising diagonally (face-connected staircase)
-        for i in range(8):
-            bx, by, bz = gx + i, gy + i, gz - (i // 3)
-            region.set(bx, by, bz, "polished_deepslate")
-            if i >= 1:
-                region.set(bx, by - 1, bz, "polished_deepslate")
-            if i < 5:
-                region.set(bx, by, bz + 1, "polished_deepslate")
-            if i % 3 == 2 and i < 7:  # horizontal step where the blade shifts -z
-                region.set(bx, by, bz - 1, "polished_deepslate")
+        _sword_arm(region, cx, cz, shoulder_y, body, trim)
 
 
 def build_statue_pair(seed: int = 42, family_name="UNSTABLE_CASTLE",
@@ -489,6 +496,8 @@ def build_statue_pair(seed: int = 42, family_name="UNSTABLE_CASTLE",
             above = region.get(pos[0], pos[1] + 1, pos[2])
             if above is not None and short(above.name) == "lantern":
                 region.remove(pos[0], pos[1] + 1, pos[2])
+    # Re-stamp the sword arm so erosion/rubble cannot sever the blade.
+    _sword_arm(region, 5, 0, 3 + 2 + 3 + 3 + 2 - 1, dark["body"], dark["trim"])
     foundation_drop(region, -3, material=fam.rubble, flare=True, seed=seed + 3)
     solve_blockstates(region)
     return canvas
