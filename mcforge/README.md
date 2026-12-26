@@ -149,6 +149,7 @@ map preview + validation summary) are in `capitals/artifacts/`.
 | Capitol City (desert) | `capitals/capitol_desert.mcforge` | 2,915,778 | 1000 x 120 x 1000 | 1.000 |
 | Steampunk City | `capitals/steampunk_city.mcforge` | 2,862,115 | 1000 x 99 x 1000 | 1.000 |
 | Highwater City | `capitals/highwater_city.mcforge` | 2,702,217 | 1000 x 60 x 1000 | 1.000 |
+| The Colossus of Spawn (single build) | `capitals/colossus.mcforge` | 34,196 | 100 x 44 x 100 | 1.000 |
 
 ```bash
 mcforge build capitals/capitol_desert.mcforge --out capitals/artifacts/
@@ -161,7 +162,12 @@ the script options for tests/previews. Landmarks include the >100-block
 Main Building, Market Street stalls, train station, Grand Hotel, gate lion
 statues and arena (desert); clock tower, factory chimneys, elevated rail
 ring and airship (steampunk); canals with bridges, central basin,
-lighthouse and lake pier (highwater).
+lighthouse and lake pier (highwater). The Colossus of Spawn is a single
+custom mega-build (not a city): a ~27-block armored knight statue at the
+default `city_size` 100 — gold sun emblem, point-down golden sword, heater
+shield, red-plumed helm — on a three-tier plinth atop a cliff island with a
+banner causeway and ruined ring wall; scale `city_size` up to 1000 to grow
+the whole build (statue ~260 blocks tall).
 
 ## Development
 

@@ -14,6 +14,12 @@ Three capitals inspired by the Unstable SMP (Unstable Universe) wiki:
   streets, bridges over the canals, quartz-and-glazed-terracotta houses,
   docks, a pier over the lake outside the south gate and a lighthouse.
 
+* ``unstable_colossus`` — THE COLOSSUS OF SPAWN: one single custom
+  massive build, a ~260-block armored knight statue (gold sun emblem,
+  point-down golden sword, heater shield, red-plumed helm) on a
+  three-tier plinth, on a cliff island with banner avenue and ruined
+  ring wall (Spawn-castle style, custom design).
+
 Cities are built on a 200-block tile grid (one Region per tile, coords
 centred on 0) so .litematic export stays lean and blockstate solving
 runs per tile. The default footprint is 1000x1000 blocks (`city_size`
@@ -1091,3 +1097,299 @@ CAPITAL_PRESETS = {
     "steampunk_city": build_steampunk_city,
     "highwater_city": build_highwater_city,
 }
+
+
+# --------------------------------------------------------------- the Colossus
+def _limb(city: _City, p0: Tuple[int, int, int], p1: Tuple[int, int, int],
+          w: int, v) -> None:
+    """Thick diagonal limb: overlapping boxes along a 3D line (face-connected)."""
+    steps = max(abs(p1[0] - p0[0]), abs(p1[1] - p0[1]), abs(p1[2] - p0[2]), 1)
+    half_w = max(0, w // 2)
+    for i in range(steps + 1):
+        t = i / steps
+        cx = round(p0[0] + (p1[0] - p0[0]) * t)
+        cy = round(p0[1] + (p1[1] - p0[1]) * t)
+        cz = round(p0[2] + (p1[2] - p0[2]) * t)
+        city.box(cx - half_w, cy - half_w, cz - half_w,
+                 cx + half_w, cy + half_w, cz + half_w, v)
+
+
+def build_unstable_colossus(seed: int = 42, family_name=None,
+                            options=None) -> BuildCanvas:
+    """THE COLOSSUS OF SPAWN — one single custom massive build.
+
+    A ~260-block armored knight statue in the Unstable Spawn-castle style
+    (grey stone, gold sun emblems, point-down golden sword, heater shield,
+    red-plumed helm), standing on a three-tier plinth on a cliff island
+    with a banner-lined causeway, ruined ring wall, braziers and rubble.
+    Footprint defaults to 1000x1000 (`city_size` option); the statue
+    scales with it. Grey stone with light weathering (cracked/mossy swaps).
+    """
+    opts = dict(_DEFAULTS)
+    if options:
+        opts.update(options)
+    size = max(64, int(opts.get("city_size", 1000)))
+    k = size / 1000.0
+    rng = random.Random(seed * 911 + 137)
+    city = _City(size)
+    half = city.half
+
+    def B(v, lo=1):
+        return max(int(lo), int(round(v * k)))
+
+    def Y(v):
+        return max(1, int(round(v * k)))
+
+    def P(x, y, z):
+        return (int(round(x * k)) if x >= 0 else -int(round(abs(x) * k)),
+                Y(y), int(round(z * k)))
+
+    def cbox(cx, cz, w, d, y0, y1, v):
+        city.box(cx - w // 2, y0, cz - d // 2, cx - w // 2 + w - 1, y1,
+                 cz - d // 2 + d - 1, v)
+
+    stone = bs("stone_bricks")
+    stone_cracked = bs("cracked_stone_bricks")
+    stone_mossy = bs("mossy_stone_bricks")
+    diorite = bs("polished_diorite")
+    deepslate = bs("deepslate_bricks")
+    dark_trim = bs("blackstone")
+    gold = bs("gold_block")
+    red = bs("red_wool")
+    gem = bs("redstone_block")
+    white_wool = bs("white_wool")
+    grip_mat = bs("dark_oak_log")
+    noise2 = _noise(rng, size)
+
+    plateau_inset = max(8, int(size * 0.06))
+    p_half = half - plateau_inset  # plateau rect half-size
+    plaza_half = B(190, 30)
+    avenue_half = B(13, 3)
+
+    # --- island: plateau top, stepped cliff skirt, surrounding water -------
+    for iz in range(size):
+        z = iz + city.lo
+        for ix in range(size):
+            x = ix + city.lo
+            dx_out = max(0, abs(x) - p_half)
+            dz_out = max(0, abs(z) - p_half)
+            d_out = max(dx_out, dz_out)
+            if d_out == 0:
+                if abs(x) <= plaza_half and abs(z) <= plaza_half:
+                    surf = stone if ((x // B(8, 2)) + (z // B(8, 2))) % 2 == 0 else diorite
+                elif abs(x) <= avenue_half and z >= 0:
+                    surf = stone
+                elif abs(max(abs(x), abs(z)) - plaza_half) <= B(4, 1):
+                    surf = deepslate
+                else:
+                    surf = diorite if noise2[iz][ix] > 0.45 else stone
+                    if d_out == 0 and max(abs(x), abs(z)) > p_half - B(10, 2):
+                        surf = deepslate
+                r = city._tile(x, z)
+                r.set(x, 0, z, surf)
+                r.set(x, -1, z, deepslate)
+            elif d_out <= B(44, 10):
+                top = -((d_out // max(2, B(7, 2))) * 3)
+                surf = stone_cracked if noise2[iz][ix] < -0.3 else stone
+                r = city._tile(x, z)
+                r.set(x, top, z, surf)
+                # fill 3 below the surface so each terrace overlaps the next
+                # lower one (face-connected at small sizes too)
+                for yy in range(max(top - 3, -18), top):
+                    r.set(x, yy, z, deepslate)
+            else:
+                r = city._tile(x, z)
+                r.set(x, -21, z, bs("sand"))
+                r.set(x, -20, z, bs("water"))
+                r.set(x, -19, z, bs("water"))
+
+    # --- causeway over the south cliff/water --------------------------------
+    for z in range(p_half, half):
+        for x in range(-avenue_half, avenue_half + 1):
+            city.box(x, -18, z, x, -1, z, deepslate)
+            city.set(x, 0, z, stone)
+        for x in (-avenue_half, avenue_half):
+            if z % 2 == 0:
+                city.set(x, 1, z, stone)
+
+    # --- banner poles along the avenue (on the island) -----------------------
+    def banner_pole(x, z):
+        city.box(x, 1, z, x, Y(16), z, grip_mat)
+        city.set(x, Y(16) + 1, z, gold)
+        yb, yt = Y(6), Y(15)
+        cyy = (yb + yt) // 2
+        for yy in range(yb, yt + 1):
+            for dz in range(-2, 2 + 1):
+                if yy == yb and abs(dz) == 2:
+                    continue  # notched banner tail
+                d2 = dz * dz + (yy - cyy) * (yy - cyy)
+                v = gold if d2 <= 4 or (abs(dz) == 2 and yy == cyy) or (dz == 0 and abs(yy - cyy) == 3) else white_wool
+                city.set(x, yy, z + dz, v)
+
+    pole_x = B(20, 5)
+    for z in range(B(60, 12), p_half - B(8, 2), B(48, 10)):
+        banner_pole(-pole_x, z)
+        banner_pole(pole_x, z)
+
+    # --- ruined ring wall + corner bastions -----------------------------------
+    wall_r = p_half - B(18, 4)
+    perimeter_pts = set()
+    for t in range(-wall_r, wall_r + 1):
+        perimeter_pts.add((t, -wall_r)); perimeter_pts.add((t, wall_r))
+        perimeter_pts.add((-wall_r, t)); perimeter_pts.add((wall_r, t))
+    for (x, z) in perimeter_pts:
+        if rng.random() < 0.28:
+            continue
+        h = max(1, B(2 + int(rng.random() * 5), 1))
+        v = stone_cracked if rng.random() < 0.3 else stone
+        city.box(x, 1, z, x, h, z, v)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            _round_tower(city, sx * wall_r, sz * wall_r, B(9, 4), B(12, 5),
+                         stone, deepslate, stone_cracked, cap="cone")
+
+    # --- braziers + rubble + dead trees ----------------------------------------
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            bx, bz = sx * B(150, 26), sz * B(150, 26)
+            city.box(bx - 1, 1, bz - 1, bx + 1, Y(4), bz + 1, deepslate)
+            city.set(bx, Y(4) + 1, bz, bs("campfire"))
+    for _ in range(140):
+        x = rng.randint(-p_half + 6, p_half - 6)
+        z = rng.randint(-p_half + 6, p_half - 6)
+        if abs(x) <= B(138, 20) and abs(z) <= B(138, 20):
+            continue  # keep the plinth footprint clear
+        v = rng.choice([stone, stone_cracked, diorite, deepslate])
+        city.set(x, 1, z, v)
+        if rng.random() < 0.5:
+            city.set(x + rng.choice([-1, 1]), 1, z, v)
+        if rng.random() < 0.3:
+            city.set(x, 2, z, v)
+    for (tx, tz) in ((B(-350, 40), B(320, 36)), (B(360, 40), B(-330, 36)),
+                     (B(-380, 44), B(-300, 34)), (B(330, 38), B(350, 40))):
+        if abs(tx) < p_half and abs(tz) < p_half:
+            _stair_line(city, (tx, 1, tz), (tx + B(3, 1), Y(7), tz + B(1, 0)), grip_mat)
+            _stair_line(city, (tx + B(3, 1), Y(7), tz), (tx + B(7, 2), Y(10), tz + B(3, 1)), grip_mat)
+            _stair_line(city, (tx + B(3, 1), Y(7), tz), (tx - B(3, 1), Y(9), tz - B(2, 1)), grip_mat)
+
+    # --- three-tier plinth -------------------------------------------------------
+    for half_w, y0, y1 in ((130, 1, 6), (100, 7, 12), (75, 13, 18)):
+        hw = B(half_w, 14)
+        city.box(-hw, Y(y0), -hw, hw - 1, Y(y1), hw - 1, stone)
+        city.box(-hw, Y(y1), -hw, hw - 1, Y(y1), hw - 1, diorite)  # polished cap row
+    top_y = Y(18)
+
+    # --- the Knight ---------------------------------------------------------------
+    # boots + greaves + knees + thighs
+    for s in (-1, 1):
+        bx = s * B(17, 4)
+        cbox(bx, B(4, 0), B(18, 4), B(34, 8), top_y + 1, Y(26), stone)          # boot
+        cbox(bx, B(23, 5), B(14, 4), B(8, 2), top_y + 1, Y(23), stone)          # toe cap
+        cbox(bx, 0, B(18, 4), B(34, 8), top_y + 1, top_y + 1, deepslate)        # sole trim
+        cbox(bx, 0, B(22, 5), B(26, 6), Y(27), Y(46), stone)                    # greave low
+        cbox(bx, 0, B(19, 5), B(23, 6), Y(47), Y(66), stone)                    # greave high
+        _ellipsoid(city, bx, Y(72), B(8, 2), B(11, 3), B(6, 2), B(10, 3), diorite)  # knee cop
+        cbox(bx, 0, B(24, 6), B(28, 7), Y(77), Y(118), stone)                   # thigh
+    # faulds (skirt armor tiers)
+    cbox(0, 0, B(76, 16), B(40, 10), Y(119), Y(128), stone)
+    cbox(0, 0, B(84, 18), B(44, 11), Y(129), Y(138), stone)
+    city.box(-B(42, 9), Y(138), -B(22, 6), B(42, 9) - 1, Y(138), B(22, 6) - 1, deepslate)
+    cbox(0, 0, B(80, 17), B(42, 11), Y(139), Y(148), stone)
+    # cuirass
+    cbox(0, 0, B(72, 15), B(38, 10), Y(149), Y(164), stone)
+    cbox(0, 0, B(78, 16), B(42, 11), Y(165), Y(180), stone)
+    cbox(0, 0, B(70, 15), B(40, 10), Y(181), Y(196), stone)
+    # gold sun emblem on the chest (+z face)
+    front_z = -B(40, 10) // 2 + B(40, 10) - 1
+    _ring_xy(city, 0, Y(186), front_z + 1, B(9, 3), gold)
+    hub_r = B(3, 1)
+    for dx in range(-hub_r, hub_r + 1):
+        for dy in range(-hub_r, hub_r + 1):
+            if dx * dx + dy * dy <= hub_r * hub_r:
+                city.set(dx, Y(186) + dy, front_z + 1, gold)
+    city.set(0, Y(186), front_z + 1, gem)
+    # gorget + helm
+    cbox(0, 0, B(38, 9), B(34, 8), Y(197), Y(202), deepslate)
+    cbox(0, 0, B(30, 7), B(28, 7), Y(203), Y(206), stone)
+    helm_w, helm_d = B(32, 8), B(34, 8)
+    cbox(0, 0, helm_w, helm_d, Y(207), Y(240), stone)
+    helm_front = -helm_d // 2 + helm_d - 1
+    for x in range(-B(10, 2), B(10, 2) + 1):  # visor slit
+        for y in range(Y(216), Y(220) + 1):
+            city.set(x, y, helm_front, dark_trim)
+    city.box(-B(1, 0), Y(210), helm_front, B(1, 0), Y(232), helm_front + 1, stone)  # nose guard
+    cbox(0, 0, B(36, 9), B(38, 9), Y(207), Y(210), diorite)  # helm brim
+    # red plume (mohawk crest front-to-back, tall front, tapering tail)
+    city.box(-B(2, 0), Y(241), -B(16, 4), B(2, 0), Y(252), B(10, 3), red)
+    city.box(-B(2, 0), Y(241), -B(22, 5), B(2, 0), Y(246), -B(16, 4), red)
+    # pauldrons: three stacked lames per shoulder
+    for s in (-1, 1):
+        px = s * B(52, 13)
+        _ellipsoid(city, px, Y(188), B(4, 1), B(24, 6), B(14, 4), B(24, 6), stone)
+        _ellipsoid(city, px, Y(198), B(4, 1), B(20, 5), B(12, 3), B(20, 5), diorite)
+        _ellipsoid(city, px, Y(207), B(4, 1), B(15, 4), B(10, 3), B(15, 4), stone)
+    # arms: shoulders -> elbows -> hands meeting at the sword hilt
+    arm_w = B(17, 4)
+    for s in (-1, 1):
+        _limb(city, P(s * 52, 188, 6), P(s * 40, 158, 26), arm_w, stone)
+        _limb(city, P(s * 40, 158, 26), P(s * 7, 140, 40), B(14, 4), stone)
+        hx, hy, hz = P(s * 7, 140, 40)
+        gw = B(14, 4)
+        city.box(hx - gw // 2, hy - gw // 2, hz - gw // 2,
+                 hx - gw // 2 + gw - 1, hy - gw // 2 + gw - 1, hz - gw // 2 + gw - 1, deepslate)
+    # the golden sword (point down, held two-handed at the hilt)
+    sz = B(40, 4)
+    _ellipsoid(city, 0, Y(154), sz, B(4, 1), B(4, 1), B(4, 1), gem)          # pommel gem
+    city.box(-B(3, 1), Y(150), sz - B(2, 1), B(3, 1), Y(156), sz + B(2, 1), gold)  # pommel cap
+    city.box(-B(3, 1), Y(140), sz - B(2, 1), B(3, 1), Y(149), sz + B(2, 1), grip_mat)  # grip
+    city.box(-B(17, 4), Y(139), sz - B(3, 1), B(17, 4), Y(139), sz + B(3, 1), gold)     # crossguard
+    for s in (-1, 1):
+        _ellipsoid(city, s * B(17, 4), Y(139), sz, B(3, 1), B(3, 1), B(3, 1), gold)
+    tip_y = Y(24)
+    for y in range(tip_y, Y(139)):
+        design_y = y / k if k else y
+        halfw = 5 if design_y >= 64 else max(0, int((design_y - 24) // 8))
+        hw = B(halfw, 0) if halfw else 0
+        zd = B(2, 1) if halfw >= 2 else 0
+        city.box(-hw, y, sz - zd, hw, y, sz + zd, gold)
+    # heater shield strapped to the left forearm
+    sh_cx = -B(44, 10)
+    sh_w = B(14, 4)
+    sh_z = B(46, 10)
+    sh_t = max(1, B(3, 1))
+    sh_y0, sh_y1 = Y(118), Y(162)
+    for y in range(sh_y0, sh_y1 + 1):
+        t = (y - sh_y0) / max(1, sh_y1 - sh_y0)
+        hw = sh_w if t > 0.25 else max(1, int(sh_w * (0.3 + 0.7 * t / 0.25)))
+        for x in range(sh_cx - hw, sh_cx + hw + 1):
+            edge = abs(x - sh_cx) >= hw or y == sh_y1
+            v = deepslate if edge else white_wool
+            city.box(x, y, sh_z, x, y, sh_z + sh_t - 1, v)
+    _ring_xy(city, sh_cx, Y(140), sh_z + sh_t, B(7, 2), gold)
+    hub_r = B(2, 1)
+    for dx in range(-hub_r, hub_r + 1):
+        for dy in range(-hub_r, hub_r + 1):
+            if dx * dx + dy * dy <= hub_r * hub_r:
+                city.set(sh_cx + dx, Y(140) + dy, sh_z + sh_t, gold)
+    _limb(city, P(-28, 152, 33), (sh_cx, Y(150), sh_z - 1), B(6, 2), stone)  # shield strut
+
+    # --- light weathering: cracked stone + moss near the base -------------------
+    lim = B(140, 30)
+    for region in city.regions.values():
+        for (x, y, z), st in list(region.blocks.items()):
+            if y < Y(19) or abs(x) > lim or abs(z) > lim:
+                continue
+            if st.name.endswith("stone_bricks") and not st.name.endswith("cracked_stone_bricks"):
+                r = rng.random()
+                if r < 0.025:
+                    region.blocks[(x, y, z)] = stone_cracked
+                elif y < Y(60) and r < 0.055:
+                    region.blocks[(x, y, z)] = stone_mossy
+
+    canvas = city.canvas()
+    for region in canvas.regions.values():
+        solve_blockstates(region)
+    return canvas
+
+
+CAPITAL_PRESETS["unstable_colossus"] = build_unstable_colossus

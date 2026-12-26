@@ -824,3 +824,19 @@ def test_schem_large_palette_roundtrip(tmp_path):
     snap = lambda cv: {pos: (s.name, s.props)  # noqa: E731
                        for rg in cv.regions.values() for pos, s in rg.blocks.items()}
     assert snap(loaded) == snap(canvas)
+
+
+def test_unstable_colossus_small_valid():
+    from mcforge.core.validator import validate
+    from mcforge.presets import build_preset
+
+    canvas = build_preset("unstable_colossus", seed=42, options={"city_size": 100})
+    (x0, y0, z0), (x1, y1, z1) = canvas.bbox()
+    assert x1 - x0 + 1 == 100 and z1 - z0 + 1 == 100
+    assert y1 - y0 + 1 >= 44  # statue + island cliffs/water
+    report = validate(canvas)
+    v = report["blockstate_validity"]
+    assert v["validity_ratio"] == 1.0 and v["invalid_blocks"] == 0
+    assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0
+    assert sum(r["clearance"]["stairs_without_headroom"]
+               for r in report["regions"].values()) == 0
