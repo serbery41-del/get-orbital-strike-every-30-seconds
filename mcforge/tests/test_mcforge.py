@@ -431,3 +431,135 @@ def test_cli_place_live_mock(tmp_path, monkeypatch):
     assert received  # commands actually streamed to the mock server
     assert all(c.startswith("fill ") for c in received)
     assert "10 64 -5" in received[0]
+
+
+# ------------------------------------------------------------- image builds
+def _test_image(tmp_path, painter, size=(16, 16)):
+    from PIL import Image
+    im = Image.new("RGBA", size, (255, 255, 255, 255))
+    painter(im)
+    path = tmp_path / "img.png"
+    im.save(path)
+    return path
+
+
+def test_pixelart_from_image(tmp_path):
+    from mcforge.image_build import build_from_image
+
+    def paint(im):
+        for x in range(4, 12):
+            for y in range(4, 12):
+                im.putpixel((x, y), (200, 30, 30, 255))
+
+    path = _test_image(tmp_path, paint)
+    canvas = build_from_image(path, mode="pixelart", height=16)
+    blocks = canvas.regions["image"].blocks
+    assert blocks  # red square present
+    names = {s.name for s in blocks.values()}
+    assert any("red" in n for n in names)
+    assert all(p[2] == 0 for p in blocks)  # flat: single layer deep
+
+
+def test_statue_depth_darker_protrudes_more(tmp_path):
+    from mcforge.image_build import build_from_image
+
+    def paint(im):
+        for x in range(2, 14):
+            for y in range(2, 14):
+                v = 20 if x < 8 else 200  # left half dark, right half light
+                im.putpixel((x, y), (v, v, v, 255))
+
+    path = _test_image(tmp_path, paint)
+    canvas = build_from_image(path, mode="statue", height=16, max_depth=6)
+    blocks = canvas.regions["image"].blocks
+    dark_depth = max(p[2] for p in blocks if p[0] < 0)
+    light_depth = max(p[2] for p in blocks if p[0] >= 0)
+    assert dark_depth > light_depth
+
+
+# ------------------------------------------------------------------- MCP
+def test_mcp_handshake_and_tools(tmp_path):
+    from mcforge.mcp_server import McpServer
+
+    srv = McpServer(default_out=str(tmp_path / "out"))
+    init = srv.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                       "params": {"protocolVersion": "2024-11-05"}})
+    assert init["result"]["serverInfo"]["name"] == "mcforge"
+    tools = srv.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    names = {t["name"] for t in tools["result"]["tools"]}
+    assert {"build_preset", "build_image", "place"}.issubset(names)
+    # notifications get no reply
+    assert srv.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+
+
+def test_mcp_build_preset_tool(tmp_path):
+    import json as _json
+
+    from mcforge.mcp_server import McpServer
+
+    srv = McpServer(default_out=str(tmp_path / "out"))
+    resp = srv.handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                       "params": {"name": "build_preset",
+                                  "arguments": {"preset": "cottage_house", "seed": 7}}})
+    text = resp["result"]["content"][0]["text"]
+    payload = _json.loads(text)
+    assert payload["blocks"] > 1000 and payload["validity_ratio"] == 1.0
+    assert (tmp_path / "out" / "cottage_house_seed7.schem").exists()
+
+
+def test_mcp_place_requires_confirm(tmp_path):
+    from mcforge.mcp_server import McpServer
+
+    srv = McpServer(default_out=str(tmp_path / "out"))
+    resp = srv.handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                       "params": {"name": "place",
+                                  "arguments": {"path": "whatever.schem",
+                                                "dry_run": False}}})
+    assert resp["result"].get("isError") is True
+
+
+# --------------------------------------------------------------- diff & best
+def test_cli_diff_and_best(tmp_path, capsys):
+    from mcforge.cli import main
+    from mcforge.core.grid import BuildCanvas, Region
+    from mcforge.io.schem_io import export_schem
+
+    def mini(mat, extra=False):
+        r = Region("t")
+        r.fill_box(0, 0, 0, 2, 1, 2, mat)
+        if extra:
+            r.set(3, 1, 2, "glowstone")
+        c = BuildCanvas()
+        c.add(r)
+        return c
+
+    p1, p2 = tmp_path / "a.schem", tmp_path / "b.schem"
+    export_schem(mini("stone"), p1, name="a")
+    export_schem(mini("deepslate_bricks", extra=True), p2, name="b")
+    out_png = tmp_path / "diff.png"
+    assert main(["diff", str(p1), str(p2), "--out", str(out_png)]) == 0
+    assert out_png.exists()
+    assert '"added": 1' in capsys.readouterr().out
+
+    out_dir = tmp_path / "best"
+    assert main(["best", "--preset", "cottage_house", "--seeds", "1,42",
+                 "--out", str(out_dir)]) == 0
+    assert (out_dir / "scores.json").exists()
+    assert list(out_dir.glob("*_best_seed*.schem"))
+    assert "winner_seed" in capsys.readouterr().out
+
+
+def test_cli_image(tmp_path):
+    from mcforge.cli import main
+
+    def paint(im):
+        for x in range(4, 12):
+            for y in range(4, 12):
+                im.putpixel((x, y), (30, 90, 200, 255))
+
+    path = _test_image(tmp_path, paint)
+    out_dir = tmp_path / "imgout"
+    rc = main(["image", str(path), "--mode", "pixelart", "--height", "16",
+               "--out", str(out_dir)])
+    assert rc == 0
+    assert (out_dir / "img_pixelart.schem").exists()

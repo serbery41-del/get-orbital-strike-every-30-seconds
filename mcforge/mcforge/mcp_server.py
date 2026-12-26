@@ -1,0 +1,260 @@
+"""MCP (Model Context Protocol) server for mcforge, over stdio.
+
+Lets any MCP client (Claude Code, Claude Desktop, ...) drive mcforge
+the way AI-Builder-Minecraft's MCP mode drives its builder: ask in
+natural language, the agent calls tools, mcforge builds/validates/
+previews -- and, with `place`, streams the result into a live server
+over local RCON.
+
+Tools: list_presets, build_preset, build_script, build_image,
+validate_file, place (dry-run by default; real placement needs
+"dry_run": false *and* "confirm": true, and the RCON password from
+the server-side environment).
+
+Run:  mcforge mcp        (talks JSON-RPC on stdin/stdout)
+No third-party dependencies: the small subset of MCP used here is
+initialize / ping / tools/list / tools/call.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Dict, Optional
+
+SERVER_INFO = {"name": "mcforge", "version": "1.0.0"}
+PROTOCOL_VERSION = "2024-11-05"
+
+_PRESET_FAMILIES = {
+    "cottage_house": "SPRUCE_MEDIEVAL",
+    "modern_house": "DEEPSLATE_OBSIDIAN",
+    "skull_shrine": "DEEPSLATE_OBSIDIAN",
+}
+
+TOOLS = [
+    {"name": "list_presets",
+     "description": "List built-in mcforge presets and material families.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "build_preset",
+     "description": "Build a preset at a seed; exports .schem+.litematic+preview "
+                    "and returns a validation summary.",
+     "inputSchema": {"type": "object",
+                     "properties": {"preset": {"type": "string"},
+                                    "seed": {"type": "integer", "default": 42},
+                                    "family": {"type": "string"},
+                                    "out_dir": {"type": "string"}},
+                     "required": ["preset"]}},
+    {"name": "build_script",
+     "description": "Build from a .mcforge script file; exports and validates "
+                    "like build_preset.",
+     "inputSchema": {"type": "object",
+                     "properties": {"path": {"type": "string"},
+                                    "out_dir": {"type": "string"}},
+                     "required": ["path"]}},
+    {"name": "build_image",
+     "description": "Voxelize an image into pixel art (flat) or an extruded "
+                    "statue relief, export and validate it.",
+     "inputSchema": {"type": "object",
+                     "properties": {"path": {"type": "string"},
+                                    "mode": {"type": "string", "enum": ["statue", "pixelart"],
+                                             "default": "statue"},
+                                    "height": {"type": "integer", "default": 48},
+                                    "out_dir": {"type": "string"}},
+                     "required": ["path"]}},
+    {"name": "validate_file",
+     "description": "Validate an existing .schem/.litematic file and return "
+                    "the blockstate/floating/clearance report summary.",
+     "inputSchema": {"type": "object",
+                     "properties": {"path": {"type": "string"}},
+                     "required": ["path"]}},
+    {"name": "place",
+     "description": "Place a build file into a live dedicated server over local "
+                    "RCON. Dry-run by default (returns the command plan). Real "
+                    "placement requires dry_run=false and confirm=true, and "
+                    "MCFORGE_RCON_PASSWORD set in this server's environment.",
+     "inputSchema": {"type": "object",
+                     "properties": {"path": {"type": "string"},
+                                    "at_player": {"type": "string"},
+                                    "at": {"type": "string",
+                                           "description": "absolute anchor x,y,z"},
+                                    "dx": {"type": "integer", "default": 0},
+                                    "dy": {"type": "integer", "default": 0},
+                                    "dz": {"type": "integer", "default": 0},
+                                    "clear": {"type": "boolean", "default": False},
+                                    "dry_run": {"type": "boolean", "default": True},
+                                    "confirm": {"type": "boolean", "default": False},
+                                    "host": {"type": "string"},
+                                    "port": {"type": "integer"}},
+                     "required": ["path"]}},
+]
+
+
+def _summary(canvas, stem: str, out_dir: Path) -> Dict[str, object]:
+    from . import export_litematic, export_schem, render_contact_sheet, validate
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    files = {
+        "litematic": export_litematic(canvas, out_dir / f"{stem}.litematic", name=stem),
+        "schem": export_schem(canvas, out_dir / f"{stem}.schem", name=stem),
+        "preview": render_contact_sheet(canvas, out_dir / f"{stem}_preview.png"),
+    }
+    report = validate(canvas)
+    v = report["blockstate_validity"]
+    return {
+        "stem": stem,
+        "blocks": report["total_blocks"],
+        "materials": report["unique_materials"],
+        "validity_ratio": v["validity_ratio"],
+        "invalid_blocks": v["invalid_blocks"],
+        "floating_clusters": sum(r["floating_clusters"]
+                                  for r in report["regions"].values()),
+        "files": files,
+    }
+
+
+class McpServer:
+    """JSON-RPC dispatch for the subset of MCP mcforge needs."""
+
+    def __init__(self, default_out: str = "mcforge-out"):
+        self.default_out = Path(default_out)
+
+    # -- transport ---------------------------------------------------------
+    def handle(self, msg: Dict) -> Optional[Dict]:
+        method = msg.get("method", "")
+        msg_id = msg.get("id")
+        params = msg.get("params") or {}
+        if msg_id is None:  # notification (e.g. initialized) -> no reply
+            return None
+        try:
+            if method == "initialize":
+                result = {
+                    "protocolVersion": params.get("protocolVersion", PROTOCOL_VERSION),
+                    "capabilities": {"tools": {}},
+                    "serverInfo": SERVER_INFO,
+                }
+            elif method == "ping":
+                result = {}
+            elif method == "tools/list":
+                result = {"tools": TOOLS}
+            elif method == "tools/call":
+                result = self._call_tool(params.get("name", ""),
+                                         params.get("arguments") or {})
+            else:
+                return {"jsonrpc": "2.0", "id": msg_id,
+                        "error": {"code": -32601, "message": f"unknown method {method!r}"}}
+        except Exception as exc:  # tool failures become isError results
+            result = {"content": [{"type": "text",
+                                   "text": f"error: {exc}"}], "isError": True}
+            return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+        return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+    def run(self, instream=None, outstream=None) -> None:
+        instream = instream or sys.stdin
+        outstream = outstream or sys.stdout
+        for line in instream:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            resp = self.handle(msg)
+            if resp is not None:
+                outstream.write(json.dumps(resp) + "\n")
+                outstream.flush()
+
+    # -- tools -------------------------------------------------------------
+    def _out_dir(self, args: Dict) -> Path:
+        return Path(args.get("out_dir") or self.default_out)
+
+    def _call_tool(self, name: str, args: Dict) -> Dict:
+        payload = self._dispatch_tool(name, args)
+        return {"content": [{"type": "text", "text": json.dumps(payload, indent=2)}]}
+
+    def _dispatch_tool(self, name: str, args: Dict) -> Dict:
+        from .core.palette import FAMILIES
+        from .presets import PRESETS, build_preset
+
+        if name == "list_presets":
+            return {"presets": sorted(PRESETS), "families": sorted(FAMILIES)}
+        if name == "build_preset":
+            preset = args["preset"]
+            if preset not in PRESETS:
+                raise ValueError(f"unknown preset {preset!r}; known: {sorted(PRESETS)}")
+            seed = int(args.get("seed", 42))
+            canvas = build_preset(
+                preset, seed=seed,
+                family_name=args.get("family") or _PRESET_FAMILIES.get(
+                    preset, "UNSTABLE_CASTLE"))
+            return _summary(canvas, f"{preset}_seed{seed}", self._out_dir(args))
+        if name == "build_script":
+            from .script import build_from_script, load_script
+            canvas, meta = build_from_script(load_script(args["path"]))
+            return _summary(canvas, str(meta.get("name", "script")), self._out_dir(args))
+        if name == "build_image":
+            from .image_build import build_from_image
+            mode = args.get("mode", "statue")
+            canvas = build_from_image(args["path"], mode=mode,
+                                      height=int(args.get("height", 48)))
+            stem = f"{Path(args['path']).stem}_{mode}"
+            return _summary(canvas, stem, self._out_dir(args))
+        if name == "validate_file":
+            from .core.validator import validate as _validate
+            from .place import load_canvas
+            report = _validate(load_canvas(args["path"]))
+            v = report["blockstate_validity"]
+            return {"blocks": report["total_blocks"],
+                    "materials": report["materials"],
+                    "validity_ratio": v["validity_ratio"],
+                    "invalid_blocks": v["invalid_blocks"],
+                    "violations_sample": v["violations_sample"][:5],
+                    "floating_clusters": sum(r["floating_clusters"]
+                                              for r in report["regions"].values())}
+        if name == "place":
+            return self._tool_place(args)
+        raise ValueError(f"unknown tool {name!r}")
+
+    def _tool_place(self, args: Dict) -> Dict:
+        from .place import build_commands, canvas_blocks, load_canvas
+        from .place import place_commands, summarize
+
+        dry_run = bool(args.get("dry_run", True))
+        confirm = bool(args.get("confirm", False))
+        if not dry_run and not confirm:
+            raise ValueError("refusing to place without confirm=true "
+                             "(set dry_run=true to preview the plan)")
+        at = None
+        if args.get("at"):
+            at = [int(v) for v in str(args["at"]).split(",")]
+        blocks = canvas_blocks(load_canvas(args["path"]))
+        commands = build_commands(
+            blocks, at_player=args.get("at_player"), at=at,
+            offset=(int(args.get("dx", 0)), int(args.get("dy", 0)),
+                    int(args.get("dz", 0))),
+            clear=bool(args.get("clear", False)))
+        summary = summarize(blocks, commands)
+        if dry_run:
+            return {"dry_run": True, "summary": summary,
+                    "sample_commands": commands[:10]}
+        password = os.environ.get("MCFORGE_RCON_PASSWORD")
+        if not password:
+            raise ValueError("MCFORGE_RCON_PASSWORD is not set in the MCP "
+                             "server environment; cannot place for real")
+        stats = place_commands(
+            commands,
+            host=args.get("host") or os.environ.get("MCFORGE_RCON_HOST", "127.0.0.1"),
+            port=int(args.get("port") or os.environ.get("MCFORGE_RCON_PORT", "25575")),
+            password=password)
+        return {"dry_run": False, "summary": summary, "result": stats}
+
+
+def main() -> int:
+    McpServer().run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -15,8 +15,10 @@ from .core.palette import FAMILIES, MaterialFamily
 from .core.validator import validate
 from .io.litematic_io import export_litematic, import_litematic
 from .io.schem_io import export_schem, import_schem
+from .image_build import build_from_image
+from .mcp_server import McpServer
 from .presets import build_naive_watchtower, build_preset, build_unstable_watchtower
-from .render.preview import render_contact_sheet
+from .render.preview import render_contact_sheet, render_diff
 from .script import McforgeScript, build_from_script, load_script
 
 __version__ = "1.0.0"
@@ -27,5 +29,6 @@ __all__ = [
     "export_litematic", "import_litematic", "export_schem", "import_schem",
     "build_preset", "build_unstable_watchtower", "build_naive_watchtower",
     "McforgeScript", "load_script", "build_from_script",
-    "render_contact_sheet", "__version__",
+    "render_contact_sheet", "render_diff",
+    "build_from_image", "McpServer", "__version__",
 ]

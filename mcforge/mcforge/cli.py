@@ -33,7 +33,7 @@ from .io.litematic_io import export_litematic, load_litematic
 from .io.mcfunction_io import export_mcfunction
 from .io.schem_io import export_schem, load_schem
 from .presets import PRESETS, build_preset
-from .render.preview import render_contact_sheet
+from .render.preview import render_contact_sheet, render_diff
 from .script import SCRIPT_SUFFIX, build_from_script, load_script
 
 
@@ -256,6 +256,118 @@ def cmd_place(args) -> int:
     return 1 if stats["failed"] else 0
 
 
+def cmd_image(args) -> int:
+    from .image_build import build_from_image
+
+    canvas = build_from_image(args.file, mode=args.mode, height=args.height,
+                              max_depth=args.max_depth)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{Path(args.file).stem}_{args.mode}"
+    files = {
+        "litematic": export_litematic(canvas, out_dir / f"{stem}.litematic", name=stem),
+        "schem": export_schem(canvas, out_dir / f"{stem}.schem", name=stem),
+        "preview": render_contact_sheet(canvas, out_dir / f"{stem}_preview.png"),
+    }
+    report = validate(canvas)
+    print(json.dumps({"mode": args.mode, "height": args.height,
+                      "total_blocks": report["total_blocks"],
+                      "unique_materials": report["unique_materials"],
+                      "blockstate_validity": report["blockstate_validity"],
+                      "files": files}, indent=2))
+    return 0
+
+
+def cmd_diff(args) -> int:
+    old = _load_any(args.old)
+    new = _load_any(args.new)
+    counts = render_diff(old, new, args.out)
+    print(json.dumps({"old": args.old, "new": args.new, **counts,
+                      "preview": args.out}, indent=2))
+    return 0
+
+
+_PRESET_FAMILIES = {
+    "cottage_house": "SPRUCE_MEDIEVAL",
+    "modern_house": "DEEPSLATE_OBSIDIAN",
+    "skull_shrine": "DEEPSLATE_OBSIDIAN",
+}
+
+
+def preset_family(preset: str, explicit: Optional[str] = None) -> str:
+    return explicit or _PRESET_FAMILIES.get(preset, "UNSTABLE_CASTLE")
+
+
+def _score_canvas(canvas) -> Tuple[float, Dict[str, object]]:
+    report = validate(canvas)
+    v = report["blockstate_validity"]
+    floating = sum(r["floating_clusters"] for r in report["regions"].values())
+    headroom = sum(r["clearance"]["stairs_without_headroom"]
+                   for r in report["regions"].values())
+    lighting = (sum(r["blocks"] * r["lighting_coverage"]
+                    for r in report["regions"].values())
+                / max(1, report["total_blocks"]))
+    score = round(v["validity_ratio"] * 10000 - v["invalid_blocks"] * 25
+                  - floating * 150 - headroom * 75 + lighting * 250, 1)
+    metrics = {"blocks": report["total_blocks"],
+               "validity_ratio": v["validity_ratio"],
+               "invalid_blocks": v["invalid_blocks"],
+               "floating_clusters": floating,
+               "stairs_without_headroom": headroom,
+               "lighting_coverage": round(lighting, 4)}
+    return score, metrics
+
+
+def cmd_best(args) -> int:
+    if args.preset not in PRESETS:
+        print(f"error: unknown preset {args.preset!r} (known: {sorted(PRESETS)})",
+              file=sys.stderr)
+        return 2
+    try:
+        seeds = [int(s) for s in args.seeds.split(",") if s.strip()]
+    except ValueError:
+        print(f"error: --seeds expects comma-separated integers, got {args.seeds!r}",
+              file=sys.stderr)
+        return 2
+    if not seeds:
+        return 2
+    family = preset_family(args.preset, args.family)
+    rows = []
+    for seed in seeds:
+        canvas = build_preset(args.preset, seed=seed, family_name=family)
+        score, metrics = _score_canvas(canvas)
+        rows.append({"seed": seed, "score": score, **metrics})
+    rows.sort(key=lambda r: -r["score"])
+    winner = rows[0]
+    # rebuild winner deterministically (builds are pure functions of seed)
+    best_canvas = build_preset(args.preset, seed=winner["seed"], family_name=family)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{args.preset}_best_seed{winner['seed']}"
+    files = {
+        "litematic": export_litematic(best_canvas, out_dir / f"{stem}.litematic", name=stem),
+        "schem": export_schem(best_canvas, out_dir / f"{stem}.schem", name=stem),
+        "preview": render_contact_sheet(best_canvas, out_dir / f"{stem}_preview.png"),
+    }
+    (out_dir / "scores.json").write_text(json.dumps(
+        {"preset": args.preset, "family": family, "scores": rows}, indent=2) + "\n",
+        encoding="utf-8")
+    for row in rows:
+        print(f"seed {row['seed']:>6}  score {row['score']:>9}  "
+              f"blocks {row['blocks']:>6}  valid {row['validity_ratio']:.3f}  "
+              f"float {row['floating_clusters']}  light {row['lighting_coverage']:.3f}")
+    print(json.dumps({"winner_seed": winner["seed"], "winner_score": winner["score"],
+                      "files": files}, indent=2))
+    return 0
+
+
+def cmd_mcp(args) -> int:
+    from .mcp_server import McpServer
+
+    McpServer().run()
+    return 0
+
+
 def cmd_list(args) -> int:
     payload = {
         "presets": sorted(PRESETS),
@@ -328,6 +440,38 @@ def build_parser() -> argparse.ArgumentParser:
     p_place.add_argument("--verbose", action="store_true",
                          help="print every command and server response")
     p_place.set_defaults(func=cmd_place)
+
+    p_image = sub.add_parser(
+        "image", help="voxelize an image into pixel art or an extruded statue")
+    p_image.add_argument("file", help="source image (.png/.jpg/...)")
+    p_image.add_argument("--mode", choices=["statue", "pixelart"], default="statue",
+                         help="extruded relief (statue) or flat wall (pixelart)")
+    p_image.add_argument("--height", type=int, default=48,
+                         help="build height in blocks (default: 48)")
+    p_image.add_argument("--max-depth", type=int, default=None,
+                         help="statue extrusion depth cap (default: height//3)")
+    p_image.add_argument("--out", default="image-out", help="output directory")
+    p_image.set_defaults(func=cmd_image)
+
+    p_diff = sub.add_parser(
+        "diff", help="compare two builds: added/removed/changed counts + preview")
+    p_diff.add_argument("old", help="old build (.schem/.litematic/.mcforge)")
+    p_diff.add_argument("new", help="new build (.schem/.litematic/.mcforge)")
+    p_diff.add_argument("--out", default="diff_preview.png", help="diff preview PNG")
+    p_diff.set_defaults(func=cmd_diff)
+
+    p_best = sub.add_parser(
+        "best", help="build a preset at several seeds, score them, export the winner")
+    p_best.add_argument("--preset", required=True, help="built-in preset name")
+    p_best.add_argument("--seeds", default="1,2,3,4,5",
+                        help="comma-separated seeds (default: 1,2,3,4,5)")
+    p_best.add_argument("--family", default=None, help="material family override")
+    p_best.add_argument("--out", default="best-out", help="output directory")
+    p_best.set_defaults(func=cmd_best)
+
+    p_mcp = sub.add_parser(
+        "mcp", help="run the MCP stdio server (build/image/place tools for AI agents)")
+    p_mcp.set_defaults(func=cmd_mcp)
 
     p_list = sub.add_parser("list", help="list presets and material families")
     p_list.set_defaults(func=cmd_list)

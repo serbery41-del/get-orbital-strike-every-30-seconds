@@ -204,3 +204,48 @@ there — schematic air is otherwise left alone); `--host/--port` or
 
 Note: RCON needs a dedicated server. For singleplayer/LAN worlds,
 import the `.schem`/`.litematic` with WorldEdit or Litematica instead.
+
+## Image builds (pixel art + statue relief)
+
+Voxelize any image — no ML model needed, colour+depth from the pixels:
+
+```bash
+mcforge image photo.png --mode statue   --height 48 --out out/
+mcforge image logo.png    --mode pixelart --height 64 --out out/
+```
+
+`pixelart` builds a flat wall (nearest wool/concrete/terracotta per
+pixel). `statue` extrudes the subject (everything unlike the corner
+background colour) toward the viewer with a smoothed luminance depth
+map — a carved relief you can validate and place like any build.
+
+## Diff & best-of
+
+Compare two builds (the offline cousin of in-game edit previews):
+
+```bash
+mcforge diff old.schem new.schem --out diff_preview.png
+# {"added": 870, "removed": 333, "changed": 641, "unchanged": 200, ...}
+```
+
+Generate several seeds, score them (validity, floaters, headroom,
+lighting), export the winner:
+
+```bash
+mcforge best --preset cottage_house --seeds 1,2,3,42 --out best-out
+# scores.json + <preset>_best_seed<N>.{schem,litematic} + preview
+```
+
+## MCP server (drive mcforge from an AI agent)
+
+```bash
+mcforge mcp     # JSON-RPC on stdio
+```
+
+Tools: `list_presets`, `build_preset`, `build_script`, `build_image`,
+`validate_file`, `place`. Point any MCP client at
+`mcforge mcp` on the server machine and the agent can design, build,
+preview and (with explicit confirmation + `MCFORGE_RCON_PASSWORD` in
+the server environment) place builds over RCON. Real placement
+defaults to dry-run; `place` requires `"dry_run": false` **and**
+`"confirm": true`.

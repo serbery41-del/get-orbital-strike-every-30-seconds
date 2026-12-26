@@ -320,3 +320,59 @@ def render_contact_sheet(canvas, out_path) -> str:
     Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     img.save(out_path)
     return str(out_path)
+
+
+def render_diff(old_canvas, new_canvas, out_path) -> Dict[str, int]:
+    """Front-elevation diff sheet: green=added, red=removed, orange=changed,
+    material colours dimmed=unchanged. Returns per-category counts."""
+    old_blocks = _blocks_of(old_canvas)
+    new_blocks = _blocks_of(new_canvas)
+    all_pos = set(old_blocks) | set(new_blocks)
+    if not all_pos:
+        Image.new("RGB", (320, 200), (26, 26, 32)).save(out_path)
+        return {"added": 0, "removed": 0, "changed": 0, "unchanged": 0}
+    xs = [p[0] for p in all_pos]; ys = [p[1] for p in all_pos]
+    x0, x1 = min(xs), max(xs); y0, y1 = min(ys), max(ys)
+    sw, sh = x1 - x0 + 1, y1 - y0 + 1
+
+    def front(blocks):
+        grid = {}
+        for (x, y, z) in sorted(blocks, key=lambda p: -p[2]):
+            grid.setdefault((x, y), blocks[(x, y, z)])
+        return grid
+
+    old_f, new_f = front(old_blocks), front(new_blocks)
+    counts = {"added": 0, "removed": 0, "changed": 0, "unchanged": 0}
+    for (x, y, z), name in new_blocks.items():
+        if (x, y, z) not in old_blocks:
+            counts["added"] += 1
+        elif short(old_blocks[(x, y, z)]) != short(name):
+            counts["changed"] += 1
+        else:
+            counts["unchanged"] += 1
+    for pos in old_blocks:
+        if pos not in new_blocks:
+            counts["removed"] += 1
+
+    cell = max(6, min(28, 900 // max(sw, 1), 900 // max(sh, 1)))
+    W, H = sw * cell + 40, sh * cell + 80
+    img = Image.new("RGB", (W, H), (26, 26, 32))
+    draw = ImageDraw.Draw(img)
+    draw.text((16, 10), f"DIFF  +{counts['added']} added  -{counts['removed']} removed  "
+                         f"~{counts['changed']} changed  ={counts['unchanged']} same",
+              fill=(230, 230, 235))
+    for (x, y) in set(old_f) | set(new_f):
+        o, n = old_f.get((x, y)), new_f.get((x, y))
+        if o is not None and n is not None and short(o) == short(n):
+            rgb = _shade(color_for(n), 0.5)
+        elif o is not None and n is not None:
+            rgb = (255, 160, 40)      # changed material
+        elif n is not None:
+            rgb = (70, 220, 90)       # added
+        else:
+            rgb = (230, 60, 60)       # removed
+        cx, cy = 20 + (x - x0) * cell, 50 + (y1 - y) * cell
+        draw.rectangle([cx, cy, cx + cell - 1, cy + cell - 1], fill=rgb)
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path)
+    return counts
