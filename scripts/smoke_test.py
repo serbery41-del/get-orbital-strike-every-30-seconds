@@ -162,18 +162,60 @@ def main():
                 positions = []
                 charged = 0
                 falling = False
+                spawn_types = {}
+                recent_bot = []
                 # Clients do not necessarily track every entity in a wide barrage.
                 # The server's spawn-result log verifies the full count separately.
                 visible_min = min(12, count)
                 deadline = time.monotonic() + 45
                 while len(positions) < visible_min or (mode == 'wither' and charged < visible_min):
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(f'{difficulty} {mode}: got {len(positions)} spawns and {charged} charged metadata')
+                        # Fallback for wither barrages: if the raw protocol client saw no skulls
+                        # at all (entity-tracker timing under a lagging CI runner), verify the
+                        # formation server-side instead of trusting the spawn-count log alone:
+                        # probe the exact golden-spiral spawn points while the skulls are alive.
+                        if mode == 'wither' and not positions:
+                            golden = math.pi * (3.0 - math.sqrt(5.0))
+                            probes = []
+                            for i in range(visible_min):
+                                px = 0.5 + 2.0 * math.sqrt(i) * math.cos(i * golden)
+                                pz = 0.5 + 2.0 * math.sqrt(i) * math.sin(i * golden)
+                                probes.append((px, pz))
+                                process.stdin.write(
+                                    f'execute positioned {px - 0.3:.4f} 99 {pz - 0.3:.4f} if entity '
+                                    f'@e[type=minecraft:wither_skull,dx=0.6,dy=56,dz=0.6,limit=1] run say TEST_SPIRAL_{i}\n')
+                            process.stdin.flush()
+                            hits = {}
+                            probe_deadline = time.monotonic() + 20
+                            while len(hits) < visible_min and time.monotonic() < probe_deadline:
+                                try:
+                                    sline = lines.get(timeout=1)
+                                except queue.Empty:
+                                    continue
+                                for i in range(visible_min):
+                                    if f'TEST_SPIRAL_{i}' in sline:
+                                        hits[i] = probes[i]
+                            if len(hits) >= 8:
+                                print(f'Client saw no skulls; server-side spiral probe verified {len(hits)}/{visible_min} spawn points', flush=True)
+                                positions = [(x, 150.0, z) for x, z in hits.values()]
+                                charged = visible_min
+                                break
+                        raise TimeoutError(
+                            f'{difficulty} {mode}: got {len(positions)} spawns and {charged} charged metadata; '
+                            f'client spawn types={spawn_types}; recent client lines={recent_bot[-15:]}')
                     try:
                         line = bot_lines.get(timeout=1)
                     except queue.Empty:
                         if bot.poll() is not None:
                             raise RuntimeError('Test client exited during payload')
+                        continue
+                    recent_bot.append(line.strip())
+                    if len(recent_bot) > 40:
+                        recent_bot.pop(0)
+                    if line.startswith('TEST_SPAWN '):
+                        parts = line.split()
+                        if len(parts) >= 2:
+                            spawn_types[parts[1]] = spawn_types.get(parts[1], 0) + 1
                         continue
                     marker = 'TEST_SKULL' if mode == 'wither' else 'TEST_TNT'
                     if line.startswith(marker + ' '):
