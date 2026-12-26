@@ -59,6 +59,19 @@ public final class CombatListener implements Listener {
         }
     }
 
+    /** Mace cooldown (kits with mace-cooldown-ticks): no mace damage while cooling down; a landed mace hit re-locks it. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void maceCooldown(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player p)) return;
+        if (e.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK && e.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
+        ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
+        if (ap == null || !ap.inMatch()) return;
+        int cd = ap.match().kit.rules.maceCooldownTicks();
+        if (cd <= 0 || p.getInventory().getItemInMainHand().getType() != Material.MACE) return;
+        if (p.hasCooldown(Material.MACE)) { e.setCancelled(true); return; }
+        p.setCooldown(Material.MACE, cd);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void boxing(EntityDamageByEntityEvent e) {
         ApexPlayer victim = ap(e.getEntity());

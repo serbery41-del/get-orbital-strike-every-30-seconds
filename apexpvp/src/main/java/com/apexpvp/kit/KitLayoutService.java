@@ -4,6 +4,7 @@ import com.apexpvp.ApexPlayer;
 import com.apexpvp.ApexPvP;
 import java.util.Base64;
 import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
@@ -102,6 +103,8 @@ public final class KitLayoutService {
         for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
         for (PotionEffect e : kit.effects) p.addPotionEffect(e);
         resetVitals(p);
+        // Mace cooldown kits (e.g. Custom SMP): the mace starts locked and re-locks after every landed hit.
+        if (kit.rules.maceCooldownTicks() > 0 && kit.hasMaterial(Material.MACE)) p.setCooldown(Material.MACE, kit.rules.maceCooldownTicks());
         if (p.getGameMode() != GameMode.SURVIVAL) p.setGameMode(GameMode.SURVIVAL);
     }
 

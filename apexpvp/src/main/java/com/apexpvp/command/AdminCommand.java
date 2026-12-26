@@ -2,9 +2,11 @@ package com.apexpvp.command;
 
 import com.apexpvp.ApexPlayer;
 import com.apexpvp.ApexPvP;
+import com.apexpvp.PlayerState;
 import com.apexpvp.arena.Arena;
 import com.apexpvp.arena.ArenaTag;
 import com.apexpvp.config.Messages;
+import com.apexpvp.gui.AdminKitGui;
 import com.apexpvp.kit.Kit;
 import com.apexpvp.kit.KitRegistry;
 import com.apexpvp.match.Match;
@@ -15,6 +17,8 @@ import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -23,8 +27,12 @@ import org.bukkit.entity.Player;
 /** /apexpvp — administration: reload, lobby, kits, arenas, schematics, matches and diagnostics. */
 public final class AdminCommand implements TabExecutor {
     private final ApexPvP plugin;
+    private final WorldEditService worldEdit;
 
-    public AdminCommand(ApexPvP plugin) { this.plugin = plugin; }
+    public AdminCommand(ApexPvP plugin) {
+        this.plugin = plugin;
+        this.worldEdit = new WorldEditService(plugin);
+    }
 
     private void say(CommandSender s, String mini) { s.sendMessage(Messages.mm(plugin.messages().raw("prefix") + mini)); }
 
@@ -64,6 +72,7 @@ public final class AdminCommand implements TabExecutor {
                     say(s, ap.buildMode ? "<yellow>Build mode on (lobby protection bypassed)." : "<green>Build mode off.");
                 }
                 case "kit" -> kit(s, a);
+                case "we", "worldedit" -> worldEdit(s, a);
                 case "arena" -> arena(s, a);
                 case "schem", "schematic" -> schem(s, a);
                 case "match" -> match(s, a);
@@ -89,7 +98,8 @@ public final class AdminCommand implements TabExecutor {
         say(s, "<gold><bold>ApexPvP admin");
         for (String l : List.of(
             "/apexpvp reload · setlobby · build · info · jobs",
-            "/apexpvp kit list | save <id> | reset <id> | give <id> [player]",
+            "/apexpvp kit list | admin <id> | save <id> | reset <id> | give <id> [player]",
+            "/apexpvp we pos1|pos2 [x y z] · set <block> · replace <from> <to> · copy · cut · paste · info · clear",
             "/apexpvp arena list | info <name> | tp <name> | setspawn <name> <1|2> | delete <name> | repaste <name> | fallback [tag] [copies]",
             "/apexpvp schem list | browse | search <query> [--tag T] | fetch <url-or-id> <name> | import <file> | score <name> | paste <name> <arena> <tags…> [--force]",
             "/apexpvp match list | end <id>")) s.sendMessage(Messages.mm("<gray>").append(net.kyori.adventure.text.Component.text(l)));
@@ -104,6 +114,16 @@ public final class AdminCommand implements TabExecutor {
                 StringBuilder sb = new StringBuilder();
                 for (Kit k : plugin.kits().all()) sb.append(k.overridden ? "<yellow>" : "<white>").append(k.id).append(" ");
                 say(s, "<gray>Kits (<yellow>yellow</yellow> = edited in game): " + sb.toString().trim());
+            }
+            case "admin" -> {
+                if (!(s instanceof Player p)) { plugin.messages().send(s, "general.players-only"); return; }
+                Kit k = need(a, 2);
+                ApexPlayer ap = plugin.profiles().get(p.getUniqueId());
+                if (ap != null && ap.inMatch()) { say(s, "<red>Not during a match."); return; }
+                if (ap != null && ap.state() == PlayerState.EDITING) { say(s, "<red>Close the kit editor first."); return; }
+                if (ap != null && ap.spectating() != null) plugin.matches().removeSpectator(ap, false);
+                AdminKitGui.open(plugin, p, k);
+                say(s, "<gray>Editing kit <white>" + k.id + "</white>: swap anything in the window, then hit <green>Save</green> to apply it for everyone.");
             }
             case "save" -> {
                 if (!(s instanceof Player p)) { plugin.messages().send(s, "general.players-only"); return; }
@@ -151,6 +171,51 @@ public final class AdminCommand implements TabExecutor {
         Kit k = plugin.kits().get(a[i]);
         if (k == null) throw new IllegalArgumentException("Unknown kit: " + a[i]);
         return k;
+    }
+
+    // ------------------------------------------------------------------ built-in WorldEdit
+
+    private void worldEdit(CommandSender s, String[] a) {
+        if (!(s instanceof Player p)) { plugin.messages().send(s, "general.players-only"); return; }
+        String sub = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "info";
+        switch (sub) {
+            case "pos1", "pos2" -> say(s, "<green>" + worldEdit.pos(p, sub.equals("pos1"), weLocation(p, a)));
+            case "info" -> say(s, "<gray>" + worldEdit.info(p));
+            case "clear" -> say(s, "<green>" + worldEdit.clear(p));
+            case "set" -> {
+                if (a.length < 3) throw new IllegalArgumentException("Usage: /apexpvp we set <block> (e.g. stone, minecraft:oak_planks, air)");
+                say(s, "<green>" + worldEdit.set(p, weBlock(a[2])));
+            }
+            case "replace" -> {
+                if (a.length < 4) throw new IllegalArgumentException("Usage: /apexpvp we replace <from> <to>");
+                say(s, "<green>" + worldEdit.replace(p, weBlock(a[2]), weBlock(a[3])));
+            }
+            case "copy" -> say(s, "<green>" + worldEdit.copy(p, false));
+            case "cut" -> say(s, "<green>" + worldEdit.copy(p, true));
+            case "paste" -> say(s, "<gray>" + worldEdit.paste(p, feedback(s)));
+            default -> say(s, "<yellow>Usage: /apexpvp we pos1|pos2 [x y z] · set <block> · replace <from> <to> · copy · cut · paste · info · clear");
+        }
+    }
+
+    /** Optional explicit coordinates (/apexpvp we pos1 100 64 -200), otherwise the block the admin stands in. */
+    private static Location weLocation(Player p, String[] a) {
+        if (a.length >= 5) {
+            try {
+                return new Location(p.getWorld(), Integer.parseInt(a[2]), Integer.parseInt(a[3]), Integer.parseInt(a[4]));
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Coordinates must be whole numbers: /apexpvp we pos1 <x> <y> <z>.");
+            }
+        }
+        Location l = p.getLocation();
+        return new Location(l.getWorld(), l.getBlockX(), l.getBlockY(), l.getBlockZ());
+    }
+
+    private static BlockData weBlock(String spec) {
+        try {
+            return Bukkit.createBlockData(spec.trim().toLowerCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Unknown block: " + spec);
+        }
     }
 
     // ------------------------------------------------------------------ arenas
@@ -349,11 +414,18 @@ public final class AdminCommand implements TabExecutor {
         if (!s.hasPermission("apexpvp.admin")) return List.of();
         List<String> out = new ArrayList<>();
         String first = a.length > 0 ? a[0].toLowerCase(Locale.ROOT) : "";
-        if (a.length == 1) out.addAll(List.of("reload", "setlobby", "build", "info", "jobs", "kit", "arena", "schem", "match"));
+        if (a.length == 1) out.addAll(List.of("reload", "setlobby", "build", "info", "jobs", "kit", "we", "worldedit", "arena", "schem", "match"));
         else if (first.equals("kit")) {
-            if (a.length == 2) out.addAll(List.of("list", "save", "reset", "give"));
+            if (a.length == 2) out.addAll(List.of("list", "admin", "save", "reset", "give"));
             else if (a.length == 3) out.addAll(plugin.kits().ids());
             else if (a.length == 4) for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        } else if (first.equals("we") || first.equals("worldedit")) {
+            if (a.length == 2) out.addAll(List.of("pos1", "pos2", "set", "replace", "copy", "cut", "paste", "info", "clear"));
+            else if (a.length == 3 && (a[1].equalsIgnoreCase("set") || a[1].equalsIgnoreCase("replace"))) {
+                for (Material m : Material.values()) if (m.isBlock()) out.add(m.name().toLowerCase(Locale.ROOT));
+            } else if (a.length == 4 && a[1].equalsIgnoreCase("replace")) {
+                for (Material m : Material.values()) if (m.isBlock()) out.add(m.name().toLowerCase(Locale.ROOT));
+            }
         } else if (first.equals("arena")) {
             if (a.length == 2) out.addAll(List.of("list", "info", "tp", "setspawn", "delete", "repaste", "fallback"));
             else if (a.length == 3 && a[1].equalsIgnoreCase("fallback")) for (ArenaTag t : ArenaTag.values()) out.add(t.name().toLowerCase(Locale.ROOT));

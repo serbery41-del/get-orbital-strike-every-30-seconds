@@ -1474,6 +1474,7 @@ kits:
       - '23 cobblestone x64'
       - '24 splash_potion potion:strong_healing'
       - '25 splash_potion potion:strong_healing'
+      - '26 rail x64'
     offhand: 'shield unbreaking:3 mending:1'
   mole:
     name: '<red>Mole Hunt'
@@ -1520,7 +1521,7 @@ kits:
     offhand: 'shield unbreaking:3'
   custom_smp:
     name: '<red>Custom SMP'
-    description: 'Flagship open mode: capped vanilla loadout on natural Plains/Taiga/Desert/Forest terrain with shulker restocks.'
+    description: 'Minemen-style Custom SMP: KB I sword, 15s-cooldown mace, TNT carts on rails and stocked shulkers on natural terrain. No crystals.'
     category: POTION_SMP
     icon: SHULKER_BOX
     ranked: true
@@ -1530,6 +1531,7 @@ kits:
       block-explosions: true
       fall-damage: true
       pearl-cooldown-ticks: 200
+      mace-cooldown-ticks: 300
     gear:
       material: NETHERITE
       protection: 4
@@ -1538,42 +1540,42 @@ kits:
       feather-falling: 4
       blast-leggings: true
     items:
-      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
-      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
-      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
       - '3 bow power:5 unbreaking:3 mending:1'
       - '4 arrow x64'
       - '5 tipped_arrow potion:slow_falling x32'
-      - '6 end_crystal x32'
-      - '7 obsidian x64'
-      - '8 golden_apple x16'
-      - '9 experience_bottle x64'
-      - '10 ender_pearl x16'
+      - '6 tnt_minecart'
+      - '7 tnt_minecart'
+      - '8 rail x64'
+      - '9 totem_of_undying'
+      - '10 golden_apple x16'
       - '11 ender_pearl x16'
-      - '12 splash_potion potion:strong_strength'
-      - '13 splash_potion potion:strong_strength'
-      - '14 splash_potion potion:strong_swiftness'
-      - '15 splash_potion potion:strong_swiftness'
-      - '16 potion potion:long_fire_resistance'
-      - '17 cooked_beef x64'
-      - '18 cobweb x32'
-      - '19 cobblestone x64'
-      - '20 water_bucket'
-      - '21 lava_bucket'
-      - '22 mace density:5 wind_burst:1 unbreaking:3 mending:1'
-      - '23 totem_of_undying'
-      - '24 totem_of_undying'
-      - '25 red_shulker_box box=end_crystalx32;experience_bottlex64;totem_of_undying;golden_applex16'
-      - '26 blue_shulker_box box=respawn_anchorx16;glowstonex32;obsidianx32'
-      - '27 elytra'
-      - '28 firework_rocket x32'
-      - '29 golden_carrot x32'
-      - '30 splash_potion potion:strong_healing'
-      - '31 splash_potion potion:strong_healing'
-      - '32 splash_potion potion:strong_turtle_master'
-      - '33 ender_chest'
-      - '34 cooked_porkchop x32'
-      - '35 wind_charge x64'
+      - '12 ender_pearl x16'
+      - '13 experience_bottle x64'
+      - '14 obsidian x64'
+      - '15 cobblestone x64'
+      - '16 cooked_beef x64'
+      - '17 golden_carrot x32'
+      - '18 splash_potion potion:strong_strength'
+      - '19 splash_potion potion:strong_strength'
+      - '20 splash_potion potion:strong_swiftness'
+      - '21 splash_potion potion:strong_swiftness'
+      - '22 potion potion:long_fire_resistance'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 water_bucket'
+      - '26 lava_bucket'
+      - '27 cobweb x32'
+      - '28 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '29 ender_chest'
+      - '30 wind_charge x32'
+      - '31 tnt_minecart'
+      - '32 elytra'
+      - '33 firework_rocket x32'
+      - '34 red_shulker_box box=tnt_minecart;tnt_minecart;railx64;cooked_beefx64;golden_applex16;experience_bottlex64'
+      - '35 blue_shulker_box box=obsidianx64;totem_of_undying;ender_pearlx16;golden_applex16;cobblestonex64'
     offhand: 'shield unbreaking:3 mending:1'
   ocean:
     name: '<gold>Ocean'
@@ -1888,6 +1890,7 @@ kits:
       - '20 totem_of_undying'
       - '21 flint_and_steel'
       - '22 red_shulker_box box=end_crystalx32;tnt_minecart;experience_bottlex32;totem_of_undying'
+      - '23 rail x64'
     offhand: 'totem_of_undying'
   spear-clip:
     name: '<gold>Spear Clip'

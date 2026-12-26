@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.apexpvp"
-version = "2.5.2"
+version = "2.5.3"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(21))

@@ -109,19 +109,36 @@ public final class KitItemParser {
      * separated by {@code ;} — e.g. {@code box=end_crystalx64;experience_bottlex32;totem_of_undying}.
      */
     private static void applyBox(ItemStack item, String spec, Consumer<String> warn) {
-        if (!(item.getItemMeta() instanceof BlockStateMeta meta) || !(meta.getBlockState() instanceof ShulkerBox box)) {
+        if (!(item.getItemMeta() instanceof BlockStateMeta)) {
             warn.accept("box= on a non-shulker item");
             return;
         }
+        List<ItemStack> subs = new ArrayList<>();
         for (String entry : spec.split(";")) {
             if (entry.isBlank()) continue;
             ItemStack sub = boxItem(entry.trim(), warn);
-            if (sub == null) continue;
-            var leftover = box.getInventory().addItem(sub);
-            if (!leftover.isEmpty()) warn.accept("shulker full; " + leftover.size() + " stack(s) did not fit");
+            if (sub != null) subs.add(sub);
         }
-        meta.setBlockState(box);
-        item.setItemMeta(meta);
+        if (subs.isEmpty()) return;
+        // Legacy path: block-entity NBT through BlockStateMeta (older Paper, external readers).
+        if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box) {
+            for (ItemStack sub : subs) {
+                var leftover = box.getInventory().addItem(sub.clone());
+                if (!leftover.isEmpty()) warn.accept("shulker full; " + leftover.size() + " stack(s) did not fit");
+            }
+            meta.setBlockState(box);
+            item.setItemMeta(meta);
+        }
+        // Modern path: since 1.21.4 shulker contents live in the CONTAINER data component.
+        // The BlockStateMeta bridge alone silently yields empty shulkers when placed, so the
+        // component is authoritative. Applied last: setItemMeta above would wipe components.
+        try {
+            var builder = io.papermc.paper.datacomponent.item.Container.container();
+            for (ItemStack sub : subs) builder.add(sub.clone());
+            item.setData(io.papermc.paper.datacomponent.DataComponentTypes.CONTAINER, builder.build());
+        } catch (RuntimeException e) {
+            warn.accept("could not set shulker container component: " + e.getMessage());
+        }
     }
 
     private static ItemStack boxItem(String entry, Consumer<String> warn) {

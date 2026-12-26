@@ -1,4 +1,4 @@
-# ApexPvP 2.5.2
+# ApexPvP 2.5.3
 
 Competitive PvP practice for **Paper 1.21.11** (Java 21): 48 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
@@ -7,8 +7,8 @@ background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.5.2.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-2.5.2.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.5.3.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.5.3.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings
@@ -183,8 +183,14 @@ get Blast Protection IV leggings. Mace, crystal, cart and hybrid kits get Feathe
 There is no natural regeneration in uhc. Mole has a `build` + `block-explosions` rule set you can change. Spear kits fall back
 to a trident if the spear item is missing.
 
-To change a kit in game, lay out the inventory you want and run `/apexpvp kit save <id>`. To undo it, run
-`/apexpvp kit reset <id>`. To regenerate `kits.yml`, the bundled arena templates and `BundledMaps.java` from the v2
+To change a kit in game, run `/apexpvp kit admin <id>` and edit the kit's slots (storage, armour, offhand)
+freely in the window — swap items in/out, change enchantments, anything — then hit **Save** to store it as the
+server-wide override for everyone. (Or lay out your own inventory and run `/apexpvp kit save <id>`.) To undo it, run
+`/apexpvp kit reset <id>`.
+
+Custom SMP is the flagship Minemen-style mode: no crystals — KB I sword, a Density V mace on a 15-second cooldown
+(`mace-cooldown-ticks` in the kit rules), TNT minecarts on a stack of rails, and stocked shulker restocks on natural
+terrain arenas. To regenerate `kits.yml`, the bundled arena templates and `BundledMaps.java` from the v2
 content tree, run `python3 scripts/gen_v2_content.py`.
 
 Players arrange their own hotbar with `/kiteditor`. The editor has Save, Reset and 3 presets. The layout is checked
@@ -225,7 +231,8 @@ against the kit's real items, saved to the `kit_layouts` table and applied every
 Admin commands require `apexpvp.admin`:
 
 - `/apexpvp reload | setlobby | build | info | jobs`
-- `/apexpvp kit list | save | reset | give`
+- `/apexpvp kit list | admin | save | reset | give`
+- `/apexpvp we pos1|pos2 [x y z] · set <block> · replace <from> <to> · copy · cut · paste · info · clear` — built-in mini WorldEdit for building arenas (selections capped at 150,000 blocks; paste uses the ticked paster)
 - `/apexpvp arena …`
 - `/apexpvp schem …`
 - `/apexpvp match list | end <id>`
