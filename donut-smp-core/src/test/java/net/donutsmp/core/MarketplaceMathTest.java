@@ -1,13 +1,13 @@
 package net.donutsmp.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import net.donutsmp.core.ah.AuctionService;
 import net.donutsmp.core.orders.OrderService;
 import net.donutsmp.core.shop.ShopService;
-import org.bukkit.Material;
 import org.junit.jupiter.api.Test;
 
 class MarketplaceMathTest {
@@ -27,17 +27,24 @@ class MarketplaceMathTest {
 
     @Test
     void auctionCategories() {
-        assertEquals("shulker", AuctionService.categoryOf(Material.SHULKER_BOX));
-        assertEquals("spawners", AuctionService.categoryOf(Material.SPAWNER));
-        assertEquals("armor", AuctionService.categoryOf(Material.NETHERITE_HELMET));
-        assertEquals("armor", AuctionService.categoryOf(Material.ELYTRA));
-        assertEquals("weapons", AuctionService.categoryOf(Material.NETHERITE_SWORD));
-        assertEquals("weapons", AuctionService.categoryOf(Material.BOW));
-        assertEquals("tools", AuctionService.categoryOf(Material.DIAMOND_PICKAXE));
-        assertEquals("consumables", AuctionService.categoryOf(Material.COOKED_BEEF));
-        assertEquals("consumables", AuctionService.categoryOf(Material.SPLASH_POTION));
-        assertEquals("blocks", AuctionService.categoryOf(Material.STONE));
-        assertEquals("misc", AuctionService.categoryOf(Material.ENDER_PEARL));
+        // The Material enum needs a bootstrapped server registry, so the pure
+        // name-based classifier is what gets unit-tested here (STONE/ENDER_PEARL
+        // fall through to the isBlock/isEdible checks in categoryOf).
+        assertEquals("shulker", AuctionService.categoryOfName("SHULKER_BOX"));
+        assertEquals("shulker", AuctionService.categoryOfName("WHITE_SHULKER_BOX"));
+        assertEquals("spawners", AuctionService.categoryOfName("SPAWNER"));
+        assertEquals("spawners", AuctionService.categoryOfName("PIG_SPAWNER"));
+        assertEquals("armor", AuctionService.categoryOfName("NETHERITE_HELMET"));
+        assertEquals("armor", AuctionService.categoryOfName("ELYTRA"));
+        assertEquals("weapons", AuctionService.categoryOfName("NETHERITE_SWORD"));
+        assertEquals("weapons", AuctionService.categoryOfName("BOW"));
+        assertEquals("weapons", AuctionService.categoryOfName("MACE"));
+        assertEquals("tools", AuctionService.categoryOfName("DIAMOND_PICKAXE"));
+        assertEquals("tools", AuctionService.categoryOfName("SHEARS"));
+        assertEquals("consumables", AuctionService.categoryOfName("SPLASH_POTION"));
+        assertEquals("consumables", AuctionService.categoryOfName("POTION"));
+        assertNull(AuctionService.categoryOfName("STONE"));
+        assertNull(AuctionService.categoryOfName("ENDER_PEARL"));
     }
 
     @Test

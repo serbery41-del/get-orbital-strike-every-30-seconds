@@ -61,15 +61,22 @@ public final class AuctionService {
     }
 
     public static String categoryOf(Material m) {
-        String name = m.name();
-        if (name.contains("SHULKER_BOX")) return "shulker";
-        if (name.endsWith("_SPAWNER") || m == Material.SPAWNER) return "spawners";
-        if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS") || m == Material.ELYTRA) return "armor";
-        if (name.endsWith("_SWORD") || name.endsWith("_AXE") || m == Material.BOW || m == Material.CROSSBOW || m == Material.TRIDENT || m == Material.MACE || name.endsWith("_SPEAR")) return "weapons";
-        if (name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_HOE") || m == Material.SHEARS || m == Material.FISHING_ROD) return "tools";
-        if (m.isEdible() || name.contains("POTION")) return "consumables";
+        String byName = categoryOfName(m.name());
+        if (byName != null) return byName;
+        if (m.isEdible()) return "consumables";
         if (m.isBlock()) return "blocks";
         return "misc";
+    }
+
+    /** Name-based AH categories; {@code null} when the material flags (edible/block) must decide. */
+    public static String categoryOfName(String name) {
+        if (name.contains("SHULKER_BOX")) return "shulker";
+        if (name.endsWith("_SPAWNER") || name.equals("SPAWNER")) return "spawners";
+        if (name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS") || name.equals("ELYTRA")) return "armor";
+        if (name.endsWith("_SWORD") || name.endsWith("_AXE") || name.equals("BOW") || name.equals("CROSSBOW") || name.equals("TRIDENT") || name.equals("MACE") || name.endsWith("_SPEAR")) return "weapons";
+        if (name.endsWith("_PICKAXE") || name.endsWith("_SHOVEL") || name.endsWith("_HOE") || name.equals("SHEARS") || name.equals("FISHING_ROD")) return "tools";
+        if (name.contains("POTION")) return "consumables";
+        return null;
     }
 
     public static String timeLeft(long expiresAt) {
