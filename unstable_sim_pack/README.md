@@ -16,10 +16,31 @@ vanilla mobs (profile 3) when you do not.
    `<world>/datapacks/` and restart or `/reload`.
 3. Run `/trigger lobby` once - you land in the hub with every trigger enabled.
 
-## Build the arenas once, then snapshot the backups
+## Maps (in `maps/`)
 
-The pack expects three flat arena boxes. Build anything you like inside them,
-then run the snapshot commands once so `/trigger reset_arena` can restore them:
+Ready-made arenas modeled on the reference simulator maps, sized to fit the
+datapack boxes below. Paste them with WorldEdit (or Litematica), then run the
+backup snapshots so rollback works:
+
+| Map | Paste min corner | Fits box |
+|-----|------------------|----------|
+| `maps/artifacts/law_simulator` (.litematic/.schem) | `/tp @s 100 54 -50` then `//paste -o` | Law HQ `100 60 -50 .. 200 90 50` |
+| `maps/artifacts/orbital_defense` (.litematic/.schem) | `/tp @s -200 54 -50` then `//paste -o` | Orbital `-200 60 -50 .. -100 90 50` |
+
+- **Law Simulator** - Final Law Battle arena: End-island plaza, grey LAW
+  fortress with four roofed towers, gold-sun banners and gatehouse, giant
+  knight statue, banded kill-counter tower, sign-wall lobby on the south.
+- **Orbital Defense** - Far Lands orbital array: three cannon towers with
+  redstone beam columns, oxidized copper-bulb pillar forest, central core
+  pylon on a quartz dais, machine shelves, south control room.
+
+The duel arena box has no bundled map yet; build anything inside it and
+snapshot the `-50 60 -400` backup the same way.
+
+## Snapshot the backups
+
+Run the snapshot commands once after pasting (or building) so
+`/trigger reset_arena` can restore the arenas:
 
 | Zone | Arena box | Backup box |
 |------|-----------|------------|

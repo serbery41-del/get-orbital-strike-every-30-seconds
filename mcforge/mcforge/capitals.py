@@ -1393,3 +1393,281 @@ def build_unstable_colossus(seed: int = 42, family_name=None,
 
 
 CAPITAL_PRESETS["unstable_colossus"] = build_unstable_colossus
+
+
+# ------------------------------------------------------- simulator maps
+# Real paste-ready arenas for the unstable_sim_pack datapack, modeled on the
+# reference maps: the Final Law Battle / Law Simulator battlefield and the
+# Orbital Defense (Far Lands orbital array) facility. Both fit the
+# datapack's 101x31x101 clone boxes when pasted with their min corner at
+# y=54 (floor surface lands at y=60).
+
+def _map_base(r: Region, floor: str, floor2: str, trim: str) -> None:
+    """End-island style base: flat top at y=6, stepped underside to y=0."""
+    for layer, inset in ((6, 0), (5, 2), (4, 6), (3, 12), (2, 20), (1, 28), (0, 36)):
+        mat = floor if layer == 6 else ("end_stone" if layer >= 3 else trim)
+        for x in range(inset, 100 - inset):
+            for z in range(inset, 100 - inset):
+                if layer == 6:
+                    edge = x < 2 or x > 97 or z < 2 or z > 97
+                    r.set(x, layer, z, trim if edge else (floor if (x + z) % 2 == 0 else floor2))
+                else:
+                    r.set(x, layer, z, mat)
+
+
+def _banner(r: Region, x: int, y: int, z: int) -> None:
+    """White LAW banner with a gold sun disc, hanging on a wall face at z."""
+    for dx in range(-1, 2):
+        for dy in range(0, 5):
+            r.set(x + dx, y + dy, z, "white_wool")
+    for dx, dy in ((0, 4), (-1, 3), (0, 3), (1, 3), (0, 2)):
+        r.set(x + dx, y + dy, z, "gold_block")
+
+
+def build_law_simulator_map(seed: int = 42, family_name=None, options=None) -> BuildCanvas:
+    """Final Law Battle arena: night plaza, LAW fortress, statue, kill tower, sign-wall lobby."""
+    rng = random.Random(seed)
+    canvas = BuildCanvas()
+    r = canvas.region("law_simulator")
+    _map_base(r, "polished_diorite", "diorite", "stone_bricks")
+
+    # Plaza paths and centre medallion.
+    for x in range(3, 97):
+        for z in range(48, 53):
+            r.set(x, 6, z, "stone_bricks")
+    for z in range(3, 97):
+        for x in range(48, 53):
+            r.set(x, 6, z, "stone_bricks")
+    for dx in range(-3, 4):
+        for dz in range(-3, 4):
+            if abs(dx) == 3 or abs(dz) == 3:
+                r.set(50 + dx, 6, 50 + dz, "chiseled_stone_bricks")
+    for dx, dz in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        r.set(50 + dx, 6, 50 + dz, "gold_block")
+
+    # Perimeter wall with corner posts and a south entrance gap.
+    for x in range(2, 98):
+        for z in (2, 97):
+            if z == 2 and 47 <= x <= 52:
+                continue
+            r.fill_box(x, 7, z, x, 8, z, "stone_bricks")
+    for z in range(2, 98):
+        for x in (2, 97):
+            r.fill_box(x, 7, z, x, 8, z, "stone_bricks")
+    for cx, cz in ((2, 2), (2, 97), (97, 2), (97, 97), (50, 97)):
+        r.fill_box(cx, 7, cz, cx, 10, cz, "deepslate_tiles")
+        r.set(cx, 11, cz, "lantern")
+
+    # North fortress: curtain wall, battlements, four roofed towers, gatehouse.
+    r.fill_box(8, 7, 96, 91, 20, 99, "stone_bricks")
+    r.fill_box(8, 21, 96, 91, 21, 99, "deepslate_tiles")
+    for x in range(8, 92, 2):
+        r.set(x, 22, 96, "stone_bricks")
+        r.set(x, 22, 99, "stone_bricks")
+    for tx in (12, 40, 60, 88):
+        r.fill_box(tx - 4, 7, 94, tx + 4, 24, 99, "stone_bricks")
+        r.fill_box(tx - 5, 25, 93, tx + 5, 25, 99, "deepslate_tiles")
+        for dy, half in ((26, 4), (27, 3), (28, 2), (29, 1)):
+            r.fill_box(tx - half, dy, 96 - half, tx + half, dy, 96 + half, "deepslate_tiles")
+        r.set(tx, 30, 96, "gold_block")
+        for wx in (tx - 2, tx + 2):
+            r.set(wx, 18, 93, "glowstone")
+    # Gatehouse arch through the centre tower, gold sun panel above it.
+    r.fill_box(47, 7, 94, 51, 12, 99, None)
+    for bx in (47, 49, 51):
+        r.fill_box(bx, 7, 97, bx, 11, 97, "iron_bars")
+    for dx in range(-3, 4):
+        for dy in range(15, 20):
+            r.set(49 + dx, dy, 95, "white_wool")
+    for dx, dy in ((0, 19), (-1, 18), (0, 18), (1, 18), (0, 17)):
+        r.set(49 + dx, dy, 95, "gold_block")
+    # Hanging LAW banners along the curtain face.
+    for bx in (20, 30, 70, 80):
+        _banner(r, bx, 13, 95)
+
+    # Giant knight statue on the plaza before the gate (mini Colossus).
+    sx, sz = 50, 82
+    r.fill_box(sx - 4, 7, sz - 4, sx + 4, 9, sz + 4, "stone_bricks")
+    r.fill_box(sx - 4, 10, sz - 4, sx + 4, 10, sz + 4, "polished_diorite")
+    for lx in (sx - 2, sx + 2):
+        r.fill_box(lx - 1, 11, sz - 1, lx + 1, 13, sz + 1, "polished_diorite")
+        r.fill_box(lx - 1, 14, sz - 1, lx + 1, 15, sz + 1, "stone_bricks")
+    r.fill_box(sx - 3, 16, sz - 2, sx + 3, 20, sz + 2, "stone_bricks")
+    r.set(sx, 18, sz + 3, "gold_block")
+    r.fill_box(sx - 4, 20, sz - 2, sx - 4, 21, sz + 2, "polished_diorite")
+    r.fill_box(sx + 4, 20, sz - 2, sx + 4, 21, sz + 2, "polished_diorite")
+    r.fill_box(sx - 2, 21, sz - 2, sx + 2, 23, sz + 2, "stone_bricks")
+    r.set(sx, 22, sz + 3, "blackstone")
+    r.fill_box(sx - 1, 24, sz - 1, sx + 1, 24, sz + 1, "polished_diorite")
+    r.fill_box(sx, 25, sz - 1, sx, 27, sz - 1, "red_wool")
+    r.fill_box(sx - 1, 11, sz + 3, sx + 1, 11, sz + 3, "gold_block")
+    for yy in range(12, 17):
+        r.set(sx, yy, sz + 3, "gold_block")
+
+    # East kill-counter tower: banded rows up a tall shaft.
+    r.fill_box(90, 7, 42, 96, 27, 58, "stone_bricks")
+    for yy in range(8, 27):
+        band = "white_wool" if yy % 4 else "glowstone"
+        r.fill_box(89, yy, 44, 89, yy, 56, band)
+    r.fill_box(89, 28, 41, 97, 28, 59, "deepslate_tiles")
+    r.set(93, 29, 50, "gold_block")
+    r.set(93, 30, 50, "glowstone")
+
+    # Lamp posts at the plaza corners.
+    for px, pz in ((20, 20), (79, 20), (20, 79), (79, 79), (50, 20)):
+        r.fill_box(px, 7, pz, px, 9, pz, "spruce_fence")
+        r.set(px, 10, pz, "lantern")
+
+    # South sign-wall lobby: stone brick wall, sign rows, note-block buttons.
+    r.fill_box(20, 7, 2, 79, 16, 4, "stone_bricks")
+    r.fill_box(20, 17, 2, 79, 17, 4, "deepslate_tiles")
+    r.fill_box(47, 7, 2, 52, 11, 4, None)
+    for x in range(24, 76, 3):
+        if not (47 <= x <= 52):
+            r.set(x, 8, 5, "note_block")
+    for x in range(25, 76, 4):
+        if not (47 <= x <= 52):
+            r.set(x, 11, 5, bs("oak_wall_sign", facing="north"))
+    for x in range(27, 76, 6):
+        r.set(x, 14, 5, bs("oak_wall_sign", facing="north"))
+    r.fill_box(20, 7, 6, 79, 7, 10, "polished_diorite")
+
+    # Rubble, obsidian spikes and chorus accents.
+    for _ in range(46):
+        x, z = rng.randint(4, 95), rng.randint(4, 90)
+        if 44 <= x <= 56 and 44 <= z <= 56:
+            continue
+        r.set(x, 7, z, rng.choice(("cobblestone", "deepslate", "cracked_deepslate_tiles")))
+        if rng.random() < 0.3:
+            r.set(x, 8, z, "cobblestone")
+    for px, pz, ph in ((8, 30, 4), (91, 30, 3), (8, 66, 3), (91, 66, 5)):
+        r.fill_box(px, 7, pz, px, 6 + ph, pz, "obsidian")
+        r.set(px, 7 + ph, pz, "chorus_flower")
+
+    solve_blockstates(r)
+    return canvas
+
+
+def build_orbital_defense_map(seed: int = 42, family_name=None, options=None) -> BuildCanvas:
+    """Far Lands orbital array: cannon towers, copper-bulb pillars, redstone beams, core pylon."""
+    rng = random.Random(seed)
+    canvas = BuildCanvas()
+    r = canvas.region("orbital_defense")
+    # Grass-and-dirt facility floor over a trimmed island base.
+    _map_base(r, "grass_block", "coarse_dirt", "smooth_quartz")
+    for _ in range(260):
+        x, z = rng.randint(3, 96), rng.randint(3, 96)
+        if rng.random() < 0.5:
+            r.set(x, 6, z, "dirt")
+    # South quartz command deck.
+    r.fill_box(24, 6, 2, 75, 6, 24, "smooth_quartz")
+    r.fill_box(24, 7, 2, 75, 7, 3, "smooth_quartz_slab")
+
+    # Enclosing grey concrete facility walls with a window slit.
+    for x in range(1, 99):
+        for z in (1, 98):
+            r.fill_box(x, 7, z, x, 13, z, "grey_concrete")
+            if x % 6 == 0:
+                r.set(x, 11, z, "glass")
+    for z in range(1, 99):
+        for x in (1, 98):
+            r.fill_box(x, 7, z, x, 13, z, "grey_concrete")
+            if z % 6 == 0:
+                r.set(x, 11, z, "glass")
+    r.fill_box(1, 14, 1, 98, 14, 1, "polished_diorite")
+    r.fill_box(1, 14, 98, 98, 14, 98, "polished_diorite")
+    r.fill_box(1, 14, 1, 1, 14, 98, "polished_diorite")
+    r.fill_box(98, 14, 1, 98, 14, 98, "polished_diorite")
+
+    # Three orbital cannon towers along the north wall, redstone beams behind each.
+    for tx in (18, 50, 82):
+        r.fill_box(tx - 4, 7, 84, tx + 4, 18, 92, "smooth_quartz")
+        r.fill_box(tx - 5, 19, 83, tx + 5, 19, 93, "quartz_bricks")
+        r.fill_box(tx - 2, 20, 86, tx + 2, 22, 90, "obsidian")
+        r.set(tx, 21, 85, "redstone_block")
+        r.set(tx, 21, 91, "redstone_block")
+        for cx, cz in ((tx - 5, 83), (tx + 5, 83), (tx - 5, 93), (tx + 5, 93)):
+            r.fill_box(cx, 7, cz, cx, 20, cz, "oxidized_copper_bulb")
+            r.set(cx, 21, cz, "glowstone")
+        for px in (tx - 7, tx + 7):
+            r.fill_box(px, 7, 86, px, 12, 86, "piston")
+            r.set(px, 13, 86, "target")
+        r.fill_box(tx, 7, 97, tx, 29, 97, "redstone_block")
+        r.set(tx, 30, 97, "glowstone")
+
+    # Oxidized copper bulb pillar forest (the cannon-array texture from the references).
+    placed = 0
+    tries = 0
+    while placed < 26 and tries < 400:
+        tries += 1
+        x, z = rng.randint(4, 95), rng.randint(28, 76)
+        if abs(x - 50) < 9 and abs(z - 50) < 9:
+            continue
+        h = rng.randint(3, 11)
+        r.fill_box(x, 7, z, x, 6 + h, z, "oxidized_copper_bulb")
+        if rng.random() < 0.5:
+            r.set(x, 7 + h, z, "glowstone")
+        placed += 1
+
+    # Central orbital core pylon on a quartz dais.
+    for dx in range(-7, 8):
+        for dz in range(-7, 8):
+            if dx * dx + dz * dz <= 49:
+                r.set(50 + dx, 7, 50 + dz, "smooth_quartz_slab")
+    r.fill_box(49, 7, 49, 51, 19, 51, "obsidian")
+    r.fill_box(48, 13, 48, 52, 14, 52, "deepslate_tiles")
+    r.fill_box(49, 15, 49, 51, 16, 51, "redstone_block")
+    for cx, cz in ((48, 48), (52, 48), (48, 52), (52, 52)):
+        r.fill_box(cx, 7, cz, cx, 17, cz, "oxidized_copper_bulb")
+    r.set(50, 20, 50, "glowstone")
+    r.set(50, 21, 50, "beacon")
+
+    # Corner redstone beam columns with glowstone caps.
+    for cx, cz in ((5, 5), (94, 5), (5, 94), (94, 94)):
+        r.fill_box(cx, 7, cz, cx, 28, cz, "oxidized_copper_bulb")
+        r.set(cx, 29, cz, "redstone_block")
+        r.set(cx, 30, cz, "glowstone")
+
+    # West machine shelves: plank levels stacked with pistons, targets and bulbs.
+    for lvl, yy in enumerate((9, 13, 17)):
+        r.fill_box(3, yy, 32, 9, yy, 68, "oak_planks")
+        for z in range(34, 69, 4):
+            r.set(5, yy + 1, z, "piston")
+            r.set(7, yy + 1, z, "oxidized_copper_bulb")
+            if lvl == 1:
+                r.set(6, yy + 1, z, "target")
+
+    # South control room on the quartz deck.
+    r.fill_box(36, 7, 8, 63, 13, 8, "smooth_quartz")
+    r.fill_box(36, 7, 14, 63, 13, 14, "smooth_quartz")
+    r.fill_box(36, 7, 8, 36, 13, 14, "smooth_quartz")
+    r.fill_box(63, 7, 8, 63, 13, 14, "smooth_quartz")
+    r.fill_box(35, 14, 7, 64, 14, 15, "quartz_bricks")
+    for x in range(40, 60, 3):
+        r.set(x, 11, 14, "glass")
+    r.fill_box(47, 7, 12, 52, 7, 14, None)
+    r.fill_box(44, 7, 11, 55, 7, 11, "target")
+    r.set(49, 8, 11, "redstone_block")
+
+    # Amethyst flecks and impact craters across the grass.
+    for _ in range(30):
+        x, z = rng.randint(3, 96), rng.randint(3, 96)
+        if 24 <= x <= 75 and z >= 2 and z <= 24:
+            continue
+        r.set(x, 7, z, rng.choice(("amethyst_block", "budding_amethyst")))
+        if rng.random() < 0.4:
+            r.set(x, 8, z, bs("small_amethyst_bud", facing="up"))
+    for cx, cz in ((30, 40), (70, 62), (58, 30)):
+        for dx in range(-2, 3):
+            for dz in range(-2, 3):
+                if abs(dx) + abs(dz) <= 2:
+                    r.set(cx + dx, 6, cz + dz, "coarse_dirt")
+        r.set(cx, 6, cz, "deepslate")
+        r.set(cx, 7, cz, "obsidian")
+
+    solve_blockstates(r)
+    return canvas
+
+
+CAPITAL_PRESETS["law_simulator"] = build_law_simulator_map
+CAPITAL_PRESETS["orbital_defense"] = build_orbital_defense_map

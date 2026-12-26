@@ -1,0 +1,41 @@
+{
+  "name": "orbital_defense",
+  "preset": "orbital_defense",
+  "seed": 42,
+  "size": [
+    100,
+    31,
+    100
+  ],
+  "total_blocks": 48274,
+  "unique_materials": 23,
+  "materials": [
+    "amethyst_block",
+    "beacon",
+    "budding_amethyst",
+    "coarse_dirt",
+    "deepslate",
+    "deepslate_tiles",
+    "dirt",
+    "end_stone",
+    "glass",
+    "glowstone",
+    "grass_block",
+    "grey_concrete",
+    "oak_planks",
+    "obsidian",
+    "oxidized_copper_bulb",
+    "piston",
+    "polished_diorite",
+    "quartz_bricks",
+    "redstone_block",
+    "small_amethyst_bud",
+    "smooth_quartz",
+    "smooth_quartz_slab",
+    "target"
+  ],
+  "validity_ratio": 1.0,
+  "invalid_blocks": 0,
+  "litematic_bytes": 6177,
+  "schem_bytes": 3243
+}

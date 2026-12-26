@@ -840,3 +840,17 @@ def test_unstable_colossus_small_valid():
     assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0
     assert sum(r["clearance"]["stairs_without_headroom"]
                for r in report["regions"].values()) == 0
+
+
+def test_simulator_maps_valid_and_fit_datapack_boxes():
+    from mcforge.core.validator import validate
+    from mcforge.presets import build_preset
+
+    for name in ("law_simulator", "orbital_defense"):
+        canvas = build_preset(name, seed=42)
+        (x0, y0, z0), (x1, y1, z1) = canvas.bbox()
+        assert x1 - x0 + 1 <= 101 and z1 - z0 + 1 <= 101 and y1 - y0 + 1 <= 31
+        report = validate(canvas)
+        v = report["blockstate_validity"]
+        assert v["validity_ratio"] == 1.0 and v["invalid_blocks"] == 0
+        assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0
