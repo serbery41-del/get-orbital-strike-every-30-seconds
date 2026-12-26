@@ -1,0 +1,138 @@
+{
+  "total_blocks": 2279,
+  "unique_materials": 10,
+  "materials": [
+    "blackstone",
+    "bone_block",
+    "coarse_dirt",
+    "deepslate",
+    "deepslate_bricks",
+    "diorite",
+    "gravel",
+    "obsidian",
+    "shroomlight",
+    "stone_bricks"
+  ],
+  "unique_blockstates": 10,
+  "bounding_box": {
+    "min": [
+      -13,
+      0,
+      -13
+    ],
+    "max": [
+      13,
+      21,
+      13
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 15,
+    "valid_blocks": 0,
+    "invalid_blocks": 15,
+    "validity_ratio": 0.0,
+    "violations_sample": [
+      "skull:minecraft:bone_block at (-4, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-1, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (0, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (1, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (3, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (4, 8, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 7, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (3, 7, 3) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 5, 3) missing axis (want axis=y)"
+    ]
+  },
+  "regions": {
+    "skull": {
+      "blocks": 2279,
+      "unique_materials": 10,
+      "bbox": {
+        "min": [
+          -13,
+          0,
+          -13
+        ],
+        "max": [
+          13,
+          21,
+          13
+        ]
+      },
+      "size": [
+        27,
+        22,
+        27
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 15,
+        "valid_blocks": 0,
+        "invalid_blocks": 15,
+        "violation_count": 15,
+        "violations_sample": [
+          "minecraft:bone_block at (-4, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (-1, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (0, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (1, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (3, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (4, 8, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 7, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (3, 7, 3) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 5, 3) missing axis (want axis=y)"
+        ],
+        "validity_ratio": 0.0
+      },
+      "clearance": {
+        "stairs_checked": 0,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 4,
+      "floating_blocks": 6,
+      "floating_sample": [
+        {
+          "size": 2,
+          "min_y": 21,
+          "example": [
+            6,
+            21,
+            0
+          ]
+        },
+        {
+          "size": 2,
+          "min_y": 21,
+          "example": [
+            -6,
+            21,
+            0
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 7,
+          "example": [
+            -7,
+            7,
+            0
+          ]
+        },
+        {
+          "size": 1,
+          "min_y": 7,
+          "example": [
+            7,
+            7,
+            0
+          ]
+        }
+      ],
+      "lighting_coverage": 0.0284
+    }
+  }
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "label": "unstable_python (plain Python)",
+    "stem": "unstable_python_skull",
+    "build_seconds": 0.004,
+    "export_preview_seconds": 0.117,
+    "total_seconds": 0.121,
+    "total_blocks": 2279,
+    "unique_materials": 10,
+    "validity_ratio": 0.0,
+    "invalid_blocks": 15,
+    "floating_clusters": 4,
+    "lighting_coverage": 0.0284,
+    "litematic_bytes": 1137,
+    "schem_bytes": 804,
+    "preview": "/home/user/get-orbital-strike-every-30-seconds/mcforge/skull/artifacts/unstable_python_skull_preview.png"
+  },
+  {
+    "label": "unstable_mcforge (.mcforge pipeline)",
+    "stem": "unstable_mcforge_skull",
+    "build_seconds": 0.073,
+    "export_preview_seconds": 0.151,
+    "total_seconds": 0.224,
+    "total_blocks": 2708,
+    "unique_materials": 19,
+    "validity_ratio": 1.0,
+    "invalid_blocks": 0,
+    "floating_clusters": 0,
+    "lighting_coverage": 0.7657,
+    "litematic_bytes": 2530,
+    "schem_bytes": 1627,
+    "preview": "/home/user/get-orbital-strike-every-30-seconds/mcforge/skull/artifacts/unstable_mcforge_skull_preview.png"
+  }
+]

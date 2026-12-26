@@ -102,6 +102,8 @@ _EXACT: Dict[str, RGB] = {
     "diorite": (172, 172, 162),
     "polished_diorite": (192, 192, 182),
     "smooth_stone": (152, 152, 152),
+    "shroomlight": (255, 176, 84),
+    "bone_block": (232, 226, 204),
     "clay": (152, 160, 178),
     "bookshelf": (140, 118, 84),
     "crafting_table": (170, 140, 92),

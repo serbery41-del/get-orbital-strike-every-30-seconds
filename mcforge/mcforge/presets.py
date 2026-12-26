@@ -506,3 +506,112 @@ def build_statue_pair(seed: int = 42, family_name="UNSTABLE_CASTLE",
 
 
 PRESETS["statue_pair"] = build_statue_pair
+
+
+# ------------------------------------------------------------- skull shrine
+def _skull_mound(region: Region, seed: int) -> None:
+    """Dark ash mound discs with a patchy, ember-flecked top."""
+    rng = random.Random(seed + 97)
+    for i, (r, mat) in enumerate(((13, "blackstone"), (11, "deepslate"), (9, "gravel"))):
+        cylinder(region, 0, 0, i, i, r, mat)
+    for x in range(-9, 10):
+        for z in range(-9, 10):
+            if x * x + z * z <= 81:
+                roll = rng.random()
+                if roll < 0.4:
+                    region.set(x, 2, z, rng.choice(("blackstone", "deepslate", "gravel", "coarse_dirt")))
+                elif roll < 0.44:
+                    region.set(x, 2, z, "magma_block")
+
+
+def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
+    """Front-facing giant skull: cranium, curled horns, glowing eyes,
+    nasal cavity, hanging upper teeth, open jaw with lower teeth, rib arcs."""
+    body, trim, dark, glow, tooth, rib = (pal["body"], pal["trim"], pal["dark"],
+                                          pal["glow"], pal["tooth"], pal["rib"])
+    B = base_y
+    # cranium + stepped dome
+    region.fill_box(-6, B + 7, -3, 6, B + 14, 3, body)
+    region.fill_box(-5, B + 15, -2, 5, B + 16, 2, body)
+    region.fill_box(-3, B + 17, -1, 3, B + 17, 1, body)
+    # brow ridge + cheekbones
+    region.fill_box(-6, B + 12, 3, 6, B + 12, 3, trim)
+    for s in (-1, 1):
+        region.fill_box(s * 5, B + 8, 3, s * 6, B + 9, 3, trim)
+        region.set(s * 6, B + 8, 4, trim)
+        region.set(s * 5, B + 8, 4, trim)
+    # eyes: obsidian sockets, inner-lower cell glowing
+    for s in (-1, 1):
+        for ex in (s * 3, s * 4):
+            for ey in (B + 10, B + 11):
+                region.set(ex, ey, 3, glow if ey == B + 10 else dark)
+    # nasal cavity (inverted teardrop)
+    for nx, ny in ((0, B + 9), (0, B + 8), (-1, B + 8), (1, B + 8)):
+        region.set(nx, ny, 3, dark)
+    # cheek pillars down to the jaw + upper jaw plate
+    for s in (-1, 1):
+        region.fill_box(s * 5, B, -2, s * 5, B + 7, 2, body)
+    region.fill_box(-5, B + 6, 2, 5, B + 6, 3, body)
+    # mouth back wall (dark depth) + jaw bottom bar
+    region.fill_box(-4, B + 2, -1, 4, B + 5, -1, "blackstone")
+    region.fill_box(-5, B, -1, 5, B + 1, 3, trim)
+    # upper teeth hanging from the plate (longer fangs), lower teeth rising
+    for x in range(-4, 5):
+        if x not in (-2, 2):
+            region.set(x, B + 5, 3, tooth)
+    for s in (-1, 1):
+        region.set(s * 3, B + 4, 3, tooth)
+        region.set(s * 4, B + 5, 3, tooth)
+    for x in range(-3, 4):
+        if x != 0:
+            region.set(x, B + 2, 3, tooth)
+    # curled horns: face-connected staircase spiralling up and in
+    horn_steps = [(6, 1), (7, 1), (7, 2), (8, 2), (8, 3), (7, 4), (6, 4)]
+    for s in (-1, 1):
+        for hx, hy in horn_steps:
+            region.set(s * hx, B + 14 + hy, 0, trim)
+            if hy <= 2:
+                region.set(s * hx, B + 14 + hy, -1, body)
+    # rib arcs flanking the jaw
+    for s in (-1, 1):
+        for ry in range(0, 4):
+            region.set(s * 8, B + ry, 0, rib)
+        region.set(s * 7, B + 4, 0, rib)
+        region.set(s * 6, B + 5, 0, rib)
+        region.set(s * 8, B, 1, rib)
+        region.set(s * 8, B, -1, rib)
+
+
+def build_skull_shrine(seed: int = 42, family_name="UNSTABLE_CASTLE",
+                       options: Optional[Dict[str, object]] = None) -> BuildCanvas:
+    """Giant stone skull shrine on an ash mound — full mcforge pipeline."""
+    fam = _family_for(family_name)
+    opts = _merge_options(options)
+    canvas = BuildCanvas()
+    region = Region("skull")
+    canvas.add(region)
+
+    _skull_mound(region, seed)
+    pal = {"body": "stone_bricks", "trim": "diorite", "dark": "obsidian",
+           "glow": "shroomlight", "tooth": "bone_block", "rib": "deepslate_bricks"}
+    _skull(region, 3, pal)
+
+    apply_weathering(region, seed=seed + 7, mossiness=float(opts["mossiness"]),
+                     crackiness=float(opts["crackiness"]))
+    erosion = ruin_erosion(region, seed=seed + 13, keep_below=0.8,
+                           direction=(0, 1), strength=float(opts["ruin_strength"]))
+    damaged = erosion.get("columns", ()) if isinstance(erosion, dict) else ()
+    scatter_rubble(region, seed=seed + 23, count=int(opts["rubble_count"]),
+                   family=fam, near_columns=damaged, spread=3)
+    apply_foliage(region, seed=seed + 31, vine_density=float(opts["vine_density"]),
+                  carpet_density=float(opts["carpet_density"]),
+                  leaf_count=int(opts["leaf_count"]))
+    place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
+                   light_material="soul_lantern", post_probability=0.15)
+    foundation_drop(region, -3, material=fam.rubble, flare=True, seed=seed + 3)
+    connect_floating(region)
+    solve_blockstates(region)
+    return canvas
+
+
+PRESETS["skull_shrine"] = build_skull_shrine
