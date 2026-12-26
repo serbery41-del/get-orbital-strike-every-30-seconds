@@ -302,6 +302,7 @@ def level_dat():
         (3, "WanderingTraderSpawnDelay", 24000),
         (3, "initialized", 1),
         (10, "GameRules", []),
+        (10, "game_rules", []),
         (10, "WorldGenSettings", [
             (4, "seed", SEED),
             (1, "generate_features", 1),
@@ -319,7 +320,10 @@ def level_dat():
         (3, "version", 19133),
         (3, "LevelDataVersion", DATA_VERSION),
     ]
-    return gzip.compress(root_nbt(nodes), compresslevel=9, mtime=0)
+    # Vanilla level.dat: every field lives inside a single "Data" compound
+    # under the root. (Writing them at the root makes 26.x reject the world
+    # with "Unknown data version" from the summary gate on Data.version.)
+    return gzip.compress(root_nbt([(10, "Data", nodes)]), compresslevel=9, mtime=0)
 
 
 # ------------------------------------------------------------ build
