@@ -1,0 +1,7 @@
+scoreboard players set @s goto_end 0
+scoreboard players enable @s goto_end
+tag @s remove usim_lobby
+tag @s add usim_in_match
+tp @s -150 66 0
+title @s title {"text":"End Island"}
+playsound minecraft:ui.button.click master @s ~ ~ ~ 1 1
