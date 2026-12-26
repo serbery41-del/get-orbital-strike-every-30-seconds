@@ -1,0 +1,241 @@
+"""mcforge test suite: core grid, palette, blockstate solver, validator,
+geometry headroom, IO round-trips, .mcforge scripts, CLI and determinism."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from mcforge import (
+    BuildCanvas,
+    Region,
+    bs,
+    build_preset,
+    export_litematic,
+    export_schem,
+    import_litematic,
+    import_schem,
+    parse_bs,
+    render_contact_sheet,
+    solve_blockstates,
+    validate,
+)
+from mcforge.core.palette import FAMILIES, ROLES, get_family, short
+from mcforge.core.validator import floating_clusters
+from mcforge.geometry.architecture import build_spiral_stair
+from mcforge.script import load_script
+
+
+# --------------------------------------------------------------------- grid
+def test_bs_parse_and_str_roundtrip():
+    state = bs("oak_stairs", facing="east", half="bottom", shape="straight")
+    assert str(state) == "minecraft:oak_stairs[facing=east,half=bottom,shape=straight]"
+    assert parse_bs(str(state)) == state
+    assert state.prop("facing") == "east"
+    assert parse_bs("minecraft:stone") == bs("stone")
+
+
+def test_region_set_get_air_and_bbox_trim():
+    r = Region("t")
+    r.set(5, 5, 5, "stone_bricks")
+    r.set(7, 9, 6, bs("oak_log", axis="y"))
+    assert r.get(5, 5, 5) == bs("stone_bricks")
+    assert r.bbox() == ((5, 5, 5), (7, 9, 6))
+    r.set(5, 5, 5, "air")  # air removes
+    assert r.get(5, 5, 5) is None
+    assert len(r) == 1
+    trimmed = r.trimmed_copy()
+    assert trimmed.bbox()[0] == (0, 0, 0)
+
+
+# ------------------------------------------------------------------ palette
+def test_all_families_cover_all_roles_with_vanilla_ids():
+    assert set(FAMILIES) == {
+        "UNSTABLE_CASTLE", "DEEPSLATE_OBSIDIAN", "STONE_RUIN",
+        "OVERGROWN_TEMPLE", "SPRUCE_MEDIEVAL",
+    }
+    for family in FAMILIES.values():
+        for role in ROLES:
+            material = family.mat(role)
+            assert material.startswith("minecraft:") or ":" not in material
+            assert short(material) == material.split(":")[-1]
+    with pytest.raises(KeyError):
+        get_family("NOPE")
+
+
+# --------------------------------------------------------------- blockstates
+def _solver_scene() -> Region:
+    r = Region("scene")
+    # wall corner run
+    for x in range(3):
+        r.set(x, 1, 0, bs("cobblestone_wall"))
+    r.set(1, 1, 1, bs("cobblestone_wall"))
+    # fence + an L of stairs + a log + a lantern under a slab ceiling
+    r.set(5, 1, 0, bs("oak_fence"))
+    r.set(6, 1, 0, bs("oak_fence"))
+    r.set(5, 1, 2, bs("stone_brick_stairs", facing="north", half="bottom"))
+    r.set(4, 1, 2, bs("stone_brick_stairs", facing="west", half="bottom"))
+    r.set(0, 1, 5, bs("spruce_log"))
+    r.set(2, 1, 5, "stone")
+    r.set(2, 3, 5, bs("lantern"))
+    r.set(2, 4, 5, "chain")
+    r.set(2, 5, 5, "stone")
+    return r
+
+
+def test_solver_fixes_managed_blockstates():
+    r = _solver_scene()
+    before = validate(_canvas(r))["blockstate_validity"]
+    assert before["invalid_blocks"] > 0
+    solve_blockstates(r)
+    after = validate(_canvas(r))["blockstate_validity"]
+    assert after["invalid_blocks"] == 0
+    assert after["validity_ratio"] == 1.0
+    # corner stair became an inner/outer corner, log got an axis, lantern hangs
+    corner = r.get(5, 1, 2)
+    assert corner.prop("shape") in {"inner_left", "inner_right", "outer_left", "outer_right"}
+    assert r.get(0, 1, 5).prop("axis") == "y"
+    assert r.get(2, 3, 5).prop("hanging") == "true"
+    wall = r.get(1, 1, 0)
+    assert wall.prop("south") in {"low", "tall"}
+
+
+def _canvas(region: Region) -> BuildCanvas:
+    canvas = BuildCanvas()
+    canvas.add(region)
+    return canvas
+
+
+# ------------------------------------------------------------------ geometry
+def test_spiral_stair_headroom_and_support():
+    r = Region("stairwell")
+    fam = get_family("STONE_RUIN")
+    _, positions = build_spiral_stair(r, fam, 0, 1, 0, radius=2, height=8)
+    for x, y, z in positions:
+        assert r.get(x, y + 1, z) is None
+        assert r.get(x, y + 2, z) is None
+    # every connected run reaches the pillar/floor: no floating clusters
+    assert floating_clusters(r) == []
+
+
+# ------------------------------------------------------------------- presets
+def test_watchtower_presets_deterministic_and_valid():
+    a = build_preset("unstable_watchtower", seed=42)
+    b = build_preset("unstable_watchtower", seed=42)
+    for name, region in a.regions.items():
+        assert region.blocks == b.regions[name].blocks
+    c = build_preset("unstable_watchtower", seed=43)
+    assert a.regions["tower"].blocks != c.regions["tower"].blocks
+
+    report = validate(a)
+    assert report["total_blocks"] > 1000
+    assert report["blockstate_validity"]["invalid_blocks"] == 0
+    for region_report in report["regions"].values():
+        assert region_report["clearance"]["stairs_without_headroom"] == 0
+        assert region_report["floating_clusters"] == 0
+
+
+def test_naive_baseline_is_measurably_worse():
+    naive = validate(build_preset("naive_watchtower", seed=42))
+    after = validate(build_preset("unstable_watchtower", seed=42))
+    assert naive["blockstate_validity"]["validity_ratio"] < 0.5
+    assert naive["blockstate_validity"]["invalid_blocks"] > 0
+    floaters = sum(r["floating_clusters"] for r in naive["regions"].values())
+    assert floaters >= 1  # floating chimney stub
+    assert after["blockstate_validity"]["validity_ratio"] == 1.0
+
+
+# ------------------------------------------------------------------------ IO
+def test_schem_roundtrip_preserves_blocks(tmp_path):
+    canvas = build_preset("naive_watchtower", seed=7)
+    path = tmp_path / "naive.schem"
+    export_schem(canvas, path, name="naive")
+    assert path.stat().st_size > 0
+    loaded = import_schem(path)
+    assert loaded.total_blocks() == canvas.total_blocks()
+    loaded_blocks = {
+        pos: st for _, pos, st in loaded.iter_blocks()
+    }
+    original = {pos: st for _, pos, st in canvas.iter_blocks()}
+    # schem is flattened/shifted to bbox origin: compare multisets of states
+    from collections import Counter
+    assert Counter(loaded_blocks.values()) == Counter(original.values())
+
+
+def test_litematic_roundtrip_preserves_blocks_and_regions(tmp_path):
+    canvas = build_preset("unstable_watchtower", seed=42)
+    path = tmp_path / "watchtower.litematic"
+    export_litematic(canvas, path, name="watchtower")
+    assert path.stat().st_size > 0
+    loaded = import_litematic(path)
+    assert set(loaded.regions) == set(canvas.regions)
+    assert loaded.total_blocks() == canvas.total_blocks()
+
+
+def test_preview_png_signature(tmp_path):
+    canvas = build_preset("naive_watchtower", seed=3)
+    out = tmp_path / "preview.png"
+    render_contact_sheet(canvas, out)
+    data = out.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    assert len(data) > 1000
+
+
+# -------------------------------------------------------------------- script
+def test_mcforge_script_load_and_build(tmp_path):
+    script_path = tmp_path / "tiny.mcforge"
+    script_path.write_text(
+        "# a comment line\n"
+        "{\n"
+        '  "format": "mcforge/1",\n'
+        '  "name": "tiny",\n'
+        '  "preset": "naive_watchtower",\n'
+        '  "seed": 5\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    script = load_script(script_path)
+    assert script.seed == 5 and script.preset == "naive_watchtower"
+
+    with pytest.raises(ValueError):
+        load_script(tmp_path / "wrong.py")  # must end in .mcforge
+
+    bad = tmp_path / "bad.mcforge"
+    bad.write_text('{"seed": "not-an-int"}\n', encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_script(bad)
+
+
+def test_cli_build_from_mcforge_script(tmp_path):
+    from mcforge.cli import main
+
+    script_path = tmp_path / "cli_watchtower.mcforge"
+    script_path.write_text(json.dumps({
+        "format": "mcforge/1",
+        "name": "cli_watchtower",
+        "preset": "unstable_watchtower",
+        "seed": 42,
+        "family": "UNSTABLE_CASTLE",
+        "options": {},
+    }), encoding="utf-8")
+
+    out = tmp_path / "out"
+    rc = main(["build", str(script_path), "--out", str(out)])
+    assert rc == 0
+    stem = "cli_watchtower_seed42"
+    for suffix in (".litematic", ".schem", "_preview.png", "_validation.json"):
+        assert (out / f"{stem}{suffix}").exists()
+    report = json.loads((out / f"{stem}_validation.json").read_text(encoding="utf-8"))
+    assert report["blockstate_validity"]["invalid_blocks"] == 0
+
+
+def test_cli_validate_strict(tmp_path):
+    from mcforge.cli import main
+
+    out = tmp_path / "out"
+    assert main(["build", "--preset", "unstable_watchtower", "--seed", "42",
+                 "--out", str(out), "--no-preview"]) == 0
+    schem = out / "unstable_watchtower_seed42.schem"
+    assert main(["validate", "--in", str(schem), "--strict"]) == 0

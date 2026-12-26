@@ -1,0 +1,157 @@
+# mcforge
+
+Deterministic, pure-Python generation of realistic, playable Minecraft builds,
+exported to **multi-region `.litematic`** (Litematica) and **Sponge `.schem`**
+files for **Minecraft Java 1.21.11**. No game client, no Blender, no 3D
+engines, no network after install — just seeded voxel math you can script.
+
+Think of it as a tiny *build-script compiler*: you describe a structure once
+(preset + seed + material family + pass options), and mcforge compiles it to
+schematics whose directional blockstates (wall/fence/stair connections, log
+axes, chains, lantern hanging) are actually correct.
+
+## Install
+
+```bash
+pip install -e .            # from the mcforge/ directory
+# or, with the dev extras (pytest):
+pip install -e '.[dev]'
+```
+
+Requires Python ≥ 3.11. Dependencies: `numpy`, `pillow`, `nbtlib`, `litemapy`.
+
+## Quick start
+
+```bash
+# Build a preset (exports .litematic + .schem + preview PNG + validation JSON)
+python -m mcforge.cli build --preset unstable_watchtower --seed 42 --out out/
+
+# …or compile a .mcforge build script
+python -m mcforge.cli build examples/unstable_watchtower.mcforge --out out/
+python -m mcforge.cli build --script examples/unstable_watchtower.mcforge --seed 7 --out out/
+
+# Preview / validate without rebuilding exports
+python -m mcforge.cli preview --preset unstable_watchtower --seed 42 --out preview.png
+python -m mcforge.cli preview --in out/unstable_watchtower_seed42.litematic --out preview.png
+python -m mcforge.cli validate --script examples/unstable_watchtower.mcforge
+python -m mcforge.cli validate --in out/unstable_watchtower_seed42.schem --strict
+
+# Console-script entry point is equivalent
+mcforge build --preset unstable_watchtower --seed 42 --out out/
+mcforge list    # presets + material families
+```
+
+## `.mcforge` build scripts
+
+The authoring format is a **`.mcforge` file**: a JSON document (full-line `#`
+comments allowed) with one build description. Same seed ⇒ identical output.
+
+```jsonc
+// file: watchtower.mcforge   (comments start with # in real files)
+{
+  "format": "mcforge/1",
+  "name": "unstable_watchtower",
+  "preset": "unstable_watchtower",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "options": { "ruin_strength": 0.5, "rubble_count": 36 }
+}
+```
+
+| key | meaning |
+| --- | --- |
+| `format` | `"mcforge/1"` (required by default; must be `mcforge/1` or `mcforge`) |
+| `name` | build name used for output files (default: file stem) |
+| `preset` | built-in preset to compile (default `unstable_watchtower`) |
+| `seed` | integer seed; CLI `--seed` overrides it |
+| `family` | material family (CLI `--family` overrides it) |
+| `options` | preset pipeline options (see `mcforge.presets.DEFAULT_OPTIONS`) |
+| `description`, `author` | free-form metadata copied into exports |
+
+## Library use
+
+```python
+from mcforge import build_preset, validate, export_litematic, export_schem, render_contact_sheet
+from mcforge.script import load_script, build_from_script
+
+canvas = build_preset("unstable_watchtower", seed=42, family_name="UNSTABLE_CASTLE")
+report = validate(canvas)                      # blocks, bbox, validity, clearance, floaters, lighting
+export_litematic(canvas, "out/watchtower.litematic", name="watchtower")
+export_schem(canvas, "out/watchtower.schem", name="watchtower")
+render_contact_sheet(canvas, "out/watchtower_preview.png")
+
+script = load_script("watchtower.mcforge")     # .mcforge script
+canvas, meta = build_from_script(script, seed_override=7)
+```
+
+Lower-level pieces are importable too: `Region`/`BuildCanvas`/`bs` from
+`mcforge.core.grid`, geometry helpers from `mcforge.geometry.*`, passes from
+`mcforge.passes.*`, `solve_blockstates` from `mcforge.core.blockstates`.
+
+## How it works
+
+```
+.mcforge script / preset ─► BuildCanvas (multi-region voxel dicts)
+                          ─► geometry: primitives · architecture · terrain
+                          ─► passes: weathering · ruins · foundations · foliage · lighting · interiors
+                          ─► solve_blockstates()  (walls/fences/panes/stairs/logs/chains/lanterns)
+                          ─► validate()           (validity · clearance · floating clusters · lighting)
+                          ─► export .litematic (multi-region) / .schem (flattened) / .mcfunction
+                          ─► preview contact sheet (Front · Side · Top · Isometric · Cutaway)
+```
+
+Key design points:
+
+- **Semantic material families** (`UNSTABLE_CASTLE`, `DEEPSLATE_OBSIDIAN`,
+  `STONE_RUIN`, `OVERGROWN_TEMPLE`, `SPRUCE_MEDIEVAL`) map roles
+  (`base`, `trim`, `cracked`, `stair`, …) to concrete vanilla 1.21.11 ids —
+  restyle a whole build by swapping one family name.
+- **Architecture helpers**: arches with keystones, crenellations, spiral
+  stairs with ≥2 blocks of headroom, buttresses, gable roofs, turrets with
+  corbels/arrow slits, recessed window frames.
+- **Passes** are deterministic (numpy + seeded RNG): 3D-noise weathering
+  (moss/crack swaps), directional ruin erosion + rubble scatter, foundation
+  drops with flare, vines/moss carpets/leaf clusters, spaced lantern
+  lighting, interior floors/props/doorways.
+- **Blockstate solver** runs last and computes neighbour-correct properties;
+  the **validator** re-derives them independently and reports block totals,
+  tight bounding box, palette/material counts, validity ratio, door/stair
+  clearance, floating clusters and lighting coverage as JSON.
+- Exports are trimmed to each region's tight bounding box. `.litematic`
+  keeps regions separate (MinecraftDataVersion 4671); `.schem` is schema v3
+  flattened into one volume (DataVersion 4671), as Sponge requires.
+
+## Benchmark
+
+`benchmark/run_before_after.py` compiles `before.mcforge` (naive raw
+cuboids) and `after.mcforge` (full pipeline) with the same seed and writes
+exports, previews, validation JSON and a `COMPARISON.md` summary into
+`benchmark/artifacts/`. See `benchmark/COMPARISON.md` for the checked-in
+results table.
+
+## Development
+
+```bash
+pytest            # tests/test_mcforge.py — solver, validator, IO round-trips, .mcforge, determinism
+python benchmark/run_before_after.py
+```
+
+## Layout
+
+```
+mcforge/
+├── pyproject.toml
+├── README.md
+├── examples/unstable_watchtower.mcforge
+├── mcforge/
+│   ├── cli.py            # build / preview / validate / list
+│   ├── script.py         # .mcforge loader
+│   ├── presets.py        # unstable_watchtower (full pipeline) · naive_watchtower (baseline)
+│   ├── core/             # grid · palette · blockstates · validator
+│   ├── geometry/         # primitives · architecture · terrain
+│   ├── passes/           # weathering · ruins · foundations · foliage · lighting · interiors
+│   ├── render/preview.py # Pillow contact sheets
+│   └── io/               # litematic_io · schem_io · mcfunction_io
+├── tests/test_mcforge.py
+└── benchmark/            # before.mcforge · after.mcforge · run_before_after.py
+```

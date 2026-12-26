@@ -1,0 +1,22 @@
+# AFTER: same watchtower concept through the full mcforge pipeline.
+{
+  "format": "mcforge/1",
+  "name": "unstable_watchtower",
+  "preset": "unstable_watchtower",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Full pipeline: architecture helpers, weathering/ruin/foundation/foliage/lighting passes, solved blockstates.",
+  "author": "mcforge-benchmark",
+  "options": {
+    "terrain_amp": 2.0,
+    "include_turret": true,
+    "mossiness": 0.32,
+    "crackiness": 0.28,
+    "ruin_strength": 0.5,
+    "rubble_count": 36,
+    "vine_density": 0.22,
+    "carpet_density": 0.18,
+    "leaf_count": 18,
+    "lighting_spacing": 5
+  }
+}
