@@ -523,53 +523,60 @@ def _skull_mound(region: Region, seed: int) -> None:
 
 
 def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
-    """Front-facing giant skull: cranium, curled horns, glowing eyes,
-    nasal cavity, hanging upper teeth, open jaw with lower teeth, rib arcs."""
+    """Giant skull with real depth: stacked cranium layers tapering in x
+    and z (rounded dome), occipital bulge, protruding brow/muzzle/cheekbones,
+    cheek pillars + back jaw hinge, hanging upper teeth, deep jaw bar with
+    lower teeth, horns curling up and back, rib arcs flanking the jaw."""
     body, trim, dark, glow, tooth, rib = (pal["body"], pal["trim"], pal["dark"],
                                           pal["glow"], pal["tooth"], pal["rib"])
     B = base_y
-    # cranium + stepped dome
-    region.fill_box(-6, B + 7, -3, 6, B + 14, 3, body)
-    region.fill_box(-5, B + 15, -2, 5, B + 16, 2, body)
-    region.fill_box(-3, B + 17, -1, 3, B + 17, 1, body)
-    # brow ridge + cheekbones
-    region.fill_box(-6, B + 12, 3, 6, B + 12, 3, trim)
+    # cranium: layers taper in both x and z -> rounded dome, deep side profile
+    for (y0, y1, hx, z0, z1) in ((7, 11, 6, -6, 3), (12, 13, 6, -5, 3),
+                                 (14, 15, 5, -4, 2), (16, 16, 4, -3, 1),
+                                 (17, 17, 3, -2, 1)):
+        region.fill_box(-hx, B + y0, z0, hx, B + y1, z1, body)
+    # occipital bulge at the back of the cranium
+    region.fill_box(-4, B + 8, -7, 4, B + 12, -6, trim)
+    # brow ridge protruding from the front face
+    region.fill_box(-6, B + 12, 3, 6, B + 12, 4, trim)
     for s in (-1, 1):
-        region.fill_box(s * 5, B + 8, 3, s * 6, B + 9, 3, trim)
-        region.set(s * 6, B + 8, 4, trim)
-        region.set(s * 5, B + 8, 4, trim)
-    # eyes: deepslate-tile sockets, inner-lower cell glowing
+        # cheekbones protrude at the front corners; side cheeks wrap the sides
+        region.fill_box(s * 5, B + 8, 3, s * 6, B + 9, 4, trim)
+        region.fill_box(s * 6, B + 8, -2, s * 6, B + 9, 2, trim)
+    # eyes on the front face, either side of the muzzle
     for s in (-1, 1):
         for ex in (s * 3, s * 4):
             for ey in (B + 10, B + 11):
                 region.set(ex, ey, 3, glow if ey == B + 10 else dark)
-    # nasal cavity (inverted teardrop)
-    for nx, ny in ((0, B + 9), (0, B + 8), (-1, B + 8), (1, B + 8)):
-        region.set(nx, ny, 3, dark)
-    # cheek pillars down to the jaw + upper jaw plate
+    # protruding muzzle/snout with nasal cavity on its front
+    region.fill_box(-2, B + 6, 4, 2, B + 9, 5, trim)
+    for nx, ny in ((0, B + 8), (0, B + 7), (-1, B + 7), (1, B + 7)):
+        region.set(nx, ny, 5, dark)
+    # cheek pillars at the sides + back hinge pillar (jaw depth)
     for s in (-1, 1):
-        region.fill_box(s * 5, B, -2, s * 5, B + 7, 2, body)
-    region.fill_box(-5, B + 6, 2, 5, B + 6, 3, body)
-    # mouth back wall (dark depth) + jaw bottom bar
-    region.fill_box(-4, B + 2, -1, 4, B + 5, -1, dark)
-    region.fill_box(-5, B, -1, 5, B + 1, 3, trim)
-    # upper teeth hanging from the plate (longer fangs), lower teeth rising
+        region.fill_box(s * 5, B, -2, s * 5, B + 7, 3, body)
+    region.fill_box(-4, B, -5, 4, B + 6, -4, body)
+    # upper jaw plate (deep) + dark mouth back wall in front of the hinge
+    region.fill_box(-5, B + 6, 1, 5, B + 6, 4, body)
+    region.fill_box(-4, B + 2, -3, 4, B + 5, -3, dark)
+    # lower jaw bar, deep, protruding at the front
+    region.fill_box(-5, B, -1, 5, B + 1, 4, trim)
+    # teeth on the front plane: upper row + fangs hanging, lower row rising
     for x in range(-4, 5):
         if x not in (-2, 2):
-            region.set(x, B + 5, 3, tooth)
+            region.set(x, B + 5, 4, tooth)
     for s in (-1, 1):
-        region.set(s * 3, B + 4, 3, tooth)
-        region.set(s * 4, B + 5, 3, tooth)
+        region.set(s * 3, B + 4, 4, tooth)
     for x in range(-3, 4):
         if x != 0:
-            region.set(x, B + 2, 3, tooth)
-    # curled horns: face-connected staircase spiralling up and in
-    horn_steps = [(6, 1), (7, 1), (7, 2), (8, 2), (8, 3), (7, 4), (6, 4)]
+            region.set(x, B + 2, 4, tooth)
+    # curled horns: face-connected path spiralling up, out and back
+    horn_path = [(6, 15, -3), (7, 15, -3), (7, 16, -3), (7, 16, -4),
+                 (8, 16, -4), (8, 17, -4), (8, 17, -5), (7, 17, -5),
+                 (7, 17, -6), (6, 17, -6)]
     for s in (-1, 1):
-        for hx, hy in horn_steps:
-            region.set(s * hx, B + 14 + hy, 0, trim)
-            if hy <= 2:
-                region.set(s * hx, B + 14 + hy, -1, body)
+        for hx, hy, hz in horn_path:
+            region.set(s * hx, B + hy, hz, trim)
     # rib arcs flanking the jaw
     for s in (-1, 1):
         for ry in range(0, 4):
@@ -578,7 +585,6 @@ def _skull(region: Region, base_y: int, pal: Dict[str, str]) -> None:
         region.set(s * 6, B + 5, 0, rib)
         region.set(s * 8, B, 1, rib)
         region.set(s * 8, B, -1, rib)
-
 
 def build_skull_shrine(seed: int = 42, family_name="DEEPSLATE_OBSIDIAN",
                        options: Optional[Dict[str, object]] = None) -> BuildCanvas:

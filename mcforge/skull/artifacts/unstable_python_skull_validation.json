@@ -1,5 +1,5 @@
 {
-  "total_blocks": 2279,
+  "total_blocks": 2823,
   "unique_materials": 7,
   "materials": [
     "bone_block",
@@ -19,7 +19,7 @@
     ],
     "max": [
       13,
-      21,
+      20,
       13
     ]
   },
@@ -29,21 +29,21 @@
     "invalid_blocks": 15,
     "validity_ratio": 0.0,
     "violations_sample": [
-      "skull:minecraft:bone_block at (-4, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (-3, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (-1, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (0, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (1, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (3, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (4, 8, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (-3, 7, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (3, 7, 3) missing axis (want axis=y)",
-      "skull:minecraft:bone_block at (-3, 5, 3) missing axis (want axis=y)"
+      "skull:minecraft:bone_block at (-4, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-1, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (0, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (1, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (3, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (4, 8, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 7, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (3, 7, 4) missing axis (want axis=y)",
+      "skull:minecraft:bone_block at (-3, 5, 4) missing axis (want axis=y)"
     ]
   },
   "regions": {
     "skull": {
-      "blocks": 2279,
+      "blocks": 2823,
       "unique_materials": 7,
       "bbox": {
         "min": [
@@ -53,13 +53,13 @@
         ],
         "max": [
           13,
-          21,
+          20,
           13
         ]
       },
       "size": [
         27,
-        22,
+        21,
         27
       ],
       "blockstate_validity": {
@@ -68,16 +68,16 @@
         "invalid_blocks": 15,
         "violation_count": 15,
         "violations_sample": [
-          "minecraft:bone_block at (-4, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (-3, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (-1, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (0, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (1, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (3, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (4, 8, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (-3, 7, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (3, 7, 3) missing axis (want axis=y)",
-          "minecraft:bone_block at (-3, 5, 3) missing axis (want axis=y)"
+          "minecraft:bone_block at (-4, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (-1, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (0, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (1, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (3, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (4, 8, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 7, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (3, 7, 4) missing axis (want axis=y)",
+          "minecraft:bone_block at (-3, 5, 4) missing axis (want axis=y)"
         ],
         "validity_ratio": 0.0
       },
@@ -89,27 +89,9 @@
         "doors_blocked": 0,
         "door_failures_sample": []
       },
-      "floating_clusters": 4,
-      "floating_blocks": 6,
+      "floating_clusters": 2,
+      "floating_blocks": 2,
       "floating_sample": [
-        {
-          "size": 2,
-          "min_y": 21,
-          "example": [
-            6,
-            21,
-            0
-          ]
-        },
-        {
-          "size": 2,
-          "min_y": 21,
-          "example": [
-            -6,
-            21,
-            0
-          ]
-        },
         {
           "size": 1,
           "min_y": 7,
@@ -129,7 +111,7 @@
           ]
         }
       ],
-      "lighting_coverage": 0.0284
+      "lighting_coverage": 0.0737
     }
   }
 }

@@ -1,5 +1,5 @@
 {
-  "total_blocks": 2670,
+  "total_blocks": 3210,
   "unique_materials": 9,
   "materials": [
     "bone_block",
@@ -21,7 +21,7 @@
     ],
     "max": [
       14,
-      21,
+      22,
       14
     ]
   },
@@ -34,7 +34,7 @@
   },
   "regions": {
     "skull": {
-      "blocks": 2670,
+      "blocks": 3210,
       "unique_materials": 9,
       "bbox": {
         "min": [
@@ -44,13 +44,13 @@
         ],
         "max": [
           14,
-          21,
+          22,
           14
         ]
       },
       "size": [
         29,
-        25,
+        26,
         29
       ],
       "blockstate_validity": {
@@ -72,7 +72,7 @@
       "floating_clusters": 0,
       "floating_blocks": 0,
       "floating_sample": [],
-      "lighting_coverage": 0.0403
+      "lighting_coverage": 0.0706
     }
   }
 }
