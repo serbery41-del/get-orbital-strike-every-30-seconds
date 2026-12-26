@@ -209,7 +209,7 @@ def main():
     m = server.wait(r'ApexPvP enabled: (\d+) kits, (\d+) arenas', 300)
     server.wait(r'Done \(', 300)
     kits, arenas = int(m.group(1)), int(m.group(2))
-    check('enabled_50_kits', kits == 50, m.group(0))
+    check('enabled_42_kits', kits == 42, m.group(0))
     check('sqlite_storage', 'Storage: SQLite' in server.since(0))
     pretty = ['Flat', 'Flat Bedrock', 'Sumo', 'Mace', 'Mace Sky', 'UHC', 'SMP', 'Mole', 'Terrain']
     listing = ''

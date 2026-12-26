@@ -26,15 +26,15 @@ class ResourcesTest {
         "HYBRID", List.of("ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip", "unstable"));
     private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE", "TERRAIN");
     /** Pure-duel kits that carry no building blocks by design (pot metas) or no items at all (sumo/boxing). */
-    private static final Set<String> NO_BUILD_BLOCKS = Set.of("sumo", "boxing", "pot", "debuff", "nethop", "hcf", "elytra-pot");
+    private static final Set<String> NO_BUILD_BLOCKS = Set.of("sumo", "boxing", "pot", "debuff", "nethop", "elytra-pot");
     private static final Pattern NUM = Pattern.compile("\\d+");
 
     @Test
     @SuppressWarnings("unchecked")
     void kitsYmlDefinesAllKits() throws Exception {
         Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
-        assertEquals(50, kits.size());
-        assertEquals(50, CATEGORIES.values().stream().mapToInt(List::size).sum(), "every kit is categorised");
+        assertEquals(42, kits.size());
+        assertEquals(42, CATEGORIES.values().stream().mapToInt(List::size).sum(), "every kit is categorised");
         for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
             for (String id : cat.getValue()) {
                 Map<String, Object> k = (Map<String, Object>) kits.get(id);
