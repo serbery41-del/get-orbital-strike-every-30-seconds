@@ -1147,3 +1147,22 @@ def test_redstone_8x8_button_drives_all_pistons():
     pressed = _Sim(lit); pressed.run()
     assert sum(1 for p, b in lit.items()
                if _short(b.name) == "sticky_piston" and pressed.power_at(p) > 0) == 16
+
+
+def test_apexpvp_massive_map_is_thick_and_bedrock_based():
+    """ApexPvP massive maps: 40+ solid layers then bedrock, every column."""
+    from mcforge.apexpvp_maps import build_massive_map
+    for theme in ("hills", "canyon", "snow"):
+        canvas = build_massive_map(theme, seed=11, size=32)
+        region = list(canvas.regions.values())[0]
+        cols = {}
+        counts = {}
+        for (x, y, z), st in region.blocks.items():
+            cols.setdefault((x, z), []).append(y)
+            counts[st.name] = counts.get(st.name, 0) + 1
+        terrain = [ys for (x, z), ys in cols.items() if 0 <= x < 32 and 0 <= z < 32]
+        assert len(terrain) == 32 * 32
+        for ys in terrain:
+            assert min(ys) == 0                     # column starts at bedrock
+            assert max(ys) + 1 >= 41                # 40+ layers thick
+        assert counts.get("minecraft:bedrock") == 32 * 32

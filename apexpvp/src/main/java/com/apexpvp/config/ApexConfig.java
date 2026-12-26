@@ -78,7 +78,7 @@ public final class ApexConfig {
         fallbackCopies = Math.max(1, Math.min(8, c.getInt("arenas.fallback-copies", 2)));
         pinChunks = c.getBoolean("arenas.pin-chunks", true);
         resetBlocksPerTick = Math.max(50, c.getInt("reset.blocks-per-tick", 500));
-        pasteBlocksPerTick = Math.max(100, c.getInt("paste.blocks-per-tick", 4000));
+        pasteBlocksPerTick = Math.max(100, c.getInt("paste.blocks-per-tick", 20000));
 
         countdownSeconds = Math.max(1, c.getInt("match.countdown-seconds", 3));
         roundEndSeconds = Math.max(1, c.getInt("match.round-end-seconds", 3));

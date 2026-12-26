@@ -80,7 +80,7 @@ class ResourcesTest {
 
     @Test
     void bundledTemplatesParse() throws Exception {
-        assertEquals(42, com.apexpvp.schematic.BundledMaps.MAPS.size());
+        assertEquals(45, com.apexpvp.schematic.BundledMaps.MAPS.size());
         for (var e : com.apexpvp.schematic.BundledMaps.MAPS) {
             try (InputStream in = ResourcesTest.class.getClassLoader().getResourceAsStream("templates/" + e.mapId() + ".litematic")) {
                 assertNotNull(in, e.mapId() + " template is bundled");

@@ -44,7 +44,7 @@ reset:
   blocks-per-tick: 500
 
 paste:
-  blocks-per-tick: 4000
+  blocks-per-tick: 20000
 
 match:
   countdown-seconds: 3

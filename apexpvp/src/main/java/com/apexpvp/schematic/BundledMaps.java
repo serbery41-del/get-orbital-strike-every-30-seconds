@@ -49,7 +49,10 @@ public final class BundledMaps {
             new Entry("lifesteal_arena", "Lifesteal", "SMP"),
             new Entry("moneysmp_arena", "Money SMP", "SMP"),
             new Entry("smp_arena", "SMP", "SMP"),
-            new Entry("mole_arena", "Mole PvP", "MOLE")
+            new Entry("mole_arena", "Mole PvP", "MOLE"),
+            new Entry("massive_hills_arena", "Massive Hills", "TERRAIN"),
+            new Entry("massive_canyon_arena", "Massive Canyon", "TERRAIN"),
+            new Entry("massive_snow_arena", "Massive Snowfall", "SMP")
     );
 
     private BundledMaps() {}

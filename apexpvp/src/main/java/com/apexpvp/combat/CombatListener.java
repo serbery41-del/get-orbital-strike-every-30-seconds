@@ -272,20 +272,26 @@ public final class CombatListener implements Listener {
             Participant killer = plugin.matches().recentAttacker(m, ap.participant());
             plugin.matches().eliminate(m, ap.participant(), killer, sumo ? "fell off" : "the void");
         } else if (!sumo) {
-            contain(e.getPlayer(), m, to);
+            borderDamage(e.getPlayer(), m, to);
         }
     }
 
-    /** Border wall: a fighter who crosses the arena footprint edge is smoothly pushed back toward the centre. */
-    private void contain(Player p, Match m, Location to) {
+    /**
+     * Vanilla-style world border: crossing the arena footprint is allowed, but the
+     * fighter takes escalating world-border damage the deeper outside they go
+     * (throttled naturally by vanilla invulnerability ticks). No push-back, no
+     * rubber-banding — allocation-free, only arithmetic on block-change moves.
+     */
+    private void borderDamage(Player p, Match m, Location to) {
         var a = m.arena;
-        double minX = a.originX, maxX = a.originX + a.sizeX, minZ = a.originZ, maxZ = a.originZ + a.sizeZ;
-        if (to.getX() >= minX && to.getX() <= maxX && to.getZ() >= minZ && to.getZ() <= maxZ) return;
-        double dx = (minX + maxX) / 2.0 - to.getX(), dz = (minZ + maxZ) / 2.0 - to.getZ();
-        double len = Math.hypot(dx, dz);
-        if (len < 0.001) return;
-        double push = 0.85;
-        p.setVelocity(new org.bukkit.util.Vector(dx / len * push, p.getVelocity().getY(), dz / len * push));
+        double dx = Math.max(a.originX - to.getX(), to.getX() - (a.originX + a.sizeX));
+        double dz = Math.max(a.originZ - to.getZ(), to.getZ() - (a.originZ + a.sizeZ));
+        double beyond = Math.max(dx, dz);
+        if (beyond <= 0) return;
+        if (p.getNoDamageTicks() > 0) return; // vanilla throttle: one hit + one warning per invulnerability window
+        double amount = Math.min(10.0, Math.max(0.5, beyond * 0.2));
+        p.damage(amount, org.bukkit.damage.DamageType.WORLD_BORDER);
+        p.sendActionBar(com.apexpvp.config.Messages.mm("<red>Outside the arena — turn back!"));
     }
 
     /** Freeze during the countdown: rotation allowed, position locked. */
