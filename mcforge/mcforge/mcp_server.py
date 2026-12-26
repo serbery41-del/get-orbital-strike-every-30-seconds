@@ -31,6 +31,9 @@ _PRESET_FAMILIES = {
     "cottage_house": "SPRUCE_MEDIEVAL",
     "modern_house": "DEEPSLATE_OBSIDIAN",
     "skull_shrine": "DEEPSLATE_OBSIDIAN",
+    "naive_cottage_house": "SPRUCE_MEDIEVAL",
+    "naive_modern_house": "DEEPSLATE_OBSIDIAN",
+    "naive_skull_shrine": "DEEPSLATE_OBSIDIAN",
 }
 
 TOOLS = [

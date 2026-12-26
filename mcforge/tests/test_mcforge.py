@@ -702,3 +702,76 @@ def test_image_dither_stays_in_palette(tmp_path):
     canvas = build_from_image(path, mode="pixelart", height=24, dither=True)
     names = {s.name.split(":")[-1] for s in canvas.regions["image"].blocks.values()}
     assert names and names.issubset({n for n, _ in PALETTE})
+
+
+# ------------------------------------------- .mcforge-only project scripts
+def _blocks_snapshot(canvas):
+    out = {}
+    for region in canvas.regions.values():
+        for pos, st in region.blocks.items():
+            props = st.props
+            items = props.items() if hasattr(props, "items") else props
+            out[pos] = (st.name, tuple(sorted(items)))
+    return out
+
+
+def test_naive_mcforge_scripts_match_presets():
+    """The naive (before) builds are .mcforge scripts, not .py scripts."""
+    from pathlib import Path
+
+    from mcforge.presets import build_preset
+    from mcforge.script import build_from_script, load_script
+
+    root = Path(__file__).resolve().parents[1]
+    cases = [
+        ("houses/naive_cottage.mcforge", "naive_cottage_house", 42, "SPRUCE_MEDIEVAL"),
+        ("houses/naive_modern.mcforge", "naive_modern_house", 42, "DEEPSLATE_OBSIDIAN"),
+        ("skull/naive_skull.mcforge", "naive_skull_shrine", 42, "DEEPSLATE_OBSIDIAN"),
+        ("statues/naive_statues.mcforge", "naive_statue_pair", 42, "UNSTABLE_CASTLE"),
+    ]
+    for rel, preset, seed, family in cases:
+        canvas, _meta = build_from_script(load_script(root / rel))
+        direct = build_preset(preset, seed=seed, family_name=family)
+        assert _blocks_snapshot(canvas) == _blocks_snapshot(direct), rel
+
+
+def test_no_py_project_scripts():
+    """Project folders hold only .mcforge scripts (engine/tests are .py)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    stray = []
+    for dirname in ("benchmark", "houses", "skull", "statues", "examples", "image-demo"):
+        base = root / dirname
+        if base.exists():
+            stray += [str(p.relative_to(root)) for p in base.rglob("*.py")]
+    assert stray == [], f"loose .py build scripts must be .mcforge instead: {stray}"
+
+
+def test_cli_compare(tmp_path):
+    import json
+
+    from mcforge.cli import main
+
+    def write_script(name, preset):
+        p = tmp_path / f"{name}.mcforge"
+        p.write_text(json.dumps({
+            "format": "mcforge/1", "name": name, "preset": preset,
+            "seed": 42, "family": "UNSTABLE_CASTLE", "options": {},
+        }), encoding="utf-8")
+        return p
+
+    before = write_script("before_test", "naive_watchtower")
+    after = write_script("after_test", "unstable_watchtower")
+    out = tmp_path / "cmp"
+    timing = out / "timing.json"
+    md = out / "COMPARISON.md"
+    assert main(["compare", str(before), str(after), "--out", str(out),
+                 "--timing", str(timing), "--markdown", str(md)]) == 0
+    rows = json.loads(timing.read_text(encoding="utf-8"))
+    assert [r["name"] for r in rows] == ["before_test", "after_test"]
+    assert all(r["total_blocks"] > 0 and "build_seconds" in r for r in rows)
+    assert rows[1]["validity_ratio"] == 1.0
+    assert (out / "before_test.schem").exists() and (out / "after_test.litematic").exists()
+    assert (out / "after_test_preview.png").exists()
+    assert "| Directional validity ratio |" in md.read_text(encoding="utf-8")

@@ -10,6 +10,11 @@ Think of it as a tiny *build-script compiler*: you describe a structure once
 schematics whose directional blockstates (wall/fence/stair connections, log
 axes, chains, lantern hanging) are actually correct.
 
+**Scripts are `.mcforge`, always.** Every build script/project in this repo
+is a `.mcforge` file you compile with the `mcforge` CLI (or MCP) — you never
+write or run `.py` build scripts. (The mcforge *engine* is Python code;
+that's the tool itself. The scripts you author are `.mcforge`.)
+
 ## Install
 
 ```bash
@@ -123,17 +128,19 @@ Key design points:
 
 ## Benchmark
 
-`benchmark/run_before_after.py` compiles `before.mcforge` (naive raw
-cuboids) and `after.mcforge` (full pipeline) with the same seed and writes
-exports, previews, validation JSON and a `COMPARISON.md` summary into
-`benchmark/artifacts/`. See `benchmark/COMPARISON.md` for the checked-in
-results table.
+`mcforge compare before.mcforge after.mcforge` compiles both `.mcforge`
+scripts (naive raw cuboids vs full pipeline) with the same seed, exports
+`.litematic`/`.schem`, previews and validation JSON into
+`benchmark/artifacts/`, and writes `metrics.json`. See
+`benchmark/COMPARISON.md` for the checked-in results table. The same
+`compare` command regenerates the house/skull/statue timing tables
+(`houses|skull|statues/artifacts/timing.json`) — no `.py` runner scripts.
 
 ## Development
 
 ```bash
 pytest            # tests/test_mcforge.py — solver, validator, IO round-trips, .mcforge, determinism
-python benchmark/run_before_after.py
+mcforge compare benchmark/before.mcforge benchmark/after.mcforge --out benchmark/artifacts --timing benchmark/artifacts/metrics.json
 ```
 
 ## Layout
@@ -144,16 +151,19 @@ mcforge/
 ├── README.md
 ├── examples/unstable_watchtower.mcforge
 ├── mcforge/
-│   ├── cli.py            # build / preview / validate / list
+│   ├── cli.py            # build / preview / validate / compare / place / image / diff / best / mcp / transform / list
 │   ├── script.py         # .mcforge loader
-│   ├── presets.py        # unstable_watchtower (full pipeline) · naive_watchtower (baseline)
+│   ├── presets.py        # full-pipeline presets + naive_* raw baselines
 │   ├── core/             # grid · palette · blockstates · validator
 │   ├── geometry/         # primitives · architecture · terrain
 │   ├── passes/           # weathering · ruins · foundations · foliage · lighting · interiors
 │   ├── render/preview.py # Pillow contact sheets
 │   └── io/               # litematic_io · schem_io · mcfunction_io
 ├── tests/test_mcforge.py
-└── benchmark/            # before.mcforge · after.mcforge · run_before_after.py
+├── benchmark/            # before.mcforge · after.mcforge · COMPARISON.md · artifacts/
+├── houses/               # naive_*.mcforge · unstable_mcforge_*.mcforge · artifacts/ · datapacks/
+├── skull/                # naive_skull.mcforge · unstable_mcforge_skull.mcforge · artifacts/
+└── statues/              # naive_statues.mcforge · unstable_mcforge_statues.mcforge · artifacts/
 ```
 
 ## Placing a build on your server (RCON bridge)

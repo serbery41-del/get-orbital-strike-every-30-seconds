@@ -23,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
@@ -364,6 +365,119 @@ def cmd_best(args) -> int:
     return 0
 
 
+def cmd_compare(args) -> int:
+    """Build several .mcforge scripts; export + validate each; report timings.
+
+    This replaces the old per-project timing/benchmark .py scripts: every
+    build compared here is a .mcforge script, compiled and exported with
+    its script name as the artifact stem (no seed suffix).
+    """
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for script_str in args.scripts:
+        script_path = Path(script_str)
+        t0 = time.perf_counter()
+        script = load_script(script_path)
+        canvas, meta = build_from_script(script)
+        build_s = time.perf_counter() - t0
+        stem = script.name
+        t0 = time.perf_counter()
+        lm = export_litematic(canvas, out_dir / f"{stem}.litematic",
+                              name=stem, author=script.author)
+        sc = export_schem(canvas, out_dir / f"{stem}.schem",
+                          name=stem, author=script.author)
+        pv = render_contact_sheet(canvas, out_dir / f"{stem}_preview.png")
+        export_s = time.perf_counter() - t0
+        report = validate(canvas)
+        (out_dir / f"{stem}_validation.json").write_text(
+            json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        validity = report["blockstate_validity"]
+        total = max(1, report["total_blocks"])
+        rows.append({
+            "label": stem,
+            "stem": stem,
+            "name": stem,
+            "script": script_path.name,
+            "preset": meta.get("preset"),
+            "seed": meta.get("seed"),
+            "family": meta.get("family"),
+            "build_seconds": round(build_s, 3),
+            "export_preview_seconds": round(export_s, 3),
+            "total_seconds": round(build_s + export_s, 3),
+            "total_blocks": report["total_blocks"],
+            "unique_materials": report["unique_materials"],
+            "unique_blockstates": report["unique_blockstates"],
+            "managed_blocks": validity["managed_blocks"],
+            "invalid_blocks": validity["invalid_blocks"],
+            "validity_ratio": validity["validity_ratio"],
+            "stairs_checked": sum(r["clearance"]["stairs_checked"]
+                                   for r in report["regions"].values()),
+            "stairs_without_headroom": sum(
+                r["clearance"]["stairs_without_headroom"]
+                for r in report["regions"].values()),
+            "doors_checked": sum(r["clearance"]["doors_checked"]
+                                  for r in report["regions"].values()),
+            "doors_blocked": sum(r["clearance"]["doors_blocked"]
+                                  for r in report["regions"].values()),
+            "floating_clusters": sum(r["floating_clusters"]
+                                      for r in report["regions"].values()),
+            "floating_blocks": sum(r["floating_blocks"]
+                                    for r in report["regions"].values()),
+            "lighting_coverage": round(
+                sum(r["blocks"] * r["lighting_coverage"]
+                    for r in report["regions"].values()) / total, 4),
+            "litematic_bytes": Path(lm).stat().st_size,
+            "schem_bytes": Path(sc).stat().st_size,
+            "preview": Path(pv).name,
+        })
+    if args.timing:
+        timing_path = Path(args.timing)
+        timing_path.parent.mkdir(parents=True, exist_ok=True)
+        timing_path.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    print(f"{'build':34s} {'build':>8s} {'export':>8s} {'total':>8s} "
+          f"{'blocks':>7s} {'valid':>6s} {'float':>6s}")
+    for r in rows:
+        print(f"{r['label']:34s} {r['build_seconds']:7.3f}s "
+              f"{r['export_preview_seconds']:7.3f}s {r['total_seconds']:7.3f}s "
+              f"{r['total_blocks']:7d} {r['validity_ratio']:6.3f} "
+              f"{r['floating_clusters']:6d}")
+    if args.markdown:
+        def fmt_bytes(n):
+            return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KiB"
+        specs = [
+            ("Total blocks", "total_blocks", lambda v: f"{v:,}"),
+            ("Unique materials (palette)", "unique_materials", lambda v: f"{v}"),
+            ("Unique blockstates", "unique_blockstates", lambda v: f"{v}"),
+            ("Managed directional blocks checked", "managed_blocks", lambda v: f"{v}"),
+            ("Invalid directional blockstates", "invalid_blocks", lambda v: f"{v:,}"),
+            ("Directional validity ratio", "validity_ratio", lambda v: f"{v:.3f}"),
+            ("Stairs checked", "stairs_checked", lambda v: f"{v}"),
+            ("Stairs without headroom", "stairs_without_headroom", lambda v: f"{v}"),
+            ("Doors checked", "doors_checked", lambda v: f"{v}"),
+            ("Doors blocked", "doors_blocked", lambda v: f"{v}"),
+            ("Floating clusters", "floating_clusters", lambda v: f"{v}"),
+            ("Floating blocks", "floating_blocks", lambda v: f"{v}"),
+            ("Lighting coverage (weighted)", "lighting_coverage", lambda v: f"{v:.3f}"),
+            (".litematic size", "litematic_bytes", fmt_bytes),
+            (".schem size", "schem_bytes", fmt_bytes),
+        ]
+        lines = ["# mcforge compare", "",
+                 "| Metric | " + " | ".join(r["name"] for r in rows) + " |",
+                 "| --- |" + " ---: |" * len(rows)]
+        for label, key, fmt in specs:
+            lines.append(f"| {label} | " + " | ".join(fmt(r[key]) for r in rows) + " |")
+        lines += ["",
+                  f"Reproduce: `mcforge compare {' '.join(args.scripts)} "
+                  f"--out {args.out}`",
+                  "Generated by `mcforge compare` — do not edit by hand.", ""]
+        md_path = Path(args.markdown)
+        md_path.parent.mkdir(parents=True, exist_ok=True)
+        md_path.write_text("\n".join(lines), encoding="utf-8")
+    print(f"\nartifacts in {out_dir}")
+    return 0
+
+
 def cmd_mcp(args) -> int:
     from .mcp_server import McpServer
 
@@ -507,6 +621,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_best.add_argument("--family", default=None, help="material family override")
     p_best.add_argument("--out", default="best-out", help="output directory")
     p_best.set_defaults(func=cmd_best)
+
+    p_compare = sub.add_parser(
+        "compare", help="build several .mcforge scripts, export+validate each, "
+                        "report build/export timings (benchmarks)")
+    p_compare.add_argument("scripts", nargs="+", help=".mcforge script paths to compare")
+    p_compare.add_argument("--out", default="compare-out",
+                           help="artifact output directory (default: compare-out)")
+    p_compare.add_argument("--timing", default=None,
+                           help="write timing/metrics JSON rows to this path")
+    p_compare.add_argument("--markdown", default=None,
+                           help="write a markdown comparison table to this path")
+    p_compare.set_defaults(func=cmd_compare)
 
     p_mcp = sub.add_parser(
         "mcp", help="run the MCP stdio server (build/image/place tools for AI agents)")
