@@ -19,19 +19,22 @@ class ResourcesTest {
     }
 
     private static final Map<String, List<String>> CATEGORIES = Map.of(
-        "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron"),
+        "CLASSIC", List.of("sword", "axe", "bow", "crossbow", "shield", "sumo", "boxing", "iron", "combo", "archer"),
         "AERIAL", List.of("spear-mace", "mace", "spear", "mace-only", "elytra-mace", "elytra-pot", "wemmbu", "flame", "prison-break"),
         "EXPLOSIVE", List.of("cart", "cart-mace", "crystal", "anchor", "tnt"),
-        "POTION_SMP", List.of("pot", "uhc", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff"),
-        "HYBRID", List.of("nethop", "ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
-    private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE");
+        "POTION_SMP", List.of("pot", "uhc", "uhc-shieldless", "gapple", "hcf", "smp", "diasmp", "moneysmp", "lifesteal", "forest", "mole", "debuff", "nethop", "custom_smp"),
+        "HYBRID", List.of("ocean", "law-hq", "law-raid", "null-army", "commander", "parrot-army", "mafia", "crystal-mace", "chaos", "spear-clip"));
+    private static final Set<String> TAGS = Set.of("FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE", "TERRAIN");
+    /** Pure-duel kits that carry no building blocks by design (pot metas) or no items at all (sumo/boxing). */
+    private static final Set<String> NO_BUILD_BLOCKS = Set.of("sumo", "boxing", "pot", "debuff", "nethop", "hcf", "elytra-pot");
     private static final Pattern NUM = Pattern.compile("\\d+");
 
     @Test
     @SuppressWarnings("unchecked")
     void kitsYmlDefinesAllKits() throws Exception {
         Map<String, Object> kits = (Map<String, Object>) yaml("kits.yml").get("kits");
-        assertEquals(42, kits.size());
+        assertEquals(48, kits.size());
+        assertEquals(48, CATEGORIES.values().stream().mapToInt(List::size).sum(), "every kit is categorised");
         for (Map.Entry<String, List<String>> cat : CATEGORIES.entrySet()) {
             for (String id : cat.getValue()) {
                 Map<String, Object> k = (Map<String, Object>) kits.get(id);
@@ -46,10 +49,10 @@ class ResourcesTest {
                 for (String line : itemLines) checkItem(id, line, used);
                 Map<String, Object> kitRules = (Map<String, Object>) k.get("rules");
                 assertNotNull(kitRules, id + " rules");
-                assertEquals(Boolean.TRUE, kitRules.get("build"), id + " allows building");
+                if (!Set.of("sumo", "boxing").contains(id)) assertEquals(Boolean.TRUE, kitRules.get("build"), id + " allows building");
                 List<String> allItemLines = new ArrayList<>(itemLines);
                 if (k.get("offhand") != null) allItemLines.add("offhand " + k.get("offhand"));
-                assertTrue(allItemLines.stream().anyMatch(l -> l.contains("cobblestone") || l.contains("obsidian")
+                if (!NO_BUILD_BLOCKS.contains(id)) assertTrue(allItemLines.stream().anyMatch(l -> l.contains("cobblestone") || l.contains("obsidian")
                     || l.contains("deepslate") || l.contains("sandstone") || l.contains("netherrack")
                     || l.contains("end_stone") || l.contains("blackstone") || l.contains("bricks")), id + " has building blocks");
                 if (k.get("offhand") != null) checkItem(id, "offhand " + k.get("offhand"), used);
@@ -59,16 +62,16 @@ class ResourcesTest {
             Map<String, Object> rules = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("rules");
             assertEquals(Boolean.FALSE, rules.get("natural-regen"), id + " has no natural regen");
         }
-        for (String id : List.of("mace", "crystal", "spear-mace", "elytra-mace", "spear", "crystal-mace", "cart-mace", "chaos", "spear-clip")) {
+        for (String id : List.of("mace", "crystal", "anchor", "cart", "spear-mace", "elytra-mace", "spear", "mace-only", "crystal-mace", "cart-mace", "chaos", "spear-clip", "custom_smp")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals("NETHERITE", gear.get("material"), id);
             assertEquals(4, gear.get("protection"), id);
         }
-        // Crystal/anchor meta: Blast Protection IV on boots + leggings, flat-bedrock arenas only.
-        for (String id : List.of("crystal", "anchor", "crystal-mace", "chaos")) {
+        // Blast meta: Blast Protection IV leggings with Protection IV boots; crystal-core kits stay on flat bedrock.
+        for (String id : List.of("crystal", "anchor", "cart", "cart-mace", "crystal-mace", "chaos", "custom_smp")) {
             Map<String, Object> gear = (Map<String, Object>) ((Map<String, Object>) kits.get(id)).get("gear");
             assertEquals(Boolean.TRUE, gear.get("blast-leggings"), id + " blast leggings");
-            assertEquals(Boolean.TRUE, gear.get("blast-boots"), id + " blast boots");
+            assertNotEquals(Boolean.TRUE, gear.get("blast-boots"), id + " protection boots, not blast");
         }
         for (String id : List.of("crystal", "anchor", "crystal-mace")) {
             assertEquals(List.of("FLAT_BEDROCK"), ((Map<String, Object>) kits.get(id)).get("arena-tags"), id + " flat-bedrock arenas");
@@ -105,7 +108,7 @@ class ResourcesTest {
         assertTrue(any, kit + ": unknown material in " + line);
         for (int i = 2; i < t.length; i++) {
             String tok = t[i];
-            assertTrue(tok.matches("x\\d+") || tok.equals("unbreakable") || tok.matches("[a-z_]+:\\S+"), kit + ": bad token " + tok);
+            assertTrue(tok.matches("x\\d+") || tok.equals("unbreakable") || tok.matches("[a-z_]+:\\S+") || tok.matches("box=[a-z0-9_;~*+:.|]+"), kit + ": bad token " + tok);
             if (tok.matches("x\\d+")) assertTrue(Integer.parseInt(tok.substring(1)) <= 64, kit + ": " + tok);
         }
     }

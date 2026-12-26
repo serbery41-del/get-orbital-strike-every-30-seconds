@@ -10,7 +10,7 @@ import java.util.Locale;
 public final class FallbackArenaGenerator {
     private FallbackArenaGenerator() {}
 
-    public static final String[] TAGS = {"FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE"};
+    public static final String[] TAGS = {"FLAT", "FLAT_BEDROCK", "SUMO", "MACE", "MACE_SKY", "UHC", "SMP", "CRYSTAL", "MOLE", "TERRAIN"};
 
     public static BlockGrid generate(String tag) {
         return switch (tag.toUpperCase(Locale.ROOT)) {
@@ -22,6 +22,10 @@ public final class FallbackArenaGenerator {
             case "SMP" -> terrain(true);
             case "CRYSTAL", "FLAT_BEDROCK" -> crystal();
             case "MOLE" -> mole();
+            case "TERRAIN" -> biomeTerrain(Biome.PLAINS);
+            case "TERRAIN_TAIGA" -> biomeTerrain(Biome.TAIGA);
+            case "TERRAIN_DESERT" -> biomeTerrain(Biome.DESERT);
+            case "TERRAIN_FOREST" -> biomeTerrain(Biome.FOREST);
             default -> throw new IllegalArgumentException("Unknown arena tag " + tag);
         };
     }
@@ -249,6 +253,98 @@ public final class FallbackArenaGenerator {
         int sx = 6;
         int y = height(c - sx, 0, smp) + 1;
         return b.spawns(new int[][]{{sx, y, c}, {n - 1 - sx, y, c}}).build(smp ? "fallback_smp" : "fallback_uhc", "ApexPvP", "generated");
+    }
+
+    private enum Biome { PLAINS, TAIGA, DESERT, FOREST }
+
+    /** Gentle rolling height from coarse+fine hash bumps and one mirrored hill; deterministic and four-way symmetric. */
+    private static int terrainHeight(int dx, int dz, int salt) {
+        double coarse = hash(dx / 6, dz / 6, 0, salt);
+        double fine = hash(dx / 3, dz / 3, 5, salt + 4);
+        double hill = Math.max(0, 1 - Math.hypot(dx - 16, dz - 16) / 9.0);
+        return 5 + (int) Math.round(2.2 * coarse + 1.2 * fine + 2.0 * hill);
+    }
+
+    /** Natural vanilla-style terrain for Custom SMP queues, per biome. Four-way mirrored like every fallback. */
+    private static BlockGrid biomeTerrain(Biome biome) {
+        int n = 61, c = 30;
+        BlockGrid.Builder b = new BlockGrid.Builder(n, 20, n);
+        int salt = 41 + biome.ordinal() * 17;
+        boolean desert = biome == Biome.DESERT;
+        for (int dx = 0; dx <= c; dx++)
+            for (int dz = 0; dz <= c; dz++) {
+                int h = terrainHeight(dx, dz, salt);
+                int d = Math.max(dx, dz);
+                sym(b, c, dx, 0, dz, "bedrock");
+                for (int y = 1; y <= h - 3; y++) {
+                    double q = hash(dx, dz, y, salt);
+                    String deep = desert
+                        ? (q < 0.2 ? "sandstone" : q < 0.3 ? "smooth_sandstone" : "sand")
+                        : (q < 0.15 ? "andesite" : q < 0.22 ? "gravel" : q < 0.27 ? "coal_ore" : "stone");
+                    sym(b, c, dx, y, dz, deep);
+                }
+                sym(b, c, dx, h - 2, dz, desert ? "sandstone" : "dirt");
+                sym(b, c, dx, h - 1, dz, desert ? "sand" : "dirt");
+                double t = hash(dx, dz, h, salt + 1);
+                String top;
+                if (desert) top = t < 0.15 ? "red_sand" : "sand";
+                else if (biome == Biome.TAIGA) top = t < 0.3 ? "podzol" : t < 0.4 ? "coarse_dirt" : "grass_block";
+                else if (biome == Biome.FOREST) top = t < 0.18 ? "moss_block" : t < 0.28 ? "coarse_dirt" : t < 0.34 ? "podzol" : "grass_block";
+                else top = t < 0.1 ? "coarse_dirt" : "grass_block";
+                sym(b, c, dx, h, dz, top);
+                if (!desert && top.equals("grass_block") && d < c - 1) {
+                    double f = hash(dx, dz, h + 1, salt + 2);
+                    if (f < 0.04) sym(b, c, dx, h + 1, dz, "short_grass");
+                    else if (f < 0.055) sym(b, c, dx, h + 1, dz, biome == Biome.FOREST ? "fern" : "poppy");
+                    else if (f < 0.07 && biome == Biome.PLAINS) sym(b, c, dx, h + 1, dz, "dandelion");
+                }
+                if (desert && d < c - 1) {
+                    double f = hash(dx, dz, h + 1, salt + 2);
+                    if (f < 0.012) sym(b, c, dx, h + 1, dz, "dead_bush");
+                    else if (f > 0.985) {
+                        int ch = 2 + (int) (hash(dx, dz, h + 2, salt + 5) * 2);
+                        for (int y = h + 1; y <= h + ch; y++) sym(b, c, dx, y, dz, "cactus");
+                    }
+                }
+                if (d == c) {
+                    String wall = desert ? "sandstone" : (hash(dx, dz, h + 1, salt + 3) < 0.4 ? "mossy_cobblestone" : "cobblestone");
+                    for (int y = h + 1; y <= h + 3; y++) sym(b, c, dx, y, dz, wall);
+                    sym(b, c, dx, h + 4, dz, desert ? "smooth_sandstone_slab" : (biome == Biome.TAIGA ? "spruce_fence" : "oak_fence"));
+                }
+            }
+        switch (biome) {
+            case PLAINS -> {
+                tree(b, c, 10, 20, terrainHeight(10, 20, salt), "oak_log", "oak_leaves[persistent=true]");
+                tree(b, c, 20, 8, terrainHeight(20, 8, salt), "oak_log", "oak_leaves[persistent=true]");
+            }
+            case TAIGA -> {
+                int[][] spots = {{8, 22}, {22, 8}, {6, 6}, {14, 24}, {24, 14}};
+                for (int[] s : spots) tree(b, c, s[0], s[1], terrainHeight(s[0], s[1], salt), "spruce_log", "spruce_leaves[persistent=true]");
+            }
+            case FOREST -> {
+                int[][] spots = {{8, 22}, {22, 8}, {6, 6}, {15, 25}, {25, 15}};
+                for (int i = 0; i < spots.length; i++) {
+                    boolean birch = i % 2 == 1;
+                    tree(b, c, spots[i][0], spots[i][1], terrainHeight(spots[i][0], spots[i][1], salt),
+                        birch ? "birch_log" : "oak_log", (birch ? "birch_leaves" : "oak_leaves") + "[persistent=true]");
+                }
+                int base = terrainHeight(18, 20, salt);
+                symBox(b, c, 18, base + 1, 20, 19, base + 2, 21, "mossy_cobblestone");
+            }
+            case DESERT -> {
+                int base = terrainHeight(20, 22, salt);
+                for (int y = base + 1; y <= base + 3; y++) {
+                    sym(b, c, 20, y, 22, "sandstone");
+                    sym(b, c, 22, y, 20, "sandstone");
+                }
+                sym(b, c, 20, base + 4, 22, "glowstone");
+                sym(b, c, 22, base + 4, 20, "glowstone");
+            }
+        }
+        int sx = 6;
+        int y = terrainHeight(c - sx, 0, salt) + 1;
+        String id = "fallback_terrain" + (biome == Biome.PLAINS ? "" : "_" + biome.name().toLowerCase(Locale.ROOT));
+        return b.spawns(new int[][]{{sx, y, c}, {n - 1 - sx, y, c}}).build(id, "ApexPvP", "generated");
     }
 
     private static BlockGrid crystal() {

@@ -266,6 +266,18 @@ public final class ArenaManager {
     }
 
     public void generateFallback(ArenaTag tag, int copies, Consumer<String> feedback) {
+        if (tag == ArenaTag.TERRAIN) {
+            // Custom SMP gets one arena per vanilla biome so queues rotate through varied natural terrain.
+            for (String[] biome : new String[][]{{"TERRAIN", "plains"}, {"TERRAIN_TAIGA", "taiga"}, {"TERRAIN_DESERT", "desert"}, {"TERRAIN_FOREST", "forest"}}) {
+                BlockGrid grid = FallbackArenaGenerator.generate(biome[0]);
+                int quality = plugin.schematics().scorer().score(grid).total();
+                for (int i = 1; i <= copies; i++) {
+                    String name = uniqueName("terrain-" + biome[1]);
+                    create(name, EnumSet.of(ArenaTag.TERRAIN), grid, "builtin:" + biome[0], quality, feedback, a -> {});
+                }
+            }
+            return;
+        }
         BlockGrid grid = FallbackArenaGenerator.generate(tag.name());
         int quality = plugin.schematics().scorer().score(grid).total();
         for (int i = 1; i <= copies; i++) {

@@ -9,8 +9,8 @@ import org.bukkit.inventory.ItemStack;
 /**
  * Builds armour from a kit's {@code gear:} block and enforces the gear rule (spec section 6): every kit that carries a
  * mace or end crystals wears maxed netherite (Protection IV, Unbreaking III, Mending); explosive kits swap the
- * leggings to Blast Protection IV, and crystal/anchor kits swap boots to Blast Protection IV as well (the blast
- * meta: boots + leggings Blast IV, helmet/chestplate Protection IV); mace, crystal, cart and hybrid kits get
+ * leggings to Blast Protection IV (the modern blast meta: leggings Blast IV, everything else Protection IV, so
+ * boots keep melee/pearl protection on top of Feather Falling IV); mace, crystal, cart and hybrid kits get
  * Feather Falling IV boots.
  */
 public final class GearFactory {
@@ -40,7 +40,9 @@ public final class GearFactory {
         int unb = maxed ? 3 : g.unbreaking();
         boolean mend = maxed || g.mending();
         boolean blast = g.blastLeggings() || (explosive && !"NONE".equals(material));
-        boolean blastBoots = g.blastBoots() || hasCrystal || hasAnchor;
+        // Blast boots are NOT forced any more: the modern meta is Blast IV leggings with Protection IV
+        // boots (Protection still helps against swords/pearls/anchors), so boots follow the kit's own declaration.
+        boolean blastBoots = g.blastBoots();
         int ff = feather && !"NONE".equals(material) ? 4 : g.featherFalling();
         return new Gear(material, prot, unb, mend, blast, blastBoots, ff, g.aquaAffinity(), g.respiration(), g.swiftSneak(), g.depthStrider());
     }

@@ -9,6 +9,8 @@ import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.block.BlockStateMeta;
+import org.bukkit.block.ShulkerBox;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
@@ -77,6 +79,7 @@ public final class KitItemParser {
             return;
         }
         if (lower.equals("unbreakable")) { item.editMeta(meta -> meta.setUnbreakable(true)); return; }
+        if (lower.startsWith("box=")) { applyBox(item, token.substring(4), warn); return; }
         int colon = token.indexOf(':');
         if (colon <= 0) { warn.accept("ignored token '" + token + "'"); return; }
         String key = lower.substring(0, colon), value = token.substring(colon + 1);
@@ -99,6 +102,69 @@ public final class KitItemParser {
                 item.addUnsafeEnchantment(e, level);
             }
         }
+    }
+
+    /**
+     * Packed shulker contents. Entry grammar: {@code material[xN][~potionType][*ench:lvl+ench:lvl]}, entries
+     * separated by {@code ;} — e.g. {@code box=end_crystalx64;experience_bottlex32;totem_of_undying}.
+     */
+    private static void applyBox(ItemStack item, String spec, Consumer<String> warn) {
+        if (!(item.getItemMeta() instanceof BlockStateMeta meta) || !(meta.getBlockState() instanceof ShulkerBox box)) {
+            warn.accept("box= on a non-shulker item");
+            return;
+        }
+        for (String entry : spec.split(";")) {
+            if (entry.isBlank()) continue;
+            ItemStack sub = boxItem(entry.trim(), warn);
+            if (sub == null) continue;
+            var leftover = box.getInventory().addItem(sub);
+            if (!leftover.isEmpty()) warn.accept("shulker full; " + leftover.size() + " stack(s) did not fit");
+        }
+        meta.setBlockState(box);
+        item.setItemMeta(meta);
+    }
+
+    private static ItemStack boxItem(String entry, Consumer<String> warn) {
+        String[] fields = entry.split("\\*");
+        String matPart = fields[0];
+        String potionType = null;
+        int tilde = matPart.indexOf('~');
+        if (tilde >= 0) { potionType = matPart.substring(tilde + 1); matPart = matPart.substring(0, tilde); }
+        int amount = 1;
+        int xi = matPart.lastIndexOf('x');
+        if (xi > 0) {
+            String tail = matPart.substring(xi + 1);
+            if (!tail.isEmpty() && tail.chars().allMatch(Character::isDigit)) {
+                amount = Integer.parseInt(tail);
+                matPart = matPart.substring(0, xi);
+            }
+        }
+        Material m = material(matPart);
+        if (m == null) { warn.accept("box=: unknown material '" + matPart + "'"); return null; }
+        ItemStack sub = ItemStack.of(m);
+        if (amount > sub.getMaxStackSize()) {
+            warn.accept("box=: " + m.getKey().getKey() + " x" + amount + " exceeds stack size; clamped");
+            amount = sub.getMaxStackSize();
+        }
+        sub.setAmount(Math.max(1, amount));
+        if (potionType != null) {
+            try {
+                PotionType type = PotionType.valueOf(potionType.toUpperCase(Locale.ROOT));
+                if (sub.getItemMeta() instanceof PotionMeta pm) { pm.setBasePotionType(type); sub.setItemMeta(pm); }
+                else warn.accept("box=: potion type on a non-potion item");
+            } catch (IllegalArgumentException e) { warn.accept("box=: unknown potion '" + potionType + "'"); }
+        }
+        if (fields.length > 1) {
+            for (String ench : fields[1].split("\\+")) {
+                int colon = ench.indexOf(':');
+                if (colon <= 0) { warn.accept("box=: bad enchant '" + ench + "'"); continue; }
+                Enchantment e = enchantment(ench.substring(0, colon));
+                if (e == null) { warn.accept("box=: unknown enchantment '" + ench.substring(0, colon) + "'"); continue; }
+                try { sub.addUnsafeEnchantment(e, Integer.parseInt(ench.substring(colon + 1))); }
+                catch (NumberFormatException ex) { warn.accept("box=: bad enchant level in '" + ench + "'"); }
+            }
+        }
+        return sub;
     }
 
     /** {@code speed:1:infinite} or {@code fire_resistance:0:600} (amplifier is 0-based, duration in ticks). */

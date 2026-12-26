@@ -41,7 +41,10 @@ public final class TagSuggester {
         else if (g.sizeY >= 24 && longSide >= 40 && !flatBedrock) out.add("MACE");
         if (crystalish / n > 0.1) out.add("CRYSTAL");
         if (flatBedrock) out.add("FLAT_BEDROCK");
-        else if (terrain / n > 0.2) out.add(built / n > 0.04 ? "SMP" : "UHC");
+        else if (terrain / n > 0.2) {
+            out.add(built / n > 0.04 ? "SMP" : "UHC");
+            out.add("TERRAIN");
+        }
         if (out.isEmpty() || (out.size() == 1 && out.contains("CRYSTAL"))) out.add("FLAT");
         return out;
     }
