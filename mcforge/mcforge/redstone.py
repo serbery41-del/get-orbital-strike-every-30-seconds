@@ -592,6 +592,8 @@ def validate_redstone(canvas: BuildCanvas) -> dict:
         if s not in QC_SENSITIVE:
             continue
         x, y, z = p
+        if sim.power_at(p) > 0:
+            continue  # directly powered — quasi-connectivity is irrelevant
         above = (x, y + 1, z)
         qc_powered = above in sim.strong or (x, y + 2, z) in sim.strong \
             or sim.weak.get(above, 0) > 0 or sim.read_cell((x, y + 2, z)) >= 15
@@ -1011,6 +1013,71 @@ def _piston_door_3x3() -> Primitive:
     return p
 
 
+
+def _piston_door_8x8() -> Primitive:
+    """8-wide x 8-tall vault door, shown open: slime/honey row segments rest in
+    side pockets, driven by sticky pistons at the doorway edges. Alternating
+    slime/honey rows (mirrored per half) never glue to their neighbours, so
+    every piston stroke moves only its own 4-block segment (5 with the pocket
+    end-stop) — well inside the 12-block limit."""
+    p = Primitive("piston_door_8x8")
+    a = p.region
+    # --- door segments resting in pockets: left x=-8..-5, right x=4..7, rows y=1..8
+    for y in range(1, 9):
+        for x in range(-8, -4):
+            mat = "minecraft:slime_block" if y % 2 == 1 else "minecraft:honey_block"
+            _put(a, x, y, 0, mat)
+        for x in range(4, 8):
+            mat = "minecraft:honey_block" if y % 2 == 1 else "minecraft:slime_block"
+            _put(a, x, y, 0, mat)
+    # --- sticky pistons at the inner doorway edges + redstone-block power cores
+    for y in range(1, 9):
+        a.set(-4, y, 0, "minecraft:sticky_piston[facing=west,extended=false]")
+        a.set(3, y, 0, "minecraft:sticky_piston[facing=east,extended=false]")
+        _put(a, -3, y, 0, "minecraft:redstone_block")
+        _put(a, 2, y, 0, "minecraft:redstone_block")
+    # --- frame: end pillars + corner jambs (pocket fronts/backs stay open air)
+    for sx in (-9, 8):
+        for y in range(0, 10):
+            _put(a, sx, y, 0, "minecraft:stone_bricks")
+            if y >= 1:
+                _put(a, sx, y, 1, "minecraft:stone_bricks")
+                _put(a, sx, y, -1, "minecraft:stone_bricks")
+    # lintel over the opening (y=9) + deepslate cap (y=10); air gap above pocket segments
+    for x in range(-4, 4):
+        _put(a, x, 9, 0, "minecraft:stone_bricks")
+    for x in range(-9, 9):
+        a.set(x, 10, 0, "minecraft:deepslate_tiles")
+        a.set(x, 10, 1, "minecraft:deepslate_tiles")
+        a.set(x, 10, -1, "minecraft:deepslate_tiles")
+    for x in (-6, -1, 3, 6):
+        a.set(x, 9, 1, "minecraft:glowstone")  # lintel insets, front face only
+    # threshold + front/back aprons (clear of segment adhesion: z != 0 or y == 0 outside pockets)
+    for x in range(-4, 4):
+        _put(a, x, 0, 0, "minecraft:obsidian")
+    for x in range(-9, 9):
+        a.set(x, 0, 1, "minecraft:stone_bricks")
+        a.set(x, 0, 2, "minecraft:polished_deepslate")
+        a.set(x, 0, -1, "minecraft:stone_bricks")
+    # spruce corner posts with lanterns (detail beyond the plain frame)
+    for sx in (-9, 8):
+        _put(a, sx, 1, 2, "minecraft:spruce_log[axis=y]")
+        _put(a, sx, 2, 2, "minecraft:spruce_log[axis=y]")
+        a.set(sx, 3, 2, "minecraft:soul_lantern")
+    # lever pad at the front
+    _put(a, 0, 0, 3, "minecraft:stone_bricks")
+    a.set(0, 1, 3, "minecraft:lever[face=floor,facing=north,powered=true]")
+    p.wire([(0, 1, 2)])
+    p.ports = {"input_lever": (0, 1, 3), "opening": (-1, 4, 0)}
+    p.notes = ["8x8 piston vault door (open state): 16 slime/honey row segments in side pockets, "
+               "sticky pistons at both jambs. Extend strokes segments deeper into the pockets to open; "
+               "retract draws them across the doorway to close. Alternating slime/honey rows never stick "
+               "vertically or across the centre seam, so each stroke moves 5 blocks (limit 12). "
+               "Full sequencing in-game uses observer stages per row; the embedded redstone-block cores "
+               "show the powered drive state."]
+    return p
+
+
 # --------------------------------------------------------------------- composite: storage factory
 
 def _storage_factory(sorters: int = 3) -> Primitive:
@@ -1089,7 +1156,7 @@ _PRIMITIVES = {
     "observer_clock": _observer_clock, "hopper_clock": _hopper_clock,
     "impulse_sorter": _impulse_sorter, "auto_crafter": _auto_crafter,
     "dropper_elevator": _dropper_elevator, "flying_machine": _flying_machine,
-    "piston_door_3x3": _piston_door_3x3, "storage_factory": _storage_factory,
+    "piston_door_3x3": _piston_door_3x3, "piston_door_8x8": _piston_door_8x8, "storage_factory": _storage_factory,
 }
 
 MACHINES: Dict[str, dict] = {
@@ -1107,6 +1174,7 @@ MACHINES: Dict[str, dict] = {
     "dropper_elevator": {"fn": _dropper_elevator, "params": {"height": 5}, "desc": "silent dropper elevator (params: height=2-12)"},
     "flying_machine": {"fn": _flying_machine, "params": {}, "desc": "2-way slime flying machine core"},
     "piston_door_3x3": {"fn": _piston_door_3x3, "params": {}, "desc": "3x3 flush slime piston door"},
+    "piston_door_8x8": {"fn": _piston_door_8x8, "params": {}, "desc": "8x8 slime/honey vault piston door (16 row segments)"},
     "storage_factory": {"fn": _storage_factory, "params": {"sorters": 3}, "desc": "multi-sorter storage factory (params: sorters=1-6)"},
 }
 

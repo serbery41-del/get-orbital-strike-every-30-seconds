@@ -339,7 +339,8 @@ Machine library (coordinate-mapped primitives with named ports, composable
 via `--facing` rotation): NOT/AND/OR/XOR gates, RS NOR latch, copper-bulb
 T flip-flop, repeater clock, observer clock, Etho hopper clock, 1-wide
 impulse sorter, auto-crafter, silent dropper elevator, 2-way flying
-machine, 3×3 slime piston door, and a composite **storage factory**
+machine, 3×3 slime piston door, 8×8 slime/honey vault door (16 row segments,
+shown open with panels in side pockets), and a composite **storage factory**
 (multi-sorter array under an ice stream with lamp fill indicators and a
 clocked trash dropper). MCP: `build_redstone`, `validate_redstone`,
 `redstone_knowledge`. Static-analysis simplifications: momentary sources

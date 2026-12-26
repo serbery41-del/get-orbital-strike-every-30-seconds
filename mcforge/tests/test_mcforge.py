@@ -1113,3 +1113,16 @@ def test_redstone_rotation_keeps_validity():
     east = build_machine("not_gate", facing="east")
     assert north.total_blocks() == east.total_blocks()
     assert validate_redstone(east)["error_count"] == 0
+
+
+def test_redstone_piston_door_8x8():
+    from mcforge.redstone import build_machine, validate_redstone
+    canvas = build_machine("piston_door_8x8")
+    report = validate_redstone(canvas)
+    assert report["error_count"] == 0, report["errors"][:3]
+    assert report["pistons_checked"] == 16
+    panels = [pos for _, pos, st in canvas.iter_blocks()
+              if st.name in ("minecraft:slime_block", "minecraft:honey_block")]
+    assert len(panels) == 64  # 16 row segments x 4 blocks
+    in_opening = [p for p in panels if -4 <= p[0] <= 3 and 1 <= p[1] <= 8 and p[2] == 0]
+    assert in_opening == []  # door shown open: segments rest in the side pockets

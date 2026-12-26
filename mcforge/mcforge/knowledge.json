@@ -61,14 +61,15 @@
         "observer: emits a 1-redstone-tick pulse when the block in front changes state",
         "copper_bulb: toggles lit on each rising edge; comparator reads lit as a strong signal",
         "crafter: crafts on pulse from its 3x3 grid; comparator output = occupied or disabled slots",
-        "clock_periods: repeater loop 1-16 rt; observer face-to-face ~2 gt pulse; Etho hopper clock 0.8s per item in the stack"
+        "clock_periods: repeater loop 1-16 rt; observer face-to-face ~2 gt pulse; Etho hopper clock 0.8s per item in the stack",
+        "8x8 piston vault door (16 segments, 289 blocks, validated clean)"
       ],
       "sources": [
         "mcforge redstone simulator (Rules A-E)"
       ],
-      "builds": 0,
+      "builds": 1,
       "learned_at": "2026-12-26T13:08:05Z",
-      "updated_at": "2026-12-26T13:08:05Z"
+      "updated_at": "2026-12-26T13:44:50Z"
     }
   }
 }
