@@ -231,6 +231,7 @@ kits:
       - '19 splash_potion potion:strong_healing'
       - '20 splash_potion potion:strong_healing'
       - '21 golden_carrot x64'
+      - '22 cobblestone x64'
     offhand: 'shield unbreaking:3 mending:1'
   archer:
     name: '<yellow>Archer'
@@ -294,6 +295,7 @@ kits:
       - '15 experience_bottle x64'
       - '16 totem_of_undying'
       - '17 totem_of_undying'
+      - '18 cobblestone x64'
     offhand: 'shield'
   mace-only:
     name: '<aqua>Mace Only'
@@ -331,6 +333,7 @@ kits:
       - '14 experience_bottle x64'
       - '15 totem_of_undying'
       - '16 totem_of_undying'
+      - '17 cobblestone x64'
     offhand: 'shield'
   spear:
     name: '<aqua>Spear'
@@ -368,6 +371,7 @@ kits:
       - '14 experience_bottle x64'
       - '15 totem_of_undying'
       - '16 totem_of_undying'
+      - '17 cobblestone x64'
     offhand: 'shield'
   spear-mace:
     name: '<aqua>Spear & Mace'
@@ -407,6 +411,7 @@ kits:
       - '16 experience_bottle x64'
       - '17 totem_of_undying'
       - '18 totem_of_undying'
+      - '19 cobblestone x64'
     offhand: 'shield unbreaking:3'
   elytra-mace:
     name: '<aqua>Elytra Mace'
@@ -447,6 +452,7 @@ kits:
       - '17 totem_of_undying'
       - '18 totem_of_undying'
       - '19 ender_chest'
+      - '20 cobblestone x64'
     offhand: 'shield unbreaking:3'
   elytra-pot:
     name: '<aqua>Elytra Pot'
@@ -534,6 +540,7 @@ kits:
       - '16 totem_of_undying'
       - '17 totem_of_undying'
       - '18 water_bucket'
+      - '19 cobblestone x64'
     offhand: 'shield unbreaking:3'
   flame:
     name: '<aqua>Flame'

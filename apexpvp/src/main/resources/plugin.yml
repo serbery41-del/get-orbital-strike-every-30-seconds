@@ -3,7 +3,7 @@ version: '${version}'
 main: com.apexpvp.ApexPvP
 api-version: '1.21.11'
 softdepend: [PlaceholderAPI]
-description: 'Competitive PvP practice: 42 kits, ranked and casual queues, duels, parties, tiers, scored arenas and Fast Crystal.'
+description: 'Competitive PvP practice: 48 kits, ranked and casual queues, Custom SMP on terrain arenas, duels, parties, tiers, scored arenas and Fast Crystal.'
 authors: [ApexPvP]
 commands:
   duel: {description: 'Challenge a player', usage: '/duel <player> [kit] [bo1|bo3|bo5] [arena]'}
