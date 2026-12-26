@@ -1,0 +1,16 @@
+# Capitol City — Desert Empire (Unstable SMP canon, inspired by the wiki).
+# 1000x1000 sandstone capital: >100-block Main Building, Market Street,
+# train station, Grand Hotel, gate lions, arena. Compile with:
+#   mcforge build capitol_desert.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_capitol_desert",
+  "preset": "capitol_city",
+  "seed": 42,
+  "family": "STONE_RUIN",
+  "description": "1000x1000 Desert-Empire Capitol City: Main Building tower, Market Street shops, train station, Grand Hotel, lion gate statues, arena, ring wall.",
+  "author": "mcforge",
+  "options": {
+    "city_size": 1000
+  }
+}

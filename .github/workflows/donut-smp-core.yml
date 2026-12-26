@@ -1,0 +1,50 @@
+name: DonutSMP-Core CI
+
+on:
+  push:
+    paths:
+      - 'donut-smp-core/**'
+      - '.github/workflows/donut-smp-core.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build DonutSMP-Core (tests + shadow jar)
+        working-directory: donut-smp-core
+        run: |
+          ./gradlew --no-daemon build > /tmp/build.log 2>&1 || {
+            echo "--- compiler errors as annotations ---"
+            grep -E "\.java:[0-9]+: error:" /tmp/build.log | head -100 | while IFS= read -r line; do
+              file=$(echo "$line" | sed -E 's|.*/donut-smp-core/||; s|:[0-9]+: error:.*||')
+              ln=$(echo "$line" | sed -E 's|.*\.java:([0-9]+): error:.*|\1|')
+              msg=$(echo "$line" | sed -E 's|.*: error: ||' | sed 's/"/'"'"'/g')
+              echo "::error file=$file,line=$ln::$msg"
+            done
+            echo "--- test failures as annotations ---"
+            grep -E "FAILED|AssertionFailedError|expected:|Caused by:|Exception in thread|error:" /tmp/build.log | head -60 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed "s/'/\"/g; s/%/%25/g")
+              echo "::error::$clean"
+            done
+            grep -h "<failure" build/test-results/test/*.xml 2>/dev/null | head -20 | while IFS= read -r line; do
+              clean=$(echo "$line" | sed -E 's/.*message="([^"]*)".*/\1/; s/%/%25/g')
+              echo "::error::$clean"
+            done
+            echo "--- tail of build log ---"
+            tail -60 /tmp/build.log
+            exit 1
+          }
+          tail -5 /tmp/build.log
+      - name: Upload jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DonutSMP-Core
+          path: donut-smp-core/build/libs/*.jar
+          if-no-files-found: error

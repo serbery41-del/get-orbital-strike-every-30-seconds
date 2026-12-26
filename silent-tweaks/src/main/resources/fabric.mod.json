@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "silenttweaks",
+  "version": "${version}",
+  "name": "SilentTweaks",
+  "description": "Fully silent server-side lag optimizations for 1.21.11: entity clearing, activation ranges, caps and an adaptive MSPT governor. Sends nothing to chat, ever.",
+  "authors": [
+    "DonutSMP Team"
+  ],
+  "contact": {
+    "sources": "https://github.com/serbery41-del/get-orbital-strike-every-30-seconds"
+  },
+  "license": "MIT",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "dev.silenttweaks.SilentTweaks"
+    ]
+  },
+  "mixins": [
+    "silenttweaks.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

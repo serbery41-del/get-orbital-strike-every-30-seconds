@@ -1,0 +1,12 @@
+# BEFORE: naive raw-box cottage (benchmark baseline, no passes/solving).
+# Compile with:  mcforge build naive_cottage.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_python_cottage",
+  "preset": "naive_cottage_house",
+  "seed": 42,
+  "family": "SPRUCE_MEDIEVAL",
+  "description": "Baseline cottage: raw cuboids only, no passes, no blockstate solving. Same floor plan as unstable_mcforge_cottage.",
+  "author": "mcforge-benchmark",
+  "options": {}
+}

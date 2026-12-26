@@ -1,0 +1,21 @@
+# Modern flat-roof deepslate mansion with 12 rooms — full mcforge pipeline.
+# Compile with:  mcforge build unstable_mcforge_modern.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_mcforge_modern",
+  "preset": "modern_house",
+  "seed": 42,
+  "family": "DEEPSLATE_OBSIDIAN",
+  "description": "Modern mansion: living, dining, kitchen, office, bathroom, gym / master + 2 bedrooms, landing, guest room, laundry, rooftop terrace, pool.",
+  "author": "mcforge",
+  "options": {
+    "mossiness": 0.0,
+    "crackiness": 0.05,
+    "ruin_strength": 0.0,
+    "rubble_count": 0,
+    "vine_density": 0.0,
+    "carpet_density": 0.0,
+    "leaf_count": 0,
+    "lighting_spacing": 9
+  }
+}

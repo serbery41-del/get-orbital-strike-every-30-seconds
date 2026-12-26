@@ -1,0 +1,27 @@
+# Arena quality scoring (out of 100; 25 points per section). Used by /apexpvp schem score|paste|search and the browser.
+symmetry:
+  # Mirror/rotational similarity below this share scores 0 symmetry points.
+  floor: 0.55
+footprint:
+  min-side: 15
+  max-side: 160
+  max-height: 96
+  # Shortest side / longest side; long thin corridors score lower.
+  min-aspect: 0.35
+line-of-sight:
+  # Share of the floor covered by obstacles. Between cover-min and cover-max scores full points.
+  cover-min: 0.02
+  cover-max: 0.35
+  # Above this share the arena is too cluttered to fight in (0 points).
+  cover-zero: 0.75
+palette:
+  min-types: 5
+  max-types: 45
+  # Largest share a single block type may have before losing palette points.
+  dominance-ok: 0.75
+performance:
+  max-block-entities: 16
+  max-entities: 8
+  max-redstone: 24
+  max-blocks: 450000
+  max-liquid-share: 0.03

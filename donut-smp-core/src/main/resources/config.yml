@@ -1,0 +1,48 @@
+# DonutSMP-Core configuration
+database:
+  # sqlite (default, single-node), mysql, or postgresql (production; driver is shaded for postgresql,
+  # Paper ships the SQLite/MySQL drivers at runtime).
+  type: sqlite
+  host: localhost
+  port: 3306
+  name: donutsmp
+  username: donutsmp
+  password: ""
+  pool-size: 10
+redis:
+  # Optional cross-server event bus (balance changes, AH sales, order fills). Disabled by default.
+  enabled: false
+  host: localhost
+  port: 6379
+  password: ""
+economy:
+  starting-balance: 100.0        # dollars granted on first join
+  pay-confirm-percent: 25         # /pay asks for confirmation above this % of the sender balance
+shards:
+  interval-seconds: 600           # 1 shard per this many ACTIVE seconds (default 10 minutes)
+  afk-seconds: 180                # accrual pauses after this long without moving/looking/interacting
+  duel-win-bonus: 1
+  killstreak-threshold: 5         # kills on a streak at/above this award a bonus shard
+  killstreak-bonus: 1
+shop:
+  sell-multiplier: 1.0
+  sellall-confirm-threshold: 100000   # dollars; /sellall confirms in a dialogue above this (0 = never)
+auction-house:
+  fee-percent: 2.0                # listing fee taken from the sale price
+  min-increment-percent: 5.0      # minimum auction bid increase
+orders:
+  default-days: 7
+combat:
+  tag-seconds: 15
+  blocked-commands: [home, sethome, delhome, tpa, tpahere, spawn, rtp, ah, shop, order, shardshop, duel, team]
+homes:
+  default-limit: 3
+rtp:
+  min-radius: 1000
+  max-radius: 10000
+duels:
+  default-elo: 1000
+  k-factor: 32
+teams:
+  max-members: 8
+  member-sell-bonus-percent: 2.0  # sell multiplier bonus for team members

@@ -1,0 +1,17 @@
+# Highwater City — canal capital (Unstable SMP's Highwater City).
+# 1000x1000 quartz-and-prismarine city built around waterways instead
+# of streets: canals, bridges, central basin, lighthouse, lake pier.
+# Compile with:
+#   mcforge build highwater_city.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_highwater_capital",
+  "preset": "highwater_city",
+  "seed": 42,
+  "family": "OVERGROWN_TEMPLE",
+  "description": "1000x1000 canal capital: waterway grid with bridges, central basin island, lighthouse, docks and a pier over the south lake.",
+  "author": "mcforge",
+  "options": {
+    "city_size": 1000
+  }
+}

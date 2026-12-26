@@ -1,0 +1,1 @@
+"""mcforge.core subpackage."""

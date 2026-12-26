@@ -1,0 +1,103 @@
+name: DonutSMP-Core
+version: '${version}'
+main: net.donutsmp.core.DonutSMPCore
+api-version: '1.21.4'
+description: Complete shop economy & competitive SMP core — dialogue-first GUIs, dual currency, Auction House, buy orders, duels, teams, bounties and homes.
+author: DonutSMP Team
+website: https://github.com/serbery41-del/get-orbital-strike-every-30-seconds
+softdepend: [PlaceholderAPI, Vault, Floodgate, Geyser-Spigot]
+commands:
+  bal:
+    description: Show a player's money balance.
+    usage: /bal [player]
+  pay:
+    description: Send money to another player (opens a dialogue without arguments).
+    usage: /pay [player] [amount]
+  baltop:
+    description: Richest players leaderboard.
+    usage: /baltop [page]
+  eco:
+    description: Admin economy commands (give/take/set balance or shards).
+    usage: /eco <give|take|set> <player> <amount> [shards]
+    permission: donutsmp.admin
+  audit:
+    description: Show recent economy ledger entries for a player.
+    usage: /audit [player]
+    permission: donutsmp.admin
+  shop:
+    description: Open the server shop.
+    usage: /shop
+  sell:
+    description: Sell items from your inventory (dialogue).
+    usage: /sell
+  sellall:
+    description: Sell every sellable item in your inventory.
+    usage: /sellall
+  worth:
+    description: Show the sell value of your held item and inventory.
+    usage: /worth
+  ah:
+    description: Open the Auction House (or /ah sell <price> to list your held item).
+    usage: /ah [sell <price>] [claims]
+  order:
+    description: Player buy orders hub.
+    usage: /order
+  claim:
+    description: Open your claim vault (shop overflow, deliveries, expired listings).
+    usage: /claim
+  shardshop:
+    description: Open the Shard Shop.
+    usage: /shardshop
+  bounty:
+    description: Open the bounty board.
+    usage: /bounty
+  duel:
+    description: Challenge a player to a duel (or surrender).
+    usage: /duel [player|surrender]
+  team:
+    description: Open the team management dialogue.
+    usage: /team
+  home:
+    description: Teleport to a home (opens the Homes dialogue without arguments).
+    usage: /home [name]
+  sethome:
+    description: Set a home at your current location.
+    usage: /sethome [name]
+  delhome:
+    description: Delete a home.
+    usage: /delhome <name>
+  tpa:
+    description: Request teleportation to a player.
+    usage: /tpa <player>
+  tpahere:
+    description: Request that a player teleports to you.
+    usage: /tpahere <player>
+  spawn:
+    description: Teleport to spawn.
+    usage: /spawn
+  rtp:
+    description: Randomly teleport (opens a dialogue without arguments).
+    usage: /rtp [overworld|nether|end]
+  profile:
+    description: Show a player's profile card.
+    usage: /profile [player]
+  leaderboards:
+    description: Open the leaderboards dialogue.
+    usage: /leaderboards
+  donutsmp:
+    description: DonutSMP-Core admin (reload, info).
+    usage: /donutsmp <reload|info>
+    permission: donutsmp.admin
+permissions:
+  donutsmp.admin:
+    description: Full DonutSMP-Core administration.
+    default: op
+  donutsmp.eco:
+    description: Use /eco and /audit.
+    default: op
+  donutsmp.homes.10:
+    description: Allows up to 10 homes.
+    default: false
+  donutsmp.homes.5:
+    description: Allows up to 5 homes.
+    default: false

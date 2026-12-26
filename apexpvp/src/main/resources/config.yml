@@ -1,0 +1,155 @@
+# ApexPvP configuration. Every value has a safe default; /apexpvp reload applies changes.
+
+storage:
+  # SQLITE (plugins/ApexPvP/data.db), MYSQL or MARIADB. All queries run on a background executor via HikariCP.
+  type: SQLITE
+  sqlite-file: data.db
+  threads: 2
+  mysql:
+    host: localhost
+    port: 3306
+    database: apexpvp
+    username: root
+    password: ''
+    use-ssl: false
+    pool-size: 6
+
+lobby:
+  # Set in game with /apexpvp setlobby (world,x,y,z,yaw,pitch). Empty = main world spawn.
+  spawn: ''
+  adventure-mode: true
+  # Players falling this many blocks below the lobby spawn are teleported back.
+  void-depth: 40
+  launch-pads:
+    enabled: true
+    plate: LIGHT_WEIGHTED_PRESSURE_PLATE
+    base-block: SLIME_BLOCK
+    power: 2.2
+    height: 0.9
+
+arenas:
+  # Void world that holds every arena on a grid.
+  world: apexpvp_arenas
+  grid-spacing: 256
+  # Build procedural arenas for every arena tag a kit needs but no arena provides.
+  auto-generate-fallback: true
+  fallback-copies: 2
+  # Paste the 32 bundled v2 arena templates (named after their maps) on first boot; afterwards they load from arenas.yml.
+  bundled: true
+  # Keep arena chunks loaded while a match is running.
+  pin-chunks: true
+
+reset:
+  # Blocks restored per tick after each round (tick-sliced, never a lag spike).
+  blocks-per-tick: 500
+
+paste:
+  blocks-per-tick: 20000
+
+match:
+  countdown-seconds: 3
+  round-end-seconds: 3
+  max-duration-minutes: 15
+  rematch-seconds: 30
+  # BO1, BO3 or BO5
+  default-format: BO1
+  ranked-format: BO1
+
+fast-crystal:
+  enabled: true
+  # Players can turn it off for themselves with /fastcrystal or /settings.
+  player-toggleable: true
+  # Minimum crystal age in ticks before it can be broken (0 = instantly).
+  min-break-ticks: 0
+  # Place crystals on obsidian/bedrock in the same tick, even on blocks placed that tick.
+  instant-obsidian-place: true
+  # Remove client-side leftovers next to a crystal that already exploded.
+  clear-phantom-crystals: true
+
+combat:
+  # An axe hit on a raised shield always disables it instantly (instead of vanilla's random
+  # per-hit roll, which whiffs often enough to feel like lag) and clears the defender's hurt
+  # time, so the follow-up swing connects on the very next tick.
+  shield-guaranteed-break: true
+  # How long a broken shield stays disabled, in ticks (vanilla default: 100).
+  shield-disable-ticks: 100
+
+health-indicators:
+  enabled: true
+  # Shown under names in matches. <hp> = hearts with one decimal (health + absorption).
+  format: '<red>❤ <white><hp>'
+
+display:
+  server-name: '<gradient:#ff4d4d:#ffb347><bold>ApexPvP</bold></gradient>'
+  scoreboard-interval-ticks: 4
+  tablist-interval-ticks: 40
+  damage-number-ticks: 20
+  max-damage-numbers: 64
+
+# Server-wide defaults for every per-player setting (players change their own with /settings).
+defaults:
+  health-indicators: true
+  action-bar: true
+  damage-numbers: true
+  tablist-hp: true
+  fast-crystal: true
+  # ALL, PARTY_ONLY or NONE
+  lobby-visibility: ALL
+  sidebar: true
+  duel-requests: true
+  party-invites: true
+  private-messages: true
+  sounds: true
+  kill-effects: true
+  auto-rematch-prompt: true
+  # Max opponent ping for matchmaking in ms (50-300), 0 = unlimited.
+  max-ping: 0
+
+rank:
+  default-elo: 1000
+  placement-matches: 5
+  k-placement: 64
+  k-tier-3-5: 32
+  k-tier-1-2: 24
+  promotion-shield-losses: 3
+  decay:
+    enabled: true
+    # Tier 2 and above lose Elo after this many idle days...
+    idle-days: 14
+    # ...this much per further idle day...
+    per-day: 15
+    # ...but never below this.
+    floor: 1400
+
+queue:
+  start-range: 100
+  widen-by: 50
+  widen-every-seconds: 5
+  max-range: 600
+  interval-ticks: 20
+
+party:
+  max-size: 8
+  invite-seconds: 60
+
+duel:
+  request-seconds: 60
+
+schematics:
+  # Arenas scoring below this (out of 100) are refused by /apexpvp schem paste unless --force is given.
+  min-quality-score: 70
+  max-download-bytes: 8388608
+  connect-timeout-seconds: 8
+  read-timeout-seconds: 20
+  retries: 3
+  # HTTPS hosts schematics may be downloaded from ('*.' wildcards allowed). Private/internal addresses are always blocked.
+  allowed-hosts:
+    - raw.githubusercontent.com
+    - objects.githubusercontent.com
+    - github.com
+    - codeload.github.com
+    - '*.githubusercontent.com'
+
+leaderboard:
+  size: 10
+  cache-seconds: 60

@@ -1,0 +1,2025 @@
+# ApexPvP kits — rebuilt to modern practice metas (MCTiers / MCPVP.club / PvP Legacy / Minemen standards).
+#
+# Item line grammar (see KitItemParser):
+#   <slot> <material>[|<fallback>] [xN] [enchant:level ...] [potion:type] [name:Text] [unbreakable] [box=...]
+# Slots 0-35 (0-8 hotbar), or helmet/chestplate/leggings/boots/offhand.
+# box= packs a shulker: entries separated by ';', each material[xN][~potionType][*ench+lvl...], e.g.
+#   '24 red_shulker_box box=end_crystalx64;experience_bottlex64;totem_of_undying'
+# Gear rule (GearFactory): kits carrying a mace or end crystals always wear maxed netherite
+# (Protection IV / Unbreaking III / Mending); explosive kits get Blast Protection IV leggings and
+# Protection IV boots with Feather Falling IV.
+kits:
+  sword:
+    name: '<yellow>Sword'
+    description: 'Low-tier sword play: Protection III diamond, Sweeping Edge sword and a shield. MCTiers-style.'
+    category: CLASSIC
+    icon: DIAMOND_SWORD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 3
+      unbreaking: 3
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:3 sweeping_edge:3 unbreaking:3'
+      - '1 shield unbreaking:3'
+      - '2 cobblestone x64'
+      - '3 oak_planks x32'
+      - '4 cooked_beef x64'
+      - '5 golden_apple x8'
+      - '6 ender_pearl x8'
+  axe:
+    name: '<yellow>Axe'
+    description: 'Axe duels: Sharpness V axe and sword, shield in offhand, bow backup. PvP Legacy / MCPVP.club style.'
+    category: CLASSIC
+    icon: DIAMOND_AXE
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+    items:
+      - '0 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '1 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x64'
+      - '4 golden_apple x16'
+      - '5 cooked_beef x64'
+      - '6 cobblestone x64'
+      - '7 cobweb x16'
+      - '8 ender_pearl x4'
+    offhand: 'shield unbreaking:3 mending:1'
+  bow:
+    name: '<yellow>Bow'
+    description: 'Bow duels: Power V Infinity bow, slow-falling arrows for crystal hits, sword backup.'
+    category: CLASSIC
+    icon: BOW
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 3
+      unbreaking: 3
+      mending: false
+      feather-falling: 4
+    items:
+      - '0 bow power:5 infinity:1 unbreaking:3'
+      - '1 arrow x64'
+      - '2 tipped_arrow potion:slow_falling x32'
+      - '3 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '4 diamond_axe sharpness:5 unbreaking:3'
+      - '5 golden_apple x16'
+      - '6 cooked_beef x64'
+      - '7 cobblestone x64'
+      - '8 ender_pearl x8'
+    offhand: 'shield unbreaking:3'
+  crossbow:
+    name: '<yellow>Crossbow'
+    description: 'Crossbow duels: Multishot / Quick Charge crossbow with slow-falling arrows.'
+    category: CLASSIC
+    icon: CROSSBOW
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+    items:
+      - '0 crossbow multishot:1 quick_charge:3 unbreaking:3 mending:1'
+      - '1 arrow x64'
+      - '2 tipped_arrow potion:slow_falling x32'
+      - '3 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '4 diamond_axe sharpness:5 unbreaking:3'
+      - '5 golden_apple x16'
+      - '6 cooked_beef x64'
+      - '7 cobblestone x64'
+      - '8 ender_pearl x8'
+    offhand: 'shield unbreaking:3 mending:1'
+  shield:
+    name: '<yellow>Shield Duel'
+    description: 'Axe and shield fundamentals: Sharpness V axe/sword, disciplined blocking, bow pressure.'
+    category: CLASSIC
+    icon: SHIELD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+    items:
+      - '0 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '1 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:4 unbreaking:3'
+      - '3 arrow x32'
+      - '4 golden_apple x16'
+      - '5 cooked_beef x64'
+      - '6 cobblestone x64'
+      - '7 cobweb x16'
+      - '8 ender_pearl x4'
+    offhand: 'shield unbreaking:3 mending:1'
+  iron:
+    name: '<yellow>Iron'
+    description: 'Budget iron duels: Protection II iron, Sharpness III weapons, shields and bows.'
+    category: CLASSIC
+    icon: IRON_SWORD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: IRON
+      protection: 2
+      unbreaking: 2
+      mending: false
+      feather-falling: 2
+    items:
+      - '0 iron_sword sharpness:3 unbreaking:2'
+      - '1 iron_axe sharpness:3 unbreaking:2'
+      - '2 bow power:2 unbreaking:2'
+      - '3 arrow x32'
+      - '4 golden_apple x8'
+      - '5 cooked_beef x64'
+      - '6 cobblestone x64'
+      - '7 ender_pearl x8'
+      - '8 water_bucket'
+    offhand: 'shield unbreaking:2'
+  sumo:
+    name: '<yellow>Sumo'
+    description: 'No gear at all: knock your opponent off the platform. First fall loses.'
+    category: CLASSIC
+    icon: SLIME_BLOCK
+    ranked: true
+    arena-tags: [SUMO]
+    rules:
+      build: false
+      sumo: true
+      void-death: true
+      hunger: false
+    gear:
+      material: NONE
+      protection: 0
+      unbreaking: 0
+      mending: false
+    items: []
+  boxing:
+    name: '<yellow>Boxing'
+    description: 'Pure fists: first to 100 landed hits wins. No armour, no weapons, no items.'
+    category: CLASSIC
+    icon: PLAYER_HEAD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: false
+      boxing-hits: 100
+      hunger: false
+    gear:
+      material: NONE
+      protection: 0
+      unbreaking: 0
+      mending: false
+    items: []
+  combo:
+    name: '<yellow>Combo'
+    description: 'GApple without Strength: spare armour set, notch apples and speed. Pure pressure and combos.'
+    category: CLASSIC
+    icon: ENCHANTED_GOLDEN_APPLE
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 enchanted_golden_apple'
+      - '2 enchanted_golden_apple'
+      - '3 enchanted_golden_apple'
+      - '4 enchanted_golden_apple'
+      - '5 enchanted_golden_apple'
+      - '6 enchanted_golden_apple'
+      - '7 enchanted_golden_apple'
+      - '8 enchanted_golden_apple'
+      - '9 golden_apple x64'
+      - '10 golden_apple x32'
+      - '11 potion potion:strong_swiftness'
+      - '12 potion potion:strong_swiftness'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 diamond_helmet protection:4 unbreaking:3 mending:1'
+      - '16 diamond_chestplate protection:4 unbreaking:3 mending:1'
+      - '17 diamond_leggings protection:4 unbreaking:3 mending:1'
+      - '18 diamond_boots protection:4 feather_falling:4 unbreaking:3 mending:1'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 golden_carrot x64'
+      - '22 cobblestone x64'
+    offhand: 'shield unbreaking:3 mending:1'
+  archer:
+    name: '<yellow>Archer'
+    description: 'Leather and a Power V Infinity bow. Two full shots can end it — make them count.'
+    category: CLASSIC
+    icon: BOW
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: LEATHER
+      protection: 0
+      unbreaking: 0
+      mending: false
+    items:
+      - '0 bow power:5 infinity:1 unbreaking:3'
+      - '1 arrow x32'
+      - '2 golden_apple x4'
+      - '3 cooked_beef x32'
+      - '4 splash_potion potion:strong_swiftness'
+      - '5 splash_potion potion:strong_swiftness'
+      - '6 stone_pickaxe efficiency:2 unbreaking:2'
+      - '7 cobblestone x64'
+      - '8 ender_pearl x4'
+  mace:
+    name: '<aqua>Mace'
+    description: 'MCPVP.club / MCTiers mace meta: Density V + Wind Burst and Breach IV maces, elytra, wind charges, no Fire Aspect.'
+    category: AERIAL
+    icon: MACE
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+      depth-strider: 3
+    items:
+      - 'chestplate elytra'
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 mace breach:4 unbreaking:3 mending:1'
+      - '2 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 wind_charge x64'
+      - '5 wind_charge x64'
+      - '6 ender_pearl x16'
+      - '7 ender_pearl x16'
+      - '8 golden_apple x64'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_strength'
+      - '12 splash_potion potion:strong_strength'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 experience_bottle x64'
+      - '16 totem_of_undying'
+      - '17 totem_of_undying'
+      - '18 cobblestone x64'
+    offhand: 'shield'
+  mace-only:
+    name: '<aqua>Mace Only'
+    description: 'Maces only: Density/Wind Burst and Breach maces with wind charges and pearls. No sword, no elytra.'
+    category: AERIAL
+    icon: MACE
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+      depth-strider: 3
+    items:
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 mace breach:4 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 wind_charge x64'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 ender_pearl x16'
+      - '7 golden_apple x32'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_strength'
+      - '11 splash_potion potion:strong_strength'
+      - '12 potion potion:long_fire_resistance'
+      - '13 cooked_beef x64'
+      - '14 experience_bottle x64'
+      - '15 totem_of_undying'
+      - '16 totem_of_undying'
+      - '17 cobblestone x64'
+    offhand: 'shield'
+  spear:
+    name: '<aqua>Spear'
+    description: 'Spear-first aerial: Lunge III netherite spear with a Density mace backup. No elytra.'
+    category: AERIAL
+    icon: TRIDENT
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+      depth-strider: 3
+    items:
+      - '0 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 mending:1'
+      - '1 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 wind_charge x64'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 ender_pearl x16'
+      - '7 golden_apple x64'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_strength'
+      - '11 splash_potion potion:strong_strength'
+      - '12 potion potion:long_fire_resistance'
+      - '13 cooked_beef x64'
+      - '14 experience_bottle x64'
+      - '15 totem_of_undying'
+      - '16 totem_of_undying'
+      - '17 cobblestone x64'
+    offhand: 'shield'
+  spear-mace:
+    name: '<aqua>Spear & Mace'
+    description: 'The full aerial loadout: Lunge III spear, both maces (Density/Wind Burst + Breach), sword and axe.'
+    category: AERIAL
+    icon: TRIDENT
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+      depth-strider: 3
+    items:
+      - '0 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 mending:1'
+      - '1 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '2 mace breach:4 unbreaking:3 mending:1'
+      - '3 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '4 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '5 wind_charge x64'
+      - '6 wind_charge x64'
+      - '7 ender_pearl x16'
+      - '8 ender_pearl x16'
+      - '9 golden_apple x64'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_swiftness'
+      - '12 splash_potion potion:strong_strength'
+      - '13 splash_potion potion:strong_strength'
+      - '14 potion potion:long_fire_resistance'
+      - '15 cooked_beef x64'
+      - '16 experience_bottle x64'
+      - '17 totem_of_undying'
+      - '18 totem_of_undying'
+      - '19 cobblestone x64'
+    offhand: 'shield unbreaking:3'
+  elytra-mace:
+    name: '<aqua>Elytra Mace'
+    description: 'Sky mace duels: elytra dive-bombs with rockets, both maces, wind charges and pearls.'
+    category: AERIAL
+    icon: ELYTRA
+    ranked: true
+    arena-tags: [MACE_SKY]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+    items:
+      - 'chestplate elytra'
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 mace breach:4 unbreaking:3 mending:1'
+      - '2 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 firework_rocket x64'
+      - '5 firework_rocket x64'
+      - '6 wind_charge x64'
+      - '7 ender_pearl x16'
+      - '8 ender_pearl x16'
+      - '9 golden_apple x64'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_swiftness'
+      - '12 splash_potion potion:strong_strength'
+      - '13 splash_potion potion:strong_strength'
+      - '14 potion potion:long_fire_resistance'
+      - '15 cooked_beef x64'
+      - '16 experience_bottle x64'
+      - '17 totem_of_undying'
+      - '18 totem_of_undying'
+      - '19 ender_chest'
+      - '20 cobblestone x64'
+    offhand: 'shield unbreaking:3'
+  elytra-pot:
+    name: '<aqua>Elytra Pot'
+    description: 'Diamond pot healing with elytra mobility: splash heals, speed and fireworks dives.'
+    category: AERIAL
+    icon: ELYTRA
+    ranked: true
+    arena-tags: [MACE_SKY]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: false
+    items:
+      - 'chestplate elytra'
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3'
+      - '1 firework_rocket x32'
+      - '2 ender_pearl x16'
+      - '3 golden_apple x16'
+      - '4 cooked_beef x64'
+      - '5 potion potion:strong_swiftness'
+      - '6 potion potion:strong_swiftness'
+      - '7 potion potion:long_fire_resistance'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 splash_potion potion:strong_healing'
+      - '18 splash_potion potion:strong_healing'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 splash_potion potion:strong_healing'
+      - '22 splash_potion potion:strong_healing'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_strength'
+      - '25 splash_potion potion:strong_swiftness'
+      - '26 diamond_axe sharpness:5 unbreaking:3'
+      - '27 ender_chest'
+      - '28 experience_bottle x32'
+      - '29 golden_carrot x32'
+    offhand: 'shield unbreaking:3'
+  wemmbu:
+    name: '<aqua>Wemmbu'
+    description: 'Aerial chaos: elytra dives, Lunge spear, both maces — and a Sharpness V hoe for style.'
+    category: AERIAL
+    icon: MACE
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+    items:
+      - 'chestplate elytra'
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 mending:1'
+      - '2 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 diamond_hoe sharpness:5 unbreaking:3 mending:1'
+      - '5 wind_charge x64'
+      - '6 firework_rocket x32'
+      - '7 ender_pearl x16'
+      - '8 golden_apple x32'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_strength'
+      - '12 splash_potion potion:strong_strength'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 experience_bottle x64'
+      - '16 totem_of_undying'
+      - '17 totem_of_undying'
+      - '18 water_bucket'
+      - '19 cobblestone x64'
+    offhand: 'shield unbreaking:3'
+  flame:
+    name: '<aqua>Flame'
+    description: 'Fire-aspect aerial brawler: spear jabs, mace dives and burning sword pressure.'
+    category: AERIAL
+    icon: BLAZE_ROD
+    ranked: true
+    arena-tags: [MACE]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 mending:1'
+      - '2 netherite_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 golden_apple x32'
+      - '7 splash_potion potion:strong_swiftness'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 splash_potion potion:strong_strength'
+      - '10 splash_potion potion:strong_strength'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 experience_bottle x32'
+      - '16 totem_of_undying'
+      - '17 totem_of_undying'
+      - '18 cobweb x32'
+      - '19 cobblestone x64'
+    offhand: 'shield unbreaking:3'
+  prison-break:
+    name: '<aqua>Prison Break'
+    description: 'Escape-artist loadout: breaching mace, silk-touch pickaxe and two stocked shulker restocks.'
+    category: AERIAL
+    icon: RED_SHULKER_BOX
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 mace breach:4 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 golden_apple x32'
+      - '7 red_shulker_box box=netherite_pickaxex1*efficiency:5+silk_touch:1+unbreaking:3+mending:1;cooked_beefx64;golden_applex32;experience_bottlex64'
+      - '8 blue_shulker_box box=ender_pearlx16;totem_of_undying;water_bucket;cobblestonex64'
+      - '9 splash_potion potion:strong_strength'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 potion potion:long_fire_resistance'
+      - '12 cooked_beef x64'
+      - '13 experience_bottle x64'
+      - '14 totem_of_undying'
+      - '15 totem_of_undying'
+      - '16 ender_chest'
+      - '17 cobblestone x64'
+    offhand: 'shield unbreaking:3 mending:1'
+  crystal:
+    name: '<light_purple>Crystal'
+    description: 'Crystal PvP meta: Blast IV leggings, KB I sword (no Fire Aspect), silk-touch pickaxe, slow-falling arrows, shulker restocks.'
+    category: EXPLOSIVE
+    icon: END_CRYSTAL
+    ranked: true
+    arena-tags: [FLAT_BEDROCK]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+      respiration: 3
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '2 obsidian x64'
+      - '3 obsidian x64'
+      - '4 end_crystal x64'
+      - '5 end_crystal x64'
+      - '6 golden_apple x64'
+      - '7 experience_bottle x64'
+      - '8 experience_bottle x64'
+      - '9 totem_of_undying'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 totem_of_undying'
+      - '13 splash_potion potion:strong_strength'
+      - '14 splash_potion potion:strong_swiftness'
+      - '15 bow power:5 unbreaking:3 mending:1'
+      - '16 tipped_arrow potion:slow_falling x32'
+      - '17 respawn_anchor x64'
+      - '18 glowstone x64'
+      - '19 ender_chest'
+      - '20 ender_pearl x16'
+      - '21 ender_pearl x16'
+      - '22 totem_of_undying'
+      - '23 totem_of_undying'
+      - '24 red_shulker_box box=end_crystalx64;obsidianx64;totem_of_undying;experience_bottlex64;golden_applex32'
+      - '25 ender_chest'
+      - '26 elytra'
+      - '27 firework_rocket x32'
+      - '28 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '29 splash_potion potion:strong_healing'
+      - '30 splash_potion potion:strong_healing'
+      - '31 totem_of_undying'
+      - '32 totem_of_undying'
+      - '33 totem_of_undying'
+      - '34 totem_of_undying'
+      - '35 cooked_beef x32'
+    offhand: 'totem_of_undying'
+  anchor:
+    name: '<light_purple>Anchor'
+    description: 'Respawn-anchor explosives: charged anchors and glowstone over a crystal core, Blast IV leggings.'
+    category: EXPLOSIVE
+    icon: RESPAWN_ANCHOR
+    ranked: true
+    arena-tags: [FLAT_BEDROCK]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+      respiration: 3
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '2 obsidian x64'
+      - '3 obsidian x64'
+      - '4 respawn_anchor x64'
+      - '5 respawn_anchor x64'
+      - '6 glowstone x64'
+      - '7 glowstone x64'
+      - '8 end_crystal x64'
+      - '9 experience_bottle x64'
+      - '10 experience_bottle x64'
+      - '11 totem_of_undying'
+      - '12 totem_of_undying'
+      - '13 totem_of_undying'
+      - '14 totem_of_undying'
+      - '15 bow power:5 unbreaking:3 mending:1'
+      - '16 tipped_arrow potion:slow_falling x32'
+      - '17 ender_pearl x16'
+      - '18 ender_pearl x16'
+      - '19 golden_apple x64'
+      - '20 black_shulker_box box=respawn_anchorx64;glowstonex64;end_crystalx32;experience_bottlex64;totem_of_undying'
+      - '21 ender_chest'
+      - '22 totem_of_undying'
+      - '23 totem_of_undying'
+      - '24 splash_potion potion:strong_strength'
+      - '25 splash_potion potion:strong_swiftness'
+      - '26 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '27 cooked_beef x64'
+      - '28 totem_of_undying'
+      - '29 totem_of_undying'
+      - '30 splash_potion potion:strong_healing'
+      - '31 splash_potion potion:strong_healing'
+      - '32 totem_of_undying'
+      - '33 totem_of_undying'
+    offhand: 'totem_of_undying'
+  cart:
+    name: '<light_purple>Cart'
+    description: 'Crystal-cart meta: TNT minecarts and rails over a crystal core, Blast IV leggings, fast crystal rules.'
+    category: EXPLOSIVE
+    icon: TNT_MINECART
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '2 tnt_minecart'
+      - '3 tnt_minecart'
+      - '4 obsidian x64'
+      - '5 rail x64'
+      - '6 flint_and_steel'
+      - '7 tnt x64'
+      - '8 golden_apple x32'
+      - '9 experience_bottle x64'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 totem_of_undying'
+      - '13 bow power:5 unbreaking:3 mending:1'
+      - '14 arrow x32'
+      - '15 ender_pearl x16'
+      - '16 red_shulker_box box=tnt_minecart;tnt_minecart;tnt_minecart;tnt_minecart;tnt_minecart;totem_of_undying;experience_bottlex64;obsidianx64'
+      - '17 ender_chest'
+      - '18 totem_of_undying'
+      - '19 totem_of_undying'
+      - '20 splash_potion potion:strong_strength'
+      - '21 splash_potion potion:strong_swiftness'
+      - '22 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '23 cooked_beef x64'
+      - '24 totem_of_undying'
+      - '25 totem_of_undying'
+      - '26 tnt_minecart'
+      - '27 tnt_minecart'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 totem_of_undying'
+      - '31 totem_of_undying'
+      - '32 totem_of_undying'
+      - '33 totem_of_undying'
+    offhand: 'totem_of_undying'
+  cart-mace:
+    name: '<light_purple>Cart & Mace'
+    description: 'Cart explosions with a Density/Wind Burst mace for aerial finishes.'
+    category: EXPLOSIVE
+    icon: TNT_MINECART
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '3 tnt_minecart'
+      - '4 obsidian x64'
+      - '5 rail x64'
+      - '6 flint_and_steel'
+      - '7 wind_charge x64'
+      - '8 golden_apple x32'
+      - '9 experience_bottle x64'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 totem_of_undying'
+      - '13 bow power:5 unbreaking:3 mending:1'
+      - '14 arrow x32'
+      - '15 ender_pearl x16'
+      - '16 red_shulker_box box=tnt_minecart;tnt_minecart;tnt_minecart;totem_of_undying;experience_bottlex64;obsidianx64'
+      - '17 ender_chest'
+      - '18 totem_of_undying'
+      - '19 totem_of_undying'
+      - '20 splash_potion potion:strong_strength'
+      - '21 splash_potion potion:strong_swiftness'
+      - '22 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '23 cooked_beef x64'
+      - '24 totem_of_undying'
+      - '25 totem_of_undying'
+      - '26 tnt x64'
+      - '27 splash_potion potion:strong_healing'
+      - '28 splash_potion potion:strong_healing'
+      - '29 totem_of_undying'
+      - '30 totem_of_undying'
+      - '31 totem_of_undying'
+      - '32 totem_of_undying'
+    offhand: 'totem_of_undying'
+  crystal-mace:
+    name: '<light_purple>Crystal & Mace'
+    description: 'Full crystal kit plus a Density/Wind Burst mace and wind charges for aerial crystal setups.'
+    category: HYBRID
+    icon: END_CRYSTAL
+    ranked: true
+    arena-tags: [FLAT_BEDROCK]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+      respiration: 3
+    items:
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '3 obsidian x64'
+      - '4 end_crystal x64'
+      - '5 end_crystal x64'
+      - '6 wind_charge x64'
+      - '7 golden_apple x32'
+      - '8 experience_bottle x64'
+      - '9 experience_bottle x64'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 totem_of_undying'
+      - '13 totem_of_undying'
+      - '14 splash_potion potion:strong_strength'
+      - '15 splash_potion potion:strong_swiftness'
+      - '16 bow power:5 unbreaking:3 mending:1'
+      - '17 tipped_arrow potion:slow_falling x32'
+      - '18 ender_pearl x16'
+      - '19 ender_pearl x16'
+      - '20 respawn_anchor x32'
+      - '21 glowstone x32'
+      - '22 red_shulker_box box=end_crystalx64;experience_bottlex64;totem_of_undying;obsidianx64'
+      - '23 ender_chest'
+      - '24 totem_of_undying'
+      - '25 totem_of_undying'
+      - '26 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '27 cooked_beef x32'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 totem_of_undying'
+      - '31 totem_of_undying'
+      - '32 totem_of_undying'
+      - '33 totem_of_undying'
+    offhand: 'totem_of_undying'
+  tnt:
+    name: '<light_purple>TNT'
+    description: 'Construction explosives: TNT stacks, flint and steel, rod play and healing pots.'
+    category: EXPLOSIVE
+    icon: TNT
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 tnt x64'
+      - '2 tnt x64'
+      - '3 flint_and_steel'
+      - '4 fishing_rod'
+      - '5 golden_apple x16'
+      - '6 cooked_beef x64'
+      - '7 cobblestone x64'
+      - '8 ender_pearl x8'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_swiftness'
+      - '13 splash_potion potion:strong_swiftness'
+      - '14 splash_potion potion:strong_strength'
+      - '15 water_bucket'
+      - '16 oak_planks x64'
+      - '17 diamond_axe sharpness:5 unbreaking:3'
+    offhand: 'shield unbreaking:3'
+  pot:
+    name: '<red>Pot'
+    description: 'Diamond pot healing: 28 splash heals, drinkable Speed II and Fire Resistance. Pure potting speed.'
+    category: POTION_SMP
+    icon: SPLASH_POTION
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3'
+      - '1 ender_pearl x16'
+      - '2 cooked_beef x64'
+      - '3 potion potion:strong_swiftness'
+      - '4 potion potion:strong_swiftness'
+      - '5 potion potion:long_fire_resistance'
+      - '6 splash_potion potion:strong_healing'
+      - '7 splash_potion potion:strong_healing'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 splash_potion potion:strong_healing'
+      - '18 splash_potion potion:strong_healing'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 splash_potion potion:strong_healing'
+      - '22 splash_potion potion:strong_healing'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 splash_potion potion:strong_healing'
+      - '26 splash_potion potion:strong_healing'
+      - '27 splash_potion potion:strong_healing'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 splash_potion potion:strong_healing'
+      - '31 splash_potion potion:strong_healing'
+      - '32 splash_potion potion:strong_healing'
+      - '33 splash_potion potion:strong_healing'
+      - '34 golden_apple x8'
+      - '35 golden_carrot x32'
+  debuff:
+    name: '<red>Debuff'
+    description: 'Diamond pot with debuffs: splash Poison II, Slowness II, Weakness and Harming II alongside 21 heals.'
+    category: POTION_SMP
+    icon: SPLASH_POTION
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3'
+      - '1 ender_pearl x16'
+      - '2 cooked_beef x64'
+      - '3 potion potion:strong_swiftness'
+      - '4 potion potion:long_fire_resistance'
+      - '5 splash_potion potion:strong_healing'
+      - '6 splash_potion potion:strong_healing'
+      - '7 splash_potion potion:strong_healing'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 splash_potion potion:strong_poison'
+      - '18 splash_potion potion:strong_poison'
+      - '19 splash_potion potion:strong_poison'
+      - '20 splash_potion potion:strong_slowness'
+      - '21 splash_potion potion:strong_slowness'
+      - '22 splash_potion potion:strong_slowness'
+      - '23 splash_potion potion:weakness'
+      - '24 splash_potion potion:strong_harming'
+      - '25 splash_potion potion:strong_harming'
+      - '26 splash_potion potion:strong_healing'
+      - '27 splash_potion potion:strong_healing'
+      - '28 golden_apple x8'
+      - '29 splash_potion potion:strong_healing'
+      - '30 splash_potion potion:strong_healing'
+      - '31 splash_potion potion:strong_healing'
+      - '32 splash_potion potion:strong_healing'
+      - '33 splash_potion potion:strong_healing'
+      - '34 splash_potion potion:strong_healing'
+      - '35 splash_potion potion:strong_healing'
+  nethop:
+    name: '<red>Netherite Pot'
+    description: 'NethPot meta: 21 splash heals, Strength II / Speed II, Turtle Master, 3 totems and XP for mending.'
+    category: POTION_SMP
+    icon: NETHERITE_SWORD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 netherite_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 splash_potion potion:strong_strength'
+      - '2 splash_potion potion:strong_strength'
+      - '3 splash_potion potion:strong_swiftness'
+      - '4 splash_potion potion:strong_swiftness'
+      - '5 potion potion:long_fire_resistance'
+      - '6 golden_apple x64'
+      - '7 experience_bottle x64'
+      - '8 experience_bottle x64'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 splash_potion potion:strong_healing'
+      - '18 splash_potion potion:strong_healing'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 splash_potion potion:strong_healing'
+      - '22 splash_potion potion:strong_healing'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 splash_potion potion:strong_healing'
+      - '26 splash_potion potion:strong_healing'
+      - '27 splash_potion potion:strong_healing'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 totem_of_undying'
+      - '31 totem_of_undying'
+      - '32 cooked_beef x64'
+      - '33 splash_potion potion:strong_turtle_master'
+      - '34 golden_carrot x64'
+      - '35 ender_pearl x16'
+    offhand: 'totem_of_undying'
+  uhc:
+    name: '<red>UHC'
+    description: 'Build UHC meta: no natural regeneration, low-tier diamond, piercing crossbow, lava, water, cobwebs and heads.'
+    category: POTION_SMP
+    icon: GOLDEN_APPLE
+    ranked: true
+    arena-tags: [UHC]
+    rules:
+      build: true
+      natural-regen: false
+      hunger: true
+    gear:
+      material: DIAMOND
+      protection: 2
+      unbreaking: 3
+      mending: false
+    items:
+      - 'helmet diamond_helmet projectile_protection:2 unbreaking:3'
+      - 'boots diamond_boots projectile_protection:2 feather_falling:4 unbreaking:3'
+      - '0 diamond_sword sharpness:3 unbreaking:3'
+      - '1 diamond_axe sharpness:3 unbreaking:3'
+      - '2 fishing_rod'
+      - '3 bow power:3 unbreaking:2'
+      - '4 arrow x48'
+      - '5 golden_apple x6'
+      - '6 enchanted_golden_apple'
+      - '7 enchanted_golden_apple'
+      - '8 cooked_beef x64'
+      - '9 cobblestone x64'
+      - '10 oak_planks x64'
+      - '11 diamond_pickaxe efficiency:3 unbreaking:3'
+      - '12 cobweb x8'
+      - '13 water_bucket'
+      - '14 water_bucket'
+      - '15 lava_bucket'
+      - '16 lava_bucket'
+      - '17 crossbow piercing:1 quick_charge:2 unbreaking:3'
+      - '18 golden_carrot x32'
+      - '19 cooked_porkchop x32'
+    offhand: 'shield unbreaking:3'
+  uhc-shieldless:
+    name: '<red>Shieldless UHC'
+    description: 'Build UHC with no shield: rod combos, piercing crossbow and gapple discipline decide it.'
+    category: POTION_SMP
+    icon: GOLDEN_APPLE
+    ranked: true
+    arena-tags: [UHC]
+    rules:
+      build: true
+      natural-regen: false
+      hunger: true
+    gear:
+      material: DIAMOND
+      protection: 2
+      unbreaking: 3
+      mending: false
+    items:
+      - 'helmet diamond_helmet projectile_protection:2 unbreaking:3'
+      - 'boots diamond_boots projectile_protection:2 feather_falling:4 unbreaking:3'
+      - '0 diamond_sword sharpness:3 unbreaking:3'
+      - '1 diamond_axe sharpness:3 unbreaking:3'
+      - '2 fishing_rod'
+      - '3 bow power:3 unbreaking:2'
+      - '4 arrow x48'
+      - '5 golden_apple x8'
+      - '6 enchanted_golden_apple'
+      - '7 enchanted_golden_apple'
+      - '8 cooked_beef x64'
+      - '9 cobblestone x64'
+      - '10 oak_planks x64'
+      - '11 diamond_pickaxe efficiency:3 unbreaking:3'
+      - '12 cobweb x8'
+      - '13 water_bucket'
+      - '14 water_bucket'
+      - '15 lava_bucket'
+      - '16 lava_bucket'
+      - '17 crossbow piercing:1 quick_charge:2 unbreaking:3'
+      - '18 golden_carrot x32'
+      - '19 cooked_porkchop x32'
+      - '20 golden_apple x8'
+  gapple:
+    name: '<red>GApple'
+    description: 'MMC-style gapple fights: spare armour set, notch apples, speed and strength. Break their armour to win.'
+    category: POTION_SMP
+    icon: ENCHANTED_GOLDEN_APPLE
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 enchanted_golden_apple'
+      - '2 enchanted_golden_apple'
+      - '3 enchanted_golden_apple'
+      - '4 enchanted_golden_apple'
+      - '5 enchanted_golden_apple'
+      - '6 enchanted_golden_apple'
+      - '7 enchanted_golden_apple'
+      - '8 enchanted_golden_apple'
+      - '9 golden_apple x64'
+      - '10 golden_apple x64'
+      - '11 potion potion:strong_swiftness'
+      - '12 potion potion:strong_strength'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 diamond_helmet protection:4 unbreaking:3 mending:1'
+      - '16 diamond_chestplate protection:4 unbreaking:3 mending:1'
+      - '17 diamond_leggings protection:4 unbreaking:3 mending:1'
+      - '18 diamond_boots protection:4 feather_falling:4 unbreaking:3 mending:1'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 golden_carrot x64'
+      - '22 cobblestone x64'
+    offhand: 'shield unbreaking:3 mending:1'
+  hcf:
+    name: '<red>HCF'
+    description: 'HCF-style pot fights: NoDebuff healing plus a fishing rod and gapples for long trades.'
+    category: POTION_SMP
+    icon: FISHING_ROD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3'
+      - '1 fishing_rod'
+      - '2 cooked_beef x64'
+      - '3 ender_pearl x16'
+      - '4 potion potion:strong_swiftness'
+      - '5 potion potion:strong_swiftness'
+      - '6 potion potion:long_fire_resistance'
+      - '7 golden_apple x16'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 splash_potion potion:strong_healing'
+      - '18 splash_potion potion:strong_healing'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 splash_potion potion:strong_healing'
+      - '22 splash_potion potion:strong_healing'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 splash_potion potion:strong_healing'
+      - '26 splash_potion potion:strong_healing'
+      - '27 splash_potion potion:strong_healing'
+      - '28 splash_potion potion:strong_healing'
+      - '29 splash_potion potion:strong_healing'
+      - '30 splash_potion potion:strong_healing'
+      - '31 splash_potion potion:strong_healing'
+      - '32 splash_potion potion:strong_healing'
+      - '33 splash_potion potion:strong_healing'
+      - '34 splash_potion potion:strong_healing'
+      - '35 splash_potion potion:strong_healing'
+  smp:
+    name: '<red>SMP'
+    description: 'MCTiers SMP loadout: twin netherite swords (one Knockback I), crystals, anchors, elytra and a stocked shulker.'
+    category: POTION_SMP
+    icon: NETHERITE_SWORD
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 bow power:5 unbreaking:3 mending:1'
+      - '4 arrow x64'
+      - '5 tipped_arrow potion:slow_falling x16'
+      - '6 end_crystal x64'
+      - '7 obsidian x64'
+      - '8 respawn_anchor x32'
+      - '9 glowstone x32'
+      - '10 golden_apple x64'
+      - '11 experience_bottle x64'
+      - '12 ender_pearl x16'
+      - '13 ender_pearl x16'
+      - '14 splash_potion potion:strong_strength'
+      - '15 splash_potion potion:strong_strength'
+      - '16 splash_potion potion:strong_swiftness'
+      - '17 splash_potion potion:strong_swiftness'
+      - '18 potion potion:long_fire_resistance'
+      - '19 cooked_beef x64'
+      - '20 golden_carrot x32'
+      - '21 ender_chest'
+      - '22 red_shulker_box box=end_crystalx64;obsidianx64;experience_bottlex64;totem_of_undying;golden_applex32;ender_pearlx16'
+      - '23 totem_of_undying'
+      - '24 totem_of_undying'
+      - '25 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '26 cobweb x16'
+      - '27 water_bucket'
+      - '28 cobblestone x64'
+      - '29 splash_potion potion:strong_healing'
+      - '30 elytra'
+      - '31 firework_rocket x32'
+      - '32 totem_of_undying'
+      - '33 totem_of_undying'
+      - '34 golden_apple x32'
+      - '35 experience_bottle x32'
+    offhand: 'shield unbreaking:3 mending:1'
+  diasmp:
+    name: '<red>Diamond SMP'
+    description: 'Diamond-tier SMP: KB I sword, totems, gapples and XP — no crystals, pure gear-and-consumables play.'
+    category: POTION_SMP
+    icon: DIAMOND_SWORD
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 diamond_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x64'
+      - '4 golden_apple x32'
+      - '5 experience_bottle x64'
+      - '6 ender_pearl x16'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 potion potion:long_fire_resistance'
+      - '10 cooked_beef x64'
+      - '11 diamond_pickaxe efficiency:4 silk_touch:1 unbreaking:3 mending:1'
+      - '12 ender_chest'
+      - '13 totem_of_undying'
+      - '14 totem_of_undying'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 cobweb x16'
+      - '18 water_bucket'
+      - '19 cobblestone x64'
+      - '20 elytra'
+      - '21 firework_rocket x16'
+      - '22 totem_of_undying'
+      - '23 totem_of_undying'
+      - '24 golden_carrot x32'
+      - '25 splash_potion potion:strong_healing'
+      - '26 splash_potion potion:strong_healing'
+      - '27 cooked_porkchop x32'
+      - '28 golden_apple x32'
+      - '29 experience_bottle x32'
+    offhand: 'shield unbreaking:3 mending:1'
+  moneysmp:
+    name: '<red>Money SMP'
+    description: 'Economy-flavoured SMP duels: diamond gear, splash buffs and a wallet full of emeralds.'
+    category: POTION_SMP
+    icon: EMERALD
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 3
+      unbreaking: 3
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:4 unbreaking:3'
+      - '1 diamond_axe sharpness:4 unbreaking:3'
+      - '2 spruce_log x64'
+      - '3 spruce_log x64'
+      - '4 golden_apple x16'
+      - '5 cooked_beef x64'
+      - '6 splash_potion potion:strong_strength'
+      - '7 splash_potion potion:strong_swiftness'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 potion potion:long_fire_resistance'
+      - '11 ender_pearl x8'
+      - '12 bow power:4 unbreaking:3'
+      - '13 arrow x32'
+      - '14 cobblestone x64'
+      - '15 ice x32'
+      - '16 oak_pressure_plate x16'
+      - '17 totem_of_undying'
+      - '18 water_bucket'
+      - '19 emerald x64'
+      - '20 diamond x16'
+      - '21 netherite_ingot x4'
+      - '22 golden_carrot x32'
+      - '23 cooked_porkchop x32'
+    offhand: 'shield unbreaking:3'
+  lifesteal:
+    name: '<red>Lifesteal'
+    description: 'Low-gear lifesteal duels: Protection III diamond, modest pots and one notch apple.'
+    category: POTION_SMP
+    icon: HEART_OF_THE_SEA
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 3
+      unbreaking: 0
+      mending: false
+    items:
+      - '0 diamond_sword sharpness:3 unbreaking:2'
+      - '1 diamond_axe sharpness:3 unbreaking:2'
+      - '2 bow power:3 unbreaking:2'
+      - '3 arrow x32'
+      - '4 golden_apple x16'
+      - '5 enchanted_golden_apple'
+      - '6 cooked_beef x64'
+      - '7 ender_pearl x8'
+      - '8 splash_potion potion:strong_healing'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_strength'
+      - '12 cobweb x16'
+      - '13 water_bucket'
+      - '14 cobblestone x64'
+      - '15 oak_planks x64'
+      - '16 totem_of_undying'
+      - '17 diamond_pickaxe efficiency:3 unbreaking:2'
+    offhand: 'shield unbreaking:2'
+  forest:
+    name: '<red>Forest'
+    description: 'Forest ambush SMP: crossbow and bow pressure, crystals, carts and a red shulker restock.'
+    category: POTION_SMP
+    icon: OAK_SAPLING
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 crossbow multishot:1 quick_charge:3 unbreaking:3 mending:1'
+      - '3 bow power:5 unbreaking:3 mending:1'
+      - '4 arrow x64'
+      - '5 tipped_arrow potion:slow_falling x16'
+      - '6 end_crystal x32'
+      - '7 obsidian x32'
+      - '8 tnt_minecart'
+      - '9 flint_and_steel'
+      - '10 golden_apple x32'
+      - '11 experience_bottle x64'
+      - '12 ender_pearl x16'
+      - '13 splash_potion potion:strong_strength'
+      - '14 splash_potion potion:strong_swiftness'
+      - '15 potion potion:long_fire_resistance'
+      - '16 cooked_beef x64'
+      - '17 red_shulker_box box=tnt_minecart;tnt_minecart;obsidianx32;experience_bottlex32;totem_of_undying'
+      - '18 totem_of_undying'
+      - '19 totem_of_undying'
+      - '20 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '21 cobweb x16'
+      - '22 water_bucket'
+      - '23 cobblestone x64'
+      - '24 splash_potion potion:strong_healing'
+      - '25 splash_potion potion:strong_healing'
+      - '26 rail x64'
+    offhand: 'shield unbreaking:3 mending:1'
+  mole:
+    name: '<red>Mole Hunt'
+    description: 'Molehunt chaos: wool tunnelling, TNT traps and redstone. Explosions break blocks — dig in.'
+    category: POTION_SMP
+    icon: TORCH
+    ranked: true
+    arena-tags: [MOLE]
+    rules:
+      build: true
+      block-explosions: true
+      max-build-height: 30
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '1 diamond_pickaxe efficiency:5 unbreaking:3 mending:1'
+      - '2 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 white_wool x64'
+      - '4 white_wool x64'
+      - '5 white_wool x64'
+      - '6 white_wool x64'
+      - '7 red_wool x64'
+      - '8 red_wool x64'
+      - '9 torch x64'
+      - '10 cobblestone x64'
+      - '11 oak_planks x64'
+      - '12 cobweb x64'
+      - '13 tnt x64'
+      - '14 redstone x32'
+      - '15 lever x16'
+      - '16 golden_apple x16'
+      - '17 cooked_beef x64'
+      - '18 ender_pearl x8'
+      - '19 splash_potion potion:strong_healing'
+      - '20 splash_potion potion:strong_healing'
+      - '21 water_bucket'
+      - '22 oak_log x32'
+      - '23 gravel x32'
+      - '24 cobweb x64'
+    offhand: 'shield unbreaking:3'
+  custom_smp:
+    name: '<red>Custom SMP'
+    description: 'Minemen-style Custom SMP: KB I sword, plain mace (30s cooldown), TNT carts on rails and stocked shulkers on natural terrain. No crystals.'
+    category: POTION_SMP
+    icon: SHULKER_BOX
+    ranked: true
+    arena-tags: [TERRAIN]
+    rules:
+      build: true
+      block-explosions: true
+      fall-damage: true
+      pearl-cooldown-ticks: 200
+      mace-cooldown-ticks: 600
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 mace'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 bow power:5 unbreaking:3 mending:1'
+      - '4 arrow x64'
+      - '5 tipped_arrow potion:slow_falling x32'
+      - '6 tnt_minecart'
+      - '7 tnt_minecart'
+      - '8 rail x64'
+      - '9 totem_of_undying'
+      - '10 golden_apple x16'
+      - '11 ender_pearl x16'
+      - '12 ender_pearl x16'
+      - '13 experience_bottle x64'
+      - '14 obsidian x64'
+      - '15 cobblestone x64'
+      - '16 cooked_beef x64'
+      - '17 golden_carrot x32'
+      - '18 splash_potion potion:strong_strength'
+      - '19 splash_potion potion:strong_strength'
+      - '20 splash_potion potion:strong_swiftness'
+      - '21 splash_potion potion:strong_swiftness'
+      - '22 potion potion:long_fire_resistance'
+      - '23 splash_potion potion:strong_healing'
+      - '24 splash_potion potion:strong_healing'
+      - '25 water_bucket'
+      - '26 lava_bucket'
+      - '27 cobweb x32'
+      - '28 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '29 ender_chest'
+      - '30 wind_charge x32'
+      - '31 tnt_minecart'
+      - '32 elytra'
+      - '33 firework_rocket x32'
+      - '34 red_shulker_box box=tnt_minecart;tnt_minecart;railx64;cooked_beefx64;golden_applex16;experience_bottlex64'
+      - '35 blue_shulker_box box=obsidianx64;totem_of_undying;ender_pearlx16;golden_applex16;cobblestonex64'
+    offhand: 'shield unbreaking:3 mending:1'
+  ocean:
+    name: '<gold>Ocean'
+    description: 'Trident duels: Impaling/Channeling trident, water buckets and diamond backup weapons.'
+    category: HYBRID
+    icon: TRIDENT
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 trident impaling:5 channeling:1 loyalty:3 unbreaking:3 mending:1'
+      - '1 diamond_sword sharpness:5 unbreaking:3 mending:1'
+      - '2 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 bow power:4 unbreaking:3'
+      - '4 arrow x32'
+      - '5 water_bucket'
+      - '6 water_bucket'
+      - '7 golden_apple x16'
+      - '8 cooked_beef x64'
+      - '9 cobblestone x64'
+      - '10 oak_planks x64'
+      - '11 ender_pearl x8'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_swiftness'
+      - '17 splash_potion potion:strong_strength'
+      - '18 totem_of_undying'
+      - '19 totem_of_undying'
+      - '20 ender_chest'
+      - '21 experience_bottle x32'
+      - '22 fishing_rod'
+    offhand: 'shield unbreaking:3'
+  law-hq:
+    name: '<gold>Law HQ'
+    description: 'Defend the HQ: disciplined netherite kit with sword, axe, bow and healing pots.'
+    category: HYBRID
+    icon: NETHERITE_CHESTPLATE
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x64'
+      - '4 golden_apple x32'
+      - '5 cooked_beef x64'
+      - '6 ender_pearl x16'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 potion potion:long_fire_resistance'
+      - '12 experience_bottle x64'
+      - '13 cobblestone x64'
+      - '14 water_bucket'
+      - '15 totem_of_undying'
+      - '16 totem_of_undying'
+      - '17 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '18 cobweb x16'
+      - '19 golden_carrot x32'
+    offhand: 'shield unbreaking:3 mending:1'
+  law-raid:
+    name: '<gold>Law Raid'
+    description: 'Raid loadout: breaching mace, silk-touch pickaxe and wind-charge entries.'
+    category: HYBRID
+    icon: TNT_MINECART
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 mace breach:4 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '3 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 golden_apple x32'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_strength'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 potion potion:long_fire_resistance'
+      - '14 cooked_beef x64'
+      - '15 experience_bottle x64'
+      - '16 totem_of_undying'
+      - '17 totem_of_undying'
+      - '18 cobblestone x64'
+      - '19 water_bucket'
+    offhand: 'shield unbreaking:3 mending:1'
+  null-army:
+    name: '<gold>Null Army'
+    description: 'Wither-dark netherite brawl kit with fire-aspect pressure and netherrack cover.'
+    category: HYBRID
+    icon: WITHER_SKELETON_SKULL
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 netherite_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 netherite_pickaxe efficiency:5 silk_touch:1 unbreaking:3 mending:1'
+      - '3 bow power:5 unbreaking:3 mending:1'
+      - '4 arrow x64'
+      - '5 golden_apple x32'
+      - '6 cooked_beef x64'
+      - '7 ender_pearl x16'
+      - '8 splash_potion potion:strong_strength'
+      - '9 splash_potion potion:strong_strength'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_swiftness'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 splash_potion potion:strong_healing'
+      - '16 potion potion:long_fire_resistance'
+      - '17 experience_bottle x64'
+      - '18 netherrack x64'
+      - '19 cobblestone x64'
+      - '20 water_bucket'
+      - '21 totem_of_undying'
+      - '22 totem_of_undying'
+    offhand: 'shield unbreaking:3 mending:1'
+  commander:
+    name: '<gold>Commander'
+    description: 'Officer loadout: full netherite arsenal, bow support and double totems.'
+    category: HYBRID
+    icon: NETHERITE_HELMET
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x64'
+      - '4 golden_apple x32'
+      - '5 cooked_beef x64'
+      - '6 ender_pearl x16'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_strength'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 potion potion:long_fire_resistance'
+      - '16 experience_bottle x64'
+      - '17 cobblestone x64'
+      - '18 water_bucket'
+      - '19 totem_of_undying'
+      - '20 totem_of_undying'
+      - '21 ender_chest'
+      - '22 golden_carrot x32'
+    offhand: 'shield unbreaking:3 mending:1'
+  parrot-army:
+    name: '<gold>Parrot Army'
+    description: 'A flock of feathers and diamond blades: standard pot kit with a plume for morale.'
+    category: HYBRID
+    icon: FEATHER
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+    gear:
+      material: DIAMOND
+      protection: 4
+      unbreaking: 3
+      mending: true
+    items:
+      - '0 diamond_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '1 diamond_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x48'
+      - '4 golden_apple x16'
+      - '5 cooked_beef x64'
+      - '6 ender_pearl x16'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_strength'
+      - '9 splash_potion potion:strong_swiftness'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_healing'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 splash_potion potion:strong_healing'
+      - '15 potion potion:long_fire_resistance'
+      - '16 experience_bottle x32'
+      - '17 cobblestone x64'
+      - '18 totem_of_undying'
+      - '19 golden_carrot x32'
+      - '20 feather x16'
+    offhand: 'shield unbreaking:3 mending:1'
+  mafia:
+    name: '<gold>Mafia'
+    description: 'Suited loadout: elytra getaways, breaching mace and deal-making consumables.'
+    category: HYBRID
+    icon: PLAYER_HEAD
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - 'chestplate elytra'
+      - '0 mace breach:4 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 firework_rocket x32'
+      - '4 wind_charge x64'
+      - '5 ender_pearl x16'
+      - '6 golden_apple x32'
+      - '7 splash_potion potion:strong_strength'
+      - '8 splash_potion potion:strong_swiftness'
+      - '9 splash_potion potion:strong_healing'
+      - '10 splash_potion potion:strong_healing'
+      - '11 potion potion:long_fire_resistance'
+      - '12 cooked_beef x64'
+      - '13 experience_bottle x64'
+      - '14 totem_of_undying'
+      - '15 totem_of_undying'
+      - '16 ender_chest'
+      - '17 cobblestone x64'
+      - '18 water_bucket'
+    offhand: 'shield unbreaking:3 mending:1'
+  chaos:
+    name: '<gold>Chaos'
+    description: 'Everything at once: crystals, carts, anchors, maces and rockets. No rules, just mayhem.'
+    category: HYBRID
+    icon: END_CRYSTAL
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      block-explosions: false
+      fast-crystal: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      blast-leggings: true
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '2 end_crystal x64'
+      - '3 obsidian x64'
+      - '4 tnt_minecart'
+      - '5 respawn_anchor x32'
+      - '6 wind_charge x64'
+      - '7 ender_pearl x16'
+      - '8 golden_apple x32'
+      - '9 experience_bottle x64'
+      - '10 totem_of_undying'
+      - '11 totem_of_undying'
+      - '12 splash_potion potion:strong_strength'
+      - '13 splash_potion potion:strong_swiftness'
+      - '14 firework_rocket x16'
+      - '15 arrow x32'
+      - '16 bow power:5 unbreaking:3 mending:1'
+      - '17 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '18 cooked_beef x64'
+      - '19 totem_of_undying'
+      - '20 totem_of_undying'
+      - '21 flint_and_steel'
+      - '22 red_shulker_box box=end_crystalx32;tnt_minecart;experience_bottlex32;totem_of_undying'
+      - '23 rail x64'
+    offhand: 'totem_of_undying'
+  spear-clip:
+    name: '<gold>Spear Clip'
+    description: 'Clip-ready aerial: Lunge III spear, both maces, slow-falling arrows and turtle-free speed.'
+    category: HYBRID
+    icon: TRIDENT
+    ranked: true
+    arena-tags: [FLAT]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+    items:
+      - '0 netherite_spear|trident sharpness:5 lunge:3 unbreaking:3 mending:1'
+      - '1 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '2 mace breach:4 unbreaking:3 mending:1'
+      - '3 netherite_sword sharpness:5 unbreaking:3 mending:1'
+      - '4 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '5 wind_charge x64'
+      - '6 wind_charge x64'
+      - '7 golden_apple x32'
+      - '8 experience_bottle x64'
+      - '9 ender_pearl x16'
+      - '10 ender_pearl x16'
+      - '11 tipped_arrow potion:slow_falling x32'
+      - '12 bow power:5 unbreaking:3 mending:1'
+      - '13 splash_potion potion:strong_strength'
+      - '14 splash_potion potion:strong_swiftness'
+      - '15 splash_potion potion:strong_healing'
+      - '16 splash_potion potion:strong_healing'
+      - '17 cobweb x32'
+      - '18 cobblestone x64'
+      - '19 firework_rocket x32'
+      - '20 cooked_beef x64'
+      - '21 totem_of_undying'
+      - '22 totem_of_undying'
+      - '23 totem_of_undying'
+      - '24 ender_chest'
+    offhand: 'shield unbreaking:3 mending:1'
+  ranked_smp:
+    name: '<red>Ranked SMP'
+    description: 'Minemen-style ranked SMP ladder kit: full Netherite Prot IV, KB I sword, bow and shield, pearls, gaps, pots and a refill shulker. No crystals, no mace — pure ranked meta.'
+    category: POTION_SMP
+    icon: NETHERITE_SWORD
+    ranked: true
+    arena-tags: [SMP]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+    items:
+      - '0 netherite_sword sharpness:5 knockback:1 unbreaking:3 mending:1'
+      - '1 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '2 bow power:5 unbreaking:3 mending:1'
+      - '3 arrow x64'
+      - '4 ender_pearl x16'
+      - '5 golden_apple x64'
+      - '6 golden_carrot x32'
+      - '7 cooked_beef x64'
+      - '8 splash_potion potion:strong_strength'
+      - '9 splash_potion potion:strong_strength'
+      - '10 splash_potion potion:strong_swiftness'
+      - '11 splash_potion potion:strong_swiftness'
+      - '12 splash_potion potion:strong_healing'
+      - '13 splash_potion potion:strong_healing'
+      - '14 totem_of_undying'
+      - '15 totem_of_undying'
+      - '16 water_bucket'
+      - '17 cobweb x32'
+      - '18 cobblestone x64'
+      - '19 oak_planks x64'
+      - '20 experience_bottle x64'
+      - '21 ender_chest'
+      - '22 red_shulker_box box=ender_pearlx16;golden_applex32;totem_of_undyingx2;experience_bottlex64;arrowx64'
+      - '23 torch x64'
+    offhand: 'shield unbreaking:3 mending:1'
+  unstable:
+    name: '<light_purple>Unstable'
+    description: 'Unstable SMP FFA loadout built from the creator kits: enchanted mace and elytra dives, stab-shot rod, crystal chaos, totem refills and a stocked shulker.'
+    category: HYBRID
+    icon: FISHING_ROD
+    ranked: true
+    arena-tags: [MACE, SMP]
+    rules:
+      build: true
+      fall-damage: true
+    gear:
+      material: NETHERITE
+      protection: 4
+      unbreaking: 3
+      mending: true
+      feather-falling: 4
+      respiration: 3
+    items:
+      - 'chestplate elytra'
+      - '0 mace density:5 wind_burst:1 unbreaking:3 mending:1'
+      - '1 netherite_sword sharpness:5 fire_aspect:2 unbreaking:3 mending:1'
+      - '2 netherite_axe sharpness:5 unbreaking:3 mending:1'
+      - '3 fishing_rod unbreaking:3 mending:1'
+      - '4 bow power:5 unbreaking:3 mending:1'
+      - '5 arrow x64'
+      - '6 ender_pearl x16'
+      - '7 wind_charge x64'
+      - '8 firework_rocket x32'
+      - '9 golden_apple x64'
+      - '10 cooked_beef x64'
+      - '11 splash_potion potion:strong_strength'
+      - '12 splash_potion potion:strong_swiftness'
+      - '13 splash_potion potion:strong_healing'
+      - '14 potion potion:long_fire_resistance'
+      - '15 end_crystal x32'
+      - '16 obsidian x64'
+      - '17 totem_of_undying'
+      - '18 totem_of_undying'
+      - '19 water_bucket'
+      - '20 cobweb x32'
+      - '21 cobblestone x64'
+      - '22 experience_bottle x64'
+      - '23 red_shulker_box box=totem_of_undyingx2;ender_pearlx16;golden_applex32;end_crystalx32'
+    offhand: 'shield unbreaking:3 mending:1'

@@ -1,0 +1,12 @@
+# BEFORE: naive raw-box skull shrine (benchmark baseline, no passes/solving).
+# Compile with:  mcforge build naive_skull.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_python_skull",
+  "preset": "naive_skull_shrine",
+  "seed": 42,
+  "family": "DEEPSLATE_OBSIDIAN",
+  "description": "Baseline skull: raw cuboids only, no weathering/ruin passes, no blockstate solving. Same geometry as unstable_mcforge_skull.",
+  "author": "mcforge-benchmark",
+  "options": {}
+}

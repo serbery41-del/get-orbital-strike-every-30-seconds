@@ -1,0 +1,142 @@
+{
+  "total_blocks": 8241,
+  "unique_materials": 32,
+  "materials": [
+    "anvil",
+    "barrel",
+    "bookshelf",
+    "chest",
+    "cobbled_deepslate",
+    "cracked_deepslate_bricks",
+    "cracked_polished_blackstone_bricks",
+    "crafting_table",
+    "dark_oak_planks",
+    "deepslate_brick_slab",
+    "deepslate_brick_stairs",
+    "deepslate_bricks",
+    "dirt",
+    "furnace",
+    "grass_block",
+    "iron_bars",
+    "lantern",
+    "moss_carpet",
+    "mossy_stone_bricks",
+    "oak_fence",
+    "oak_leaves",
+    "oak_planks",
+    "obsidian",
+    "polished_blackstone_bricks",
+    "polished_blackstone_pillar",
+    "red_bed",
+    "smooth_stone_slab",
+    "spruce_log",
+    "spruce_planks",
+    "spruce_slab",
+    "stone",
+    "weeping_vines"
+  ],
+  "unique_blockstates": 50,
+  "bounding_box": {
+    "min": [
+      -16,
+      -3,
+      -16
+    ],
+    "max": [
+      16,
+      20,
+      16
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 246,
+    "valid_blocks": 246,
+    "invalid_blocks": 0,
+    "validity_ratio": 1.0,
+    "violations_sample": []
+  },
+  "regions": {
+    "terrain": {
+      "blocks": 5463,
+      "unique_materials": 5,
+      "bbox": {
+        "min": [
+          -16,
+          -3,
+          -16
+        ],
+        "max": [
+          16,
+          3,
+          16
+        ]
+      },
+      "size": [
+        33,
+        7,
+        33
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 18,
+        "valid_blocks": 18,
+        "invalid_blocks": 0,
+        "violation_count": 0,
+        "violations_sample": [],
+        "validity_ratio": 1.0
+      },
+      "clearance": {
+        "stairs_checked": 0,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 0,
+      "floating_blocks": 0,
+      "floating_sample": [],
+      "lighting_coverage": 0.3287
+    },
+    "tower": {
+      "blocks": 2778,
+      "unique_materials": 29,
+      "bbox": {
+        "min": [
+          -10,
+          -3,
+          -14
+        ],
+        "max": [
+          13,
+          20,
+          10
+        ]
+      },
+      "size": [
+        24,
+        24,
+        25
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 228,
+        "valid_blocks": 228,
+        "invalid_blocks": 0,
+        "violation_count": 0,
+        "violations_sample": [],
+        "validity_ratio": 1.0
+      },
+      "clearance": {
+        "stairs_checked": 67,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 0,
+      "floating_blocks": 0,
+      "floating_sample": [],
+      "lighting_coverage": 0.6593
+    }
+  }
+}

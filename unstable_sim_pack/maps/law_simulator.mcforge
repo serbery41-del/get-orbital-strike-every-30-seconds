@@ -1,0 +1,14 @@
+# Law Simulator map - Final Law Battle arena (built from the reference map).
+# Paste with its min corner at (100, 54, -50): floor surface lands at y=60,
+# matching the datapack Law arena box (100 60 -50 .. 200 90 50).
+# Then run the backup snapshot clone from the pack README.
+{
+  "format": "mcforge/1",
+  "name": "law_simulator",
+  "preset": "law_simulator",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Final Law Battle arena: End-island plaza, LAW fortress with gold-sun banners, giant statue, kill-counter tower, sign-wall lobby.",
+  "author": "mcforge",
+  "options": {}
+}

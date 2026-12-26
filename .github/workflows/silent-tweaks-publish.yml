@@ -1,0 +1,49 @@
+name: SilentTweaks Publish
+
+on:
+  push:
+    tags:
+      - 'silenttweaks-v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. silenttweaks-v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: Build SilentTweaks
+        working-directory: silent-tweaks
+        run: ./gradlew --no-daemon build
+      - name: Collect jar + checksums
+        run: |
+          mkdir -p dist
+          JAR=$(ls silent-tweaks/build/libs/silenttweaks-*.jar | grep -v sources | head -1)
+          cp "$JAR" dist/
+          cd dist && sha256sum "$(basename "$JAR")" > SHA256SUMS.txt && ls -la
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          NOTES=$(cat <<EOF
+          SilentTweaks $TAG — silent server-side lag optimization for Minecraft 1.21.11 (Fabric).
+
+          Zero chat output, ever. 9 optimizations: scheduled item/XP/projectile clearing, falling-block cap, per-chunk entity soft cap, shortened item despawn, entity activation ranges, hostile mob soft cap, and an adaptive MSPT governor.
+
+          Install: Fabric Loader + Fabric API 0.141.7+1.21.11 on the server, drop the jar in mods/, tune config/silenttweaks.json, restart. Pure server-side — players need nothing installed.
+          EOF
+          )
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "SilentTweaks $TAG" --notes "$NOTES" || \
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

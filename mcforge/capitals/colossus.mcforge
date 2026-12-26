@@ -1,0 +1,19 @@
+# THE COLOSSUS OF SPAWN — one single custom massive build.
+# A ~260-block armored knight statue (Unstable Spawn-castle style, custom
+# design): gold sun emblem, point-down golden sword, heater shield,
+# red-plumed helm, on a three-tier plinth atop a cliff island with a
+# banner causeway and ruined ring wall. 100x100 footprint (~27-block
+# statue; set city_size up to 1000 to scale the whole build up). Compile with:
+#   mcforge build colossus.mcforge --out artifacts/
+{
+  "format": "mcforge/1",
+  "name": "unstable_colossus",
+  "preset": "unstable_colossus",
+  "seed": 42,
+  "family": "UNSTABLE_CASTLE",
+  "description": "Single custom mega-build: colossal knight statue of Spawn on a stepped cliff island — golden sword, sun emblems, banner avenue, ruined walls.",
+  "author": "mcforge",
+  "options": {
+    "city_size": 100
+  }
+}
