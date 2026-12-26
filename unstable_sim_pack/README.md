@@ -16,6 +16,23 @@ vanilla mobs (profile 3) when you do not.
    `<world>/datapacks/` and restart or `/reload`.
 3. Run `/trigger lobby` once - you land in the hub with every trigger enabled.
 
+## Full world map (download)
+
+`maps/artifacts/unstable_sim_world.zip` is a complete Java world save
+(1.21.11, DataVersion 4671 - newer versions offer a one-time conversion on
+open). Unzip it into your `saves/` folder and open the `unstable_sim` world:
+
+- hub platform at spawn with the datapack already installed in
+  `datapacks/unstable_sim_pack.zip` (no manual datapack step, backups already
+  expected at the documented boxes - rollback clones copy the baked arenas)
+- Law Simulator arena baked in at `100 54 -50`
+- Orbital Defense arena baked in at `-200 54 -50`
+- duel platform at the duel box
+
+Rebuild it any time with `python3 tools/build_world.py` (uses the mcforge
+canvases + the built datapack zip). The next section documents the same
+arenas as paste-ready schematics if you would rather place them yourself.
+
 ## Maps (in `maps/`)
 
 Ready-made arenas modeled on the reference simulator maps, sized to fit the
