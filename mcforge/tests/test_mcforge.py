@@ -1126,3 +1126,24 @@ def test_redstone_piston_door_8x8():
     assert len(panels) == 64  # 16 row segments x 4 blocks
     in_opening = [p for p in panels if -4 <= p[0] <= 3 and 1 <= p[1] <= 8 and p[2] == 0]
     assert in_opening == []  # door shown open: segments rest in the side pockets
+    kinds = {st.name for _, _, st in canvas.iter_blocks()}
+    assert any(k.endswith(":stone_button") for k in kinds)      # clickable input
+    assert any(k.endswith(":copper_bulb") for k in kinds)       # T flip-flop toggle memory
+    assert not any(k.endswith(":redstone_block") for k in kinds)  # no always-on cores
+
+
+def test_redstone_8x8_button_drives_all_pistons():
+    from mcforge.core.grid import bs
+    from mcforge.redstone import _Sim, _short, build_machine
+    canvas = build_machine("piston_door_8x8")
+    grid = {pos: st for _, pos, st in canvas.iter_blocks()}
+    idle = _Sim(grid); idle.run()
+    assert sum(1 for p, b in grid.items()
+               if _short(b.name) == "sticky_piston" and idle.power_at(p) > 0) == 0
+    lit = dict(grid)
+    for p, b in lit.items():
+        if _short(b.name) == "copper_bulb":
+            lit[p] = bs(b.name, **{**dict(b.props), "lit": "true"})
+    pressed = _Sim(lit); pressed.run()
+    assert sum(1 for p, b in lit.items()
+               if _short(b.name) == "sticky_piston" and pressed.power_at(p) > 0) == 16

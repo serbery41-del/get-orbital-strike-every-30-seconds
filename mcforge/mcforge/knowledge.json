@@ -62,14 +62,15 @@
         "copper_bulb: toggles lit on each rising edge; comparator reads lit as a strong signal",
         "crafter: crafts on pulse from its 3x3 grid; comparator output = occupied or disabled slots",
         "clock_periods: repeater loop 1-16 rt; observer face-to-face ~2 gt pulse; Etho hopper clock 0.8s per item in the stack",
-        "8x8 piston vault door (16 segments, 289 blocks, validated clean)"
+        "8x8 piston vault door (16 segments, 289 blocks, validated clean)",
+        "8x8 piston door v2: clickable stone button + copper-bulb T flip-flop drives all 16 pistons (sim-verified 0/16 idle -> 16/16 pressed)"
       ],
       "sources": [
         "mcforge redstone simulator (Rules A-E)"
       ],
-      "builds": 1,
+      "builds": 2,
       "learned_at": "2026-12-26T13:08:05Z",
-      "updated_at": "2026-12-26T13:44:50Z"
+      "updated_at": "2026-12-26T13:48:10Z"
     }
   }
 }

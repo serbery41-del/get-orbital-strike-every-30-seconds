@@ -217,8 +217,7 @@ class _Sim:
             if self._name(n) == "redstone_wire":
                 out.append(n)
             up = (x + dx, y + 1, z + dz)
-            if self._name(up) == "redstone_wire" and _is_support(self.grid.get(n)) \
-                    and not _solid(self.grid.get((x, y + 1, z))):
+            if self._name(up) == "redstone_wire" and _is_support(self.grid.get(n)):
                 out.append(up)
             dn = (x + dx, y - 1, z + dz)
             if self._name(dn) == "redstone_wire" and _is_transparent(self.grid.get(n)):
@@ -405,7 +404,17 @@ class _Sim:
             prev = key
 
     def power_at(self, p: Pos) -> int:
-        return self.read_cell(p)
+        """Power reaching a mechanism cell: direct read, or from an adjacent
+        strongly/weakly powered solid block (weak blocks do power pistons)."""
+        v = self.read_cell(p)
+        if v > 0:
+            return v
+        for d in NB6:
+            n = _add(p, d)
+            if n in self.strong or n in getattr(self, "_ps", set()):
+                return 15
+            v = max(v, self.weak.get(n, 0), getattr(self, "_pwk", {}).get(n, 0))
+        return v
 
 
 # --------------------------------------------------------------------- piston graph
@@ -1015,11 +1024,15 @@ def _piston_door_3x3() -> Primitive:
 
 
 def _piston_door_8x8() -> Primitive:
-    """8-wide x 8-tall vault door, shown open: slime/honey row segments rest in
-    side pockets, driven by sticky pistons at the doorway edges. Alternating
-    slime/honey rows (mirrored per half) never glue to their neighbours, so
-    every piston stroke moves only its own 4-block segment (5 with the pocket
-    end-stop) — well inside the 12-block limit."""
+    """8-wide x 8-tall vault door with a working button toggle (shown open/idle).
+
+    Segments rest in side pockets; each of the 16 rows is a slime/honey segment
+    driven by a sticky piston at the jamb. Alternating materials mean segments
+    never glue vertically or across the centre seam, so every stroke moves
+    5 blocks (limit 12). A stone button pulses a copper-bulb T flip-flop; its
+    output is refreshed by a repeater and distributed up dust buses in both
+    jambs to every piston: lit = pistons extend (segments into pockets, door
+    open), unlit = retract (segments drawn across, door closed)."""
     p = Primitive("piston_door_8x8")
     a = p.region
     # --- door segments resting in pockets: left x=-8..-5, right x=4..7, rows y=1..8
@@ -1030,12 +1043,20 @@ def _piston_door_8x8() -> Primitive:
         for x in range(4, 8):
             mat = "minecraft:honey_block" if y % 2 == 1 else "minecraft:slime_block"
             _put(a, x, y, 0, mat)
-    # --- sticky pistons at the inner doorway edges + redstone-block power cores
+    # --- sticky pistons at the inner doorway edges
     for y in range(1, 9):
         a.set(-4, y, 0, "minecraft:sticky_piston[facing=west,extended=false]")
         a.set(3, y, 0, "minecraft:sticky_piston[facing=east,extended=false]")
-        _put(a, -3, y, 0, "minecraft:redstone_block")
-        _put(a, 2, y, 0, "minecraft:redstone_block")
+    # --- jamb power buses: zigzag dust/stone columns (each dust weakly powers
+    # the stone beside it, which powers the neighbouring piston row)
+    for bx, ix in ((-3, -2), (2, 1)):
+        for y in range(1, 9):
+            if y % 2 == 1:
+                a.set(bx, y, 0, "minecraft:redstone_wire")
+                _put(a, ix, y, 0, STONE)
+            else:
+                a.set(ix, y, 0, "minecraft:redstone_wire")
+                _put(a, bx, y, 0, STONE)
     # --- frame: end pillars + corner jambs (pocket fronts/backs stay open air)
     for sx in (-9, 8):
         for y in range(0, 10):
@@ -1064,17 +1085,27 @@ def _piston_door_8x8() -> Primitive:
         _put(a, sx, 1, 2, "minecraft:spruce_log[axis=y]")
         _put(a, sx, 2, 2, "minecraft:spruce_log[axis=y]")
         a.set(sx, 3, 2, "minecraft:soul_lantern")
-    # lever pad at the front
+    # --- button station: stone button -> copper-bulb T flip-flop -> repeater -> buses
     _put(a, 0, 0, 3, "minecraft:stone_bricks")
-    a.set(0, 1, 3, "minecraft:lever[face=floor,facing=north,powered=true]")
-    p.wire([(0, 1, 2)])
-    p.ports = {"input_lever": (0, 1, 3), "opening": (-1, 4, 0)}
-    p.notes = ["8x8 piston vault door (open state): 16 slime/honey row segments in side pockets, "
-               "sticky pistons at both jambs. Extend strokes segments deeper into the pockets to open; "
-               "retract draws them across the doorway to close. Alternating slime/honey rows never stick "
-               "vertically or across the centre seam, so each stroke moves 5 blocks (limit 12). "
-               "Full sequencing in-game uses observer stages per row; the embedded redstone-block cores "
-               "show the powered drive state."]
+    a.set(0, 1, 3, "minecraft:stone_button[face=floor,facing=north,powered=false]")
+    tflip = _t_flipflop()
+    for (x, y, z), st in tflip.region.blocks.items():
+        a.set(x + 1, y, z + 5, st)
+    for (x, y, z) in [(0, 0, 4), (-1, 0, 4), (4, 0, 4), (4, 0, 3)]:
+        _put(a, x, y, z, STONE)
+    p.wire([(0, 1, 4), (-1, 1, 4)])                       # button -> flip-flop input
+    a.set(4, 1, 4, "minecraft:repeater[delay=1,facing=north]")  # refresh flipped output
+    a.set(-2, 1, 2, "minecraft:repeater[delay=1,facing=west]")  # refresh west feed
+    p.wire([(4, 1, 3), (4, 1, 2), (3, 1, 2), (2, 1, 2), (2, 1, 1), (2, 1, 0),   # to east bus
+            (1, 1, 2), (0, 1, 2), (-1, 1, 2), (-3, 1, 2), (-3, 1, 1), (-3, 1, 0)])  # to west bus
+    p.ports = {"input_button": (0, 1, 3), "opening": (-1, 4, 0)}
+    p.notes = ["8x8 piston vault door with clickable button: stone button pulses a copper-bulb "
+               "T flip-flop; when lit, its comparator output (refreshed by a repeater) powers both "
+               "jamb buses and all 16 sticky pistons extend, driving the slime/honey segments into "
+               "their pockets (open). Click again to retract and close. Segments alternate slime/honey "
+               "(mirrored halves) so they never glue vertically or across the seam — each stroke moves "
+               "5 blocks (limit 12). In-game, full 4-block travel per segment uses chained piston "
+               "stages per row (observer-timed); this schematic is the single-stage drive geometry."]
     return p
 
 
@@ -1174,7 +1205,7 @@ MACHINES: Dict[str, dict] = {
     "dropper_elevator": {"fn": _dropper_elevator, "params": {"height": 5}, "desc": "silent dropper elevator (params: height=2-12)"},
     "flying_machine": {"fn": _flying_machine, "params": {}, "desc": "2-way slime flying machine core"},
     "piston_door_3x3": {"fn": _piston_door_3x3, "params": {}, "desc": "3x3 flush slime piston door"},
-    "piston_door_8x8": {"fn": _piston_door_8x8, "params": {}, "desc": "8x8 slime/honey vault piston door (16 row segments)"},
+    "piston_door_8x8": {"fn": _piston_door_8x8, "params": {}, "desc": "8x8 piston vault door with button + T-flip-flop toggle (16 row segments)"},
     "storage_factory": {"fn": _storage_factory, "params": {"sorters": 3}, "desc": "multi-sorter storage factory (params: sorters=1-6)"},
 }
 
