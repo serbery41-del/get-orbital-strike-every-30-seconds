@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "subjects": {
+    "statue of liberty": {
+      "subject": "Statue of Liberty",
+      "aliases": [],
+      "kind": "statue",
+      "source_type": "unknown",
+      "materials": [],
+      "dimensions": {},
+      "features": [],
+      "notes": [
+        "no online source reached; brief from subject name only",
+        "image statue h=48 symmetry=False"
+      ],
+      "sources": [],
+      "builds": 1,
+      "learned_at": "2026-12-26T12:53:06Z",
+      "updated_at": "2026-12-26T12:53:06Z"
+    }
+  }
+}

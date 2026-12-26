@@ -58,7 +58,11 @@ TOOLS = [
                      "required": ["path"]}},
     {"name": "build_image",
      "description": "Voxelize an image into pixel art (flat) or an extruded "
-                    "statue relief, export and validate it.",
+                    "statue relief, export and validate it. With `subject`, "
+                    "the subject is looked up in (and optionally researched "
+                    "into) the persistent knowledge base; researched materials "
+                    "bias block choice, symmetry is detected/completed, and "
+                    "support pillars ground overhangs.",
      "inputSchema": {"type": "object",
                      "properties": {"path": {"type": "string"},
                                     "mode": {"type": "string", "enum": ["statue", "pixelart"],
@@ -70,8 +74,41 @@ TOOLS = [
                                     "back_factor": {"type": "number", "default": 0.65},
                                     "dither": {"type": "boolean", "default": False},
                                     "hollow": {"type": "boolean", "default": False},
+                                    "subject": {"type": "string"},
+                                    "research": {"type": "boolean", "default": False},
+                                    "symmetry": {"type": "string",
+                                                 "enum": ["auto", "yes", "no"],
+                                                 "default": "auto"},
+                                    "support": {"type": "boolean", "default": True},
+                                    "learn": {"type": "boolean", "default": False},
+                                    "source_type": {"type": "string",
+                                                    "enum": ["photo", "minecraft", "drawing", "custom"],
+                                                    "default": "photo"},
                                     "out_dir": {"type": "string"}},
                      "required": ["path"]}},
+    {"name": "research_subject",
+     "description": "Research a build subject (KB first, then Wikipedia): "
+                    "kind, real materials mapped to Minecraft blocks, "
+                    "dimensions, features. Learned into the knowledge base.",
+     "inputSchema": {"type": "object",
+                     "properties": {"subject": {"type": "string"},
+                                    "online": {"type": "boolean", "default": True}},
+                     "required": ["subject"]}},
+    {"name": "knowledge_list",
+     "description": "List subjects stored in the mcforge knowledge base.",
+     "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "knowledge_get",
+     "description": "Return the full knowledge-base entry for a subject (or null).",
+     "inputSchema": {"type": "object",
+                     "properties": {"subject": {"type": "string"}},
+                     "required": ["subject"]}},
+    {"name": "ask_questions",
+     "description": "The image-build clarifying-question flow (what is it? photo, "
+                    "Minecraft screenshot, drawing, or custom build? research it? "
+                    "symmetric? support pillars?) — returns the question list an "
+                    "agent should put to the user, with suggested answers.",
+     "inputSchema": {"type": "object",
+                     "properties": {"subject": {"type": "string"}}}},
     {"name": "validate_file",
      "description": "Validate an existing .schem/.litematic file and return "
                     "the blockstate/floating/clearance report summary.",
@@ -205,15 +242,70 @@ class McpServer:
             return _summary(canvas, str(meta.get("name", "script")), self._out_dir(args))
         if name == "build_image":
             from .image_build import build_from_image
+            from .knowledge import KnowledgeBase
+            from .research import research as research_subject_fn
             mode = args.get("mode", "statue")
+            subject = args.get("subject")
+            kb = KnowledgeBase()
+            brief = None
+            if subject:
+                hit = kb.get(subject)
+                brief = kb.to_brief(hit) if hit is not None else None
+                if args.get("research") and brief is None:
+                    brief = research_subject_fn(subject, kb=kb)
+                if args.get("source_type"):
+                    kb.learn({"subject": subject, "source_type": args["source_type"]})
+                    kb.save()
+            sym = args.get("symmetry", "auto")
+            symmetry = True if sym == "yes" else False if sym == "no" else "auto"
             canvas = build_from_image(
                 args["path"], mode=mode, height=int(args.get("height", 48)),
                 depth_mode=args.get("depth_mode", "combined"),
                 back_factor=float(args.get("back_factor", 0.65)),
                 dither=bool(args.get("dither", False)),
-                hollow=bool(args.get("hollow", False)))
+                hollow=bool(args.get("hollow", False)),
+                brief=brief, symmetry=symmetry,
+                support=bool(args.get("support", True)))
+            if subject and args.get("learn"):
+                kb.record_build(subject, f"image {mode} via MCP")
+                kb.save()
             stem = f"{Path(args['path']).stem}_{mode}"
             return _summary(canvas, stem, self._out_dir(args))
+        if name == "research_subject":
+            from .knowledge import KnowledgeBase
+            from .research import research as research_subject_fn
+            kb = KnowledgeBase()
+            return research_subject_fn(args["subject"], kb=kb,
+                                       online=bool(args.get("online", True)))
+        if name == "knowledge_list":
+            from .knowledge import KnowledgeBase
+            return {"subjects": KnowledgeBase().list_subjects()}
+        if name == "knowledge_get":
+            from .knowledge import KnowledgeBase
+            entry = KnowledgeBase().get(args["subject"])
+            return entry if entry is not None else {"subject": args["subject"], "known": False}
+        if name == "ask_questions":
+            subject = args.get("subject")
+            return {
+                "when": "Before building from an image, ask the user these questions.",
+                "questions": [
+                    {"id": "subject", "question": "What is it called? What does the image depict?",
+                     "suggested": subject or None},
+                    {"id": "source_type", "question": "What kind of image is it?",
+                     "options": ["photo — photo of a real place/thing (will research materials/proportions)",
+                                 "minecraft — Minecraft build screenshot (matched block-for-block, no research)",
+                                 "drawing — drawing/render (style-driven)",
+                                 "custom — custom statue/character design (no research; symmetry/support friendly)"],
+                     "suggested": "photo"},
+                    {"id": "research", "question": "Research the subject online for its real materials and dimensions?",
+                     "suggested": bool(subject)},
+                    {"id": "symmetry", "question": "Is it symmetric left-right, or should that be auto-detected?",
+                     "options": ["auto", "yes", "no"], "suggested": "auto"},
+                    {"id": "support", "question": "Add support pillars under overhangs so nothing floats?",
+                     "suggested": True},
+                    {"id": "height", "question": "Build height in blocks?", "suggested": 48},
+                ],
+            }
         if name == "validate_file":
             from .core.validator import validate as _validate
             from .place import load_canvas

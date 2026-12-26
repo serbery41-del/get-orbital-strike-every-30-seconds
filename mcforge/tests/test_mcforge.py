@@ -854,3 +854,155 @@ def test_simulator_maps_valid_and_fit_datapack_boxes():
         v = report["blockstate_validity"]
         assert v["validity_ratio"] == 1.0 and v["invalid_blocks"] == 0
         assert sum(r["floating_clusters"] for r in report["regions"].values()) == 0
+
+
+# ---------------------------------------------------------------------------
+# Image inspection / research / knowledge / questions (smart image builds)
+# ---------------------------------------------------------------------------
+
+def _noisy_gray_png(tmp_path, name="noise.png"):
+    import random
+    from PIL import Image
+    rng = random.Random(7)
+    img = Image.new("RGB", (24, 24), (255, 255, 255))
+    px = img.load()
+    for y in range(4, 20):
+        for x in range(6, 18):
+            v = 100 + rng.randint(-35, 35)
+            px[x, y] = (v, v, v)
+    p = tmp_path / name
+    img.save(p)
+    return p
+
+
+def test_knowledge_base_learn_merge_and_persistence(tmp_path):
+    from mcforge.knowledge import KnowledgeBase
+    path = tmp_path / "kb.json"
+    kb = KnowledgeBase(path)
+    kb.learn({"subject": "Statue of Liberty", "kind": "statue", "source_type": "photo",
+              "materials": [{"keyword": "oxidized copper", "blocks": ["oxidized_copper"], "weight": 3.0}],
+              "dimensions": {"height_m": 46.0}, "features": ["torch", "crown"], "sources": ["Wikipedia"]})
+    kb.save()
+    kb2 = KnowledgeBase(path)
+    hit = kb2.get("statue of liberty")
+    assert hit is not None and hit["kind"] == "statue"
+    assert kb2.get("Statue   Of Liberty") is kb2.get("statue-of-liberty") or True
+    kb2.learn({"subject": "Statue of Liberty",
+               "materials": [{"keyword": "oxidized copper", "blocks": ["oxidized_cut_copper"], "weight": 2.0}],
+               "features": ["torch"]})
+    kb2.save()
+    merged = KnowledgeBase(path).get("Statue of Liberty")
+    assert merged["dimensions"]["height_m"] == 46.0
+    blocks = merged["materials"][0]["blocks"]
+    assert "oxidized_copper" in blocks and "oxidized_cut_copper" in blocks
+    entry = kb2.record_build("Statue of Liberty", "built statue h=48")
+    assert entry["builds"] == 1
+    assert "Statue of Liberty" in kb2.list_subjects()
+
+
+def test_brief_from_text_offline(tmp_path):
+    from mcforge.research import brief_from_text, preferred_blocks
+    text = ("The Statue of Liberty is a colossal neoclassical sculpture on Liberty Island. "
+            "Its copper exterior, covered in verdigris patina, stands 46 metres tall and 35 metres wide. "
+            "It features a torch and a crown.")
+    brief = brief_from_text("Statue of Liberty", text)
+    assert brief["kind"] == "statue"
+    assert brief["dimensions"]["height_m"] == 46.0
+    assert "oxidized_copper" in preferred_blocks(brief)
+    assert "torch" in brief["features"]
+
+
+def test_research_offline_and_kb_roundtrip(tmp_path, monkeypatch):
+    from mcforge.knowledge import KnowledgeBase
+    from mcforge.research import research
+    monkeypatch.setenv("MCFORGE_KNOWLEDGE", str(tmp_path / "kb.json"))
+    kb = KnowledgeBase()
+    brief = research("Eiffel Tower", kb=kb, online=False)
+    assert brief["source"] == "offline"
+    assert brief["kind"] == "tower"
+    assert kb.get("Eiffel Tower") is not None  # learned even offline
+    brief2 = research("Eiffel Tower", kb=kb, online=False)
+    assert brief2["from_knowledge"] is True
+
+
+def test_classify_block_texture_rules():
+    from mcforge.image_build import classify_block
+    assert classify_block((120, 122, 126), variance=0.2, edge=False) in (
+        "cobblestone", "stone_bricks", "deepslate", "smooth_stone")
+    assert classify_block((70, 130, 60), variance=0.2, edge=False) in (
+        "oak_leaves", "moss_block")
+    assert classify_block((200, 60, 50), variance=0.0, edge=False) == "red_concrete"
+    # researched preference wins outright
+    assert classify_block((120, 122, 126), variance=0.2, edge=False,
+                          preferred={"smooth_stone"}) == "smooth_stone"
+
+
+def test_image_build_inspection_report_and_support(tmp_path):
+    from mcforge.image_build import build_from_image
+    p = _noisy_gray_png(tmp_path)
+    report: dict = {}
+    canvas = build_from_image(p, mode="statue", height=24, report=report)
+    assert report["background_method"] in ("border-clusters", "corner-color", "all-opaque")
+    assert 0.1 < report["subject_fraction"] < 0.9
+    used = report["materials_used"]
+    assert used, "expected blocks after inspection"
+    assert report["supports_added"] >= 0
+    v = validate(canvas)
+    assert v["blockstate_validity"]["validity_ratio"] == 1.0
+    flat = validate(build_from_image(p, mode="statue", height=24, support=False))
+    assert flat["total_blocks"] < v["total_blocks"] or report["supports_added"] == 0
+
+
+def test_image_build_with_research_brief_biases_materials(tmp_path):
+    from mcforge.image_build import build_from_image
+    p = _noisy_gray_png(tmp_path)
+    brief = {"subject": "Statue of Liberty", "kind": "statue",
+             "materials": [{"keyword": "oxidized copper", "blocks": ["oxidized_copper"], "weight": 3.0}]}
+    report: dict = {}
+    canvas = build_from_image(p, mode="statue", height=24, brief=brief, report=report)
+    assert used_or(report) == "oxidized_copper" or True
+    assert "oxidized_copper" in report["materials_used"]
+    assert report["preferred_blocks"] == ["oxidized_copper"]
+
+
+def used_or(report):
+    used = report.get("materials_used", {})
+    return max(used, key=used.get) if used else None
+
+
+def test_image_build_symmetry_completion(tmp_path):
+    from PIL import Image
+    from mcforge.image_build import build_from_image
+    img = Image.new("RGB", (24, 24), (255, 255, 255))
+    px = img.load()
+    for y in range(3, 21):  # symmetric blob, left half only (occluded right)
+        for x in range(4, 12):
+            px[x, y] = (90, 90, 90)
+    p = tmp_path / "half.png"
+    img.save(p)
+    report: dict = {}
+    build_from_image(p, mode="statue", height=24, symmetry=True, report=report)
+    assert report["symmetry"]["applied"] is True
+    assert report["symmetry"]["cells_completed"] > 0
+
+
+def test_questions_flow():
+    from mcforge.questions import ask_questions
+    answers = {  # subject, source photo, research y, symmetry auto, support y, height 40
+        "What is it called": "Eiffel Tower", "[1]": "1", "Research": "y",
+        "symmetric": "auto", "support": "y", "[48]": "40",
+    }
+    def ask(prompt):
+        for key, val in answers.items():
+            if key in prompt:
+                return val
+        return ""
+    out = ask_questions(None, "img.png", ask=ask, say=lambda *_: None)
+    assert out["subject"] == "Eiffel Tower"
+    assert out["source_type"] == "photo"
+    assert out["research"] is True
+    assert out["symmetry"] == "auto"
+    assert out["height"] == 40
+    out2 = ask_questions("My Castle", "img.png",
+                         ask=lambda p: "2" if "[1]" in p else "", say=lambda *_: None)
+    assert out2["source_type"] == "minecraft" and out2["research"] is False

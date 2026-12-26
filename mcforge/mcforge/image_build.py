@@ -5,8 +5,7 @@ Two modes, both driven by Pillow with no ML dependency:
 * ``pixelart`` -- a flat wall: each image pixel becomes one block,
   colour-matched to the nearest wool/concrete/terracotta block.
 * ``statue`` -- a free-standing relief with a shaped back: the subject
-  (everything unlike the corner background colour) is extruded around
-  a centre plane by a depth map. Depth modes:
+  is extruded around a centre plane by a depth map. Depth modes:
 
   - ``combined`` (default): silhouette distance transform modulated
     by luminance -- thick/rounded in the middle, dark areas prouder.
@@ -19,9 +18,16 @@ Two modes, both driven by Pillow with no ML dependency:
   Floyd-Steinberg dithering smooths colour gradients across the
   limited block palette.
 
-This is the offline, deterministic cousin of AI-Builder-Minecraft's
-``!statue``/``!pixelart``: no image-to-3D model, just colour+depth
-voxelisation you can preview and validate before placing.
+Close inspection (the "smart" path): before voxelizing, the image is
+analyzed pixel-by-pixel — background removed via border-touching color clusters,
+colors segmented into clusters, local texture variance and edges
+measured, and left-right symmetry detected. Materials are then
+classified per voxel with texture/context rules (smooth saturated ->
+flat concrete/wool, noisy gray -> stone family, noisy green ->
+foliage), optionally biased by a researched brief (see research.py:
+preferred blocks for the subject win). Symmetry completion mirrors
+the better half onto a noisy/occluded side, and support pillars grow
+under overhangs so the result passes floating-cluster validation.
 """
 
 from __future__ import annotations
@@ -64,18 +70,63 @@ PALETTE: List[Tuple[str, Tuple[int, int, int]]] = [
     ("pumpkin", (206, 130, 44)), ("melon", (170, 190, 70)),
     ("hay_block", (214, 182, 92)), ("glowstone", (255, 214, 120)),
     ("sea_lantern", (200, 230, 220)), ("shroomlight", (255, 176, 84)),
+    # inspection-pass additions: realistic/photo subjects need stone/metal/foliage reads
+    ("oak_leaves", (62, 116, 44)), ("moss_block", (94, 116, 66)),
+    ("grass_block", (124, 172, 84)), ("stone_bricks", (122, 122, 122)),
+    ("cracked_stone_bricks", (104, 104, 104)), ("smooth_stone", (150, 150, 150)),
+    ("calcite", (224, 222, 216)), ("quartz_block", (232, 226, 218)),
+    ("sandstone", (216, 202, 158)), ("clay", (160, 164, 178)),
+    ("copper_block", (180, 110, 80)), ("oxidized_copper", (95, 165, 140)),
+    ("gold_block", (250, 220, 90)), ("iron_block", (220, 220, 224)),
+    ("bone_block", (226, 220, 200)),
 ]
 
+# Rocky read by luminance once texture says "noisy gray, not flat paint".
+_ROCKY = [(0.35, "deepslate"), (0.55, "cobblestone"), (0.75, "stone_bricks"), (2.0, "smooth_stone")]
 
-def nearest_block(rgb: Sequence[int]) -> Tuple[str, Tuple[int, int, int]]:
-    """Palette (block, rgb) closest to the given colour (luminance-weighted)."""
+
+def nearest_block(rgb: Sequence[int], preferred=None) -> Tuple[str, Tuple[int, int, int]]:
+    """Palette (block, rgb) closest to the given colour (luminance-weighted).
+
+    `preferred` (a container of block names, e.g. from a researched brief)
+    restricts the match to those blocks when any are in the palette — a
+    copper statue should actually be copper, not the nearest gray wool.
+    """
     r, g, b = (int(v) for v in rgb[:3])
-    best_name, best_rgb, best_d = PALETTE[0][0], PALETTE[0][1], None
-    for name, (pr, pg, pb) in PALETTE:
+    pool = [(n, c) for n, c in PALETTE if not preferred or n in preferred] or PALETTE
+    best_name, best_rgb, best_d = pool[0][0], pool[0][1], None
+    for name, (pr, pg, pb) in pool:
         d = 0.30 * (r - pr) ** 2 + 0.59 * (g - pg) ** 2 + 0.11 * (b - pb) ** 2
         if best_d is None or d < best_d:
             best_name, best_rgb, best_d = name, (pr, pg, pb), d
     return best_name, best_rgb
+
+
+def classify_block(rgb, *, variance: float, edge: bool, preferred=None) -> str:
+    """One voxel's material from close inspection: color + texture + context.
+
+    Researched preferences win outright. Otherwise texture rules read the
+    pixel like a human would: noisy desaturated mid-gray is rock (shaded by
+    luminance), noisy green is foliage, a hard edge gets a darker outline
+    tone, and everything smooth falls back to nearest-color.
+    """
+    r, g, b = (float(v) for v in rgb[:3])
+    lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
+    mx, mn = max(r, g, b), min(r, g, b)
+    sat = (mx - mn) / mx if mx > 0 else 0.0
+    if preferred:
+        return nearest_block((r, g, b), preferred=preferred)[0]
+    if g > r and g > b and sat > 0.22:
+        if variance > 0.04:
+            return "oak_leaves" if lum < 0.45 else "moss_block"
+        return nearest_block((r, g, b))[0]
+    if sat < 0.22 and 0.12 < lum < 0.92 and variance > 0.03:
+        for limit, name in _ROCKY:
+            if lum <= limit:
+                return name
+    if edge:
+        return nearest_block((r * 0.72, g * 0.72, b * 0.72))[0]
+    return nearest_block((r, g, b))[0]
 
 
 def _corner_bg(img: Image.Image) -> Tuple[int, int, int]:
@@ -153,6 +204,125 @@ def _dithered_materials(img: Image.Image) -> List[List[str]]:
     return out
 
 
+# --------------------------------------------------------------------- inspection
+
+def _border_cluster_mask(cluster_grid, alpha):
+    """Subject mask from segmentation: clusters touching 2+ image sides are
+    background (gradient sky bands touch left+right; a pedestal touching
+    only the bottom stays subject). Robust where pixel flood-fill leaks
+    through anti-aliased edge blends."""
+    h = len(cluster_grid)
+    w = len(cluster_grid[0]) if h else 0
+    sides: dict = {}
+    def note(cid, side):
+        sides.setdefault(cid, set()).add(side)
+    for x in range(w):
+        note(cluster_grid[0][x], "t")
+        note(cluster_grid[h - 1][x], "b")
+    for y in range(h):
+        note(cluster_grid[y][0], "l")
+        note(cluster_grid[y][w - 1], "r")
+    bg_clusters = {c for c, s in sides.items() if len(s) >= 2}
+    return [[cluster_grid[y][x] not in bg_clusters and alpha[y][x] > 128
+             for x in range(w)] for y in range(h)]
+
+
+def _flood_background_mask(rgb, alpha, step_tol: float = 26.0):
+    """Background = everything reachable from the borders through similar
+    colors (handles gradients/vignettes a single corner color cannot)."""
+    h = len(rgb)
+    w = len(rgb[0]) if h else 0
+    bg = [[False] * w for _ in range(h)]
+    queue = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if not bg[y][x]:
+                bg[y][x] = True
+                queue.append((x, y))
+    for y in range(h):
+        for x in (0, w - 1):
+            if not bg[y][x]:
+                bg[y][x] = True
+                queue.append((x, y))
+    while queue:
+        x, y = queue.popleft()
+        cr, cg, cb = rgb[y][x]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            xx, yy = x + dx, y + dy
+            if 0 <= xx < w and 0 <= yy < h and not bg[yy][xx]:
+                nr, ng, nb = rgb[yy][xx]
+                if ((nr - cr) ** 2 + (ng - cg) ** 2 + (nb - cb) ** 2) ** 0.5 <= step_tol:
+                    bg[yy][xx] = True
+                    queue.append((xx, yy))
+    return [[(not bg[y][x]) and alpha[y][x] > 128 for x in range(w)] for y in range(h)]
+
+
+def _segment(img: Image.Image, clusters: int):
+    """Pillow median-cut quantization -> (cluster ids grid, cluster rgbs)."""
+    q = img.convert("RGB").quantize(colors=max(2, int(clusters)))
+    pal = q.getpalette() or []
+    n_colors = len(q.getcolors() or [])
+    rgbs = [tuple(pal[i * 3:i * 3 + 3]) for i in range(min(n_colors, len(pal) // 3))]
+    w, h = q.size
+    data = list(q.getdata())
+    grid = [data[y * w:(y + 1) * w] for y in range(h)]
+    return grid, rgbs
+
+
+def _variance_grid(lum):
+    h = len(lum)
+    w = len(lum[0]) if h else 0
+    out = [[0.0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            vals = [lum[yy][xx] for yy in range(max(0, y - 1), min(h, y + 2))
+                    for xx in range(max(0, x - 1), min(w, x + 2))]
+            mean = sum(vals) / len(vals)
+            out[y][x] = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5
+    return out
+
+
+def _symmetry_axis(mask, clusters_grid):
+    """Best vertical mirror axis (column offset from center, in px) + score."""
+    h = len(mask)
+    w = len(mask[0]) if h else 0
+    if w < 4:
+        return 0.0, 0.0
+    best = (0.0, -1.0)
+    for off2 in range(-6, 7):  # axis offset in half-pixels
+        axis = (w - 1) / 2 + off2 / 2
+        match = total = 0
+        for y in range(h):
+            for x in range(w):
+                if not mask[y][x]:
+                    continue
+                mx = int(round(2 * axis - x))
+                if 0 <= mx < w:
+                    total += 1
+                    if mask[y][mx] and clusters_grid[y][mx] == clusters_grid[y][x]:
+                        match += 1
+        score = match / total if total else 0.0
+        if score > best[1]:
+            best = (axis, score)
+    return best
+
+
+def _mirror_complete(mask, clusters_grid, axis):
+    """Fill missing mirrored cells from their counterpart (copies mask +
+    cluster). Returns how many cells were completed."""
+    h = len(mask)
+    w = len(mask[0]) if h else 0
+    added = 0
+    for y in range(h):
+        for x in range(w):
+            mx = int(round(2 * axis - x))
+            if 0 <= mx < w and mask[y][mx] and not mask[y][x]:
+                mask[y][x] = True
+                clusters_grid[y][x] = clusters_grid[y][mx]
+                added += 1
+    return added
+
+
 def build_from_image(path, *, mode: str = "statue", height: int = 48,
                      max_depth: Optional[int] = None,
                      bg_threshold: float = 28.0,
@@ -161,45 +331,77 @@ def build_from_image(path, *, mode: str = "statue", height: int = 48,
                      back_factor: float = 0.65,
                      dither: bool = False,
                      hollow: bool = False,
-                     shell: int = 2) -> BuildCanvas:
+                     shell: int = 2,
+                     brief: Optional[dict] = None,
+                     symmetry="auto",
+                     support: bool = True,
+                     clusters: int = 20,
+                     report: Optional[dict] = None) -> BuildCanvas:
     """Voxelize an image file into a BuildCanvas (one region).
 
     `height` is the build height in blocks; width follows the image
-    aspect ratio (capped at 4x height). Pixels matching the corner
-    background colour (or transparent) are skipped. In statue mode
-    each column spans z = [-back, front) around the centre plane,
-    where front depth comes from `depth_mode` (see module docstring)
-    scaled to `max_depth` (default height//3, min 2); `hollow` keeps
-    only `shell` layers at each face of every column.
+    aspect ratio (capped at 4x height). The subject is separated by
+    border-touching color clusters (falling back to corner-color distance), colors
+    are segmented into `clusters` groups for texture/edge inspection,
+    and materials are classified per voxel (see classify_block).
+    `brief` (research.py output) biases choices toward the subject's
+    real materials. `symmetry`: "auto" detects a mirror axis and
+    completes the occluded half, True forces it, False disables it.
+    `support` grows pillars under overhangs down to y=0. `report`, if
+    given, is filled with the inspection findings.
     """
     if mode not in ("statue", "pixelart"):
         raise ValueError(f"unknown mode {mode!r} (statue|pixelart)")
     if depth_mode not in ("combined", "luminance", "distance"):
         raise ValueError(f"unknown depth_mode {depth_mode!r} "
                          "(combined|luminance|distance)")
+    from .research import foundation_block, preferred_blocks
+    preferred = set(preferred_blocks(brief)) if brief else None
+    foundation = foundation_block(brief) if brief else None
+
     src = Image.open(path).convert("RGBA")
     height = max(4, int(height))
     w0, h0 = src.size
     width = max(1, min(4 * height, round(w0 * height / max(1, h0))))
     img = src.resize((width, height), Image.LANCZOS)
     px = img.load()
-    bg = _corner_bg(img)
+    rgb = [[px[x, y][:3] for x in range(width)] for y in range(height)]
+    alpha = [[px[x, y][3] for x in range(width)] for y in range(height)]
+    lum = [[(0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0 for r, g, b in row] for row in rgb]
+
+    cluster_grid, cluster_rgbs = _segment(img, clusters)
+    mask = _border_cluster_mask(cluster_grid, alpha)
+    subject_cells = sum(sum(row) for row in mask)
+    bg_method = "border-clusters"
+    if subject_cells == 0 or subject_cells > 0.92 * width * height:
+        bgc = _corner_bg(img)
+        mask = [[alpha[y][x] > 128 and ((rgb[y][x][0] - bgc[0]) ** 2 + (rgb[y][x][1] - bgc[1]) ** 2
+                                        + (rgb[y][x][2] - bgc[2]) ** 2) ** 0.5 > bg_threshold
+                 for x in range(width)] for y in range(height)]
+        bg_method = "corner-color"
+        subject_cells = sum(sum(row) for row in mask)
+    if subject_cells == 0:  # last resort: everything opaque is subject
+        mask = [[alpha[y][x] > 128 for x in range(width)] for y in range(height)]
+        bg_method = "all-opaque"
+        subject_cells = sum(sum(row) for row in mask)
+    variance = _variance_grid(lum)
+
+    def is_edge(x, y):
+        c = cluster_grid[y][x]
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            xx, yy = x + dx, y + dy
+            if 0 <= xx < width and 0 <= yy < height:
+                if cluster_grid[yy][xx] != c or abs(lum[yy][xx] - lum[y][x]) > 0.18:
+                    return True
+        return False
+
+    axis, sym_score = _symmetry_axis(mask, cluster_grid)
+    sym_applied = bool(symmetry is True or (symmetry == "auto" and sym_score >= 0.86))
+    sym_added = _mirror_complete(mask, cluster_grid, axis) if sym_applied else 0
+
+    lum_depth = [[(1.0 - lum[y][x]) if mask[y][x] else 0.0 for x in range(width)] for y in range(height)]
     maxd = 1 if mode == "pixelart" else max(2, int(max_depth or height // 3))
     back_factor = 0.0 if mode == "pixelart" else max(0.0, float(back_factor))
-
-    mask: List[List[bool]] = []
-    lum_depth: List[List[float]] = []
-    for y in range(height):
-        mrow, lrow = [], []
-        for x in range(width):
-            r, g, b, a = px[x, y]
-            dist = ((r - bg[0]) ** 2 + (g - bg[1]) ** 2 + (b - bg[2]) ** 2) ** 0.5
-            m = a > 128 and dist > bg_threshold
-            mrow.append(m)
-            lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0
-            lrow.append((1.0 - lum) if m else 0.0)
-        mask.append(mrow)
-        lum_depth.append(lrow)
 
     if mode == "pixelart":
         depth = [[1.0 if m else 0.0 for m in row] for row in mask]
@@ -226,6 +428,8 @@ def build_from_image(path, *, mode: str = "statue", height: int = 48,
     dithered = _dithered_materials(img) if dither else None
     region = Region(region_name)
     x_off = -(width // 2)
+    lowest = {}  # (x, z) -> (lowest y, material there) for support pillars
+    used_materials = {}
     for row in range(height):
         y = height - 1 - row  # image top -> highest block
         for col in range(width):
@@ -235,12 +439,52 @@ def build_from_image(path, *, mode: str = "statue", height: int = 48,
             front = max(1, round(depth[row][col] * maxd))
             back = int(round(front * back_factor))
             z_lo, z_hi = -back, front - 1
-            mat = (dithered[row][col] if dithered is not None
-                   else nearest_block(px[col, row][:3])[0])
+            if dithered is not None:
+                mat = dithered[row][col]
+            else:
+                mat = classify_block(rgb[row][col], variance=variance[row][col],
+                                     edge=is_edge(col, row), preferred=preferred)
+            used_materials[mat] = used_materials.get(mat, 0) + 1
             for z in range(z_lo, z_hi + 1):
                 if hollow and shell > 0 and z_lo + shell <= z <= z_hi - shell:
                     continue  # interior of thick columns stays empty
                 region.set(x, y, z, mat)
+                key = (x, z)
+                if key not in lowest or y < lowest[key][0]:
+                    lowest[key] = (y, mat)
+
+    supports_added = 0
+    if support and mode == "statue":
+        for (x, z), (min_y, mat) in lowest.items():
+            fill = foundation or mat
+            for y in range(0, min_y):
+                if region.get(x, y, z) is None:
+                    region.set(x, y, z, fill)
+                    supports_added += 1
+                    used_materials[fill] = used_materials.get(fill, 0) + 1
+
     canvas = BuildCanvas()
     canvas.add(region)
+
+    if report is not None:
+        counts = {}
+        for row in cluster_grid:
+            for c in row:
+                counts[c] = counts.get(c, 0) + 1
+        report.update({
+            "background_method": bg_method,
+            "subject_fraction": round(subject_cells / max(1, width * height), 4),
+            "symmetry": {"applied": sym_applied, "score": round(sym_score, 4),
+                         "axis": axis, "cells_completed": sym_added},
+            "supports_added": supports_added,
+            "preferred_blocks": sorted(preferred) if preferred else [],
+            "top_clusters": [
+                {"rgb": list(cluster_rgbs[c]) if c < len(cluster_rgbs) else None,
+                 "cells": n,
+                 "block": classify_block(cluster_rgbs[c], variance=0.0, edge=False,
+                                          preferred=preferred) if c < len(cluster_rgbs) else None}
+                for c, n in sorted(counts.items(), key=lambda kv: -kv[1])[:8]
+            ],
+            "materials_used": dict(sorted(used_materials.items(), key=lambda kv: -kv[1])),
+        })
     return canvas

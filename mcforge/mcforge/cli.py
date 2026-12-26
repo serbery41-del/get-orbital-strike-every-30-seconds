@@ -259,12 +259,51 @@ def cmd_place(args) -> int:
 
 def cmd_image(args) -> int:
     from .image_build import build_from_image
+    from .knowledge import KnowledgeBase
+    from .research import research as research_subject
 
-    canvas = build_from_image(args.file, mode=args.mode, height=args.height,
+    answers: dict = {}
+    if args.interactive:
+        from .questions import ask_questions, format_answers
+        answers = ask_questions(args.subject, args.file)
+        print(format_answers(answers))
+    subject = args.subject or answers.get("subject")
+    height = answers.get("height", args.height)
+    sym = answers.get("symmetry", args.symmetry)
+    symmetry = True if sym is True or sym == "yes" else False if sym is False or sym == "no" else "auto"
+    support = answers.get("support", not args.no_support)
+
+    kb = KnowledgeBase()
+    brief = None
+    if subject:
+        hit = kb.get(subject)
+        if hit is not None:
+            brief = kb.to_brief(hit)
+            print(f"Knowledge base: '{hit['subject']}' — kind={hit.get('kind')}, "
+                  f"materials={[m['keyword'] for m in hit.get('materials', [])]}, "
+                  f"builds={hit.get('builds', 0)}")
+    if subject and (args.research or answers.get("research")):
+        brief = research_subject(subject, kb=kb)
+        if brief.get("from_knowledge"):
+            print(f"Research: '{subject}' loaded from the knowledge base.")
+        elif brief.get("source") == "wikipedia":
+            print(f"Research: learned '{subject}' from Wikipedia — kind={brief['kind']}, "
+                  f"materials={[m['keyword'] for m in brief['materials']]}, "
+                  f"dimensions={brief['dimensions']} — saved to the knowledge base.")
+        else:
+            print("Research: no online source reached (offline?) — brief from the subject name only.")
+    if subject and brief and answers.get("source_type"):
+        kb.learn({"subject": subject, "source_type": answers["source_type"]})
+        kb.save()
+
+    analysis: dict = {}
+    canvas = build_from_image(args.file, mode=args.mode, height=height,
                               max_depth=args.max_depth,
                               depth_mode=args.depth_mode,
                               back_factor=args.back_factor,
-                              dither=args.dither, hollow=args.hollow)
+                              dither=args.dither, hollow=args.hollow,
+                              brief=brief, symmetry=symmetry, support=support,
+                              clusters=args.clusters, report=analysis)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{Path(args.file).stem}_{args.mode}"
@@ -273,8 +312,16 @@ def cmd_image(args) -> int:
         "schem": export_schem(canvas, out_dir / f"{stem}.schem", name=stem),
         "preview": render_contact_sheet(canvas, out_dir / f"{stem}_preview.png"),
     }
+    if args.learn and subject:
+        kb.record_build(subject, f"image {args.mode} h={height} symmetry={analysis.get('symmetry', {}).get('applied')}")
+        kb.save()
+        print(f"Knowledge base: recorded build for '{subject}'.")
     report = validate(canvas)
-    print(json.dumps({"mode": args.mode, "height": args.height,
+    print(json.dumps({"mode": args.mode, "height": height, "subject": subject,
+                      "brief": ({"kind": brief.get("kind"),
+                                 "materials": [m["keyword"] for m in brief.get("materials", [])],
+                                 "dimensions": brief.get("dimensions")} if brief else None),
+                      "analysis": analysis,
                       "total_blocks": report["total_blocks"],
                       "unique_materials": report["unique_materials"],
                       "blockstate_validity": report["blockstate_validity"],
@@ -603,6 +650,20 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Floyd-Steinberg dithering into the block palette")
     p_image.add_argument("--hollow", action="store_true",
                          help="keep only front/back shells of thick columns (saves blocks)")
+    p_image.add_argument("--subject", default=None,
+                         help="what the image depicts (enables knowledge-base lookup + research)")
+    p_image.add_argument("--research", action="store_true",
+                         help="research the subject online (Wikipedia) and learn it into the knowledge base")
+    p_image.add_argument("--interactive", action="store_true",
+                         help="ask the build-brief questions first (source type, research, symmetry, ...)")
+    p_image.add_argument("--symmetry", choices=["auto", "yes", "no"], default="auto",
+                         help="mirror-complete the subject (auto = detect, default)")
+    p_image.add_argument("--no-support", action="store_true",
+                         help="do not grow support pillars under overhangs")
+    p_image.add_argument("--clusters", type=int, default=20,
+                         help="color clusters for the inspection segmentation pass")
+    p_image.add_argument("--learn", action="store_true",
+                         help="record this build in the subject's knowledge-base entry")
     p_image.add_argument("--out", default="image-out", help="output directory")
     p_image.set_defaults(func=cmd_image)
 
