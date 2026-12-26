@@ -100,6 +100,7 @@ public final class PracticeService implements Listener {
     private final ApexPvP plugin;
     private final Map<UUID, Session> sessions = new HashMap<>();
     private final Map<UUID, Session> byBot = new HashMap<>();
+    private final Map<Arena, Session> byArena = new HashMap<>();
     private BukkitTask task;
 
     public PracticeService(ApexPvP plugin) { this.plugin = plugin; }
@@ -123,8 +124,10 @@ public final class PracticeService implements Listener {
 
     /** True when the block is inside any live practice arena (world-driven changes: fluids, pistons, ...). */
     public boolean canBuildIn(Block b) {
-        for (Session s : sessions.values()) if (canBuildIn(s, b)) return true;
-        return false;
+        Arena a = plugin.arenas().at(b.getWorld(), b.getX(), b.getY(), b.getZ());
+        if (a == null) return false;
+        Session s = byArena.get(a);
+        return s != null && canBuildIn(s, b);
     }
 
     private boolean canBuildIn(Session s, Block b) {
@@ -152,6 +155,7 @@ public final class PracticeService implements Listener {
         s.bot = spawnBot(s);
         byBot.put(s.bot.getUniqueId(), s);
         sessions.put(ap.uuid(), s);
+        byArena.put(arena, s);
         if (plugin.cfg().pinChunks) ChunkPinner.pin(plugin, world, arena);
 
         ap.state(PlayerState.MATCH);
@@ -187,6 +191,7 @@ public final class PracticeService implements Listener {
     public boolean stop(ApexPlayer ap, boolean toLobby) {
         Session s = sessions.remove(ap.uuid());
         if (s == null) return false;
+        byArena.remove(s.arena);
         if (s.bot != null) {
             byBot.remove(s.bot.getUniqueId());
             if (s.bot.isValid()) s.bot.remove();
@@ -240,6 +245,7 @@ public final class PracticeService implements Listener {
         }
         sessions.clear();
         byBot.clear();
+        byArena.clear();
     }
 
     // ------------------------------------------------------------------ bot

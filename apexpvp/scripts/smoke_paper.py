@@ -251,7 +251,7 @@ def main():
     check('duel_started_in_arena', wait_until(lambda: in_arena(server, 'Alpha') and in_arena(server, 'Bravo'), 30))
     lst = server.ask('apexpvp match list', r'#\d+ .*', 15).group(0)
     check('match_listed', 'sword' in lst, lst)
-    check('kit_sword_sharp5', server.test('execute if items entity Alpha container.* minecraft:diamond_sword[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:5}]]'))
+    check('kit_sword_sharp3', server.test('execute if items entity Alpha container.* minecraft:diamond_sword[minecraft:enchantments~[{enchantments:"minecraft:sharpness",levels:3}]]'))
     check('kit_armour_diamond', server.test('execute if items entity Alpha armor.chest minecraft:diamond_chestplate'))
     check('survival_in_match', server.test('execute if entity @a[name=Alpha,gamemode=survival]'))
     alpha.wait(r'BOT_TITLE.*FIGHT', 60)

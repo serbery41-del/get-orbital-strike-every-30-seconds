@@ -1,19 +1,19 @@
-# ApexPvP 2.5.0
+# ApexPvP 2.5.2
 
-Competitive PvP practice for **Paper 1.21.11** (Java 21): 42 kits in 5 categories, ranked and casual queues, duels,
+Competitive PvP practice for **Paper 1.21.11** (Java 21): 48 kits in 5 categories, ranked and casual queues, duels,
 parties, LT5–HT1 tiers with Elo, scored arenas, health indicators, Fast Crystal, a kit editor and native Paper Dialog
 menus. Every kit can build — blocks are included and arenas regenerate after every round. Hits refresh health displays instantly, borders are walled, and fighters are kept inside the arena. It uses MiniMessage throughout, with no NMS and no reflection. Storage is SQLite or MySQL/MariaDB through HikariCP on a
 background executor.
 
 ## 1. Install
 
-1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.5.0.jar` from the release.
-   The jar is `apexpvp/build/libs/ApexPvP-2.5.0.jar`.
+1. Build it with `./gradlew build` (inside `apexpvp/`) or download `ApexPvP-2.5.2.jar` from the release.
+   The jar is `apexpvp/build/libs/ApexPvP-2.5.2.jar`.
 2. Put the jar in your server's `plugins/` folder. **Paper 1.21.11 or newer is required.** PlaceholderAPI is optional.
 3. Start the server once. The plugin creates `plugins/ApexPvP/`, which contains:
    - `config.yml`: storage, lobby, arenas, match, fast crystal, health indicators, rank, queue and schematics settings
    - `messages.yml`: every message, in MiniMessage
-   - `kits.yml`: the 42 kits
+   - `kits.yml`: the 48 kits
    - `arena-quality.yml`: weights for the arena score
    - `schematic-sources.yml`: online schematic catalogues
    - `data.db`: the SQLite database
@@ -169,13 +169,13 @@ identical.
 
 ## 6. Kits
 
-There are 42 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
+There are 48 kits (the v2 gamemodes, generated from `../../apex-pvp/kits/`):
 
-- **CLASSIC:** sword, axe, bow, crossbow, shield, sumo, boxing, iron
-- **AERIAL:** spear-mace, mace, spear, mace-only, elytra-mace, elytra-pot, wemmbu, flame, prison-break
-- **EXPLOSIVE:** cart, cart-mace, crystal, anchor
-- **POTION_SMP:** pot, uhc, smp, diasmp, moneysmp, lifesteal, forest, mole, debuff
-- **HYBRID:** nethop, ocean, law-hq, law-raid, null-army, commander, parrot-army, mafia, crystal-mace, chaos
+- **CLASSIC:** sword, axe, bow, crossbow, shield, iron, sumo, boxing, combo, archer
+- **AERIAL:** mace, mace-only, spear, spear-mace, elytra-mace, elytra-pot, wemmbu, flame, prison-break
+- **EXPLOSIVE:** crystal, anchor, cart, cart-mace, tnt
+- **POTION_SMP:** pot, debuff, nethop, uhc, uhc-shieldless, gapple, hcf, smp, diasmp, moneysmp, lifesteal, forest, mole, custom_smp
+- **HYBRID:** crystal-mace, ocean, law-hq, law-raid, null-army, commander, parrot-army, mafia, chaos, spear-clip
 
 Mace and crystal kits are always forced to maxed netherite: Protection IV, Unbreaking III and Mending. Explosive kits
 get Blast Protection IV leggings. Mace, crystal, cart and hybrid kits get Feather Falling IV boots.
