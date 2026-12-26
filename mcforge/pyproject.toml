@@ -14,7 +14,7 @@ dependencies = [
     "numpy>=1.26",
     "pillow>=10",
     "nbtlib>=1.7",
-    "litemapy>=0.3",
+    "litemapy>=0.3.0a0",
 ]
 
 [project.optional-dependencies]
