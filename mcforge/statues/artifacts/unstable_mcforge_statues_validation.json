@@ -1,0 +1,94 @@
+{
+  "total_blocks": 1965,
+  "unique_materials": 25,
+  "materials": [
+    "blackstone",
+    "calcite",
+    "coarse_dirt",
+    "cobbled_deepslate",
+    "cracked_deepslate_bricks",
+    "cracked_polished_blackstone_bricks",
+    "cracked_stone_bricks",
+    "dark_oak_log",
+    "deepslate_bricks",
+    "diorite",
+    "dirt",
+    "gravel",
+    "lantern",
+    "moss_carpet",
+    "mossy_stone_bricks",
+    "oak_fence",
+    "oak_leaves",
+    "obsidian",
+    "polished_blackstone_bricks",
+    "polished_blackstone_pillar",
+    "polished_deepslate",
+    "polished_diorite",
+    "sand",
+    "stone_bricks",
+    "weeping_vines"
+  ],
+  "unique_blockstates": 33,
+  "bounding_box": {
+    "min": [
+      -12,
+      -3,
+      -12
+    ],
+    "max": [
+      11,
+      22,
+      12
+    ]
+  },
+  "blockstate_validity": {
+    "managed_blocks": 34,
+    "valid_blocks": 34,
+    "invalid_blocks": 0,
+    "validity_ratio": 1.0,
+    "violations_sample": []
+  },
+  "regions": {
+    "statues": {
+      "blocks": 1965,
+      "unique_materials": 25,
+      "bbox": {
+        "min": [
+          -12,
+          -3,
+          -12
+        ],
+        "max": [
+          11,
+          22,
+          12
+        ]
+      },
+      "size": [
+        24,
+        26,
+        25
+      ],
+      "blockstate_validity": {
+        "managed_blocks": 34,
+        "valid_blocks": 34,
+        "invalid_blocks": 0,
+        "violation_count": 0,
+        "violations_sample": [],
+        "validity_ratio": 1.0
+      },
+      "clearance": {
+        "stairs_checked": 0,
+        "stairs_without_headroom": 0,
+        "stair_failures_sample": [],
+        "doors_checked": 0,
+        "doors_blocked": 0,
+        "door_failures_sample": []
+      },
+      "floating_clusters": 0,
+      "floating_blocks": 0,
+      "floating_sample": [],
+      "lighting_coverage": 0.7034
+    }
+  }
+}

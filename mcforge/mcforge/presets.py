@@ -375,3 +375,123 @@ __all__ = [
     "build_unstable_watchtower",
     "build_naive_watchtower",
 ]
+
+
+# ------------------------------------------------------------- statue pair
+def _statue_mound(region: Region, seed: int) -> None:
+    """Irregular tan mound the statues stand on (disc layers, patchy top)."""
+    rng = random.Random(seed + 71)
+    for i, (r, mat) in enumerate(((11, "dirt"), (10, "dirt"), (9, "sand"))):
+        cylinder(region, 0, 0, i, i, r, mat)
+    for x in range(-9, 10):
+        for z in range(-9, 10):
+            if x * x + z * z <= 81 and rng.random() < 0.45:
+                region.set(x, 2, z, rng.choice(("sand", "dirt", "coarse_dirt", "gravel")))
+
+
+def _statue(region: Region, cx: int, cz: int, base_y: int, pal: Dict[str, str],
+            raised: str, sword: bool = False) -> None:
+    """One robed statue: tapered tiers, pillar-striped front, boxy head with
+    dark eyes/mouth, a raised arm (orb or sword) and a lowered arm."""
+    body, trim, pillar, dark, head = pal["body"], pal["trim"], pal["pillar"], pal["dark"], pal["head"]
+    tiers = [(3, 2, 2), (2, 2, 3), (2, 1, 3), (2, 1, 2)]  # (half-x, half-z, height)
+    y = base_y
+    for hx, hz, h in tiers:
+        region.fill_box(cx - hx, y, cz - hz, cx + hx, y + h - 1, cz + hz, body)
+        for sx in (cx - hx, cx + hx):  # front pillar stripes
+            region.fill_box(sx, y, cz + hz, sx, y + h - 1, cz + hz, pillar)
+        y += h
+    shoulder_y = y - 1
+    region.fill_box(cx - 3, shoulder_y, cz - 1, cx + 3, shoulder_y, cz + 1, trim)
+
+    down_side = -1 if raised == "right" else 1
+    region.fill_box(cx + down_side * 3, base_y + 4, cz, cx + down_side * 3, shoulder_y - 1, cz, body)
+    region.set(cx + down_side * 3, base_y + 3, cz, trim)  # hand
+
+    head_y = shoulder_y + 1
+    head_h = 3 if sword else 4
+    region.fill_box(cx - 2, head_y, cz - 1, cx + 2, head_y + head_h - 1, cz + 1, head)
+    front_z = cz + 1
+    if sword:
+        for x in range(cx - 2, cx + 3):  # visor slit
+            region.set(x, head_y + 1, front_z, dark)
+        for x in (cx, cx + 1):  # mouth slit
+            region.set(x, head_y, front_z, dark)
+    else:
+        for ex in (cx - 1, cx + 1):  # eyes
+            region.set(ex, head_y + 2, front_z, dark)
+        for mx in (cx, cx + 1):  # mouth
+            region.set(mx, head_y, front_z, dark)
+    region.fill_box(cx - 2, head_y + head_h, cz - 1, cx + 2, head_y + head_h, cz + 1, trim)
+    region.set(cx, head_y + head_h + 1, cz, pillar)  # crest block
+
+    if raised == "right":
+        ax = cx + 3
+        region.fill_box(ax, shoulder_y - 3, cz, ax, shoulder_y + 2, cz, body)
+        region.fill_box(ax, shoulder_y + 2, cz + 1, ax, shoulder_y + 2, cz + 3, body)
+        region.fill_box(ax - 1, shoulder_y + 2, cz + 3, ax, shoulder_y + 3, cz + 4, dark)
+    else:
+        ax = cx - 3
+        region.fill_box(ax, shoulder_y - 2, cz, ax, shoulder_y + 1, cz, body)
+        region.set(ax - 1, shoulder_y + 1, cz, body)
+        hand = (ax - 1, shoulder_y + 2, cz)
+        region.set(*hand, body)
+        gx, gy, gz = hand[0] + 1, hand[1] + 1, hand[2]
+        for dz in (-1, 0, 1):  # crossguard
+            region.set(gx, gy, gz + dz, trim)
+        for i in (1, 2):  # grip back to the hand
+            region.set(gx - i, gy - 1, gz, bs("dark_oak_log", axis="x"))
+        # stepped blade rising diagonally (face-connected staircase)
+        for i in range(8):
+            bx, by, bz = gx + i, gy + i, gz - (i // 3)
+            region.set(bx, by, bz, "polished_deepslate")
+            if i >= 1:
+                region.set(bx, by - 1, bz, "polished_deepslate")
+            if i < 5:
+                region.set(bx, by, bz + 1, "polished_deepslate")
+            if i % 3 == 2 and i < 7:  # horizontal step where the blade shifts -z
+                region.set(bx, by, bz - 1, "polished_deepslate")
+
+
+def build_statue_pair(seed: int = 42, family_name="UNSTABLE_CASTLE",
+                      options: Optional[Dict[str, object]] = None) -> BuildCanvas:
+    """Two robed statues (pale + dark, sword arm) on a tan mound, full pipeline."""
+    fam = _family_for(family_name)
+    opts = _merge_options(options)
+    canvas = BuildCanvas()
+    region = Region("statues")
+    canvas.add(region)
+
+    _statue_mound(region, seed)
+    light = {"body": "stone_bricks", "trim": "diorite", "pillar": "polished_diorite",
+             "dark": "obsidian", "head": "calcite"}
+    dark = {"body": "deepslate_bricks", "trim": "polished_blackstone_bricks",
+            "pillar": "polished_blackstone_pillar", "dark": "obsidian",
+            "head": "blackstone"}
+    _statue(region, -5, 0, 3, light, raised="right")
+    _statue(region, 5, 0, 3, dark, raised="left", sword=True)
+
+    apply_weathering(region, seed=seed + 7, mossiness=float(opts["mossiness"]),
+                     crackiness=float(opts["crackiness"]))
+    erosion = ruin_erosion(region, seed=seed + 13, keep_below=0.78,
+                           direction=(1, 0), strength=float(opts["ruin_strength"]))
+    damaged = erosion.get("columns", ()) if isinstance(erosion, dict) else ()
+    scatter_rubble(region, seed=seed + 23, count=int(opts["rubble_count"]),
+                   family=fam, near_columns=damaged, spread=3)
+    apply_foliage(region, seed=seed + 31, vine_density=float(opts["vine_density"]),
+                  carpet_density=float(opts["carpet_density"]),
+                  leaf_count=int(opts["leaf_count"]))
+    place_lighting(region, seed=seed + 17, spacing=int(opts["lighting_spacing"]),
+                   light_material=fam.light, post_probability=0.2)
+    for pos, state in list(region.blocks.items()):  # no lamp posts up on the blade/heads
+        if short(state.name) == "oak_fence" and pos[1] > 10:
+            region.remove(*pos)
+            above = region.get(pos[0], pos[1] + 1, pos[2])
+            if above is not None and short(above.name) == "lantern":
+                region.remove(pos[0], pos[1] + 1, pos[2])
+    foundation_drop(region, -3, material=fam.rubble, flare=True, seed=seed + 3)
+    solve_blockstates(region)
+    return canvas
+
+
+PRESETS["statue_pair"] = build_statue_pair
