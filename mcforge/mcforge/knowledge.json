@@ -17,6 +17,58 @@
       "builds": 1,
       "learned_at": "2026-12-26T12:53:06Z",
       "updated_at": "2026-12-26T12:53:06Z"
+    },
+    "redstone": {
+      "subject": "Redstone",
+      "aliases": [],
+      "kind": "mechanism",
+      "source_type": "custom",
+      "materials": [
+        {
+          "keyword": "redstone",
+          "blocks": [
+            "redstone_block",
+            "redstone_wire",
+            "redstone_torch"
+          ],
+          "weight": 3.0
+        }
+      ],
+      "dimensions": {},
+      "features": [
+        "signal decay 15",
+        "repeaters",
+        "comparators",
+        "strong vs weak power",
+        "piston push limit 12",
+        "slime/honey adhesion",
+        "quasi-connectivity",
+        "impulse sorter",
+        "hopper clock",
+        "copper bulb t flip-flop",
+        "observer clock"
+      ],
+      "notes": [
+        "signal_range: 0 (off) to 15 (full); dust loses 1 per step; repeaters/comparators refresh to 15",
+        "redstone_tick: 1 redstone tick = 2 game ticks = 0.1s at 20 TPS",
+        "strong_vs_weak: sources/repeaters/comparators/torches strongly power solid blocks (which then power adjacent dust at 15); dust only weakly powers blocks (powers mechanisms but cannot re-power dust)",
+        "repeater: one-way diode, refreshes to 15, delay 1-4 redstone ticks, lockable by a powered side repeater",
+        "comparator: compare mode: output rear if rear>=max(side) else 0; subtract mode (lit front torch): rear-max(side); reads containers (fill 1-15)",
+        "hopper_rate: 1 item per 4 game ticks (2.5/s); any power locks it",
+        "sorter_filter: 41 target items + 4 renamed/non-stackable placeholders in the filter hopper -> comparator baseline 2, one target item -> 3 unlocks the hopper below",
+        "piston_limit: max 12 blocks pushed/pulled; obsidian/bedrock/block entities immovable; slime<->honey do not stick to each other",
+        "quasi_connectivity: Java: pistons/droppers/dispensers also react to power above them (BUD); a 1-tick sticky-piston pulse spits its block",
+        "observer: emits a 1-redstone-tick pulse when the block in front changes state",
+        "copper_bulb: toggles lit on each rising edge; comparator reads lit as a strong signal",
+        "crafter: crafts on pulse from its 3x3 grid; comparator output = occupied or disabled slots",
+        "clock_periods: repeater loop 1-16 rt; observer face-to-face ~2 gt pulse; Etho hopper clock 0.8s per item in the stack"
+      ],
+      "sources": [
+        "mcforge redstone simulator (Rules A-E)"
+      ],
+      "builds": 0,
+      "learned_at": "2026-12-26T13:08:05Z",
+      "updated_at": "2026-12-26T13:08:05Z"
     }
   }
 }

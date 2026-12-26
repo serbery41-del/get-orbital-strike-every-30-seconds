@@ -109,6 +109,32 @@ TOOLS = [
                     "agent should put to the user, with suggested answers.",
      "inputSchema": {"type": "object",
                      "properties": {"subject": {"type": "string"}}}},
+    {"name": "build_redstone",
+     "description": "Build a redstone machine from the validated primitive library "
+                    "(impulse_sorter, hopper_clock, t_flipflop, rs_latch, observer_clock, "
+                    "repeater_clock, auto_crafter, dropper_elevator, flying_machine, "
+                    "piston_door_3x3, storage_factory, logic gates). Runs the redstone "
+                    "validator (signal decay, piston push limits, quasi-connectivity, "
+                    "support integrity, cross-talk) and returns structured diagnostics "
+                    "with repair suggestions. Exports .litematic/.schem/preview.",
+     "inputSchema": {"type": "object",
+                     "properties": {"machine": {"type": "string"},
+                                    "params": {"type": "object"},
+                                    "facing": {"type": "string",
+                                               "enum": ["north", "east", "south", "west"],
+                                               "default": "north"},
+                                    "out_dir": {"type": "string"}},
+                     "required": ["machine"]}},
+    {"name": "validate_redstone",
+     "description": "Run the redstone rule-checker (Rules A-E) over an existing "
+                    ".schem/.litematic and return errors/warnings with fix suggestions.",
+     "inputSchema": {"type": "object",
+                     "properties": {"path": {"type": "string"}},
+                     "required": ["path"]}},
+    {"name": "redstone_knowledge",
+     "description": "The redstone fundamentals mcforge simulates with (signal rules, "
+                    "delays, sorter filter math, piston limits, quasi-connectivity).",
+     "inputSchema": {"type": "object", "properties": {}}},
     {"name": "validate_file",
      "description": "Validate an existing .schem/.litematic file and return "
                     "the blockstate/floating/clearance report summary.",
@@ -306,6 +332,31 @@ class McpServer:
                     {"id": "height", "question": "Build height in blocks?", "suggested": 48},
                 ],
             }
+        if name == "build_redstone":
+            from .redstone import build_machine, machine_notes, validate_redstone
+            params = args.get("params") or {}
+            facing = args.get("facing", "north")
+            canvas = build_machine(args["machine"], params, facing=facing)
+            report = validate_redstone(canvas)
+            summary = _summary(canvas, f"{args['machine']}_{facing}", self._out_dir(args))
+            summary["redstone"] = {k: report[k] for k in
+                                   ("redstone_blocks", "wire_cells", "powered_wire_cells",
+                                    "pistons_checked", "error_count", "warning_count")}
+            summary["redstone_errors"] = report["errors"]
+            summary["redstone_warnings"] = report["warnings"]
+            summary["notes"] = machine_notes(args["machine"], params)
+            return summary
+        if name == "validate_redstone":
+            from .place import load_canvas
+            from .redstone import validate_redstone as _validate_redstone
+            report = _validate_redstone(load_canvas(args["path"]))
+            return {k: report[k] for k in
+                    ("redstone_blocks", "wire_cells", "powered_wire_cells",
+                     "pistons_checked", "errors", "warnings", "error_count", "warning_count")}
+        if name == "redstone_knowledge":
+            from .redstone import KNOWLEDGE, MACHINES
+            return {"knowledge": KNOWLEDGE,
+                    "machines": {k: v["desc"] for k, v in sorted(MACHINES.items())}}
         if name == "validate_file":
             from .core.validator import validate as _validate
             from .place import load_canvas

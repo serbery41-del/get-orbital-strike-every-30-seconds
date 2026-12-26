@@ -1006,3 +1006,110 @@ def test_questions_flow():
     out2 = ask_questions("My Castle", "img.png",
                          ask=lambda p: "2" if "[1]" in p else "", say=lambda *_: None)
     assert out2["source_type"] == "minecraft" and out2["research"] is False
+
+
+# ---------------------------------------------------------------------------
+# Redstone: signal simulation, validation Rules A-E, machine library
+# ---------------------------------------------------------------------------
+
+def _rs_canvas(blocks):
+    from mcforge.core.grid import BuildCanvas, Region
+    region = Region("t")
+    for (x, y, z), state in blocks.items():
+        region.set(x, y, z, state)
+    canvas = BuildCanvas()
+    canvas.add(region)
+    return canvas
+
+
+def test_redstone_all_machines_validate_clean():
+    from mcforge.redstone import MACHINES, build_machine, validate_redstone
+    for name in sorted(MACHINES):
+        report = validate_redstone(build_machine(name))
+        assert report["error_count"] == 0, (name, report["errors"][:2])
+        assert not [w for w in report["warnings"] if w["code"].startswith("WARN")], \
+            (name, report["warnings"][:2])
+
+
+def test_redstone_signal_decay_detected():
+    from mcforge.redstone import validate_redstone
+    blocks = {(0, 0, 0): "minecraft:redstone_block", (18, 0, 0): "minecraft:stone",
+              (18, 1, 0): "minecraft:piston[facing=south]"}
+    for x in range(1, 18):
+        blocks[(x, 0, 0)] = "minecraft:stone"
+        blocks[(x, 1, 0)] = "minecraft:redstone_wire"
+    report = validate_redstone(_rs_canvas(blocks))
+    codes = [e["code"] for e in report["errors"]]
+    assert "ERR_SIGNAL_DECAY" in codes
+
+
+def test_redstone_repeater_refreshes_signal():
+    from mcforge.redstone import validate_redstone
+    blocks = {(0, 0, 0): "minecraft:redstone_block", (18, 0, 0): "minecraft:stone",
+              (18, 1, 0): "minecraft:piston[facing=south]"}
+    for x in range(1, 18):
+        blocks[(x, 0, 0)] = "minecraft:stone"
+        blocks[(x, 1, 0)] = "minecraft:redstone_wire"
+    blocks[(14, 1, 0)] = "minecraft:repeater[delay=1,facing=east]"
+    report = validate_redstone(_rs_canvas(blocks))
+    assert "ERR_SIGNAL_DECAY" not in [e["code"] for e in report["errors"]]
+    assert report["powered_wire_cells"] >= 15
+
+
+def test_redstone_push_limit_and_immovable():
+    from mcforge.redstone import validate_redstone
+    long_line = {(0, 0, 0): "minecraft:piston[facing=east]"}
+    for x in range(1, 14):
+        long_line[(x, 0, 0)] = "minecraft:stone"
+    report = validate_redstone(_rs_canvas(long_line))
+    assert "ERR_PUSH_LIMIT_EXCEEDED" in [e["code"] for e in report["errors"]]
+    blocked = {(0, 0, 0): "minecraft:piston[facing=east]",
+               (1, 0, 0): "minecraft:obsidian"}
+    report2 = validate_redstone(_rs_canvas(blocked))
+    assert "ERR_IMMOVABLE_BLOCK" in [e["code"] for e in report2["errors"]]
+
+
+def test_redstone_floating_bud_warning():
+    from mcforge.redstone import validate_redstone
+    blocks = {(0, 0, 0): "minecraft:stone",
+              (0, 1, 0): "minecraft:piston[facing=north]",
+              (0, 3, 0): "minecraft:redstone_block"}
+    report = validate_redstone(_rs_canvas(blocks))
+    assert any(w["code"] == "WARN_FLOATING_BUD" for w in report["warnings"])
+
+
+def test_redstone_unsupported_and_crosstalk():
+    from mcforge.redstone import validate_redstone
+    floating = {(0, 2, 0): "minecraft:redstone_wire"}
+    report = validate_redstone(_rs_canvas(floating))
+    assert "ERR_UNSUPPORTED" in [e["code"] for e in report["errors"]]
+    blocks = {(-1, 0, 0): "minecraft:stone",
+              (-1, 1, 0): "minecraft:lever[face=floor,facing=north,powered=true]"}
+    for x in range(0, 4):
+        for z in (0, 1):
+            blocks[(x, 0, z)] = "minecraft:stone"
+            blocks[(x, 1, z)] = "minecraft:redstone_wire"
+    report2 = validate_redstone(_rs_canvas(blocks))
+    assert any(w["code"] == "WARN_CROSSTALK" for w in report2["warnings"])
+
+
+def test_redstone_sorter_and_factory_shapes():
+    from mcforge.redstone import build_machine, validate_redstone
+    sorter = build_machine("impulse_sorter")
+    report = validate_redstone(sorter)
+    assert report["powered_wire_cells"] >= 1  # comparator baseline-2 tap is live
+    factory = build_machine("storage_factory", {"sorters": 4})
+    kinds = {state.name for _, _, state in factory.iter_blocks()}
+    assert any(k.endswith(":hopper") for k in kinds)
+    assert any(k.endswith(":comparator") for k in kinds)
+    assert any(k.endswith(":water") for k in kinds)
+    assert any(k.endswith(":honey_block") for k in kinds)
+    assert factory.total_blocks() > 200
+
+
+def test_redstone_rotation_keeps_validity():
+    from mcforge.redstone import build_machine, validate_redstone
+    north = build_machine("not_gate", facing="north")
+    east = build_machine("not_gate", facing="east")
+    assert north.total_blocks() == east.total_blocks()
+    assert validate_redstone(east)["error_count"] == 0

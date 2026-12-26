@@ -559,13 +559,60 @@ def cmd_transform(args) -> int:
 
 
 def cmd_list(args) -> int:
+    from .redstone import MACHINES
     payload = {
         "presets": sorted(PRESETS),
         "families": sorted(FAMILIES),
+        "redstone_machines": {k: v["desc"] for k, v in sorted(MACHINES.items())},
         "script_suffix": SCRIPT_SUFFIX,
     }
     print(json.dumps(payload, indent=2))
     return 0
+
+
+def _parse_params(items) -> dict:
+    params: dict = {}
+    for item in items or []:
+        key, _, raw = item.partition("=")
+        try:
+            value: object = int(raw)
+        except ValueError:
+            try:
+                value = float(raw)
+            except ValueError:
+                value = raw
+        params[key.strip()] = value
+    return params
+
+
+def cmd_machine(args) -> int:
+    from .redstone import build_machine, machine_notes, validate_redstone
+
+    params = _parse_params(args.param)
+    canvas = build_machine(args.machine, params, facing=args.facing)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{args.machine}_{args.facing}"
+    files = {
+        "litematic": export_litematic(canvas, out_dir / f"{stem}.litematic", name=stem),
+        "schem": export_schem(canvas, out_dir / f"{stem}.schem", name=stem),
+        "preview": render_contact_sheet(canvas, out_dir / f"{stem}_preview.png"),
+    }
+    report = validate_redstone(canvas)
+    validity = validate(canvas)["blockstate_validity"]
+    print(json.dumps({
+        "machine": args.machine, "facing": args.facing, "params": params,
+        "notes": machine_notes(args.machine, params),
+        "redstone": {k: report[k] for k in
+                     ("redstone_blocks", "wire_cells", "powered_wire_cells",
+                      "pistons_checked", "error_count", "warning_count")},
+        "redstone_errors": report["errors"],
+        "redstone_warnings": report["warnings"],
+        "blockstate_validity": validity,
+        "total_blocks": canvas.total_blocks(),
+        "files": files,
+    }, indent=2))
+    return 1 if report["error_count"] else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -710,7 +757,20 @@ def build_parser() -> argparse.ArgumentParser:
                              help="output .schem path (default: transformed.schem)")
     p_transform.set_defaults(func=cmd_transform)
 
-    p_list = sub.add_parser("list", help="list presets and material families")
+    p_machine = sub.add_parser(
+        "machine", help="build a redstone machine (simulated + validated: signal decay, "
+                        "piston push limits, quasi-connectivity, support integrity)")
+    p_machine.add_argument("--machine", required=True,
+                           help="machine name (see `list`): impulse_sorter, hopper_clock, "
+                                "t_flipflop, rs_latch, flying_machine, storage_factory, ...")
+    p_machine.add_argument("--param", action="append", default=None,
+                           help="machine parameter k=v (repeatable), e.g. --param sorters=4")
+    p_machine.add_argument("--facing", choices=["north", "east", "south", "west"], default="north",
+                           help="rotate the whole machine (default: north)")
+    p_machine.add_argument("--out", default="machine-out", help="output directory")
+    p_machine.set_defaults(func=cmd_machine)
+
+    p_list = sub.add_parser("list", help="list presets, material families and redstone machines")
     p_list.set_defaults(func=cmd_list)
     return parser
 

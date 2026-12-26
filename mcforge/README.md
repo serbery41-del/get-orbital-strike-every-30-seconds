@@ -311,3 +311,38 @@ mcforge image photo.png --mode statue --depth-mode distance --hollow  # shell on
   columns — same look, far fewer blocks on big pieces.
 - `--dither`: Floyd–Steinberg dithering into the block palette for
   smoother gradients.
+
+### Redstone machines (signal simulation + Rules A–E validation)
+
+```bash
+mcforge machine --machine impulse_sorter --out out/
+mcforge machine --machine storage_factory --param sorters=4 --facing east --out out/
+mcforge machine --machine hopper_clock --param items=20 --out out/
+mcforge list    # includes the machine library
+```
+
+mcforge now *simulates* redstone instead of placing it decoratively:
+power sources (torches with inversion, repeaters refreshing to 15,
+comparators in compare/subtract mode, container reads), dust decay
+(-1/step with step-up/down rules), strong vs weak power — iterated to a
+fixed point. Every machine is validated before export with structured,
+repair-ready diagnostics:
+
+- **A** support/attachment integrity (dust, repeaters, torches, levers)
+- **B** signal decay (`ERR_SIGNAL_DECAY` — "insert a repeater near …")
+- **C** piston push graph (12-block limit, immovable blocks, slime/honey
+  adhesion, fragile blocks in the path)
+- **D** Java quasi-connectivity audit (floating BUD states)
+- **E** tileable-slice cross-talk (parallel runs above strength 3)
+
+Machine library (coordinate-mapped primitives with named ports, composable
+via `--facing` rotation): NOT/AND/OR/XOR gates, RS NOR latch, copper-bulb
+T flip-flop, repeater clock, observer clock, Etho hopper clock, 1-wide
+impulse sorter, auto-crafter, silent dropper elevator, 2-way flying
+machine, 3×3 slime piston door, and a composite **storage factory**
+(multi-sorter array under an ice stream with lamp fill indicators and a
+clocked trash dropper). MCP: `build_redstone`, `validate_redstone`,
+`redstone_knowledge`. Static-analysis simplifications: momentary sources
+treated as on, comparator container reads assume nominal fill (sorter
+baseline 2), repeater locking not modelled; hopper filter contents and
+crafter slot masks are tile data set in Litematica after placement.
